@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version reviewed** | `architect-companion` 0.1.0 (empty scaffold) |
+| **Version reviewed** | `architect-companion` 0.2.0 (Phase 1: projects, Overview, Decisions) |
 | **Status** | Skeleton. Fill in sections 2–10 once real features land (for example, after the port of the existing React app). |
 
 ---
@@ -35,29 +35,71 @@ Add one line to every PR description: `Threat model: no impact` or `Threat model
 
 ## 2. System overview
 
-_TODO._
+### 2.1 What it is
+
+A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `architect.json`), shows a Svelte workspace view per project, and reads and writes the project's JSON and Markdown files through the vault API. No network access, no Node or Electron APIs.
+
+### 2.2 Assets
+
+- The user's vault content, especially notes inside and next to project folders.
+- `data.json` (recent project paths and names).
+- `workspace.json` view state (`projectPath`, `module`, `adr`).
+
+### 2.3 Adversaries
+
+- A hostile note or project folder shared with the user (synced vault, cloned git repo, downloaded project) containing crafted ADR Markdown or JSON.
+- A tampered `data.json` or `workspace.json`.
+
+### 2.4 Trust boundaries and data flow
+
+Project files → `ProjectStore` (`cachedRead`) → `domain/` parsers (`parseAdr`, `normalize*`) → Svelte components (text bindings only). User input → Svelte form → `ProjectStore.saveAdr` / `updateMeta` → `serializeAdr` / `JSON.stringify` → `vault.process` / `vault.create`. View state and settings → `parseViewState` / `mergeSettings` → `ProjectStore.open`.
 
 ## 3. STRIDE matrix
 
-_TODO._
+| Component | S | T | R | I | D | E |
+|---|---|---|---|---|---|---|
+| ADR parsing (`domain/adr.ts`) | – | T-1 | – | – | D-1 | – |
+| Project writes (`storage/ProjectStore.ts`) | – | T-2, T-3 | – | – | – | – |
+| Settings / view state | – | T-4 | – | – | – | – |
+| UI rendering (Svelte) | – | – | – | – | – | E-1 |
 
 ## 4. Findings
 
-None recorded yet.
+None confirmed. Items below are reasoned risks with controls in place:
+
+- **T-1 Frontmatter injection** via ADR title, tags, ids or date typed in the form. Controlled by C-2.
+- **T-2 Writing outside the project folder** via a crafted ADR file name or project path. Controlled by C-1.
+- **T-3 Silent data loss** when the form saves over content added in the note editor, or over a JSON file that failed to parse. Controlled by C-3 and C-4.
+- **T-4 Tampered `data.json` / `workspace.json`** steering the plugin to unexpected paths. Controlled by C-1 and C-5.
+- **D-1 Super-linear scans** over a crafted ADR. Controlled by C-6.
+- **E-1 Markup injection** from note content into the workspace view. Controlled by C-7.
 
 ## 5. Full register
 
-_TODO._
+As section 4; no further items in Phase 1.
 
 ## 6. Existing controls inventory
 
-- Desktop-only (`isDesktopOnly: true`); no Node or Electron APIs are used.
-- No outbound network requests.
-- Settings from `data.json` are merged over defaults (`src/settings.ts`).
+- **C-1 Path confinement** (`storage/paths.ts`): project roots are normalized and refused if empty, the vault root, or containing `.`/`..` segments; every file path is built from the root plus a fixed relative path and must start with `root/`; ADR file names must end in `.md` and contain no `/`, `\` or leading `.`.
+- **C-2 YAML output** (`serializeAdr`): user strings are written as JSON-quoted scalars; `status` is constrained to the enum; `date` is written bare only when it matches `YYYY-MM-DD`, otherwise quoted; extra keys go through Obsidian's `stringifyYaml`.
+- **C-3 Content preservation** (`parseAdr` / `serializeAdr`): unknown sections, preamble and frontmatter keys are kept on save; the editor warns when a file changed on disk while the form is dirty.
+- **C-4 No overwrite of unparseable JSON** (`ProjectStore.writeJson`).
+- **C-5 Validation of persisted data**: `mergeSettings` (recent projects) and `parseViewState` (view state) drop malformed values.
+- **C-6 Linear-time scanning**: frontmatter delimiting and section splitting use `indexOf`-based line scans, no backtracking regexes; a test parses a 1 MB hostile note in under 200 ms. The ported requirement checks (`domain/checks.ts`) use alternation regexes with no nested quantifiers.
+- **C-7 Text-only rendering**: the UI uses Svelte text bindings; no `{@html}`, `innerHTML` or `MarkdownRenderer` output.
+- **C-8 Deletes go to trash**: `fileManager.trashFile` honors the user's trash setting.
+- Desktop-only; no network requests; no Node/Electron APIs. (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
 
-_TODO: list invariants and the regression tests that enforce them._
+| Invariant | Enforced by |
+|---|---|
+| No path outside the project root is read or written | `tests/storage/paths.test.ts`, `ProjectStore.test.ts` "rejects unsafe file names" |
+| Form text cannot add frontmatter keys or change status | `tests/domain/adr.test.ts` "quotes user text so it cannot inject YAML" |
+| Saving never drops note-editor content | `tests/domain/adr.test.ts` "keeps unknown sections, preamble and frontmatter keys" |
+| Unparseable files are never overwritten | `ProjectStore.test.ts` "never overwrites an architect.json it could not parse" |
+| ADR parsing is linear | `tests/domain/adr.test.ts` "parses a 1 MB hostile note in linear time" |
+| Persisted settings and view state are validated | `tests/settings.test.ts`, `tests/ui/WorkspaceView.test.ts` "parseViewState" |
 
 ## 8. Recommendations
 
@@ -76,3 +118,4 @@ _TODO._
 | Date | Commit | Reviewer | Summary |
 |---|---|---|---|
 | 2026-11-28 | (initial) | — | Skeleton created with the empty plugin scaffold. |
+| 2026-11-28 | (Phase 1 PR) | — | Phase 1: vault writes, YAML frontmatter generation, note-content scans, recent-projects settings. Controls C-1…C-8 added; no confirmed findings. |

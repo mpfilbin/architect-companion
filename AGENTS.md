@@ -143,11 +143,12 @@ TZ=Pacific/Auckland npm test
 
 ## Project layout and conventions
 
-- `src/main.ts` is the plugin entry point; `src/settings.ts` and `src/settings-tab.ts` hold settings; `src/plugin-contract.ts` is the interface the rest of the code sees instead of the plugin class.
-- `src/view/CompanionView.ts` is an `ItemView` that mounts the Svelte UI (`src/view/CompanionApp.svelte`) into a workspace leaf. UI components are Svelte 5 (runes mode); mount them with `mount`/`unmount` from `svelte` and unmount in the view's `onClose`.
-- Keep logic that does not need Obsidian or the DOM in plain TypeScript modules, as pure functions where possible, so it can be unit-tested without jsdom.
-- Tests live under `tests/`, mirroring `src/`. `obsidian` ships types only, so Vitest aliases it to the stand-in in `tests/support/obsidian.ts`; extend that stand-in when code under test uses more of the Obsidian API. Use `tests/support/svelte.ts` (`render`, `click`) to mount components, and put `// @vitest-environment jsdom` at the top of tests that mount Svelte components, views or modals. Tests must use fake vault data.
-- Style with Obsidian's CSS variables in `styles.css` so the plugin follows the user's theme.
+- `src/main.ts` is the plugin entry point (view, ribbon icon, commands, folder context menu). `src/settings.ts` holds settings (recent projects, validated on load) and `src/plugin-contract.ts` is the interface the UI sees instead of the plugin class.
+- `src/domain/` is pure TypeScript ported from the original Architect Companion app: types, normalizers, the ADR format (`adr.ts`), and the catalog, checks, risks, traceability and health logic. **It must not import from `obsidian`, `svelte` or the DOM**; YAML parsing is passed in as a function. Keep ported behavior identical: projects created by the app must load unchanged.
+- `src/storage/` reads and writes a project folder through the Obsidian vault API only (never `fs` or `vault.adapter`). `paths.ts` builds every path and keeps it inside the project root; `ProjectStore.ts` is the only writer; `discovery.ts` finds projects (folders containing `architect.json`).
+- `src/ui/` holds the Svelte 5 UI. `WorkspaceView.ts` is the single `ItemView` per project; `ProjectShell.svelte` hosts the module nav; each module lives in its own folder (`overview/`, `decisions/`). Shared state is `ProjectState` (`state.ts`), which reloads on vault events. Dialogs are Obsidian `Modal`s in `ui/modals/`.
+- Tests live under `tests/`, mirroring `src/`. `obsidian` ships types only, so Vitest aliases it to the stand-in in `tests/support/obsidian.ts`; `tests/support/vault.ts` provides an in-memory vault (`makeApp`, `seedProject`). Use `tests/support/svelte.ts` (`render`, `click`) to mount components, and put `// @vitest-environment jsdom` at the top of tests that touch the DOM. Tests must use fake vault data.
+- Style with Obsidian's CSS variables in `styles.css`, with every class prefixed `ac-`.
 
 ## Documentation to keep in sync
 

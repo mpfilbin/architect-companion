@@ -252,3 +252,10 @@ CI gates are unchanged: `npm run typecheck`, `npm test` and `npm run build`.
 - `README.md`: features (workspace, projects, Overview, Decisions), commands, folder layout, and settings.
 - `AGENTS.md`: replace the scaffold layout section with the `domain` / `storage` / `ui` layout and the "domain imports nothing from obsidian" rule.
 - Threat model as in section 6.
+
+## 9. Changes made during planning
+
+- **No `.gitignore` is written.** Obsidian's vault API does not index dotfiles, and `vault.adapter` is not used, so the plugin cannot reliably create or check `.gitignore`.
+- **`initialize` writes each scaffold JSON file only when it is absent**, instead of overwriting as the app did.
+- **UI state uses `svelte/store` writables in `src/ui/state.ts`** rather than a `.svelte.ts` runes module, because esbuild-svelte compiles `.svelte.ts` without TypeScript stripping. Components use runes.
+- **The Overview Diagrams tile reads "Mermaid, PlantUML, and other diagrams"** (the app said "…Kroki diagrams") because Kroki is opt-in in this plugin.
