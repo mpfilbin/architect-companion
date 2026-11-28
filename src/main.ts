@@ -1,5 +1,5 @@
 import { Plugin, type WorkspaceLeaf } from "obsidian";
-import { mergeSettings, type ArchitectCompanionSettings } from "./settings";
+import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { CompanionView, VIEW_TYPE_COMPANION } from "./view/CompanionView";
@@ -32,6 +32,23 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     }
     await workspace.revealLeaf(leaf);
   }
+
+  async rememberProject(path: string, name: string): Promise<void> {
+    this.settings.recentProjects = addRecent(this.settings.recentProjects, { path, name, openedAt: new Date().toISOString() });
+    await this.saveSettings();
+  }
+
+  async forgetProject(path: string): Promise<void> {
+    this.settings.recentProjects = removeRecent(this.settings.recentProjects, path);
+    await this.saveSettings();
+  }
+
+  async clearRecentProjects(): Promise<void> {
+    this.settings.recentProjects = [];
+    await this.saveSettings();
+  }
+
+  async openProject(_path: string): Promise<void> {}
 
   async loadSettings(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
