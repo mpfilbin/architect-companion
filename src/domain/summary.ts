@@ -1,0 +1,22 @@
+import type { ProjectSnapshot, ProjectSummary } from "./types";
+
+export function summarize(folderPath: string, snapshot: ProjectSnapshot): ProjectSummary {
+  return {
+    folderPath,
+    name: snapshot.meta.name,
+    description: snapshot.meta.description,
+    created: snapshot.meta.created,
+    updated: snapshot.meta.updated,
+    counts: {
+      decisions: snapshot.adrs.length,
+      characteristics: snapshot.quality.items.length,
+      requirements: snapshot.requirements.items.length,
+      risks: snapshot.risks.items.length,
+      diagrams: snapshot.diagramCount,
+      sketches: snapshot.sketchCount,
+      blocks: snapshot.architecture.blocks.length,
+    },
+    primaryStyleId: snapshot.architecture.primaryStyleId,
+    drivingCharacteristics: snapshot.quality.items.filter((item) => item.driving).map((item) => item.name),
+  };
+}

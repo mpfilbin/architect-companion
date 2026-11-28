@@ -1,0 +1,198 @@
+import type {
+  ArchitectureDoc,
+  ArchitectureRisk,
+  BuildingBlock,
+  ProjectMeta,
+  QualityDoc,
+  QualityItem,
+  Requirement,
+  RequirementsDoc,
+  RisksDoc,
+  TradeoffNote,
+} from "./types";
+import { SCHEMA_VERSION } from "./types";
+
+// Ported from $APP/main/services/project-store.ts and fs-utils.ts. Behavior must not change:
+// projects written by the app have to load identically.
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+export function asStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+export function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === "string" && (allowed as readonly string[]).includes(value)
+    ? (value as T)
+    : fallback;
+}
+
+function list<T>(value: unknown, normalize: (item: unknown) => T | null): T[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const normalized = normalize(item);
+    return normalized ? [normalized] : [];
+  });
+}
+
+export function normalizeMeta(value: unknown, folderPath: string): ProjectMeta {
+  if (!isRecord(value) || typeof value.name !== "string") {
+    throw new Error(`architect.json in ${folderPath} is missing a project name`);
+  }
+  return {
+    schemaVersion: typeof value.schemaVersion === "number" ? value.schemaVersion : SCHEMA_VERSION,
+    name: value.name,
+    description: asString(value.description),
+    created: asString(value.created, new Date().toISOString()),
+    updated: asString(value.updated, new Date().toISOString()),
+  };
+}
+
+function normalizeBlock(value: unknown): BuildingBlock | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name, "Untitled"),
+    kind: asString(value.kind, "Component"),
+    responsibility: asString(value.responsibility),
+    technology: asString(value.technology),
+    dependsOn: asStringList(value.dependsOn),
+  };
+}
+
+export function normalizeArchitecture(value: unknown): ArchitectureDoc {
+  const record = isRecord(value) ? value : {};
+  // "Orchestrated services" was folded into Microservices as an integration pattern.
+  const legacyOrchestration = record.primaryStyleId === "orchestration";
+  return {
+    primaryStyleId: legacyOrchestration ? "microservices" : asString(record.primaryStyleId),
+    rationale: asString(record.rationale),
+    integrationPattern:
+      asString(record.integrationPattern) || (legacyOrchestration ? "orchestration" : ""),
+    blocks: list(record.blocks, normalizeBlock),
+  };
+}
+
+function normalizeQualityItem(value: unknown): QualityItem | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  const scenario = isRecord(value.scenario) ? value.scenario : {};
+  const priority =
+    value.priority === "high" || value.priority === "low" ? value.priority : "medium";
+  return {
+    id: value.id,
+    catalogId: asString(value.catalogId),
+    name: asString(value.name, "Characteristic"),
+    category: asString(value.category),
+    definition: asString(value.definition),
+    priority,
+    driving: value.driving === true,
+    scenario: {
+      source: asString(scenario.source),
+      stimulus: asString(scenario.stimulus),
+      environment: asString(scenario.environment),
+      response: asString(scenario.response),
+      measure: asString(scenario.measure),
+    },
+    adrIds: asStringList(value.adrIds),
+    notes: asString(value.notes),
+  };
+}
+
+function normalizeTradeoff(value: unknown): TradeoffNote | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    leftId: asString(value.leftId),
+    rightId: asString(value.rightId),
+    decision: asString(value.decision),
+    adrFileName: asString(value.adrFileName),
+  };
+}
+
+export function normalizeQuality(value: unknown): QualityDoc {
+  const record = isRecord(value) ? value : {};
+  return {
+    items: list(record.items, normalizeQualityItem),
+    tradeoffs: list(record.tradeoffs, normalizeTradeoff),
+  };
+}
+
+const REQUIREMENT_TYPES = [
+  "functional",
+  "non-functional",
+  "business-constraint",
+  "technical-constraint",
+  "assumption",
+] as const;
+const PRIORITIES = ["must", "should", "could", "wont"] as const;
+const REQ_STATUSES = ["captured", "qualified", "accepted", "rejected"] as const;
+
+function normalizeRequirement(value: unknown): Requirement | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    statement: asString(value.statement),
+    type: oneOf(value.type, REQUIREMENT_TYPES, "functional"),
+    priority: oneOf(value.priority, PRIORITIES, "should"),
+    source: asString(value.source),
+    status: oneOf(value.status, REQ_STATUSES, "captured"),
+    acceptanceCriteria: asString(value.acceptanceCriteria),
+    linkedCharacteristics: asStringList(value.linkedCharacteristics),
+    adrIds: asStringList(value.adrIds),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeRequirements(value: unknown): RequirementsDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeRequirement) };
+}
+
+const RISK_EFFECTS = ["catastrophic", "critical", "marginal", "negligible"] as const;
+const RISK_FREQUENCIES = ["frequent", "likely", "occasional", "seldom", "unlikely"] as const;
+const RISK_CATEGORIES = [
+  "strategic",
+  "financial",
+  "organizational",
+  "technical",
+  "compliance",
+  "operational",
+  "schedule",
+  "external",
+] as const;
+const RISK_STATUSES = ["identified", "assessed", "mitigating", "monitoring", "closed"] as const;
+const ADM_PHASES = ["preliminary", "A", "B", "C", "D", "E", "F", "G", "H", "requirements"] as const;
+
+function normalizeRisk(value: unknown): ArchitectureRisk | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  const initialEffect = oneOf(value.initialEffect, RISK_EFFECTS, "marginal");
+  const initialFrequency = oneOf(value.initialFrequency, RISK_FREQUENCIES, "occasional");
+  return {
+    id: value.id,
+    name: asString(value.name),
+    description: asString(value.description),
+    category: oneOf(value.category, RISK_CATEGORIES, "technical"),
+    admPhase: oneOf(value.admPhase, ADM_PHASES, "G"),
+    initialEffect,
+    initialFrequency,
+    mitigation: asString(value.mitigation),
+    residualEffect: oneOf(value.residualEffect, RISK_EFFECTS, initialEffect),
+    residualFrequency: oneOf(value.residualFrequency, RISK_FREQUENCIES, initialFrequency),
+    owner: asString(value.owner),
+    status: oneOf(value.status, RISK_STATUSES, "identified"),
+    adrIds: asStringList(value.adrIds),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeRisks(value: unknown): RisksDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeRisk) };
+}

@@ -1,0 +1,217 @@
+export interface ProjectSummary {
+  folderPath: string;
+  name: string;
+  description: string;
+  created: string;
+  updated: string;
+  counts: {
+    decisions: number;
+    characteristics: number;
+    requirements: number;
+    risks: number;
+    diagrams: number;
+    sketches: number;
+    blocks: number;
+  };
+  primaryStyleId: string;
+  drivingCharacteristics: string[];
+}
+
+export interface RecentProject {
+  folderPath: string;
+  name: string;
+  openedAt: string;
+  missing: boolean;
+}
+
+export interface BuildingBlock {
+  id: string;
+  name: string;
+  kind: string;
+  responsibility: string;
+  technology: string;
+  dependsOn: string[];
+}
+
+export interface ArchitectureDoc {
+  primaryStyleId: string;
+  rationale: string;
+  integrationPattern: string;
+  blocks: BuildingBlock[];
+}
+
+export type AdrStatus = "proposed" | "accepted" | "deprecated" | "superseded";
+
+export interface Adr {
+  fileName: string;
+  id: string;
+  title: string;
+  status: AdrStatus;
+  date: string;
+  supersedes: string;
+  supersededBy: string;
+  tags: string[];
+  context: string;
+  decision: string;
+  consequences: string;
+  alternatives: string;
+  compliance: string;
+  notes: string;
+  /** Text between the frontmatter and the first `## ` heading. Not shown in the form. */
+  preamble: string;
+  /** `## ` sections with headings the form does not know, in file order. */
+  extraSections: { heading: string; body: string }[];
+  /** Frontmatter keys other than the seven known ones. */
+  extraFrontmatter: Record<string, unknown>;
+}
+
+export interface QualityScenario {
+  source: string;
+  stimulus: string;
+  environment: string;
+  response: string;
+  measure: string;
+}
+
+export interface QualityItem {
+  id: string;
+  catalogId: string;
+  name: string;
+  category: string;
+  definition: string;
+  priority: "high" | "medium" | "low";
+  driving: boolean;
+  scenario: QualityScenario;
+  /** ADR ids (e.g. "0003") that address this characteristic. */
+  adrIds: string[];
+  notes: string;
+}
+
+export interface TradeoffNote {
+  id: string;
+  leftId: string;
+  rightId: string;
+  decision: string;
+  adrFileName: string;
+}
+
+export interface QualityDoc {
+  items: QualityItem[];
+  tradeoffs: TradeoffNote[];
+}
+
+export type RequirementType =
+  | "functional"
+  | "non-functional"
+  | "business-constraint"
+  | "technical-constraint"
+  | "assumption";
+
+export type Moscow = "must" | "should" | "could" | "wont";
+export type RequirementStatus = "captured" | "qualified" | "accepted" | "rejected";
+
+export interface Requirement {
+  id: string;
+  statement: string;
+  type: RequirementType;
+  priority: Moscow;
+  source: string;
+  status: RequirementStatus;
+  acceptanceCriteria: string;
+  linkedCharacteristics: string[];
+  /** ADR ids (e.g. "0003") this requirement is traced to. */
+  adrIds: string[];
+  notes: string;
+}
+
+export interface RequirementsDoc {
+  items: Requirement[];
+}
+
+export type RiskEffect = "catastrophic" | "critical" | "marginal" | "negligible";
+export type RiskFrequency = "frequent" | "likely" | "occasional" | "seldom" | "unlikely";
+export type RiskImpact = "extremely-high" | "high" | "moderate" | "low";
+export type RiskClassification = "unacceptable" | "tolerable" | "acceptable";
+export type RiskCategory =
+  | "strategic"
+  | "financial"
+  | "organizational"
+  | "technical"
+  | "compliance"
+  | "operational"
+  | "schedule"
+  | "external";
+export type RiskStatus = "identified" | "assessed" | "mitigating" | "monitoring" | "closed";
+
+export interface ArchitectureRisk {
+  id: string;
+  name: string;
+  description: string;
+  category: RiskCategory;
+  admPhase: string;
+  initialEffect: RiskEffect;
+  initialFrequency: RiskFrequency;
+  mitigation: string;
+  residualEffect: RiskEffect;
+  residualFrequency: RiskFrequency;
+  owner: string;
+  status: RiskStatus;
+  /** ADR ids (e.g. "0003") that respond to this risk. */
+  adrIds: string[];
+  notes: string;
+}
+
+export interface RisksDoc {
+  items: ArchitectureRisk[];
+}
+
+export interface DiagramInfo {
+  fileName: string;
+  title: string;
+  type: string;
+  updatedAt: string;
+}
+
+export interface DiagramDoc extends DiagramInfo {
+  source: string;
+}
+
+export interface SketchInfo {
+  fileName: string;
+  title: string;
+  updatedAt: string;
+}
+
+export interface SketchDoc extends SketchInfo {
+  snapshot: unknown;
+}
+
+export interface AppSettings {
+  krokiUrl: string;
+}
+
+export const SCHEMA_VERSION = 1;
+
+export interface ProjectMeta {
+  schemaVersion: number;
+  name: string;
+  description: string;
+  created: string;
+  updated: string;
+}
+
+/** Every structured document in a project; input to health and traceability. */
+export interface ProjectData {
+  architecture: ArchitectureDoc;
+  adrs: Adr[];
+  quality: QualityDoc;
+  requirements: RequirementsDoc;
+  risks: RisksDoc;
+}
+
+/** Everything the UI needs from one load of a project. */
+export interface ProjectSnapshot extends ProjectData {
+  meta: ProjectMeta;
+  diagramCount: number;
+  sketchCount: number;
+}
