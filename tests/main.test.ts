@@ -1,68 +1,103 @@
+// tests/main.test.ts
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
-import { App, WorkspaceLeaf } from "obsidian";
+import { beforeEach, describe, expect, it } from "vitest";
+import { TFolder, modals, notices, resetObsidianStandIn } from "obsidian";
 import ArchitectCompanionPlugin from "../src/main";
-import { DEFAULT_SETTINGS } from "../src/settings";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
-import { CompanionView, VIEW_TYPE_COMPANION } from "../src/view/CompanionView";
+import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
+import { makeApp, seedProject } from "./support/vault";
 
-function makeApp(existing: WorkspaceLeaf[] = []) {
-  const app = new App() as any;
-  const rightLeaf = new WorkspaceLeaf();
-  app.workspace = {
-    getLeavesOfType: vi.fn(() => existing),
-    getRightLeaf: vi.fn(() => rightLeaf),
-    revealLeaf: vi.fn(async () => {}),
-  };
-  return { app, rightLeaf };
-}
+beforeEach(() => resetObsidianStandIn());
 
-async function loadPlugin(stored?: unknown, existing: WorkspaceLeaf[] = []) {
-  const env = makeApp(existing);
+async function load(stored?: unknown) {
+  const env = makeApp();
   const plugin = new ArchitectCompanionPlugin(env.app, {} as never) as any;
   plugin.data = stored ?? null;
   await plugin.onload();
   return { plugin, ...env };
 }
 
+function fakeMenu() {
+  const items: { title: string; icon: string; click: () => void }[] = [];
+  return {
+    items,
+    addItem(cb: (item: any) => void) {
+      const item: any = {
+        setTitle: (title: string) => ((item.title = title), item),
+        setIcon: (icon: string) => ((item.icon = icon), item),
+        onClick: (click: () => void) => ((item.click = click), item),
+      };
+      cb(item);
+      items.push(item);
+    },
+  };
+}
+
 describe("ArchitectCompanionPlugin", () => {
-  it("falls back to default settings on a fresh install", async () => {
-    const { plugin } = await loadPlugin();
-    expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
+  it("validates stored settings", async () => {
+    const { plugin } = await load({ recentProjects: [{ path: 1 }] });
+    expect(plugin.settings).toEqual({ recentProjects: [] });
   });
 
-  it("adds the settings tab", async () => {
-    const { plugin } = await loadPlugin();
-    expect(plugin.settingTabs).toHaveLength(1);
+  it("registers the workspace view, ribbon icon, commands and settings tab", async () => {
+    const { plugin } = await load();
+    expect(plugin.views.has(VIEW_TYPE_WORKSPACE)).toBe(true);
+    expect(plugin.ribbonIcons).toHaveLength(1);
+    expect(plugin.commands.map((command: any) => command.id)).toEqual(["open-workspace", "open-project"]);
     expect(plugin.settingTabs[0]).toBeInstanceOf(ArchitectCompanionSettingTab);
   });
 
-  it("registers the companion view, a ribbon icon and an open command", async () => {
-    const { plugin } = await loadPlugin();
-    expect(plugin.views.has(VIEW_TYPE_COMPANION)).toBe(true);
-    expect(plugin.views.get(VIEW_TYPE_COMPANION)(new WorkspaceLeaf())).toBeInstanceOf(CompanionView);
-    expect(plugin.ribbonIcons).toHaveLength(1);
-    expect(plugin.commands.map((c: any) => c.id)).toContain("open-view");
+  it("opens a project in the active workspace tab, else a new tab", async () => {
+    const { plugin, workspace } = await load();
+    await plugin.openProject("P");
+    expect(workspace.leaves).toHaveLength(1);
+    expect(workspace.leaves[0].viewState).toEqual({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "overview", adr: null },
+    });
+    const activeLeaf = { setViewState: async (state: unknown) => ((activeLeaf as any).state = state) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf: activeLeaf });
+    await plugin.openProject("Q");
+    expect(workspace.leaves).toHaveLength(1);
+    expect((activeLeaf as any).state.state.projectPath).toBe("Q");
   });
 
-  it("opens the view in the right sidebar when none is open", async () => {
-    const { plugin, app, rightLeaf } = await loadPlugin();
-    await plugin.activateView();
-    expect(rightLeaf.viewState).toEqual({ type: VIEW_TYPE_COMPANION, active: true });
-    expect(app.workspace.revealLeaf).toHaveBeenCalledWith(rightLeaf);
+  it("tells the user when the vault has no projects", async () => {
+    const { plugin } = await load();
+    await plugin.chooseProject();
+    expect(notices).toEqual(["No Architect Companion projects in this vault yet"]);
   });
 
-  it("reveals the existing view instead of opening another", async () => {
-    const existing = new WorkspaceLeaf();
-    const { plugin, app } = await loadPlugin(undefined, [existing]);
-    await plugin.activateView();
-    expect(app.workspace.getRightLeaf).not.toHaveBeenCalled();
-    expect(app.workspace.revealLeaf).toHaveBeenCalledWith(existing);
+  it("adds folder menu items for projects and plain folders, not the vault root", async () => {
+    const { plugin, vault, workspace } = await load();
+    await seedProject(vault, "P");
+    await vault.createFolder("Plain");
+    const projectMenu = fakeMenu();
+    plugin.addFolderMenuItem(projectMenu, vault.getFolderByPath("P"));
+    expect(projectMenu.items[0].title).toBe("Open as Architect project");
+    projectMenu.items[0].click();
+    await Promise.resolve();
+    expect(workspace.leaves[0].viewState.state.projectPath).toBe("P");
+
+    const plainMenu = fakeMenu();
+    plugin.addFolderMenuItem(plainMenu, vault.getFolderByPath("Plain"));
+    expect(plainMenu.items[0].title).toBe("Make Architect project…");
+    plainMenu.items[0].click();
+    expect(modals.at(-1)).toBeInstanceOf(InitProjectModal);
+
+    const rootMenu = fakeMenu();
+    plugin.addFolderMenuItem(rootMenu, new TFolder("/"));
+    expect(rootMenu.items).toHaveLength(0);
   });
 
-  it("persists settings via saveData", async () => {
-    const { plugin } = await loadPlugin();
-    await plugin.saveSettings();
-    expect(plugin.data).toEqual(DEFAULT_SETTINGS);
+  it("remembers, forgets and clears recent projects", async () => {
+    const { plugin } = await load();
+    await plugin.rememberProject("A", "Alpha");
+    await plugin.rememberProject("B", "Beta");
+    expect(plugin.data.recentProjects.map((item: any) => item.path)).toEqual(["B", "A"]);
+    await plugin.forgetProject("B");
+    expect(plugin.settings.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
+    await plugin.clearRecentProjects();
+    expect(plugin.data).toEqual({ recentProjects: [] });
   });
 });

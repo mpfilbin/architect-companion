@@ -1,0 +1,84 @@
+// tests/ui/WorkspaceView.test.ts
+// @vitest-environment jsdom
+import { flushSync } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WorkspaceLeaf, notices, resetObsidianStandIn } from "obsidian";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
+import { makeApp, seedProject } from "../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+function plugin() {
+  return {
+    settings: { recentProjects: [] as any[] },
+    saveSettings: vi.fn(),
+    rememberProject: vi.fn(async () => {}),
+    forgetProject: vi.fn(async () => {}),
+    clearRecentProjects: vi.fn(async () => {}),
+    openProject: vi.fn(async () => {}),
+  };
+}
+
+describe("parseViewState", () => {
+  it("validates whatever workspace.json held", () => {
+    expect(parseViewState(null)).toEqual({ projectPath: null, module: "overview", adr: null });
+    expect(parseViewState({ projectPath: 3, module: "risks", adr: 1 })).toEqual({ projectPath: null, module: "overview", adr: null });
+    expect(parseViewState({ projectPath: "P", module: "decisions", adr: "0001-x.md" })).toEqual({
+      projectPath: "P", module: "decisions", adr: "0001-x.md",
+    });
+  });
+});
+
+describe("WorkspaceView", () => {
+  it("shows the welcome screen without a project", async () => {
+    const env = makeApp();
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    await view.onOpen();
+    flushSync();
+    expect(view.contentEl.textContent).toContain("New project…");
+    expect(view.getDisplayText()).toBe("Architect Companion");
+    await view.onClose();
+  });
+
+  it("opens a project, remembers it, and round-trips its state", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Payments");
+    const p = plugin();
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
+    await view.setState({ projectPath: "P", module: "decisions", adr: null }, {} as any);
+    flushSync();
+    expect(view.getDisplayText()).toBe("Payments");
+    expect(p.rememberProject).toHaveBeenCalledWith("P", "Payments");
+    expect(view.contentEl.textContent).toContain("Decisions");
+    expect(view.getState()).toEqual({ projectPath: "P", module: "decisions", adr: null });
+    expect(view.getViewType()).toBe(VIEW_TYPE_WORKSPACE);
+    await view.onClose();
+    expect(env.vault.listenerCount()).toBe(0);
+  });
+
+  it("falls back to the welcome screen when the folder is gone", async () => {
+    const env = makeApp();
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    await view.setState({ projectPath: "Missing" }, {} as any);
+    flushSync();
+    expect(notices).toEqual(["Project folder not found"]);
+    expect(view.getState()).toEqual({ projectPath: null, module: "overview", adr: null });
+    expect(view.contentEl.textContent).toContain("New project…");
+  });
+
+  it("reloads when files in the project change", async () => {
+    vi.useFakeTimers();
+    try {
+      const env = makeApp();
+      await seedProject(env.vault, "P", "Payments");
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+      await view.setState({ projectPath: "P" }, {} as any);
+      await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
+      // With fake timers, vi.waitFor advances the clock on every check.
+      await vi.waitFor(() => expect(view.getDisplayText()).toBe("Renamed"));
+      await view.onClose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

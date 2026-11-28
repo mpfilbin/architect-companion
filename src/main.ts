@@ -1,36 +1,73 @@
-import { Plugin, type WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, TFolder, normalizePath, type Menu, type TAbstractFile } from "obsidian";
+import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
-import type { ArchitectCompanionPluginLike } from "./plugin-contract";
-import { CompanionView, VIEW_TYPE_COMPANION } from "./view/CompanionView";
+import { findProjects } from "./storage/discovery";
+import { PROJECT_FILES } from "./storage/paths";
+import { InitProjectModal } from "./ui/modals/InitProjectModal";
+import { ProjectSuggestModal } from "./ui/modals/ProjectSuggestModal";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
   settings: ArchitectCompanionSettings = mergeSettings(null);
 
   async onload(): Promise<void> {
     await this.loadSettings();
-
-    this.registerView(VIEW_TYPE_COMPANION, (leaf) => new CompanionView(leaf));
-    this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.activateView());
-    this.addCommand({
-      id: "open-view",
-      name: "Open view",
-      callback: () => void this.activateView(),
-    });
-
+    this.registerView(VIEW_TYPE_WORKSPACE, (leaf) => new WorkspaceView(leaf, this));
+    this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.openWorkspace());
+    this.addCommand({ id: "open-workspace", name: "Open workspace", callback: () => void this.openWorkspace() });
+    this.addCommand({ id: "open-project", name: "Open project…", callback: () => void this.chooseProject() });
+    this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addFolderMenuItem(menu, file)));
     this.addSettingTab(new ArchitectCompanionSettingTab(this.app, this));
   }
 
-  /** Reveals the existing view, or opens one in the right sidebar. */
-  async activateView(): Promise<void> {
-    const { workspace } = this.app;
-    let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(VIEW_TYPE_COMPANION)[0] ?? null;
-    if (!leaf) {
-      leaf = workspace.getRightLeaf(false);
-      if (!leaf) return;
-      await leaf.setViewState({ type: VIEW_TYPE_COMPANION, active: true });
+  /** Reveals an existing workspace tab, or opens one on the welcome screen. */
+  async openWorkspace(): Promise<void> {
+    const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE_WORKSPACE)[0];
+    if (existing) {
+      await this.app.workspace.revealLeaf(existing);
+      return;
     }
-    await workspace.revealLeaf(leaf);
+    const leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: null } });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  async openProject(path: string): Promise<void> {
+    const active = this.app.workspace.getActiveViewOfType(WorkspaceView);
+    const leaf = active?.leaf ?? this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({
+      type: VIEW_TYPE_WORKSPACE,
+      active: true,
+      state: { projectPath: path, module: "overview", adr: null },
+    });
+    await this.app.workspace.revealLeaf(leaf);
+  }
+
+  async chooseProject(): Promise<void> {
+    const projects = await findProjects(this.app.vault);
+    if (projects.length === 0) {
+      new Notice("No Architect Companion projects in this vault yet");
+      return;
+    }
+    new ProjectSuggestModal(this.app, projects, (project) => void this.openProject(project.path)).open();
+  }
+
+  addFolderMenuItem(menu: Menu, file: TAbstractFile): void {
+    if (!(file instanceof TFolder) || file.path === "/") return;
+    const isProject = this.app.vault.getFileByPath(normalizePath(`${file.path}/${PROJECT_FILES.meta}`)) !== null;
+    menu.addItem((item) =>
+      item
+        .setTitle(isProject ? "Open as Architect project" : "Make Architect project…")
+        .setIcon("drafting-compass")
+        .onClick(() => {
+          if (isProject) {
+            void this.openProject(file.path);
+          } else {
+            new InitProjectModal(this.app, file.path, (store) => void this.openProject(store.root)).open();
+          }
+        }),
+    );
   }
 
   async rememberProject(path: string, name: string): Promise<void> {
@@ -47,8 +84,6 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.settings.recentProjects = [];
     await this.saveSettings();
   }
-
-  async openProject(_path: string): Promise<void> {}
 
   async loadSettings(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());

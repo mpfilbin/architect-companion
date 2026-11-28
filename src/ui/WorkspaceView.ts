@@ -1,0 +1,132 @@
+import { ItemView, Notice, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { mount, unmount } from "svelte";
+import { get } from "svelte/store";
+import type { ArchitectCompanionPluginLike } from "../plugin-contract";
+import { ProjectStore } from "../storage/ProjectStore";
+import type { ModuleId, WorkspaceHost } from "./host";
+import { ProjectState } from "./state";
+import Workspace from "./Workspace.svelte";
+
+export const VIEW_TYPE_WORKSPACE = "architect-companion-workspace";
+
+export interface WorkspaceViewState {
+  projectPath: string | null;
+  module: ModuleId;
+  adr: string | null;
+}
+
+/** View state comes from workspace.json, which users can edit, so validate it. */
+export function parseViewState(value: unknown): WorkspaceViewState {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  return {
+    projectPath: typeof record.projectPath === "string" && record.projectPath ? record.projectPath : null,
+    module: record.module === "decisions" ? "decisions" : "overview",
+    adr: typeof record.adr === "string" ? record.adr : null,
+  };
+}
+
+export class WorkspaceView extends ItemView {
+  private viewState: WorkspaceViewState = parseViewState(null);
+  private component: ReturnType<typeof mount> | null = null;
+  private project: ProjectState | null = null;
+  private stopWatching: (() => void) | null = null;
+  private renderToken = 0;
+
+  constructor(leaf: WorkspaceLeaf, private readonly plugin: ArchitectCompanionPluginLike) {
+    super(leaf);
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_WORKSPACE;
+  }
+
+  getDisplayText(): string {
+    const view = this.project ? get(this.project.current) : null;
+    return view?.summary.name ?? "Architect Companion";
+  }
+
+  getIcon(): string {
+    return "drafting-compass";
+  }
+
+  getState(): Record<string, unknown> {
+    return { ...this.viewState };
+  }
+
+  async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    this.viewState = parseViewState(state);
+    await this.render();
+    await super.setState(state, result);
+  }
+
+  async onOpen(): Promise<void> {
+    await this.render();
+  }
+
+  async onClose(): Promise<void> {
+    this.renderToken++;
+    this.teardown();
+  }
+
+  private teardown(): void {
+    if (this.component) {
+      void unmount(this.component);
+      this.component = null;
+    }
+    this.stopWatching?.();
+    this.stopWatching = null;
+    this.project = null;
+  }
+
+  private async render(): Promise<void> {
+    const token = ++this.renderToken;
+    let project: ProjectState | null = null;
+    let stopWatching: (() => void) | null = null;
+    const path = this.viewState.projectPath;
+    if (path) {
+      try {
+        const store = await ProjectStore.open(this.app, path);
+        project = new ProjectState(store);
+        await project.reload();
+        const loaded = project;
+        stopWatching = store.watch(() => void loaded.reload());
+        const name = get(project.current)?.summary.name;
+        if (name) await this.plugin.rememberProject(store.root, name);
+      } catch {
+        stopWatching?.();
+        stopWatching = null;
+        project = null;
+        new Notice("Project folder not found");
+        this.viewState = parseViewState(null);
+      }
+    }
+    if (token !== this.renderToken) {
+      stopWatching?.();
+      return;
+    }
+    this.teardown();
+    this.project = project;
+    this.stopWatching = stopWatching;
+    this.contentEl.empty();
+    this.contentEl.addClass("ac-root");
+    const host: WorkspaceHost = {
+      app: this.app,
+      plugin: this.plugin,
+      setProject: (next) => {
+        void this.leaf.setViewState({
+          type: VIEW_TYPE_WORKSPACE,
+          active: true,
+          state: { projectPath: next, module: "overview", adr: null },
+        });
+      },
+      persist: (module, adr) => {
+        this.viewState = { ...this.viewState, module, adr };
+        this.app.workspace.requestSaveLayout();
+      },
+    };
+    this.component = mount(Workspace, {
+      target: this.contentEl,
+      props: { host, project: this.project, initialModule: this.viewState.module, initialAdr: this.viewState.adr },
+    });
+  }
+}
