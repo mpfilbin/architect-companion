@@ -1,0 +1,5 @@
+/* Use Obsidian's CSS variables so the plugin follows the user's theme. */
+.architect-companion-view {
+  padding: var(--size-4-4);
+  color: var(--text-normal);
+}
