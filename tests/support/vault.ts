@@ -1,0 +1,132 @@
+import { App, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
+
+type Handler = (...args: unknown[]) => void;
+
+/** In-memory vault implementing the subset of Vault the plugin uses. */
+export class FakeVault {
+  private contents = new Map<string, string>();
+  private files = new Map<string, TFile>();
+  private folders = new Map<string, TFolder>([["/", new TFolder("/")]]);
+  private handlers = new Map<string, Set<Handler>>();
+  private clock = 1;
+
+  getAbstractFileByPath(path: string): TAbstractFile | null {
+    const p = normalizePath(path);
+    return this.files.get(p) ?? this.folders.get(p) ?? null;
+  }
+  getFileByPath(path: string): TFile | null {
+    return this.files.get(normalizePath(path)) ?? null;
+  }
+  getFolderByPath(path: string): TFolder | null {
+    return this.folders.get(normalizePath(path)) ?? null;
+  }
+  getFiles(): TFile[] {
+    return [...this.files.values()];
+  }
+  getAllFolders(includeRoot = false): TFolder[] {
+    return [...this.folders.values()].filter((folder) => includeRoot || folder.path !== "/");
+  }
+  async cachedRead(file: TFile): Promise<string> {
+    return this.contents.get(file.path) ?? "";
+  }
+  async read(file: TFile): Promise<string> {
+    return this.cachedRead(file);
+  }
+  async create(path: string, data: string): Promise<TFile> {
+    const p = normalizePath(path);
+    if (this.getAbstractFileByPath(p)) throw new Error("File already exists.");
+    const parent = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "/";
+    if (!this.folders.has(parent)) throw new Error(`Folder does not exist: ${parent}`);
+    const file = new TFile(p);
+    file.stat.mtime = this.clock++;
+    this.files.set(p, file);
+    this.contents.set(p, data);
+    this.emit("create", file);
+    return file;
+  }
+  async modify(file: TFile, data: string): Promise<void> {
+    if (!this.files.has(file.path)) throw new Error("File does not exist.");
+    this.contents.set(file.path, data);
+    file.stat.mtime = this.clock++;
+    this.emit("modify", file);
+  }
+  async process(file: TFile, fn: (data: string) => string): Promise<string> {
+    const next = fn(this.contents.get(file.path) ?? "");
+    await this.modify(file, next);
+    return next;
+  }
+  async createFolder(path: string): Promise<TFolder> {
+    const p = normalizePath(path);
+    if (this.getAbstractFileByPath(p)) throw new Error("Folder already exists.");
+    const parent = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "/";
+    if (!this.folders.has(parent)) await this.createFolder(parent);
+    const folder = new TFolder(p);
+    this.folders.set(p, folder);
+    this.emit("create", folder);
+    return folder;
+  }
+  async delete(file: TAbstractFile): Promise<void> {
+    this.files.delete(file.path);
+    this.contents.delete(file.path);
+    this.emit("delete", file);
+  }
+  on(name: string, cb: Handler): { name: string; cb: Handler } {
+    if (!this.handlers.has(name)) this.handlers.set(name, new Set());
+    this.handlers.get(name)!.add(cb);
+    return { name, cb };
+  }
+  offref(ref: { name: string; cb: Handler }): void {
+    this.handlers.get(ref.name)?.delete(ref.cb);
+  }
+  listenerCount(): number {
+    return [...this.handlers.values()].reduce((sum, set) => sum + set.size, 0);
+  }
+  emit(name: string, ...args: unknown[]): void {
+    for (const cb of this.handlers.get(name) ?? []) cb(...args);
+  }
+  /** Test helper: write a file, creating parent folders. */
+  async seed(path: string, data: string): Promise<TFile> {
+    const p = normalizePath(path);
+    const parent = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "/";
+    if (!this.folders.has(parent)) await this.createFolder(parent);
+    const existing = this.getFileByPath(p);
+    if (existing) {
+      await this.modify(existing, data);
+      return existing;
+    }
+    return this.create(p, data);
+  }
+  /** Test helper: raw content. */
+  text(path: string): string | undefined {
+    return this.contents.get(normalizePath(path));
+  }
+}
+
+export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; workspace: any } {
+  const vault = new FakeVault();
+  const app = new App() as App & { vault: FakeVault };
+  app.vault = vault;
+  app.fileManager = { trashFile: async (file: TAbstractFile) => vault.delete(file) };
+  const workspace = {
+    leaves: [] as unknown[],
+    activeView: null as unknown,
+    getLeavesOfType: () => [] as unknown[],
+    getActiveViewOfType: () => workspace.activeView,
+    getLeaf: () => {
+      const leaf = { viewState: null as unknown, setViewState: async (s: unknown) => { leaf.viewState = s; }, openFile: async (f: TFile) => { leaf.viewState = { file: f.path }; } };
+      workspace.leaves.push(leaf);
+      return leaf;
+    },
+    revealLeaf: async () => {},
+    requestSaveLayout: () => {},
+    on: (name: string, cb: unknown) => ({ name, cb }),
+  };
+  app.workspace = workspace;
+  return { app, vault, workspace };
+}
+
+/** Writes a minimal app-format project. */
+export async function seedProject(vault: FakeVault, root: string, name = "Payments"): Promise<void> {
+  await vault.seed(`${root}/architect.json`, `${JSON.stringify({ schemaVersion: 1, name, description: "", created: "2026-01-01T00:00:00.000Z", updated: "2026-01-01T00:00:00.000Z" }, null, 2)}\n`);
+  await vault.createFolder(`${root}/decisions`);
+}

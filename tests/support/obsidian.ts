@@ -6,6 +6,7 @@
  * Model just enough behavior for the code under test, and record calls so
  * tests can assert on interactions that have no observable DOM effect.
  */
+import { parse as yamlParse, stringify as yamlStringify } from "yaml";
 
 type ElOptions = string | { text?: string; cls?: string | string[]; attr?: Record<string, string> };
 
@@ -23,7 +24,6 @@ function applyOptions(el: HTMLElement, options?: ElOptions): void {
 /** Obsidian patches these helpers onto every element; replicate the ones used. */
 export function installObsidianDomHelpers(): void {
   if (typeof HTMLElement === "undefined" || "createEl" in HTMLElement.prototype) return;
-
   const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
   proto.createEl = function (this: HTMLElement, tag: string, options?: ElOptions): HTMLElement {
     const el = document.createElement(tag);
@@ -50,36 +50,113 @@ export function installObsidianDomHelpers(): void {
 
 installObsidianDomHelpers();
 
+export const notices: string[] = [];
+export const modals: Modal[] = [];
+export const createdSettings: Setting[] = [];
+
+export function resetObsidianStandIn(): void {
+  notices.length = 0;
+  modals.length = 0;
+  createdSettings.length = 0;
+}
+
+export function normalizePath(path: string): string {
+  const cleaned = path.replace(/[\\/]+/g, "/").replace(/[  ]/g, " ").replace(/^\/+|\/+$/g, "");
+  return cleaned === "" ? "/" : cleaned.normalize("NFC");
+}
+
+export function parseYaml(text: string): unknown {
+  return yamlParse(text);
+}
+
+export function stringifyYaml(value: unknown): string {
+  return yamlStringify(value);
+}
+
+export function setIcon(el: HTMLElement, icon: string): void {
+  el.setAttribute("data-icon", icon);
+}
+
+export class Notice {
+  constructor(public message: string) {
+    notices.push(message);
+  }
+}
+
 export class App {
   workspace: any = {};
   vault: any = {};
+  fileManager: any = {};
   metadataCache: any = {};
 }
 
 export class Component {
   loaded = false;
+  cleanups: (() => void)[] = [];
   load(): void {
     this.loaded = true;
   }
   unload(): void {
     this.loaded = false;
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
+  }
+  register(cb: () => void): void {
+    this.cleanups.push(cb);
+  }
+  registerEvent(_ref: unknown): void {}
+}
+
+export class TAbstractFile {
+  name: string;
+  parent: TFolder | null = null;
+  constructor(public path: string) {
+    this.name = path.split("/").pop() ?? path;
+  }
+}
+
+export class TFile extends TAbstractFile {
+  basename: string;
+  extension: string;
+  stat = { ctime: 0, mtime: 0, size: 0 };
+  constructor(path: string) {
+    super(path);
+    const dot = this.name.lastIndexOf(".");
+    this.basename = dot > 0 ? this.name.slice(0, dot) : this.name;
+    this.extension = dot > 0 ? this.name.slice(dot + 1) : "";
+  }
+}
+
+export class TFolder extends TAbstractFile {
+  children: TAbstractFile[] = [];
+  isRoot(): boolean {
+    return this.path === "/";
   }
 }
 
 export class WorkspaceLeaf {
   view: unknown = null;
   viewState: unknown = null;
+  constructor(public app: App = new App()) {}
   async setViewState(state: unknown): Promise<void> {
     this.viewState = state;
+  }
+  async openFile(file: TFile): Promise<void> {
+    this.viewState = { type: "markdown", file: file.path };
   }
 }
 
 export class ItemView extends Component {
+  app: App;
   contentEl: HTMLElement;
   constructor(public leaf: WorkspaceLeaf) {
     super();
+    this.app = leaf.app;
     this.contentEl = document.createElement("div");
   }
+  getState(): Record<string, unknown> {
+    return {};
+  }
+  async setState(_state: unknown, _result: unknown): Promise<void> {}
 }
 
 type Command = { id: string; name: string; callback?: () => unknown };
@@ -87,11 +164,10 @@ type Command = { id: string; name: string; callback?: () => unknown };
 export class Plugin extends Component {
   data: unknown = null;
   settingTabs: unknown[] = [];
-  registeredEvents: unknown[] = [];
   views = new Map<string, (leaf: WorkspaceLeaf) => unknown>();
   ribbonIcons: { icon: string; title: string; callback: () => unknown }[] = [];
   commands: Command[] = [];
-
+  events: unknown[] = [];
   constructor(public app: App, public manifest: unknown = {}) {
     super();
   }
@@ -114,8 +190,8 @@ export class Plugin extends Component {
   addSettingTab(tab: unknown): void {
     this.settingTabs.push(tab);
   }
-  registerEvent(ref: unknown): void {
-    this.registeredEvents.push(ref);
+  override registerEvent(ref: unknown): void {
+    this.events.push(ref);
   }
 }
 
@@ -124,4 +200,178 @@ export class PluginSettingTab {
   constructor(public app: App, public plugin: Plugin) {
     this.containerEl = document.createElement("div");
   }
+}
+
+export class Modal {
+  titleEl: HTMLElement = document.createElement("div");
+  contentEl: HTMLElement = document.createElement("div");
+  isOpen = false;
+  constructor(public app: App) {}
+  open(): void {
+    this.isOpen = true;
+    modals.push(this);
+    this.onOpen();
+  }
+  close(): void {
+    this.isOpen = false;
+    this.onClose();
+  }
+  onOpen(): void {}
+  onClose(): void {}
+}
+
+export abstract class FuzzySuggestModal<T> extends Modal {
+  placeholder = "";
+  setPlaceholder(text: string): void {
+    this.placeholder = text;
+  }
+  abstract getItems(): T[];
+  abstract getItemText(item: T): string;
+  abstract onChooseItem(item: T, evt: unknown): void;
+  /** Test helper: what the user would see, and a way to pick one. */
+  choose(text: string): void {
+    const item = this.getItems().find((candidate) => this.getItemText(candidate) === text);
+    if (item === undefined) throw new Error(`No suggestion "${text}"`);
+    this.close();
+    this.onChooseItem(item, null);
+  }
+}
+
+class ValueComponent<V> {
+  value: V;
+  changeHandler: ((value: V) => unknown) | null = null;
+  constructor(initial: V) {
+    this.value = initial;
+  }
+  getValue(): V {
+    return this.value;
+  }
+  setValue(value: V): this {
+    this.value = value;
+    return this;
+  }
+  onChange(handler: (value: V) => unknown): this {
+    this.changeHandler = handler;
+    return this;
+  }
+  /** Test helper: simulate the user changing the value. */
+  change(value: V): void {
+    this.value = value;
+    void this.changeHandler?.(value);
+  }
+}
+
+export class TextComponent extends ValueComponent<string> {
+  placeholder = "";
+  constructor() {
+    super("");
+  }
+  setPlaceholder(placeholder: string): this {
+    this.placeholder = placeholder;
+    return this;
+  }
+}
+
+export class TextAreaComponent extends TextComponent {}
+
+export class ToggleComponent extends ValueComponent<boolean> {
+  constructor() {
+    super(false);
+  }
+}
+
+export class DropdownComponent extends ValueComponent<string> {
+  options = new Map<string, string>();
+  constructor() {
+    super("");
+  }
+  addOption(value: string, label: string): this {
+    this.options.set(value, label);
+    return this;
+  }
+}
+
+export class ButtonComponent {
+  text = "";
+  cta = false;
+  warning = false;
+  clickHandler: (() => unknown) | null = null;
+  setButtonText(text: string): this {
+    this.text = text;
+    return this;
+  }
+  setCta(): this {
+    this.cta = true;
+    return this;
+  }
+  setWarning(): this {
+    this.warning = true;
+    return this;
+  }
+  onClick(handler: () => unknown): this {
+    this.clickHandler = handler;
+    return this;
+  }
+  /** Test helper. */
+  async click(): Promise<void> {
+    await this.clickHandler?.();
+  }
+}
+
+export class Setting {
+  name = "";
+  desc = "";
+  texts: TextComponent[] = [];
+  textAreas: TextAreaComponent[] = [];
+  toggles: ToggleComponent[] = [];
+  dropdowns: DropdownComponent[] = [];
+  buttons: ButtonComponent[] = [];
+  constructor(public containerEl: HTMLElement) {
+    createdSettings.push(this);
+  }
+  setName(name: string): this {
+    this.name = name;
+    return this;
+  }
+  setDesc(desc: string): this {
+    this.desc = desc;
+    return this;
+  }
+  addText(cb: (text: TextComponent) => unknown): this {
+    const component = new TextComponent();
+    this.texts.push(component);
+    cb(component);
+    return this;
+  }
+  addTextArea(cb: (text: TextAreaComponent) => unknown): this {
+    const component = new TextAreaComponent();
+    this.textAreas.push(component);
+    cb(component);
+    return this;
+  }
+  addToggle(cb: (toggle: ToggleComponent) => unknown): this {
+    const component = new ToggleComponent();
+    this.toggles.push(component);
+    cb(component);
+    return this;
+  }
+  addDropdown(cb: (dropdown: DropdownComponent) => unknown): this {
+    const component = new DropdownComponent();
+    this.dropdowns.push(component);
+    cb(component);
+    return this;
+  }
+  addButton(cb: (button: ButtonComponent) => unknown): this {
+    const component = new ButtonComponent();
+    this.buttons.push(component);
+    cb(component);
+    return this;
+  }
+}
+
+/** Finds the Setting with this name among those created so far (test helper). */
+export function settingNamed(name: string): Setting {
+  const found = createdSettings.find((setting) => setting.name === name);
+  if (!found) throw new Error(`No setting named "${name}"`);
+  return found;
 }
