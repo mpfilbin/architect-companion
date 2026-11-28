@@ -1,0 +1,26 @@
+import { styleById } from "../../domain/catalog";
+import type { ProjectSummary } from "../../domain/types";
+
+export interface Tile {
+  label: string;
+  detail: string;
+  count: number;
+  module: string;
+  enabled: boolean;
+}
+
+const ENABLED = new Set(["decisions"]);
+
+/** The app's Overview "Workspace" rows (overview-view.tsx), in its order. */
+export function buildTiles(summary: ProjectSummary): Tile[] {
+  const rows: Omit<Tile, "enabled">[] = [
+    { label: "Architecture", detail: styleById(summary.primaryStyleId)?.name ?? "No style chosen", module: "architecture", count: summary.counts.blocks },
+    { label: "Risks", detail: "TOGAF effect, frequency, and residual impact", module: "risks", count: summary.counts.risks },
+    { label: "Decisions", detail: "Architecture decision records", module: "decisions", count: summary.counts.decisions },
+    { label: "Quality", detail: summary.drivingCharacteristics.join(", ") || "No driving characteristics", module: "quality", count: summary.counts.characteristics },
+    { label: "Requirements", detail: "Functional, quality, and constraints", module: "requirements", count: summary.counts.requirements },
+    { label: "Diagrams", detail: "Mermaid, PlantUML, and other diagrams", module: "diagrams", count: summary.counts.diagrams },
+    { label: "Sketches", detail: "Freeform drawings", module: "sketches", count: summary.counts.sketches },
+  ];
+  return rows.map((row) => ({ ...row, enabled: ENABLED.has(row.module) }));
+}
