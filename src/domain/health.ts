@@ -1,0 +1,153 @@
+import { styleById } from "./catalog";
+import { qualifyRequirement } from "./checks";
+import type { ProjectData } from "./types";
+import { isOpen, residualClass } from "./risks";
+import { danglingLinks } from "./traceability";
+
+export type HealthTone = "red" | "orange" | "yellow";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements";
+
+export interface HealthIssue {
+  id: string;
+  tone: HealthTone;
+  title: string;
+  detail: string;
+  count: number;
+  to: HealthTarget;
+}
+
+const STALE_PROPOSAL_DAYS = 30;
+
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
+function daysSince(date: string, now: Date): number {
+  const parsed = Date.parse(date);
+  if (Number.isNaN(parsed)) return 0;
+  return Math.floor((now.getTime() - parsed) / 86_400_000);
+}
+
+/** Items that need an architect's attention, most severe first. */
+export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[] {
+  const issues: HealthIssue[] = [];
+  const openRisks = data.risks.items.filter(isOpen);
+
+  const unacceptable = openRisks.filter((risk) => residualClass(risk) === "unacceptable");
+  if (unacceptable.length) {
+    issues.push({
+      id: "risks-unacceptable",
+      tone: "red",
+      title: `${unacceptable.length} ${plural(unacceptable.length, "risk is", "risks are")} still unacceptable`,
+      detail: "Residual impact is High or Extremely High. Mitigate further, or record a decision to proceed.",
+      count: unacceptable.length,
+      to: "/risks",
+    });
+  }
+
+  if (!styleById(data.architecture.primaryStyleId)) {
+    issues.push({
+      id: "no-style",
+      tone: "orange",
+      title: "No architecture style chosen",
+      detail: "Pick a primary style so quality ratings and trade-offs have a baseline.",
+      count: 1,
+      to: "/architecture",
+    });
+  }
+
+  const unaddressed = openRisks.filter(
+    (risk) => residualClass(risk) !== "acceptable" && risk.adrIds.length === 0,
+  );
+  if (unaddressed.length) {
+    issues.push({
+      id: "risks-no-decision",
+      tone: "orange",
+      title: `${unaddressed.length} significant ${plural(unaddressed.length, "risk has", "risks have")} no linked decision`,
+      detail: "Tolerable or worse risks should trace to the decision that accepts or mitigates them.",
+      count: unaddressed.length,
+      to: "/risks",
+    });
+  }
+
+  const driving = data.quality.items.filter((item) => item.driving);
+  const noMeasure = driving.filter((item) => !item.scenario.measure.trim());
+  if (noMeasure.length) {
+    issues.push({
+      id: "quality-no-measure",
+      tone: "orange",
+      title: `${noMeasure.length} driving ${plural(noMeasure.length, "characteristic has", "characteristics have")} no measure`,
+      detail: noMeasure.map((item) => item.name).join(", "),
+      count: noMeasure.length,
+      to: "/quality",
+    });
+  }
+
+  const allLinks = [
+    ...data.risks.items.flatMap((item) => item.adrIds),
+    ...data.requirements.items.flatMap((item) => item.adrIds),
+    ...data.quality.items.flatMap((item) => item.adrIds),
+  ];
+  const dangling = danglingLinks(allLinks, data.adrs);
+  if (dangling.length) {
+    issues.push({
+      id: "links-dangling",
+      tone: "orange",
+      title: `${dangling.length} ${plural(dangling.length, "link points", "links point")} to a missing decision`,
+      detail: `Decision ${[...new Set(dangling)].join(", ")} no longer exists. Relink or remove it.`,
+      count: dangling.length,
+      to: "/decisions",
+    });
+  }
+
+  const flagged = data.requirements.items.filter(
+    (item) => item.status !== "rejected" && qualifyRequirement(item).length > 0,
+  );
+  if (flagged.length) {
+    issues.push({
+      id: "requirements-unqualified",
+      tone: "yellow",
+      title: `${flagged.length} ${plural(flagged.length, "requirement needs", "requirements need")} work`,
+      detail: "Vague wording, a missing source, or no measure or acceptance criteria.",
+      count: flagged.length,
+      to: "/requirements",
+    });
+  }
+
+  const existingAdrFiles = new Set(data.adrs.map((adr) => adr.fileName));
+  const drivingNoDecision = driving.filter(
+    (item) =>
+      item.adrIds.length === 0 &&
+      !data.quality.tradeoffs.some(
+        (note) =>
+          (note.leftId === item.catalogId || note.rightId === item.catalogId) &&
+          existingAdrFiles.has(note.adrFileName),
+      ),
+  );
+  if (drivingNoDecision.length) {
+    issues.push({
+      id: "quality-no-decision",
+      tone: "yellow",
+      title: `${drivingNoDecision.length} driving ${plural(drivingNoDecision.length, "characteristic is", "characteristics are")} not addressed by a decision`,
+      detail: drivingNoDecision.map((item) => item.name).join(", "),
+      count: drivingNoDecision.length,
+      to: "/quality",
+    });
+  }
+
+  const stale = data.adrs.filter(
+    (adr) => adr.status === "proposed" && daysSince(adr.date, now) > STALE_PROPOSAL_DAYS,
+  );
+  if (stale.length) {
+    issues.push({
+      id: "adrs-stale",
+      tone: "yellow",
+      title: `${stale.length} ${plural(stale.length, "decision has", "decisions have")} been proposed for over ${STALE_PROPOSAL_DAYS} days`,
+      detail: stale.map((adr) => `${adr.id} ${adr.title}`).join(", "),
+      count: stale.length,
+      to: "/decisions",
+    });
+  }
+
+  return issues;
+}
