@@ -1,7 +1,7 @@
 # Architect Companion port — Phase 5 design: Sketches (tldraw)
 
 Date: 2026-11-28
-Status: Draft for review. Written ahead of implementation, from the app's source; see §11 for open questions, several of which must be answered before planning.
+Status: Approved 2026-11-28 (open-question recommendations accepted; see the Decisions section at the end).
 Builds on: Phases 1–4. This phase relies on Phase 2's routing and item-editor conflict handling, and on Phase 4's `services/` layer and `diagrams/exports`-style export convention.
 Version: minor bump (0.5.x → 0.6.0).
 
@@ -192,3 +192,10 @@ This plugin is distributed through GitHub releases, so the license terms decide 
    Recommendation: (a), if the size is over budget.
 3. **The `.tldr` format.** Keep the app's raw `TLEditorSnapshot` JSON for compatibility, or switch to tldraw's official `.tldr` envelope so the files also open on tldraw.com? Recommendation: keep reading both, keep writing the app's format, and offer "Export as tldraw file" later.
 4. **Obsidian file association.** Should `.tldr` files open in the Sketches editor when clicked in the file explorer (`registerExtensions(["tldr"], …)`)? That could conflict with other tldraw plugins. Recommendation: no; open them only from the module.
+
+## 12. Decisions (2026-11-28)
+
+1. **Licence: deferred.** The plugin is not being published yet, so it ships with the watermark for personal use. Revisit this before any public release.
+2. **Bundle size: accepted for now.** Measure load time in real use, then decide whether to split Sketches into a companion plugin.
+3. The app's snapshot format is kept for writing, and both formats are read.
+4. There is no `.tldr` file association.

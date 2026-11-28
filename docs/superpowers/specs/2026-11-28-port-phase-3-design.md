@@ -1,7 +1,7 @@
 # Architect Companion port — Phase 3 design: Architecture
 
 Date: 2026-11-28
-Status: Draft for review. Written ahead of implementation, from the app's source; see §9 for open questions.
+Status: Approved 2026-11-28 (open-question recommendations accepted; see the Decisions section at the end).
 Builds on: Phase 1 (`2026-11-28-port-phase-1-design.md`) and Phase 2 (`2026-11-28-port-phase-2-design.md`). This phase relies on Phase 2's item-level saves, routing, `Tabs`/`ChoiceField` components and `ProjectState.run` result type.
 Version: minor bump (0.3.x → 0.4.0).
 
@@ -135,3 +135,11 @@ There are no new capabilities beyond writing `architecture/system.json` through 
 1. **Building-block editing.** The app can only add and remove blocks. Its data model also has `technology` and `dependsOn`, but no UI to edit them. Should this phase add an edit form for all four fields? Recommendation: add editing, as a small step beyond parity; otherwise fixing a block's name means removing and re-adding it.
 2. **Building blocks as notes?** Blocks could link to notes, for example a component note per service. Recommendation: not now. Keep the app's JSON model.
 3. **Compare column limit.** The app shows only the first four drivers as columns. Keep it, or scroll horizontally to show all of them? Recommendation: keep four, matching the app; the Fit score already uses every driver.
+
+## 10. Decisions (2026-11-28)
+
+The recommendations in §9 were accepted:
+
+1. Building blocks get an edit form for name, kind, responsibility, technology and `dependsOn`.
+2. Building blocks stay in the app's JSON model.
+3. The Compare table shows the first four drivers as columns.

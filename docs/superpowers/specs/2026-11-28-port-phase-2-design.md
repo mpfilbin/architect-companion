@@ -1,7 +1,7 @@
 # Architect Companion port — Phase 2 design: Requirements, Quality Attributes, Risks
 
 Date: 2026-11-28
-Status: Draft for review. Written ahead of implementation, from the app's source; see §10 for open questions.
+Status: Approved 2026-11-28 (open-question recommendations accepted; see the Decisions section at the end).
 Builds on: `2026-11-28-port-phase-1-design.md`. Its whole-port decisions (§2) apply.
 Version: minor bump (0.2.x → 0.3.0).
 
@@ -213,3 +213,11 @@ Threat-model update: add a control **C-11 "Item-level read-modify-write"**, and 
 1. **Two workspace tabs on the same project** each get their own `ProjectStore`, so the per-store save queue doesn't cover writes between them. Should stores be shared per project root through a plugin-level registry? Recommendation: yes, a small `Map<root, ProjectStore>` on the plugin with reference counting.
 2. **Requirement numbering across prefixes.** Keep the app's shared counter (REQ-001, CON-002), or number each prefix separately? Recommendation: keep it, for parity with existing project files.
 3. **Should trade-off notes link decisions by ADR id like everything else?** The app uses `adrFileName`. Recommendation: keep `adrFileName` for file compatibility, and show the id in the UI.
+
+## 11. Decisions (2026-11-28)
+
+The recommendations in §10 were accepted:
+
+1. Stores are shared per project root through a plugin-level registry with reference counting.
+2. Requirement numbering stays shared across prefixes, as in the app.
+3. Trade-off notes keep `adrFileName`, and the UI shows the ADR id.

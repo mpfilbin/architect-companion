@@ -1,7 +1,7 @@
 # Architect Companion port — Phase 4 design: Diagrams and Report
 
 Date: 2026-11-28
-Status: Draft for review. Written ahead of implementation, from the app's source; see §11 for open questions.
+Status: Approved 2026-11-28 (open-question recommendations accepted; see the Decisions section at the end).
 Builds on: Phases 1–3. This phase relies on Phase 2's routing, item-editor conflict handling and serialized store saves.
 Version: minor bump (0.4.x → 0.5.0).
 
@@ -241,3 +241,13 @@ These capabilities need explicit review, per `AGENTS.md`.
 3. **`.excalidraw` files.** The Excalidraw community plugin also claims `.excalidraw`. Should this module list them but offer "Open in Excalidraw" when that plugin is installed, instead of the text editor? Recommendation: yes. Editing Excalidraw JSON in a textarea is not useful.
 4. **Diagrams in ordinary notes.** Should a fenced ` ```architect-diagram ` block that embeds a project diagram be added? Recommendation: defer to a later phase.
 5. **Self-hosted Kroki behind HTTP auth.** Should the plugin support it? Recommendation: no (YAGNI); a URL is enough.
+
+## 12. Decisions (2026-11-28)
+
+The recommendations in §11 were accepted:
+
+1. If Electron access is unavailable, the PDF option is hidden and the modal points to Obsidian's Export to PDF. Electron access is verified first.
+2. Exports go to the fixed `diagrams/exports/` folder.
+3. `.excalidraw` diagrams offer "Open in Excalidraw" when that plugin is installed.
+4. Embedding diagrams in notes is deferred.
+5. There is no Kroki authentication support.
