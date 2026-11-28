@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version reviewed** | `architect-companion` 0.2.0 (Phase 1: projects, Overview, Decisions) |
-| **Status** | Skeleton. Fill in sections 2–10 once real features land (for example, after the port of the existing React app). |
+| **Status** | Phase 1 reviewed (no confirmed findings). Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
 
 ---
 
