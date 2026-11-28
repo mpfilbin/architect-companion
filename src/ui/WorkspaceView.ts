@@ -1,8 +1,9 @@
 import { ItemView, Notice, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { mount, unmount } from "svelte";
 import { get } from "svelte/store";
+import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
-import { ProjectStore } from "../storage/ProjectStore";
+import { NOT_A_PROJECT, ProjectStore } from "../storage/ProjectStore";
 import type { ModuleId, WorkspaceHost } from "./host";
 import { ProjectState } from "./state";
 import Workspace from "./Workspace.svelte";
@@ -82,27 +83,45 @@ export class WorkspaceView extends ItemView {
     const token = ++this.renderToken;
     let project: ProjectState | null = null;
     let stopWatching: (() => void) | null = null;
+    let failure: unknown = null;
+    let root = "";
     const path = this.viewState.projectPath;
     if (path) {
       try {
         const store = await ProjectStore.open(this.app, path);
+        root = store.root;
         project = new ProjectState(store);
         await project.reload();
         const loaded = project;
         stopWatching = store.watch(() => void loaded.reload());
-        const name = get(project.current)?.summary.name;
-        if (name) await this.plugin.rememberProject(store.root, name);
-      } catch {
+      } catch (error) {
         stopWatching?.();
         stopWatching = null;
         project = null;
-        new Notice("Project folder not found");
-        this.viewState = parseViewState(null);
+        failure = error;
       }
     }
     if (token !== this.renderToken) {
       stopWatching?.();
       return;
+    }
+    if (failure !== null) {
+      const missing = failure instanceof Error && failure.message === NOT_A_PROJECT;
+      new Notice(missing ? "Project folder not found" : errorText(failure));
+      this.viewState = parseViewState(null);
+    } else if (project) {
+      const name = get(project.current)?.summary.name;
+      if (name) {
+        try {
+          await this.plugin.rememberProject(root, name);
+        } catch {
+          // A failure to save the recents list must not count as an open failure.
+        }
+        if (token !== this.renderToken) {
+          stopWatching?.();
+          return;
+        }
+      }
     }
     this.teardown();
     this.project = project;

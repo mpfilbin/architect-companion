@@ -25,7 +25,7 @@ export interface StoreProblem {
   message: string;
 }
 
-const NOT_A_PROJECT = "This folder is not an Architect Companion project";
+export const NOT_A_PROJECT = "This folder is not an Architect Companion project";
 const GONE = "That decision no longer exists";
 
 function json(value: unknown): string {
@@ -168,7 +168,8 @@ export class ProjectStore {
     const text = serializeAdr(adr, stringifyYaml);
     await this.writeText(`decisions/${fileName}`, text);
     const superseded = applySupersede(adr, existing);
-    if (superseded) {
+    // Never rewrite a decision whose frontmatter could not be parsed: that would discard it.
+    if (superseded && !this.problemMap.has(`decisions/${superseded.fileName}`)) {
       await this.writeText(`decisions/${superseded.fileName}`, serializeAdr(superseded, stringifyYaml));
     }
     await this.touchMeta();

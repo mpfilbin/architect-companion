@@ -66,6 +66,34 @@ describe("WorkspaceView", () => {
     expect(view.contentEl.textContent).toContain("New project…");
   });
 
+  it("reports an unreadable architect.json distinctly", async () => {
+    const env = makeApp();
+    await env.vault.seed("P/architect.json", "{ broken");
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    await view.setState({ projectPath: "P" }, {} as any);
+    flushSync();
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("architect.json could not be read");
+    expect(notices).not.toContain("Project folder not found");
+    await view.onClose();
+  });
+
+  it("keeps only the latest of overlapping renders", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Alpha");
+    await seedProject(env.vault, "Q", "Beta");
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    const first = view.setState({ projectPath: "P" }, {} as any);
+    const second = view.setState({ projectPath: "Q" }, {} as any);
+    await Promise.all([first, second]);
+    flushSync();
+    expect(view.contentEl.querySelectorAll(".ac-workspace")).toHaveLength(1);
+    expect(view.getDisplayText()).toBe("Beta");
+    expect(view.getState().projectPath).toBe("Q");
+    await view.onClose();
+    expect(env.vault.listenerCount()).toBe(0);
+  });
+
   it("reloads when files in the project change", async () => {
     vi.useFakeTimers();
     try {

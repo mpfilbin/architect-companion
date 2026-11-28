@@ -100,6 +100,16 @@ describe("ADRs", () => {
     return ProjectStore.open(env.app, "P");
   }
 
+  it("does not rewrite a superseded decision whose frontmatter could not be parsed", async () => {
+    const store = await openSeeded();
+    const broken = "---\nid: \"0001\"\ntitle: [x\n---\n\nbody\n";
+    await env.vault.seed("P/decisions/0001-a.md", broken);
+    await store.loadAll();
+    const saved = await store.saveAdr({ ...blankAdr("2026-02-01"), title: "New", supersedes: "0001" });
+    expect(saved.supersedes).toBe("0001");
+    expect(env.vault.text("P/decisions/0001-a.md")).toBe(broken);
+  });
+
   it("creates a numbered ADR and touches architect.json", async () => {
     const store = await openSeeded();
     const before = JSON.parse(env.vault.text("P/architect.json")!).updated;

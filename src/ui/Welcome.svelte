@@ -2,6 +2,7 @@
 <script lang="ts">
   import { normalizePath } from "obsidian";
   import { onMount } from "svelte";
+  import { PROJECT_FILES } from "../storage/paths";
   import { findProjects, type ProjectRef } from "../storage/discovery";
   import Icon from "./components/Icon.svelte";
   import type { WorkspaceHost } from "./host";
@@ -11,6 +12,7 @@
 
   let { host }: { host: WorkspaceHost } = $props();
 
+  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   let recents = $state(host.plugin.settings.recentProjects.slice());
   let vaultProjects = $state<ProjectRef[]>([]);
 
@@ -19,7 +21,7 @@
   });
 
   function exists(path: string): boolean {
-    return host.app.vault.getFileByPath(normalizePath(`${path}/architect.json`)) !== null;
+    return host.app.vault.getFileByPath(normalizePath(`${path}/${PROJECT_FILES.meta}`)) !== null;
   }
 
   function newProject(): void {

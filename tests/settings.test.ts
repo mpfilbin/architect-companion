@@ -29,6 +29,14 @@ describe("mergeSettings", () => {
   });
 });
 
+describe("mergeSettings dedupe", () => {
+  it("keeps the first occurrence of a repeated path", () => {
+    const result = mergeSettings({ recentProjects: [entry("A", "1"), entry("B"), entry("A", "2")] });
+    expect(result.recentProjects.map((item) => item.path)).toEqual(["A", "B"]);
+    expect(result.recentProjects[0].openedAt).toBe("1");
+  });
+});
+
 describe("addRecent / removeRecent", () => {
   it("moves an existing project to the front without duplicates", () => {
     const list = [entry("A"), entry("B")];

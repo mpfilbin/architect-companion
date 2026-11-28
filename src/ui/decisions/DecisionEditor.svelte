@@ -37,6 +37,7 @@
   let conflict = $state<Adr | null>(null);
   let deleting = false;
   let closed = false;
+  let saving = $state(false);
 
   let isNew = $derived(loaded === null);
   let dirty = $derived(loaded === null || !sameAdr(draft, loaded));
@@ -87,13 +88,20 @@
   onDestroy(unsubscribe);
 
   async function save(): Promise<void> {
+    if (saving) return;
+    saving = true;
     draft.tags = parseTags(tags);
     const wasNew = loaded === null;
-    const saved = await project.run(async (store) => {
-      const result = await store.saveAdr(cloneAdr(draft));
-      setFromDisk(result);
-      return result;
-    });
+    let saved: Adr | undefined;
+    try {
+      saved = await project.run(async (store) => {
+        const result = await store.saveAdr(cloneAdr(draft));
+        setFromDisk(result);
+        return result;
+      });
+    } finally {
+      saving = false;
+    }
     if (!saved) return;
     new Notice("Decision saved");
     if (wasNew) onsaved(saved.fileName);
@@ -138,7 +146,7 @@
   {#if !isNew}<span class="ac-muted">{draft.id} · {draft.status}</span>{/if}
   <span class="ac-spacer"></span>
   <div class="ac-actions">
-    <button class="mod-cta ac-save" disabled={!dirty} onclick={save}>Save</button>
+    <button class="mod-cta ac-save" disabled={!dirty || saving} onclick={save}>Save</button>
     {#if !isNew}
       <button class="ac-open-note" onclick={openNote}>Open as note</button>
       <button class="ac-reveal" onclick={reveal}>Reveal in file explorer</button>
@@ -203,7 +211,7 @@
         <p class="ac-empty">Nothing links here yet</p>
       {:else}
         <ul class="ac-list">
-          {#each references as ref (ref.key)}
+          {#each references as ref, index (`${index}-${ref.key}`)}
             <li class="ac-list-row"><span class="ac-muted">{ref.kind}</span><span>{ref.title}</span></li>
           {/each}
         </ul>

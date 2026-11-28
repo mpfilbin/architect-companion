@@ -29,7 +29,9 @@ function isRecent(value: unknown): value is RecentProject {
  */
 export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
   const record = stored && typeof stored === "object" && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
-  const recent = Array.isArray(record.recentProjects) ? record.recentProjects.filter(isRecent) : [];
+  const valid = Array.isArray(record.recentProjects) ? record.recentProjects.filter(isRecent) : [];
+  const seen = new Set<string>();
+  const recent = valid.filter((item) => !seen.has(item.path) && seen.add(item.path));
   return {
     recentProjects: recent
       .slice(0, MAX_RECENT_PROJECTS)

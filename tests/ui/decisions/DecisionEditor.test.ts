@@ -118,4 +118,29 @@ describe("DecisionEditor", () => {
     const { props } = await setup("0099-missing.md");
     await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
   });
+
+  it("tolerates duplicate ids in project data", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR);
+    const risk = { id: "R-1", name: "Lag", adrIds: ["0001"] };
+    await env.vault.seed("P/risks/risks.json", JSON.stringify({ items: [risk, risk] }));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, fileName: "0001-use-kafka.md", onclose: vi.fn(), onsaved: vi.fn() };
+    const target = render(DecisionEditor, props);
+    flushSync();
+    expect(target.querySelectorAll(".ac-references .ac-list-row")).toHaveLength(2);
+  });
+
+  it("saves only once when Save is clicked twice", async () => {
+    const { env, props, target } = await setup("");
+    type(target.querySelector<HTMLInputElement>("input[name=title]")!, "Use Postgres");
+    const button = target.querySelector<HTMLButtonElement>(".ac-save")!;
+    click(button);
+    click(button);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalled());
+    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(2);
+    expect(notices).toEqual(["Decision saved"]);
+  });
 });

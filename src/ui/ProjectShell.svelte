@@ -15,10 +15,14 @@
     initialAdr,
   }: { host: WorkspaceHost; project: ProjectState; initialModule: ModuleId; initialAdr: string | null } = $props();
 
+  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   const current = project.current;
+  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   const error = project.error;
+  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   let module = $state<ModuleId>(initialModule);
   // null: decision list; "": new draft; otherwise the open ADR's file name.
+  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   let adr = $state<string | null>(initialAdr);
 
   function go(next: ModuleId, nextAdr: string | null = null): void {

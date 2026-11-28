@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 export default defineConfig({
-  plugins: [svelte({ hot: false, compilerOptions: { css: "injected" } })],
+  plugins: [svelte({ compilerOptions: { css: "injected" } })],
   resolve: {
     alias: {
       // The real package is types-only; see tests/support/obsidian.ts.
