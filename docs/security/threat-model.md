@@ -72,6 +72,7 @@ None confirmed. Items below are reasoned risks with controls in place:
 - **T-3 Silent data loss** when the form saves over content added in the note editor, or over a JSON file that failed to parse. Controlled by C-3 and C-4.
 - **T-4 Tampered `data.json` / `workspace.json`** steering the plugin to unexpected paths. Controlled by C-1 and C-5.
 - **D-1 Super-linear scans** over a crafted ADR. Controlled by C-6.
+- **D-2 Crash on duplicate ids** from a merged or hand-edited data file. Controlled by C-9.
 - **E-1 Markup injection** from note content into the workspace view. Controlled by C-7.
 
 ## 5. Full register
@@ -82,12 +83,14 @@ As section 4; no further items in Phase 1.
 
 - **C-1 Path confinement** (`storage/paths.ts`): project roots are normalized and refused if empty, the vault root, or containing `.`/`..` segments; every file path is built from the root plus a fixed relative path and must start with `root/`; ADR file names must end in `.md` and contain no `/`, `\` or leading `.`.
 - **C-2 YAML output** (`serializeAdr`): user strings are written as JSON-quoted scalars; `status` is constrained to the enum; `date` is written bare only when it matches `YYYY-MM-DD`, otherwise quoted; extra keys go through Obsidian's `stringifyYaml`.
-- **C-3 Content preservation** (`parseAdr` / `serializeAdr`): unknown sections, preamble and frontmatter keys are kept on save; the editor warns when a file changed on disk while the form is dirty.
+- **C-3 Content preservation** (`parseAdr` / `serializeAdr`): unknown sections, preamble and frontmatter keys are kept on save; the editor warns when a file changed on disk while the form is dirty. An explicit save replaces frontmatter that could not be parsed; an external edit made within the ~300 ms reload window before a save can be overwritten.
 - **C-4 No overwrite of unparseable JSON** (`ProjectStore.writeJson`).
 - **C-5 Validation of persisted data**: `mergeSettings` (recent projects) and `parseViewState` (view state) drop malformed values.
 - **C-6 Linear-time scanning**: frontmatter delimiting and section splitting use `indexOf`-based line scans, no backtracking regexes; a test parses a 1 MB hostile note in under 200 ms. The ported requirement checks (`domain/checks.ts`) use alternation regexes with no nested quantifiers.
 - **C-7 Text-only rendering**: the UI uses Svelte text bindings; no `{@html}`, `innerHTML` or `MarkdownRenderer` output.
 - **C-8 Deletes go to trash**: `fileManager.trashFile` honors the user's trash setting.
+- **C-9 Duplicate-id tolerance**: rendering tolerates duplicate ids in project data (keyed lists use indexes for references; recents deduped).
+- **C-10 Supersede safety**: supersede never rewrites a decision whose frontmatter could not be parsed.
 - Desktop-only; no network requests; no Node/Electron APIs. (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
@@ -100,6 +103,9 @@ As section 4; no further items in Phase 1.
 | Unparseable files are never overwritten | `ProjectStore.test.ts` "never overwrites an architect.json it could not parse" |
 | ADR parsing is linear | `tests/domain/adr.test.ts` "parses a 1 MB hostile note in linear time" |
 | Persisted settings and view state are validated | `tests/settings.test.ts`, `tests/ui/WorkspaceView.test.ts` "parseViewState" |
+| Duplicate ids in project data or recents do not crash rendering | `DecisionEditor.test.ts` "tolerates duplicate ids in project data", `settings.test.ts` "mergeSettings dedupe" |
+| Supersede never rewrites an unparseable decision | `ProjectStore.test.ts` "does not rewrite a superseded decision whose frontmatter could not be parsed" |
+| Double-clicking Save creates one decision | `DecisionEditor.test.ts` "saves only once when Save is clicked twice" |
 
 ## 8. Recommendations
 
@@ -119,3 +125,4 @@ _TODO._
 |---|---|---|---|
 | 2026-11-28 | (initial) | — | Skeleton created with the empty plugin scaffold. |
 | 2026-11-28 | (Phase 1 PR) | — | Phase 1: vault writes, YAML frontmatter generation, note-content scans, recent-projects settings. Controls C-1…C-8 added; no confirmed findings. |
+| 2026-11-28 | (Phase 1 PR, final review) | — | Fixed duplicate-key crash, supersede rewrite of unparseable ADR, misleading open-failure notice, double-save; C-3 limits documented. |
