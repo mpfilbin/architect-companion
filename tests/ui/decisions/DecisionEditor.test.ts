@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { flushSync } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import DecisionEditor from "../../../src/ui/decisions/DecisionEditor.svelte";
+import { ProjectState } from "../../../src/ui/state";
+import { click, render } from "../../support/svelte";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+const ADR = '---\nid: "0001"\ntitle: "Use Kafka"\nstatus: proposed\ndate: 2026-01-01\nsupersedes: ""\nsupersededBy: ""\ntags: []\n---\n\n## Context\n\nOld context\n';
+
+async function setup(fileName: string) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  await env.vault.seed("P/decisions/0001-use-kafka.md", ADR);
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, fileName, onclose: vi.fn(), onsaved: vi.fn() };
+  const target = render(DecisionEditor, props);
+  return { env, project, props, target };
+}
+
+function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event("input"));
+  flushSync();
+}
+
+describe("DecisionEditor", () => {
+  it("creates a new decision and reports its file name", async () => {
+    const { env, props, target } = await setup("");
+    type(target.querySelector<HTMLInputElement>("input[name=title]")!, "Use Postgres");
+    type(target.querySelector<HTMLInputElement>("input[name=tags]")!, "data, storage");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=decision]")!, "Postgres 16");
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("0002-use-postgres.md"));
+    const text = env.vault.text("P/decisions/0002-use-postgres.md")!;
+    expect(text).toContain('tags: ["data", "storage"]');
+    expect(text).toContain("## Decision\n\nPostgres 16\n");
+    expect(notices).toContain("Decision saved");
+  });
+
+  it("refuses to save without a title", async () => {
+    const { target } = await setup("");
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(notices).toContain("Decision title is required"));
+  });
+
+  it("edits an existing decision in place", async () => {
+    const { env, target } = await setup("0001-use-kafka.md");
+    expect(target.querySelector<HTMLInputElement>("input[name=title]")!.value).toBe("Use Kafka");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!, "New context");
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(env.vault.text("P/decisions/0001-use-kafka.md")).toContain("## Context\n\nNew context\n"));
+  });
+
+  it("reloads silently when clean and asks when dirty", async () => {
+    const { env, project, target } = await setup("0001-use-kafka.md");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR.replace("Old context", "External 1"));
+    await project.reload();
+    flushSync();
+    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!.value).toBe("External 1");
+    expect(target.querySelector(".ac-banner")).toBeNull();
+
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!, "Mine");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR.replace("Old context", "External 2"));
+    await project.reload();
+    flushSync();
+    expect(target.querySelector(".ac-banner")).not.toBeNull();
+
+    click(target.querySelector<HTMLButtonElement>(".ac-keep")!);
+    expect(target.querySelector(".ac-banner")).toBeNull();
+    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!.value).toBe("Mine");
+
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR.replace("Old context", "External 3"));
+    await project.reload();
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-reload")!);
+    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!.value).toBe("External 3");
+  });
+
+  it("closes when the file is deleted elsewhere", async () => {
+    const { env, project, props } = await setup("0001-use-kafka.md");
+    await env.vault.delete(env.vault.getFileByPath("P/decisions/0001-use-kafka.md")!);
+    await project.reload();
+    expect(notices).toContain("That decision no longer exists");
+    expect(props.onclose).toHaveBeenCalled();
+  });
+
+  it("deletes after confirmation", async () => {
+    const { env, props, target } = await setup("0001-use-kafka.md");
+    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
+    expect(modals).toHaveLength(1);
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+    expect(env.vault.getFileByPath("P/decisions/0001-use-kafka.md")).toBeNull();
+    expect(notices).not.toContain("That decision no longer exists");
+  });
+
+  it("opens the note in a new tab", async () => {
+    const { env, target } = await setup("0001-use-kafka.md");
+    click(target.querySelector<HTMLButtonElement>(".ac-open-note")!);
+    await vi.waitFor(() => expect(env.workspace.leaves.at(-1).viewState).toEqual({ file: "P/decisions/0001-use-kafka.md" }));
+  });
+
+  it("lists decisions that supersede this one", async () => {
+    const { env, project, target } = await setup("0001-use-kafka.md");
+    await env.vault.seed("P/decisions/0002-x.md", '---\nid: "0002"\ntitle: "Replace Kafka"\nsupersedes: "0001"\n---\n');
+    await project.reload();
+    flushSync();
+    expect(target.querySelector(".ac-references")!.textContent).toContain("0002 Replace Kafka");
+  });
+
+  it("closes when opened on a missing file", async () => {
+    const { props } = await setup("0099-missing.md");
+    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+  });
+});
