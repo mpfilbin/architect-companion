@@ -163,10 +163,18 @@ To render `![[x.tldr]]`, the exporter mounts a tldraw editor with `mountSketch` 
 
 The PDF loads as one data URL capped at `PDF_MAX_URL_CHARS` (2,000,000). When the HTML exceeds it, the export rebuilds in stages and stops at the first that fits:
 
-1. note images, sketches and drawings become placeholders;
+1. note images, sketches and drawings, and the Sketches section's pictures (§5.6), become placeholders;
 2. note diagrams fall back to their source;
 3. Diagrams-module images fall back to their source (today's behaviour);
 4. otherwise the export fails with the existing `PDF_TOO_LARGE` message.
+
+### 5.6 Sketches section
+
+Every sketch `ProjectStore.listSketches()` returns (tldraw `.tldr` files and Excalidraw drawings in `sketches/`) appears in a **Sketches** section after Diagrams and before Notes, one `h3` per sketch with its title, in `listSketches()` order. With no sketches the section is omitted. A sketch that can't be rendered shows "Sketch could not be rendered: <title>".
+
+- **PDF:** a tldraw sketch is parsed (`parseSketch`) and rendered with the hidden tldraw export (§5.4); an Excalidraw drawing is exported with the adapter's `exportSvg` when the Excalidraw plugin can export. Each SVG becomes a `data:` URL picture. These pictures are dropped in the first size-budget stage (§5.5).
+- **Markdown note:** Obsidian can't render a `.tldr` embed, so a tldraw sketch is rendered with the same hidden export, written to `report-assets/<fileName>.svg` (the whole file name, as for diagram assets) and embedded as `![[<root>/report-assets/<fileName>.svg]]`. An Excalidraw drawing is embedded by its vault path; the Excalidraw plugin renders it in the note.
+- `src/ui/report/export-report.ts` passes `renderSketchSvg` to both exports; without it, tldraw sketches get the placeholder.
 
 ## 6. Security
 
