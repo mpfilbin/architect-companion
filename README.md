@@ -13,6 +13,54 @@ Everything is stored as ordinary Markdown and JSON files in your vault. You can 
 
 Desktop-only. The plugin's own code makes no network requests unless you turn on Kroki rendering. The Notes preview loads remote images or embeds that a note itself contains, as reading view does (see [Network use](#network-use)).
 
+## Screenshots
+
+The screenshots use a sample project, "Payment Platform".
+
+![The project overview, with a Needs attention list, a tile for each module and recent decisions](docs/screenshots/overview.png)
+
+**Overview**: what needs attention, a tile for every module and recent decisions.
+
+![The Architecture module, showing the Microservices style with its diagram, integration pattern and fit profile](docs/screenshots/architecture.png)
+
+**Architecture**: pick a primary style from the catalog and see its diagram, when to use it, what to watch for and its fit profile.
+
+![The decision editor for an ADR, with title, status, date, context, decision and consequences](docs/screenshots/decision-editor.png)
+
+**Decisions**: a structured editor for ADRs, which are stored as ordinary Markdown notes.
+
+![The quality attributes list with three driving characteristics and the trade-offs between them](docs/screenshots/quality-attributes.png)
+
+**Quality attributes**: mark driving characteristics and resolve the trade-offs between them.
+
+![The requirement editor, with a statement, type, priority, status, a linked characteristic and linked decisions](docs/screenshots/requirement-editor.png)
+
+**Requirements**: link each requirement to a quality characteristic and the decisions that satisfy it.
+
+![The risk heat maps, showing initial and residual risk by effect and frequency](docs/screenshots/risks-heat-map.png)
+
+**Risks**: initial and residual heat maps that filter the register.
+
+![The risk editor, with guidance, description, owner, status and the initial assessment](docs/screenshots/risk-editor.png)
+
+**Risk editor**: rate a risk before and after mitigation.
+
+![The diagrams module, with PlantUML source on the left and the rendered diagram on the right](docs/screenshots/diagrams.png)
+
+**Diagrams**: edit the source and see the rendered diagram next to it.
+
+![A tldraw sketch of a producer, a queue and a consumer](docs/screenshots/sketches.png)
+
+**Sketches**: freeform drawings with tldraw.
+
+![The Notes module, previewing a design review note](docs/screenshots/notes.png)
+
+**Notes**: project notes and linked vault notes, previewed as in reading view.
+
+![The exported architecture report as a PDF in Obsidian](docs/screenshots/report-pdf.png)
+
+**Report**: export the whole project as a note or a PDF.
+
 ## Features
 
 A **project** is any vault folder containing an `architect.json` file, in the same format as the standalone Architect Companion app, so existing project folders can be copied into a vault and opened directly.
