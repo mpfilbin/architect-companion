@@ -81,7 +81,7 @@ None confirmed. Items below are reasoned risks with controls in place:
 - **D-1 Super-linear scans** over a crafted ADR. Controlled by C-6.
 - **D-2 Crash on duplicate ids** from a merged or hand-edited data file. Controlled by C-9.
 - **E-1 Markup injection** from note content into the workspace view. Controlled by C-7. Sketches are the exception: tldraw (React) renders user-provided shapes and SVG inside our container, so a crafted `.tldr` file is hostile input. This is a reasoned risk under E-1; the user's own files are the expected source, and the plugin never loads sketch content through `innerHTML` or `{@html}`.
-- **I-1 Information disclosure via an unexpected outbound request from tldraw** (Phase 5), for example the page URL sent by its watermark tracking call. Controlled by C-15. Controlled by C-15.
+- **I-1 Information disclosure via an unexpected outbound request from tldraw** (Phase 5), for example the page URL sent by its watermark tracking call. Controlled by C-15.
 
 ## 5. Full register
 
