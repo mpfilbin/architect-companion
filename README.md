@@ -65,7 +65,7 @@ Kroki is off by default. When you enable it, diagram source is sent to the confi
 
 ## Third-party code
 
-The plugin bundles React and [tldraw](https://tldraw.dev) (used by Sketches). React is MIT-licensed; tldraw has its own licence. Without a licence key, tldraw shows its watermark on the canvas. That is fine for personal use; a public release needs a licence decision. Sketches make no network requests: tldraw's fonts, icons and translations are bundled into `main.js`, embeds are turned off, and images, videos and bookmark previews are shown only when they are stored inside the sketch file (a remote image in a `.tldr` file is not loaded).
+The plugin bundles React and [tldraw](https://tldraw.dev) (used by Sketches). React is MIT-licensed; tldraw has its own licence. Without a licence key, tldraw shows its watermark on the canvas. That is fine for personal use; a public release needs a licence decision. Sketches make no network requests: tldraw's fonts, icons and translations are bundled into `main.js`, embeds are turned off, and images, videos and bookmark previews are shown only when they are stored inside the sketch file (a remote image in a `.tldr` file is not loaded). Remote links, images and embeds in a `.tldr` file made elsewhere are removed from it the next time you edit it in the plugin.
 
 ## Installation (from source)
 
