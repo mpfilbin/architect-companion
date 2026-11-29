@@ -44,7 +44,7 @@ describe("DecisionEditor", () => {
     expect(notices).toContain("Decision saved");
   });
 
-  it("registers unsaved edits with the guard, and none after closing via delete", async () => {
+  it("registers unsaved edits with the guard and keeps them when the back button closes", async () => {
     const { props, target } = await setup("0001-use-kafka.md");
     const guard = props.host.guard;
     expect(guard.hasUnsavedChanges()).toBe(false);
@@ -53,6 +53,17 @@ describe("DecisionEditor", () => {
     click(target.querySelector<HTMLButtonElement>("[aria-label='All decisions']")!);
     expect(props.onclose).toHaveBeenCalledTimes(1);
     expect(guard.hasUnsavedChanges()).toBe(true); // back button leaves the question to the guard
+  });
+
+  it("reports no unsaved changes after a confirmed delete", async () => {
+    const { props, target } = await setup("0001-use-kafka.md");
+    const guard = props.host.guard;
+    type(target.querySelector<HTMLInputElement>("input[name=tags]")!, "data");
+    expect(guard.hasUnsavedChanges()).toBe(true);
+    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+    expect(guard.hasUnsavedChanges()).toBe(false);
   });
 
   it("a new, untouched decision has no unsaved changes", async () => {
