@@ -48,9 +48,14 @@ const OVERRIDES: TLUiOverrides = {
   },
 };
 
-/** Replaces the canvas content (or clears it for null) without it counting as a user edit. */
+/**
+ * Replaces the canvas content (or clears it for null) without it counting as a user edit. Undo history is
+ * cleared too: undoing an edit made before the reload would replay it over the file's new content.
+ */
 export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean {
-  return applyToStore(editor.store, snapshot, (sanitized) => loadSnapshot(editor.store, sanitized as TLEditorSnapshot));
+  const applied = applyToStore(editor.store, snapshot, (sanitized) => loadSnapshot(editor.store, sanitized as TLEditorSnapshot));
+  if (applied) editor.clearHistory();
+  return applied;
 }
 
 export function SketchCanvas(props: SketchCanvasProps) {
