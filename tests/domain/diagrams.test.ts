@@ -3,7 +3,7 @@ import {
   DIAGRAM_TYPE_EXTENSIONS, diagramExtension, diagramFileName, diagramTitle, diagramTypeForFile, isDiagramType,
   isValidDiagramFileName, withTrailingNewline,
 } from "../../src/domain/diagrams";
-import { DIAGRAM_TYPES } from "../../src/domain/catalog";
+import { BLANK_STARTER_ID, DIAGRAM_STARTERS, DIAGRAM_SYNTAXES, DIAGRAM_TYPES, startersFor } from "../../src/domain/catalog";
 
 describe("diagram rules", () => {
   it("maps every catalog diagram type to the app's extension", () => {
@@ -46,5 +46,39 @@ describe("diagram rules", () => {
     expect(withTrailingNewline("a")).toBe("a\n");
     expect(withTrailingNewline("a\n")).toBe("a\n");
     expect(withTrailingNewline("")).toBe("\n");
+  });
+});
+
+describe("diagram syntaxes and starters", () => {
+  it("offers every diagram type except Excalidraw, in catalog order", () => {
+    expect(DIAGRAM_SYNTAXES.map((t) => t.id)).toEqual(DIAGRAM_TYPES.map((t) => t.id).filter((id) => id !== "excalidraw"));
+  });
+
+  it("offers each syntax's own starters first, then Blank", () => {
+    for (const { id } of DIAGRAM_SYNTAXES) {
+      const starters = startersFor(id);
+      const own = DIAGRAM_STARTERS.filter((s) => s.type === id);
+      expect(starters.slice(0, -1), id).toEqual(own);
+      expect(starters.at(-1), id).toMatchObject({ id: BLANK_STARTER_ID, label: "Blank", type: id });
+    }
+    expect(startersFor("plantuml").map((s) => s.id)).toEqual(["logical", "deployment", BLANK_STARTER_ID]);
+    expect(startersFor("mermaid").map((s) => s.id)).toEqual(["sequence", "mermaid", BLANK_STARTER_ID]);
+  });
+
+  it("gives Blank the smallest skeleton each syntax needs", () => {
+    const blank = (type: string) => startersFor(type).at(-1)!.source;
+    expect(blank("plantuml")).toBe("@startuml\n\n@enduml\n");
+    expect(blank("c4plantuml")).toBe("@startuml\n!include <C4/C4_Context>\n\n@enduml\n");
+    expect(blank("mermaid")).toBe("flowchart LR\n");
+    expect(blank("graphviz")).toBe("digraph G {\n}\n");
+    expect(blank("structurizr")).toBe("workspace {\n  model {\n  }\n  views {\n  }\n}\n");
+    expect(blank("blockdiag")).toBe("blockdiag {\n}\n");
+    expect(blank("bpmn")).toContain("<definitions");
+    for (const type of ["d2", "ditaa", "erd"]) expect(blank(type), type).toBe("");
+  });
+
+  it("offers nothing for a type the dialog does not offer", () => {
+    expect(startersFor("excalidraw")).toEqual([]);
+    expect(startersFor("svg")).toEqual([]);
   });
 });

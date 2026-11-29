@@ -522,6 +522,37 @@ email
   },
 ];
 
+/** The id the New diagram dialog uses for an empty diagram in the chosen syntax. */
+export const BLANK_STARTER_ID = "blank";
+
+/** The syntaxes the New diagram dialog offers. Excalidraw drawings are made from the Sketches panel. */
+export const DIAGRAM_SYNTAXES = DIAGRAM_TYPES.filter((type) => type.id !== "excalidraw");
+
+/** The smallest source each syntax needs to render; syntaxes with no wrapper start empty. */
+const BLANK_SOURCES: Record<string, string> = {
+  plantuml: "@startuml\n\n@enduml\n",
+  c4plantuml: "@startuml\n!include <C4/C4_Context>\n\n@enduml\n",
+  mermaid: "flowchart LR\n",
+  graphviz: "digraph G {\n}\n",
+  d2: "",
+  structurizr: "workspace {\n  model {\n  }\n  views {\n  }\n}\n",
+  bpmn: `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="http://architect.local/bpmn">
+  <process id="Process_1" isExecutable="false"/>
+</definitions>
+`,
+  ditaa: "",
+  blockdiag: "blockdiag {\n}\n",
+  erd: "",
+};
+
+/** The starters for one syntax: its own examples, then Blank. Empty for a syntax the dialog does not offer. */
+export function startersFor(type: string): DiagramStarter[] {
+  if (!DIAGRAM_SYNTAXES.some((syntax) => syntax.id === type)) return [];
+  const blank: DiagramStarter = { id: BLANK_STARTER_ID, label: "Blank", type, source: BLANK_SOURCES[type] ?? "" };
+  return [...DIAGRAM_STARTERS.filter((starter) => starter.type === type), blank];
+}
+
 export const ELICITATION: { category: string; type: RequirementType; questions: string[] }[] = [
   {
     category: "Functional",
