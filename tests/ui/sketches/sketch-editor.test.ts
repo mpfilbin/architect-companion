@@ -92,6 +92,27 @@ describe("SketchEditorModel", () => {
     expect(get(model.blocked)).toBe(false);
   });
 
+  it("holds navigation while an unreadable file has edits not yet confirmed", async () => {
+    vi.useFakeTimers();
+    const { model, guard } = await setup("{broken", true);
+    expect(guard.hasUnsavedChanges()).toBe(false);
+    model.changed(snap(1));
+    expect(guard.hasUnsavedChanges()).toBe(true);
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(get(model.problem)).toBeNull());
+    expect(guard.hasUnsavedChanges()).toBe(false);
+  });
+
+  it("does not ask to replace an unreadable file after the user has left it", async () => {
+    vi.useFakeTimers();
+    const { env, model, confirmReplace } = await setup("{broken", true);
+    model.changed(snap(1));
+    model.stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(confirmReplace).not.toHaveBeenCalled();
+    expect(env.vault.text(FILE)).toBe("{broken");
+  });
+
   it("treats a canvas load failure as unreadable", async () => {
     const { model } = await setup(text(snap(1)));
     expect(get(model.problem)).toBeNull();

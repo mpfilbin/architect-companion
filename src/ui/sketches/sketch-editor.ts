@@ -49,7 +49,9 @@ export class SketchEditorModel {
       goneMessage: GONE,
       onclose: options.onclose,
       beforeWrite: () => this.mayWrite(),
-      holdsUnsaved: () => get(this.blocked),
+      // Unconfirmed edits to an unreadable file are only written after "Replace this sketch?", so leaving
+      // must ask first rather than prompt from an editor that is gone.
+      holdsUnsaved: () => get(this.blocked) || (this.protectedFile && this.pending !== null),
       guard: options.guard,
       delay: options.delay ?? SKETCH_SAVE_DELAY,
     });
@@ -65,6 +67,8 @@ export class SketchEditorModel {
   }
 
   stop(): void {
+    // The guard already asked before leaving with unconfirmed edits: drop them instead of asking to replace.
+    if (this.protectedFile) this.file.cancel();
     this.file.stop();
   }
 
