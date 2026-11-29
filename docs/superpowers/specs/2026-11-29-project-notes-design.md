@@ -121,7 +121,7 @@ A **Notes** count tile, counting project notes plus resolved linked notes, openi
 
 ### 5.1 Notes section
 
-After Diagrams, a **Notes** section lists each `report` entry in order under an `h3` with the note's title. A missing entry becomes a muted line, "Missing note: <link text>". When `report` is empty the section is omitted.
+After Diagrams, a **Notes** section lists each `report` entry in order under an `h3` with the note's title. A missing entry becomes a muted line, "Missing note: <name>", where the name is the last path segment of the entry's link (`[[Team/Old sync]]` gives "Missing note: Old sync"). When `report` is empty the section is omitted.
 
 ### 5.2 Markdown report
 

@@ -1,15 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { noteToBlocks } from "../../src/domain/note-markdown";
-import { IMAGE_MAX_BYTES, placeholderFor, plainNoteBlocks, renderNoteBlocks, type NoteFile, type NoteRenderContext } from "../../src/services/note-report";
+import { IMAGE_MAX_BYTES, placeholderFor, renderNoteBlocks, type NoteFile, type NoteRenderContext } from "../../src/services/note-report";
 
-describe("plainNoteBlocks", () => {
-  it("keeps text blocks, shows diagrams as code, and embeds as placeholders", () => {
-    expect(plainNoteBlocks(noteToBlocks("# H\n\n- a\n\n```mermaid\nflowchart LR\n```\n\n![[pic.png]]\n"))).toEqual([
-      { kind: "h4", text: "H" },
-      { kind: "list", items: ["a"], ordered: false },
-      { kind: "code", lang: "mermaid", text: "flowchart LR" },
-      { kind: "picture", alt: "pic.png", url: null, placeholder: placeholderFor("pic.png") },
-    ]);
+describe("placeholderFor", () => {
+  it("names the embed that was left out", () => {
     expect(placeholderFor("pic.png")).toBe("Embedded: pic.png (not included)");
   });
 });
