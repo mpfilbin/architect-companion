@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { DIAGRAM_STARTERS } from "../../domain/catalog";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
@@ -14,6 +14,14 @@
   const current = project.current;
   let diagrams = $derived($current ? project.store.listDiagrams() : []);
 
+  // The setting is a plain getter, not reactive; re-read it when the window regains focus (after settings).
+  // svelte-ignore state_referenced_locally -- refreshed on window focus
+  let krokiEnabled = $state(host.plugin.kroki.enabled);
+
+  function onFocus(): void {
+    krokiEnabled = host.plugin.kroki.enabled;
+  }
+
   function openNew(): void {
     new NewDiagramModal(host.app, async (title, starterId) => {
       const starter = DIAGRAM_STARTERS.find((entry) => entry.id === starterId) ?? DIAGRAM_STARTERS[0];
@@ -24,12 +32,15 @@
   }
 
   onMount(() => {
+    window.addEventListener("focus", onFocus);
     // svelte-ignore state_referenced_locally -- the "" route (from the New diagram command) is handled once
     if (item === "") {
       onroute(null);
       openNew();
     }
   });
+
+  onDestroy(() => window.removeEventListener("focus", onFocus));
 </script>
 
 <div class="ac-split">
@@ -47,7 +58,7 @@
       <div class="ac-empty">
         <p><strong>No diagram open</strong></p>
         <p>
-          {host.plugin.kroki.enabled
+          {krokiEnabled
             ? "Text diagrams render through Kroki. The source file in the project folder is what you keep."
             : "Mermaid renders here. Other diagram types render through Kroki, which is off; enable it in settings."}
         </p>

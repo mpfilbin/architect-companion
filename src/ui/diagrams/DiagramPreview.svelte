@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Component } from "obsidian";
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorText } from "../../domain/errors";
   import { svgToDataUrl } from "../../domain/report";
@@ -18,8 +18,20 @@
   let timer: ReturnType<typeof setTimeout> | null = null;
   let ticket = 0;
 
+  // The setting is a plain getter, not reactive: re-read it before each render and when the window regains
+  // focus (the user may have just turned Kroki on in settings).
+  // svelte-ignore state_referenced_locally -- refreshed by refreshKroki()
+  let krokiEnabled = $state(host.plugin.kroki.enabled);
   let isMermaid = $derived(type === "mermaid");
-  let krokiOff = $derived(!isMermaid && !host.plugin.kroki.enabled);
+  let krokiOff = $derived(!isMermaid && !krokiEnabled);
+
+  /** Re-reads the Kroki setting; returns true if it changed. */
+  function refreshKroki(): boolean {
+    const next = host.plugin.kroki.enabled;
+    if (next === krokiEnabled) return false;
+    krokiEnabled = next;
+    return true;
+  }
 
   function dropChild(): void {
     child?.unload();
@@ -35,7 +47,11 @@
       rendering = false;
       return;
     }
-    if (kind !== "mermaid" && !host.plugin.kroki.enabled) return;
+    refreshKroki();
+    if (kind !== "mermaid" && !krokiEnabled) {
+      rendering = false;
+      return;
+    }
     imageUrl = null;
     rendering = true;
     try {
@@ -62,15 +78,29 @@
     }
   }
 
-  $effect(() => {
-    const text = source;
-    const kind = type;
+  function schedule(text: string, kind: string): void {
     if (timer !== null) clearTimeout(timer);
     const mine = ++ticket;
     timer = setTimeout(() => void renderNow(text, kind, mine), PREVIEW_DELAY);
+  }
+
+  function onFocus(): void {
+    if (refreshKroki()) schedule(source, type);
+  }
+
+  $effect(() => {
+    const text = source;
+    const kind = type;
+    untrack(() => {
+      refreshKroki();
+      schedule(text, kind);
+    });
   });
 
+  onMount(() => window.addEventListener("focus", onFocus));
+
   onDestroy(() => {
+    window.removeEventListener("focus", onFocus);
     if (timer !== null) clearTimeout(timer);
     ticket += 1;
     dropChild();

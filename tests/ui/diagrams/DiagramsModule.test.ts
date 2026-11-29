@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "svelte";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { DIAGRAM_STARTERS } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -12,14 +13,14 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(item: string | null, enabled = false) {
+async function setup(item: string | null, enabled = false, settings = { enabled, url: "https://kroki.io" }) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/diagrams/old.puml", "@startuml\n@enduml\n");
   await env.vault.seed("P/diagrams/new-flow.mmd", "graph TD\n");
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const plugin = { kroki: new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), vi.fn()), openSettings: vi.fn() };
+  const plugin = { kroki: new KrokiClient(() => settings, vi.fn()), openSettings: vi.fn() };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
   const target = render(DiagramsModule, { host, project, item, onroute });
@@ -41,6 +42,16 @@ describe("DiagramsModule", () => {
 
   it("uses the app's empty-state text when Kroki is on", async () => {
     const { target } = await setup(null, true);
+    expect(target.textContent).toContain("Text diagrams render through Kroki. The source file in the project folder is what you keep.");
+  });
+
+  it("updates the empty-state text when Kroki is turned on and the window regains focus", async () => {
+    const settings = { enabled: false, url: "https://kroki.io" };
+    const { target } = await setup(null, false, settings);
+    expect(target.textContent).toContain("which is off; enable it in settings.");
+    settings.enabled = true;
+    window.dispatchEvent(new Event("focus"));
+    flushSync();
     expect(target.textContent).toContain("Text diagrams render through Kroki. The source file in the project folder is what you keep.");
   });
 

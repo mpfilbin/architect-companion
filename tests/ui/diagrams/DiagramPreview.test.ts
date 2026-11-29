@@ -45,6 +45,40 @@ describe("DiagramPreview", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it("follows Kroki being turned on in settings when the window regains focus", async () => {
+    vi.useFakeTimers();
+    const settings = { enabled: false, url: "https://kroki.io" };
+    const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
+    const plugin = { kroki: new KrokiClient(() => settings, request), openSettings: vi.fn() };
+    const host = { app: new App(), plugin, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\n@enduml" });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(target.querySelector(".ac-kroki-off")).not.toBeNull();
+    expect(request).not.toHaveBeenCalled();
+
+    settings.enabled = true;
+    window.dispatchEvent(new Event("focus"));
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
+    expect(target.querySelector(".ac-kroki-off")).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing when Kroki is turned off before a scheduled render fires", async () => {
+    vi.useFakeTimers();
+    const settings = { enabled: true, url: "https://kroki.io" };
+    const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
+    const plugin = { kroki: new KrokiClient(() => settings, request), openSettings: vi.fn() };
+    const host = { app: new App(), plugin, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\n@enduml" });
+    settings.enabled = false;
+    await vi.advanceTimersByTimeAsync(700);
+    flushSync();
+    expect(request).not.toHaveBeenCalled();
+    expect(target.querySelector(".ac-kroki-off")).not.toBeNull();
+  });
+
   it("shows a Kroki SVG only as a data-URL image", async () => {
     vi.useFakeTimers();
     const { target } = setup("plantuml", "@startuml\n@enduml", true, { status: 200, text: "<svg><script>x</script></svg>", arrayBuffer: enc("<svg><script>x</script></svg>") });
