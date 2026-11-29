@@ -2,7 +2,7 @@
 <script lang="ts">
   import { ELICITATION } from "../../domain/catalog";
   import { qualifyAll } from "../../domain/checks";
-  import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES } from "../../domain/requirements";
+  import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, requirementsForQuestion } from "../../domain/requirements";
   import type { RequirementType } from "../../domain/types";
   import Tabs from "../components/Tabs.svelte";
   import type { WorkspaceHost } from "../host";
@@ -90,12 +90,24 @@
   {:else if active === "elicit"}
     <p class="ac-muted">Use the questions to draw out a statement. Capture creates a draft with the question in the notes.</p>
     {#each ELICITATION as group (group.category)}
-      <section class="ac-section">
-        <h3>{group.category}</h3>
-        {#each group.questions as question (question)}
-          <div class="ac-project-row">
+      {@const captured = group.questions.map((question) => requirementsForQuestion(question, items))}
+      <section class="ac-section ac-elicit-card">
+        <div class="ac-elicit-header">
+          <h3>{group.category}</h3>
+          <span class="ac-badge ac-badge-blue ac-badge-plain ac-elicit-type">{label(REQUIREMENT_TYPES, group.type)}</span>
+          <span class="ac-spacer"></span>
+          <span class="ac-muted ac-elicit-progress">{captured.filter((found) => found.length > 0).length} of {group.questions.length} captured</span>
+        </div>
+        {#each group.questions as question, index (question)}
+          <div class="ac-project-row ac-elicit-question">
+            {#if captured[index].length > 0}<span class="ac-captured-mark" aria-label="Captured">✓</span>{/if}
             <span class="ac-muted">{question}</span>
-            <button class="ac-capture" onclick={() => openNew({ type: group.type, notes: question })}>Capture</button>
+            {#each captured[index] as requirement, n (`${n}-${requirement.id}`)}
+              <button class="ac-link" onclick={() => onroute(requirement.id, active)}>{requirement.id}</button>
+            {/each}
+            <button class="ac-capture" onclick={() => openNew({ type: group.type, notes: question })}>
+              {captured[index].length > 0 ? "Capture another" : "Capture"}
+            </button>
           </div>
         {/each}
       </section>

@@ -3,6 +3,8 @@
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
+import { ELICITATION } from "../../../src/domain/catalog";
+import { requirementsForQuestion } from "../../../src/domain/requirements";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import RequirementsModule from "../../../src/ui/requirements/RequirementsModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
@@ -62,5 +64,39 @@ describe("RequirementsModule", () => {
     click(capture);
     flushSync();
     expect(onroute).toHaveBeenCalledWith("", "elicit");
+  });
+
+  it("shows each elicitation group as a card with its question count and the type Capture creates", async () => {
+    const { target } = await setup("elicit", []);
+    const cards = [...target.querySelectorAll(".ac-elicit-card")];
+    expect(cards.map((c) => c.querySelector("h3")?.textContent)).toEqual(ELICITATION.map((g) => g.category));
+    expect(cards[0].querySelector(".ac-elicit-type")?.textContent).toBe("Functional");
+    expect(cards[0].querySelector(".ac-elicit-progress")?.textContent).toBe(`0 of ${ELICITATION[0].questions.length} captured`);
+    expect([...target.querySelectorAll(".ac-capture")].every((b) => b.textContent === "Capture")).toBe(true);
+  });
+
+  it("marks a captured question with a check, links to its requirement, and offers Capture another", async () => {
+    const question = ELICITATION[0].questions[1];
+    const draft = { ...items[0], id: "REQ-003", statement: "First release scope", notes: `Asked in the kickoff.\n${question}` };
+    const { target, onroute } = await setup("elicit", [...items, draft]);
+    const card = target.querySelector(".ac-elicit-card")!;
+    expect(card.querySelector(".ac-elicit-progress")?.textContent).toBe(`1 of ${ELICITATION[0].questions.length} captured`);
+    const rows = [...card.querySelectorAll(".ac-elicit-question")];
+    expect(rows[0].querySelector(".ac-captured-mark")).toBeNull();
+    expect(rows[0].querySelector(".ac-capture")?.textContent).toBe("Capture");
+    expect(rows[1].querySelector(".ac-captured-mark")?.textContent).toBe("✓");
+    expect(rows[1].querySelector(".ac-capture")?.textContent).toBe("Capture another");
+    const link = rows[1].querySelector<HTMLButtonElement>("button.ac-link")!;
+    expect(link.textContent).toBe("REQ-003");
+    click(link);
+    expect(onroute).toHaveBeenCalledWith("REQ-003", "elicit");
+  });
+});
+
+describe("requirementsForQuestion", () => {
+  it("finds requirements whose notes contain the question, ignoring surrounding whitespace", () => {
+    const q = "What budget or date cannot move?";
+    const found = requirementsForQuestion(q, [{ ...items[0], notes: `  ${q}  ` }, { ...items[1], notes: "unrelated" }] as never);
+    expect(found.map((r) => r.id)).toEqual(["REQ-001"]);
   });
 });

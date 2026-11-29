@@ -202,3 +202,11 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-fit-green { color: var(--color-green); }
 /* Driving-characteristic rating columns: centred under their headers. */
 .ac-table .ac-driver-col { text-align: center; }
+
+/* Requirements → Elicit: one card per question group, with the type Capture creates and capture progress. */
+.ac-elicit-card { border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); padding: var(--size-4-3) var(--size-4-4); margin-top: var(--size-4-3); }
+.ac-elicit-header { display: flex; align-items: center; gap: var(--size-4-2); margin-bottom: var(--size-4-2); }
+.ac-elicit-header h3 { margin: 0; }
+.ac-elicit-header .ac-spacer { flex: 1; }
+.ac-elicit-question { padding: var(--size-2-2) 0; flex-wrap: wrap; }
+.ac-captured-mark { color: var(--color-green); font-weight: var(--font-bold); }

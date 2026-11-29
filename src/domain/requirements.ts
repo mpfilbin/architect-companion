@@ -47,3 +47,9 @@ export function blankRequirement(type: RequirementType, items: Requirement[], no
 export function promoteIfQualified(item: Requirement): Requirement {
   return item.status === "captured" && qualifyRequirement(item).length === 0 ? { ...item, status: "qualified" } : item;
 }
+
+/** Requirements captured from an elicitation question: Capture puts the question in the notes, so match on that. */
+export function requirementsForQuestion(question: string, items: Requirement[]): Requirement[] {
+  const needle = question.trim();
+  return needle ? items.filter((item) => item.notes.includes(needle)) : [];
+}
