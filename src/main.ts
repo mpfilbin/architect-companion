@@ -56,6 +56,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
 
   async openProject(path: string): Promise<void> {
     const active = this.app.workspace.getActiveViewOfType(WorkspaceView);
+    if (active && !(await active.confirmLeave())) return;
     const leaf = active?.leaf ?? this.app.workspace.getLeaf("tab");
     await leaf.setViewState({
       type: VIEW_TYPE_WORKSPACE,
@@ -74,21 +75,22 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     return view;
   }
 
-  /** Navigates the active workspace tab (re-rendering it) to a route within its project. */
-  async openRoute(route: Route): Promise<void> {
+  /** Navigates the active workspace tab (re-rendering it) to a route within its project. False if there is no project or the user kept editing. */
+  async openRoute(route: Route): Promise<boolean> {
     const view = this.activeWorkspace();
-    if (!view) return;
+    if (!view || !(await view.confirmLeave())) return false;
     await view.leaf.setViewState({
       type: VIEW_TYPE_WORKSPACE,
       active: true,
       state: { projectPath: view.projectPath, ...route },
     });
+    return true;
   }
 
   private async addCharacteristic(): Promise<void> {
     const view = this.activeWorkspace();
     if (!view) return;
-    await this.openRoute({ module: "quality", item: null, tab: null });
+    if (!(await this.openRoute({ module: "quality", item: null, tab: null }))) return;
     // Re-read after navigating: re-rendering the view replaces its ProjectState.
     const project = view.projectState;
     if (!project) return;

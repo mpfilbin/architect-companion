@@ -49,6 +49,7 @@
     find: (view, loaded) => view.snapshot.requirements.items.find((item) => item.id === loaded.id),
     goneMessage: "That requirement no longer exists",
     onclose,
+    guard: host.guard,
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
 
@@ -90,7 +91,7 @@
 </script>
 
 <div class="ac-module-header">
-  <button class="clickable-icon" aria-label="All requirements" onclick={() => editor.close()}>←</button>
+  <button class="clickable-icon" aria-label="All requirements" onclick={() => editor.leave()}>←</button>
   <h2>{$isNew ? "New requirement" : $draft.id}</h2>
   <span class="ac-spacer"></span>
   <div class="ac-actions">

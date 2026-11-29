@@ -38,6 +38,7 @@
     find: (view, loaded) => view.snapshot.risks.items.find((item) => item.id === loaded.id),
     goneMessage: "That risk no longer exists",
     onclose,
+    guard: host.guard,
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
   let warnings = $derived(warningsFor($draft));
@@ -73,7 +74,7 @@
 </script>
 
 <div class="ac-module-header">
-  <button class="clickable-icon" aria-label="All risks" onclick={() => editor.close()}>←</button>
+  <button class="clickable-icon" aria-label="All risks" onclick={() => editor.leave()}>←</button>
   <h2>{$isNew ? "New risk" : $draft.id}</h2>
   <span class="ac-spacer"></span>
   <div class="ac-actions">

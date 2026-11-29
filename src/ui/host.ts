@@ -1,5 +1,6 @@
 import type { App } from "obsidian";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
+import type { NavigationGuard } from "./navigation-guard";
 
 export type ModuleId = "overview" | "requirements" | "quality" | "risks" | "decisions";
 
@@ -16,6 +17,10 @@ export interface Route {
 export interface WorkspaceHost {
   app: App;
   plugin: ArchitectCompanionPluginLike;
+  /** Open editors register here; navigation asks it before discarding unsaved edits. */
+  guard: NavigationGuard;
+  /** Resolves true when navigation may proceed (asks the user only if an editor has unsaved changes). */
+  confirmLeave(): Promise<boolean>;
   /** Switches this workspace to a project, or to the welcome screen with null. */
   setProject(path: string | null): void;
   /** Records the route so the tab reopens where it was. */

@@ -35,6 +35,7 @@
     find: (view, loaded) => view.snapshot.quality.items.find((item) => item.id === loaded.id),
     goneMessage: "That characteristic no longer exists",
     onclose,
+    guard: host.guard,
   });
   const { draft, conflict, saving, dirty } = editor;
   let adrs = $derived($current?.snapshot.adrs ?? []);
@@ -60,7 +61,7 @@
 
 {#if initial}
   <div class="ac-module-header">
-    <button class="clickable-icon" aria-label="All characteristics" onclick={() => editor.close()}>←</button>
+    <button class="clickable-icon" aria-label="All characteristics" onclick={() => editor.leave()}>←</button>
     <h2>{$draft.name}</h2>
     <span class="ac-spacer"></span>
     <div class="ac-actions">

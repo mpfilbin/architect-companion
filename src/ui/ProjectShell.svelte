@@ -21,8 +21,11 @@
   let route = $state<Route>({ ...initialRoute });
 
   function go(module: ModuleId, item: string | null = null, tab: string | null = null): void {
-    route = { module, item, tab };
-    host.persist(route);
+    void host.confirmLeave().then((proceed) => {
+      if (!proceed) return;
+      route = { module, item, tab };
+      host.persist(route);
+    });
   }
 
   /** In-module navigation: keeps the module, changes item and/or tab. */

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import DecisionEditor from "../../../src/ui/decisions/DecisionEditor.svelte";
+import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
@@ -18,7 +19,7 @@ async function setup(fileName: string) {
   await env.vault.seed("P/decisions/0001-use-kafka.md", ADR);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, fileName, onclose: vi.fn(), onsaved: vi.fn() };
+  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName, onclose: vi.fn(), onsaved: vi.fn() };
   const target = render(DecisionEditor, props);
   return { env, project, props, target };
 }
@@ -41,6 +42,22 @@ describe("DecisionEditor", () => {
     expect(text).toContain('tags: ["data", "storage"]');
     expect(text).toContain("## Decision\n\nPostgres 16\n");
     expect(notices).toContain("Decision saved");
+  });
+
+  it("registers unsaved edits with the guard, and none after closing via delete", async () => {
+    const { props, target } = await setup("0001-use-kafka.md");
+    const guard = props.host.guard;
+    expect(guard.hasUnsavedChanges()).toBe(false);
+    type(target.querySelector<HTMLInputElement>("input[name=tags]")!, "data");
+    expect(guard.hasUnsavedChanges()).toBe(true);
+    click(target.querySelector<HTMLButtonElement>("[aria-label='All decisions']")!);
+    expect(props.onclose).toHaveBeenCalledTimes(1);
+    expect(guard.hasUnsavedChanges()).toBe(true); // back button leaves the question to the guard
+  });
+
+  it("a new, untouched decision has no unsaved changes", async () => {
+    const { props } = await setup("");
+    expect(props.host.guard.hasUnsavedChanges()).toBe(false);
   });
 
   it("refuses to save without a title", async () => {
@@ -137,7 +154,7 @@ describe("DecisionEditor", () => {
     await env.vault.seed("P/risks/risks.json", JSON.stringify({ items: [risk, risk] }));
     const project = new ProjectState(await ProjectStore.open(env.app, "P"));
     await project.reload();
-    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, fileName: "0001-use-kafka.md", onclose: vi.fn(), onsaved: vi.fn() };
+    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName: "0001-use-kafka.md", onclose: vi.fn(), onsaved: vi.fn() };
     const target = render(DecisionEditor, props);
     flushSync();
     expect(target.querySelectorAll(".ac-references .ac-list-row")).toHaveLength(2);

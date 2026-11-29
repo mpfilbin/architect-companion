@@ -5,7 +5,9 @@ import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
 import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
+import { confirmDiscard } from "./modals/ConfirmModal";
 import { isModuleEnabled } from "./modules";
+import { NavigationGuard } from "./navigation-guard";
 import { ProjectState } from "./state";
 import Workspace from "./Workspace.svelte";
 
@@ -40,6 +42,7 @@ export class WorkspaceView extends ItemView {
   private project: ProjectState | null = null;
   private stopWatching: (() => void) | null = null;
   private renderToken = 0;
+  readonly guard = new NavigationGuard();
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: ArchitectCompanionPluginLike) {
     super(leaf);
@@ -83,6 +86,11 @@ export class WorkspaceView extends ItemView {
   async onClose(): Promise<void> {
     this.renderToken++;
     this.teardown();
+  }
+
+  /** Asks before anything replaces this view's content while an editor has unsaved changes. */
+  confirmLeave(): Promise<boolean> {
+    return this.guard.confirm(() => confirmDiscard(this.app));
   }
 
   private teardown(): void {
@@ -154,11 +162,16 @@ export class WorkspaceView extends ItemView {
     const host: WorkspaceHost = {
       app: this.app,
       plugin: this.plugin,
+      guard: this.guard,
+      confirmLeave: () => this.confirmLeave(),
       setProject: (next) => {
-        void this.leaf.setViewState({
-          type: VIEW_TYPE_WORKSPACE,
-          active: true,
-          state: { projectPath: next, module: "overview", item: null, tab: null },
+        void this.confirmLeave().then((proceed) => {
+          if (!proceed) return;
+          void this.leaf.setViewState({
+            type: VIEW_TYPE_WORKSPACE,
+            active: true,
+            state: { projectPath: next, module: "overview", item: null, tab: null },
+          });
         });
       },
       persist: (route) => {

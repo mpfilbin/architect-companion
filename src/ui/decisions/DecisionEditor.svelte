@@ -42,6 +42,17 @@
   let deleting = false;
   let closed = false;
   let saving = $state(false);
+  // svelte-ignore state_referenced_locally -- what a new draft started as; an untouched new form isn't unsaved
+  const pristine = cloneAdr(draft);
+
+  function hasUnsavedChanges(): boolean {
+    if (closed || deleting) return false;
+    const base = loaded ?? pristine;
+    return !sameAdr(draft, base) || tags !== tagsText(base.tags);
+  }
+  // svelte-ignore state_referenced_locally -- the host is fixed for the life of the editor
+  const unregister = host.guard?.register(hasUnsavedChanges);
+  onDestroy(() => unregister?.());
 
   let isNew = $derived(loaded === null);
   let dirty = $derived(loaded === null || !sameAdr(draft, loaded));
@@ -149,7 +160,7 @@
 </script>
 
 <div class="ac-module-header">
-  <button class="clickable-icon" aria-label="All decisions" onclick={close}>←</button>
+  <button class="clickable-icon" aria-label="All decisions" onclick={() => onclose()}>←</button>
   <h2>{draft.title || "New decision"}</h2>
   {#if !isNew}<span class="ac-muted">{draft.id} · {draft.status}</span>{/if}
   <span class="ac-spacer"></span>

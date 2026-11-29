@@ -1,12 +1,13 @@
 // tests/main.test.ts
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TFolder, modals, notices, resetObsidianStandIn } from "obsidian";
+import { TFolder, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { writable } from "svelte/store";
 import { CHARACTERISTICS } from "../src/domain/catalog";
 import { newQualityItem } from "../src/domain/quality";
 import ArchitectCompanionPlugin from "../src/main";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
+import { NavigationGuard } from "../src/ui/navigation-guard";
 import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
 import { AddCharacteristicModal } from "../src/ui/quality/AddCharacteristicModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
@@ -60,7 +61,7 @@ describe("ArchitectCompanionPlugin", () => {
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "overview", item: null, tab: null },
     });
     const activeLeaf = { setViewState: async (state: unknown) => ((activeLeaf as any).state = state) };
-    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf: activeLeaf });
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf: activeLeaf, guard: new NavigationGuard() });
     await plugin.openProject("Q");
     expect(workspace.leaves).toHaveLength(1);
     expect((activeLeaf as any).state.state.projectPath).toBe("Q");
@@ -115,18 +116,31 @@ describe("ArchitectCompanionPlugin", () => {
     expect(notices).toContain("Open an Architect Companion project first");
 
     const leaf = { setViewState: vi.fn(async () => {}) };
-    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, project: { store: { root: "P" } } });
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
     await plugin.openRoute({ module: "requirements", item: "", tab: null });
     expect(leaf.setViewState).toHaveBeenCalledWith({
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "requirements", item: "", tab: null },
     });
   });
 
+  it("openRoute keeps the view when the user cancels the discard prompt", async () => {
+    const { plugin, workspace } = await load();
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    const guard = new NavigationGuard();
+    guard.register(() => true);
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: plugin.app, project: { store: { root: "P" } } });
+    const done = plugin.openRoute({ module: "risks", item: "", tab: null });
+    await vi.waitFor(() => expect(() => settingNamed("Discard")).not.toThrow());
+    await settingNamed("Discard").buttons[0].click(); // Cancel
+    expect(await done).toBe(false);
+    expect(leaf.setViewState).not.toHaveBeenCalled();
+  });
+
   it("Add quality characteristic uses the project state after re-rendering, and says when nothing is left", async () => {
     const { plugin, workspace } = await load();
     const stale = { store: { root: "P" }, current: writable({ snapshot: { quality: { items: [] } } }), run: vi.fn() };
     const fresh = { store: { root: "P" }, current: writable({ snapshot: { quality: { items: [newQualityItem("performance", "q1")] } } }), run: vi.fn() };
-    const view: any = Object.assign(Object.create(WorkspaceView.prototype), { project: stale });
+    const view: any = Object.assign(Object.create(WorkspaceView.prototype), { project: stale, guard: new NavigationGuard() });
     view.leaf = { setViewState: vi.fn(async () => { view.project = fresh; }) };
     workspace.activeView = view;
 
