@@ -106,6 +106,23 @@ export async function exportReportNote(input: ReportInput): Promise<TFile> {
   return input.store.writeExport(REPORT_NOTE, reportNote(markdown, now));
 }
 
+/**
+ * The PDF's fallbacks, mildest first and cumulative: as is; note images, sketches and drawings become placeholders;
+ * note diagrams fall back to their source; Diagrams-module images fall back to their source.
+ */
+export function budgetStages(notes: ReportNote[], diagrams: ReportDiagram[]): { notes: ReportNote[]; diagrams: ReportDiagram[] }[] {
+  const mapBlocks = (list: ReportNote[], kind: "picture" | "image") =>
+    list.map((n) => ({ ...n, blocks: n.blocks.map((b) => (b.kind === kind ? { ...b, url: null } : b)) }));
+  const noPictures = mapBlocks(notes, "picture");
+  const noNoteDiagrams = mapBlocks(noPictures, "image");
+  return [
+    { notes, diagrams },
+    { notes: noPictures, diagrams },
+    { notes: noNoteDiagrams, diagrams },
+    { notes: noNoteDiagrams, diagrams: diagrams.map((entry) => ({ ...entry, imageUrl: null })) },
+  ];
+}
+
 /** The report as a PDF, printed from self-contained HTML in a sandboxed window (C-13). */
 export async function exportReportPdf(
   input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawSvg?: ((snapshot: unknown) => Promise<string | null>) | null },
@@ -122,14 +139,12 @@ export async function exportReportPdf(
     }
     entries.push({ diagram, imageUrl, embed: null });
   }
-  const summary = summarize(input.store.root, input.snapshot);
   const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawSvg ?? null));
-  let html = buildReport("html", summary, input.snapshot, entries, now, notes);
-  if (pdfDataUrl(html).length > PDF_MAX_URL_CHARS) {
-    // Too big for Chromium's URL limit: drop the rendered images and show each diagram's source instead.
-    const withoutImages = entries.map((entry) => ({ ...entry, imageUrl: null }));
-    html = buildReport("html", summary, input.snapshot, withoutImages, now, notes);
-    if (pdfDataUrl(html).length > PDF_MAX_URL_CHARS) throw new Error(PDF_TOO_LARGE);
+  // Too big for Chromium's URL limit: trim the report in stages until it fits.
+  const summary = summarize(input.store.root, input.snapshot);
+  for (const stage of budgetStages(notes, entries)) {
+    const html = buildReport("html", summary, input.snapshot, stage.diagrams, now, stage.notes);
+    if (pdfDataUrl(html).length <= PDF_MAX_URL_CHARS) return input.store.writeExport(REPORT_PDF, await htmlToPdf(html, input.BrowserWindow));
   }
-  return input.store.writeExport(REPORT_PDF, await htmlToPdf(html, input.BrowserWindow));
+  throw new Error(PDF_TOO_LARGE);
 }

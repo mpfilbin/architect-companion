@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { KrokiClient } from "../../src/services/kroki";
-import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../src/services/report-export";
+import { REPORT_NOTE, REPORT_PDF, budgetStages, exportReportNote, exportReportPdf } from "../../src/services/report-export";
 import type { PdfWindow } from "../../src/services/pdf";
 import { makeApp, seedProject } from "../support/vault";
 
@@ -141,5 +141,37 @@ describe("report export", () => {
     expect(notes).toContain("<h3>Kickoff</h3>");
     expect(notes.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(2);
     expect(tldrawSvg).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops note pictures before module diagrams when the PDF would be too large", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n![[s.tldr]]\n");
+    await env.vault.seed("P/sketches/s.tldr", "{}");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    const tldrawSvg = async () => "<svg>" + "x".repeat(2_100_000) + "</svg>";
+    const { win, BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawSvg });
+    expect(win.loadURL).toHaveBeenCalled();
+    expect(page()).toContain("Embedded: s.tldr (not included)");
+    expect(page()).toContain('<img src="data:image/svg+xml;base64,');
+  });
+});
+
+describe("budgetStages", () => {
+  const note = { title: "N", missing: false, embed: null, blocks: [
+    { kind: "picture" as const, alt: "p", url: "data:p", placeholder: "Embedded: p (not included)" },
+    { kind: "image" as const, alt: "d", url: "data:d", embed: null, lang: "mermaid", source: "x" },
+  ] };
+  const diagram = { diagram: { fileName: "a.mmd", title: "A", type: "mermaid", updatedAt: 0, source: "x" }, imageUrl: "data:m", embed: null };
+
+  it("drops note pictures, then note diagrams, then module diagrams, cumulatively", () => {
+    const stages = budgetStages([note], [diagram]);
+    const urls = stages.map((s) => [...s.notes[0].blocks.map((b) => ("url" in b ? b.url : null)), s.diagrams[0].imageUrl]);
+    expect(urls).toEqual([
+      ["data:p", "data:d", "data:m"],
+      [null, "data:d", "data:m"],
+      [null, null, "data:m"],
+      [null, null, null],
+    ]);
   });
 });
