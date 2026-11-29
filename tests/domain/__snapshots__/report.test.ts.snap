@@ -1,0 +1,133 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildReport > matches the Markdown and HTML snapshots 1`] = `
+"# Payments
+
+Fake project
+
+_Architecture report generated 2026-11-29 by Architect Companion._
+
+## Needs attention
+
+- 1 decision has been proposed for over 30 days. 0001 Use <script>alert(1)</script> & "quotes"
+
+## Architecture
+
+| Property | Value |
+| --- | --- |
+| Primary style | Microservices |
+| Topology | Distributed |
+| Partitioning | Domain |
+| Relative cost | $$$$$ |
+| Integration pattern | Choreography |
+
+Independently deployable services, each owning its data and released on its own cadence.
+
+**Rationale**
+
+Teams ship independently.
+
+### Building blocks
+
+| Name | Kind | Responsibility | Technology | Depends on |
+| --- | --- | --- | --- | --- |
+| Checkout | Service | Takes orders | Node | Payments \\| Gateway |
+| Payments \\| Gateway | Service |   |   |   |
+
+## Quality attributes
+
+No quality attributes recorded.
+
+## Requirements
+
+No requirements recorded.
+
+## Risk register
+
+No risks recorded.
+
+## Architecture decisions
+
+| ID | Title | Status | Date |
+| --- | --- | --- | --- |
+| 0001 | Use <script>alert(1)</script> & "quotes" | Proposed | 2026-01-05 |
+
+### ADR 0001: Use <script>alert(1)</script> & "quotes"
+
+_Status: Proposed · Date: 2026-01-05_
+
+## Diagrams
+
+### Flow (Mermaid)
+
+\`\`\`mermaid
+graph TD
+A-->B
+\`\`\`
+
+### Flow (PlantUML)
+
+![[P/report-assets/flow.svg]]
+"
+`;
+
+exports[`buildReport > matches the Markdown and HTML snapshots 2`] = `
+"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments architecture report</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #1d1d1f; margin: 0; padding: 0; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 4px; }
+  h1 { font-size: 22pt; margin: 0 0 6px; }
+  h2 { font-size: 15pt; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #d2d2d7; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; }
+  p { margin: 0 0 8px; }
+  .muted { color: #6e6e73; font-size: 9.5pt; }
+  .label { font-weight: 600; margin: 10px 0 2px; }
+  ul { margin: 0 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; }
+  th, td { border: 1px solid #d2d2d7; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f5f5f7; font-weight: 600; }
+  tr { break-inside: avoid; }
+  pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 6px; padding: 8px; font: 8.5pt/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+  figure { margin: 8px 0 16px; text-align: center; }
+  figure img { max-width: 100%; max-height: 900px; }
+</style>
+</head>
+<body><main>
+<h1>Payments</h1>
+<p>Fake project</p>
+<p class="muted">Architecture report generated 2026-11-29 by Architect Companion.</p>
+<h2>Needs attention</h2>
+<ul><li>1 decision has been proposed for over 30 days. 0001 Use &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quotes&quot;</li></ul>
+<h2>Architecture</h2>
+<table><thead><tr><th>Property</th><th>Value</th></tr></thead><tbody><tr><td>Primary style</td><td>Microservices</td></tr><tr><td>Topology</td><td>Distributed</td></tr><tr><td>Partitioning</td><td>Domain</td></tr><tr><td>Relative cost</td><td>$$$$$</td></tr><tr><td>Integration pattern</td><td>Choreography</td></tr></tbody></table>
+<p>Independently deployable services, each owning its data and released on its own cadence.</p>
+<div class="label">Rationale</div><p>Teams ship independently.</p>
+<h3>Building blocks</h3>
+<table><thead><tr><th>Name</th><th>Kind</th><th>Responsibility</th><th>Technology</th><th>Depends on</th></tr></thead><tbody><tr><td>Checkout</td><td>Service</td><td>Takes orders</td><td>Node</td><td>Payments | Gateway</td></tr><tr><td>Payments | Gateway</td><td>Service</td><td></td><td></td><td></td></tr></tbody></table>
+<h2>Quality attributes</h2>
+<p>No quality attributes recorded.</p>
+<h2>Requirements</h2>
+<p>No requirements recorded.</p>
+<h2>Risk register</h2>
+<p>No risks recorded.</p>
+<h2>Architecture decisions</h2>
+<table><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Date</th></tr></thead><tbody><tr><td>0001</td><td>Use &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quotes&quot;</td><td>Proposed</td><td>2026-01-05</td></tr></tbody></table>
+<h3>ADR 0001: Use &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quotes&quot;</h3>
+<p class="muted">Status: Proposed · Date: 2026-01-05</p>
+<h2>Diagrams</h2>
+<h3>Flow (Mermaid)</h3>
+<p class="muted">Diagram could not be rendered. Source:</p><pre>graph TD
+A--&gt;B</pre>
+<h3>Flow (PlantUML)</h3>
+<figure><img src="data:image/svg+xml;base64,PHN2Zy8+" alt="Flow"></figure>
+</main></body>
+</html>
+"
+`;

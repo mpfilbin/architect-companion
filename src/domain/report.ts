@@ -1,0 +1,446 @@
+import {
+  TOPOLOGIES, characteristicById, costLabel, diagramTypeLabel, effectiveRatings, integrationPatternByValue, styleById,
+} from "./catalog";
+import type { DiagramDoc } from "./diagrams";
+import { base64Utf8 } from "./encoding";
+import { projectHealth } from "./health";
+import { fence } from "./markdown";
+import {
+  ADM_PHASES, CATEGORIES, RISK_STATUSES, classificationMeta, impactMeta, initialImpact, isOpen, labelOf,
+  residualClass, residualImpact, sortedRisks,
+} from "./risks";
+import { referencesTo } from "./traceability";
+import type { Adr, ProjectData, ProjectSummary } from "./types";
+
+export type ReportFormat = "md" | "html";
+
+export interface ReportDiagram {
+  diagram: DiagramDoc;
+  /** Rendered SVG as a data URL, when Kroki rendering succeeded. */
+  imageUrl: string | null;
+  /** Vault path of a rendered SVG for a Markdown embed (![[…]]), when one was written. */
+  embed: string | null;
+}
+
+type Block =
+  | { kind: "h1" | "h2" | "h3"; text: string }
+  | { kind: "p"; text: string; muted?: boolean }
+  | { kind: "labeled"; label: string; text: string }
+  | { kind: "list"; items: string[] }
+  | { kind: "table"; head: string[]; rows: string[][] }
+  | { kind: "code"; lang: string; text: string }
+  | { kind: "image"; alt: string; url: string | null; embed: string | null; lang: string; source: string };
+
+const REQUIREMENT_TYPE_LABELS: Record<string, string> = {
+  functional: "Functional",
+  "non-functional": "Non-functional",
+  "business-constraint": "Business constraint",
+  "technical-constraint": "Technical constraint",
+  assumption: "Assumption",
+};
+
+const PRIORITY_LABELS: Record<string, string> = {
+  must: "Must",
+  should: "Should",
+  could: "Could",
+  wont: "Won't",
+};
+
+function capitalize(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
+function adrLabel(id: string, adrs: Adr[]): string {
+  const adr = adrs.find((item) => item.id === id);
+  return adr ? `ADR ${adr.id}` : `ADR ${id} (missing)`;
+}
+
+function linksCell(ids: string[], adrs: Adr[]): string {
+  return ids.length ? ids.map((id) => adrLabel(id, adrs)).join(", ") : "None";
+}
+
+function buildBlocks(
+  summary: ProjectSummary,
+  data: ProjectData,
+  diagrams: ReportDiagram[],
+  generatedAt: Date,
+): Block[] {
+  const blocks: Block[] = [];
+  const { architecture, adrs, quality, requirements, risks } = data;
+
+  blocks.push({ kind: "h1", text: summary.name });
+  if (summary.description) blocks.push({ kind: "p", text: summary.description });
+  blocks.push({
+    kind: "p",
+    muted: true,
+    text: `Architecture report generated ${generatedAt.toISOString().slice(0, 10)} by Architect Companion.`,
+  });
+
+  // Attention
+  const issues = projectHealth(data, generatedAt);
+  blocks.push({ kind: "h2", text: "Needs attention" });
+  blocks.push(
+    issues.length
+      ? { kind: "list", items: issues.map((issue) => `${issue.title}. ${issue.detail}`) }
+      : { kind: "p", text: "Nothing needs attention." },
+  );
+
+  // Architecture
+  blocks.push({ kind: "h2", text: "Architecture" });
+  const style = styleById(architecture.primaryStyleId);
+  if (style) {
+    const pattern =
+      style.id === "microservices" ? integrationPatternByValue(architecture.integrationPattern) : undefined;
+    blocks.push({
+      kind: "table",
+      head: ["Property", "Value"],
+      rows: [
+        ["Primary style", style.name],
+        ["Topology", TOPOLOGIES.find((item) => item.id === style.topology)?.label ?? style.topology],
+        ["Partitioning", capitalize(style.partitioning)],
+        ["Relative cost", costLabel(style.costTier)],
+        ...(pattern ? [["Integration pattern", pattern.label]] : []),
+      ],
+    });
+    blocks.push({ kind: "p", text: style.summary });
+  } else {
+    blocks.push({ kind: "p", text: "No architecture style chosen." });
+  }
+  if (architecture.rationale.trim()) {
+    blocks.push({ kind: "labeled", label: "Rationale", text: architecture.rationale });
+  }
+  if (architecture.blocks.length) {
+    blocks.push({ kind: "h3", text: "Building blocks" });
+    blocks.push({
+      kind: "table",
+      head: ["Name", "Kind", "Responsibility", "Technology", "Depends on"],
+      rows: architecture.blocks.map((block) => [
+        block.name,
+        block.kind,
+        block.responsibility,
+        block.technology,
+        block.dependsOn
+          .map((id) => architecture.blocks.find((other) => other.id === id)?.name ?? id)
+          .join(", "),
+      ]),
+    });
+  }
+
+  // Quality
+  blocks.push({ kind: "h2", text: "Quality attributes" });
+  if (quality.items.length) {
+    const ratings = style ? effectiveRatings(style, architecture.integrationPattern) : null;
+    blocks.push({
+      kind: "table",
+      head: ["Characteristic", "Category", "Priority", "Driving", ...(ratings ? ["Style rating"] : []), "Decisions"],
+      rows: quality.items.map((item) => [
+        item.name,
+        item.category,
+        capitalize(item.priority),
+        item.driving ? "Yes" : "No",
+        ...(ratings ? [ratings[item.catalogId] != null ? `${ratings[item.catalogId]}/5` : "Not rated"] : []),
+        linksCell(item.adrIds, adrs),
+      ]),
+    });
+    for (const item of quality.items.filter((entry) => entry.driving)) {
+      const scenario = item.scenario;
+      const parts: [string, string][] = [
+        ["Source", scenario.source],
+        ["Stimulus", scenario.stimulus],
+        ["Environment", scenario.environment],
+        ["Response", scenario.response],
+        ["Measure", scenario.measure],
+      ];
+      if (!parts.some(([, text]) => text.trim())) continue;
+      blocks.push({ kind: "h3", text: `${item.name} scenario` });
+      blocks.push({
+        kind: "list",
+        items: parts.filter(([, text]) => text.trim()).map(([label, text]) => `${label}: ${text}`),
+      });
+    }
+  } else {
+    blocks.push({ kind: "p", text: "No quality attributes recorded." });
+  }
+  const tradeoffs = quality.tradeoffs.filter((note) => note.decision.trim() || note.adrFileName);
+  if (tradeoffs.length) {
+    blocks.push({ kind: "h3", text: "Trade-offs" });
+    blocks.push({
+      kind: "table",
+      head: ["Between", "Decision", "Record"],
+      rows: tradeoffs.map((note) => {
+        const adr = adrs.find((item) => item.fileName === note.adrFileName);
+        return [
+          `${characteristicById(note.leftId)?.name ?? note.leftId} vs ${characteristicById(note.rightId)?.name ?? note.rightId}`,
+          note.decision,
+          adr ? `ADR ${adr.id}` : "None",
+        ];
+      }),
+    });
+  }
+
+  // Requirements
+  blocks.push({ kind: "h2", text: "Requirements" });
+  if (requirements.items.length) {
+    blocks.push({
+      kind: "table",
+      head: ["ID", "Type", "Priority", "Status", "Statement", "Acceptance criteria", "Decisions"],
+      rows: requirements.items.map((item) => [
+        item.id,
+        REQUIREMENT_TYPE_LABELS[item.type] ?? item.type,
+        PRIORITY_LABELS[item.priority] ?? item.priority,
+        capitalize(item.status),
+        item.statement,
+        item.acceptanceCriteria,
+        linksCell(item.adrIds, adrs),
+      ]),
+    });
+  } else {
+    blocks.push({ kind: "p", text: "No requirements recorded." });
+  }
+
+  // Risks
+  blocks.push({ kind: "h2", text: "Risk register" });
+  if (risks.items.length) {
+    const open = risks.items.filter(isOpen);
+    const counts = { unacceptable: 0, tolerable: 0, acceptable: 0 };
+    for (const risk of open) counts[residualClass(risk)] += 1;
+    blocks.push({
+      kind: "p",
+      text: `${open.length} open of ${risks.items.length}. Residual: ${counts.unacceptable} unacceptable, ${counts.tolerable} tolerable, ${counts.acceptable} acceptable. Ratings follow the TOGAF effect and frequency matrix.`,
+    });
+    blocks.push({
+      kind: "table",
+      head: ["ID", "Risk", "Category", "Phase", "Initial", "Mitigation", "Residual", "Owner", "Status", "Decisions"],
+      rows: sortedRisks(risks.items).map((risk) => [
+        risk.id,
+        risk.name,
+        labelOf(CATEGORIES, risk.category),
+        labelOf(ADM_PHASES, risk.admPhase),
+        impactMeta(initialImpact(risk)).label,
+        risk.mitigation,
+        `${impactMeta(residualImpact(risk)).label} (${classificationMeta(residualClass(risk)).label})`,
+        risk.owner,
+        labelOf(RISK_STATUSES, risk.status),
+        linksCell(risk.adrIds, adrs),
+      ]),
+    });
+  } else {
+    blocks.push({ kind: "p", text: "No risks recorded." });
+  }
+
+  // Decisions
+  blocks.push({ kind: "h2", text: "Architecture decisions" });
+  if (adrs.length) {
+    const ordered = [...adrs].sort((left, right) => left.id.localeCompare(right.id));
+    blocks.push({
+      kind: "table",
+      head: ["ID", "Title", "Status", "Date"],
+      rows: ordered.map((adr) => [adr.id, adr.title, capitalize(adr.status), adr.date]),
+    });
+    for (const adr of ordered) {
+      blocks.push({ kind: "h3", text: `ADR ${adr.id}: ${adr.title}` });
+      const meta = [`Status: ${capitalize(adr.status)}`, `Date: ${adr.date}`];
+      if (adr.supersedes) meta.push(`Supersedes ADR ${adr.supersedes}`);
+      if (adr.supersededBy) meta.push(`Superseded by ADR ${adr.supersededBy}`);
+      if (adr.tags.length) meta.push(`Tags: ${adr.tags.join(", ")}`);
+      blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
+      const sections: [string, string][] = [
+        ["Context", adr.context],
+        ["Decision", adr.decision],
+        ["Consequences", adr.consequences],
+        ["Alternatives", adr.alternatives],
+        ["Compliance", adr.compliance],
+        ["Notes", adr.notes],
+      ];
+      for (const [label, text] of sections) {
+        if (text.trim()) blocks.push({ kind: "labeled", label, text });
+      }
+      const refs = referencesTo(adr, data);
+      if (refs.length) {
+        blocks.push({ kind: "labeled", label: "Referenced by", text: "" });
+        blocks.push({ kind: "list", items: refs.map((ref) => `${ref.kind}: ${ref.title}`) });
+      }
+    }
+  } else {
+    blocks.push({ kind: "p", text: "No decisions recorded." });
+  }
+
+  // Diagrams
+  if (diagrams.length) {
+    blocks.push({ kind: "h2", text: "Diagrams" });
+    for (const { diagram, imageUrl, embed } of diagrams) {
+      blocks.push({ kind: "h3", text: `${diagram.title} (${diagramTypeLabel(diagram.type)})` });
+      blocks.push({
+        kind: "image",
+        alt: diagram.title,
+        url: imageUrl,
+        embed,
+        lang: diagram.type,
+        source: diagram.source.trimEnd(),
+      });
+    }
+  }
+
+  return blocks;
+}
+
+// Markdown
+
+function mdCell(value: string): string {
+  return value.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>").trim() || " ";
+}
+
+function toMarkdown(blocks: Block[]): string {
+  const out: string[] = [];
+  for (const block of blocks) {
+    switch (block.kind) {
+      case "h1":
+        out.push(`# ${block.text}`);
+        break;
+      case "h2":
+        out.push(`## ${block.text}`);
+        break;
+      case "h3":
+        out.push(`### ${block.text}`);
+        break;
+      case "p":
+        out.push(block.muted ? `_${block.text}_` : block.text);
+        break;
+      case "labeled":
+        out.push(block.text.trim() ? `**${block.label}**\n\n${block.text.trim()}` : `**${block.label}**`);
+        break;
+      case "list":
+        out.push(block.items.map((item) => `- ${item.replace(/\r?\n/g, " ")}`).join("\n"));
+        break;
+      case "table":
+        out.push(
+          [
+            `| ${block.head.map(mdCell).join(" | ")} |`,
+            `| ${block.head.map(() => "---").join(" | ")} |`,
+            ...block.rows.map((row) => `| ${row.map(mdCell).join(" | ")} |`),
+          ].join("\n"),
+        );
+        break;
+      case "code": {
+        const marks = fence(block.text);
+        out.push(`${marks}${block.lang}\n${block.text}\n${marks}`);
+        break;
+      }
+      case "image": {
+        if (block.embed) {
+          out.push(`![[${block.embed}]]`);
+        } else {
+          const marks = fence(block.source);
+          out.push(`${marks}${block.lang}\n${block.source}\n${marks}`);
+        }
+        break;
+      }
+    }
+  }
+  return `${out.join("\n\n")}\n`;
+}
+
+// HTML
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function paragraphs(text: string): string {
+  return text
+    .trim()
+    .split(/\r?\n\s*\r?\n/)
+    .map((part) => `<p>${escapeHtml(part).replace(/\r?\n/g, "<br>")}</p>`)
+    .join("");
+}
+
+const STYLES = `
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: #1d1d1f; margin: 0; padding: 0; background: #fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 8px 4px; }
+  h1 { font-size: 22pt; margin: 0 0 6px; }
+  h2 { font-size: 15pt; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #d2d2d7; }
+  h3 { font-size: 12pt; margin: 18px 0 6px; }
+  p { margin: 0 0 8px; }
+  .muted { color: #6e6e73; font-size: 9.5pt; }
+  .label { font-weight: 600; margin: 10px 0 2px; }
+  ul { margin: 0 0 8px; padding-left: 20px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; }
+  th, td { border: 1px solid #d2d2d7; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f5f5f7; font-weight: 600; }
+  tr { break-inside: avoid; }
+  pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 6px; padding: 8px; font: 8.5pt/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+  figure { margin: 8px 0 16px; text-align: center; }
+  figure img { max-width: 100%; max-height: 900px; }
+`;
+
+function toHtml(blocks: Block[], title: string): string {
+  const body = blocks
+    .map((block) => {
+      switch (block.kind) {
+        case "h1":
+        case "h2":
+        case "h3":
+          return `<${block.kind}>${escapeHtml(block.text)}</${block.kind}>`;
+        case "p":
+          return block.muted ? `<p class="muted">${escapeHtml(block.text)}</p>` : paragraphs(block.text);
+        case "labeled":
+          return `<div class="label">${escapeHtml(block.label)}</div>${block.text.trim() ? paragraphs(block.text) : ""}`;
+        case "list":
+          return `<ul>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+        case "table":
+          return `<table><thead><tr>${block.head.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("")}</tr></thead><tbody>${block.rows
+            .map(
+              (row) =>
+                `<tr>${row.map((cell) => `<td>${escapeHtml(cell).replace(/\r?\n/g, "<br>")}</td>`).join("")}</tr>`,
+            )
+            .join("")}</tbody></table>`;
+        case "code":
+          return `<pre>${escapeHtml(block.text)}</pre>`;
+        case "image":
+          return block.url
+            ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"></figure>`
+            : `<p class="muted">Diagram could not be rendered. Source:</p><pre>${escapeHtml(block.source)}</pre>`;
+      }
+      return "";
+    })
+    .join("\n");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<style>${STYLES}</style>
+</head>
+<body><main>
+${body}
+</main></body>
+</html>
+`;
+}
+
+export function buildReport(
+  format: ReportFormat,
+  summary: ProjectSummary,
+  data: ProjectData,
+  diagrams: ReportDiagram[],
+  generatedAt = new Date(),
+): string {
+  const blocks = buildBlocks(summary, data, diagrams, generatedAt);
+  return format === "md" ? toMarkdown(blocks) : toHtml(blocks, `${summary.name} architecture report`);
+}
+
+export function svgToDataUrl(svg: string): string {
+  return `data:image/svg+xml;base64,${base64Utf8(svg)}`;
+}
+
+/** The report as an Obsidian note: front matter, then the Markdown body. */
+export function reportNote(markdown: string, generatedAt: Date): string {
+  return `---\ngenerated: ${generatedAt.toISOString()}\ncssclasses: [architect-report]\n---\n\n${markdown}`;
+}

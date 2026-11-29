@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { buildReport, escapeHtml, reportNote, svgToDataUrl, type ReportDiagram } from "../../src/domain/report";
+import { summarize } from "../../src/domain/summary";
+import { emptySnapshot, sampleAdr } from "../support/fixtures";
+
+const AT = new Date("2026-11-29T12:00:00.000Z");
+
+function fixture() {
+  const snapshot = emptySnapshot();
+  snapshot.architecture = {
+    primaryStyleId: "microservices", rationale: "Teams ship independently.", integrationPattern: "choreography",
+    blocks: [
+      { id: "b1", name: "Checkout", kind: "Service", responsibility: "Takes orders", technology: "Node", dependsOn: ["b2"] },
+      { id: "b2", name: "Payments | Gateway", kind: "Service", responsibility: "", technology: "", dependsOn: [] },
+    ],
+  };
+  snapshot.adrs = [sampleAdr({ id: "0001", fileName: "0001-a.md", title: "Use <script>alert(1)</script> & \"quotes\"" })];
+  return snapshot;
+}
+
+const diagram = (type: string, source: string, extra: Partial<ReportDiagram> = {}): ReportDiagram => ({
+  diagram: { fileName: `d.${type}`, title: "Flow", type, updatedAt: 1, source },
+  imageUrl: null, embed: null, ...extra,
+});
+
+describe("buildReport", () => {
+  it("keeps the app's section order", () => {
+    const snapshot = fixture();
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT);
+    const headings = md.split("\n").filter((line) => /^#{1,2} /.test(line));
+    expect(headings).toEqual([
+      "# Payments", "## Needs attention", "## Architecture", "## Quality attributes", "## Requirements",
+      "## Risk register", "## Architecture decisions", "## Diagrams",
+    ]);
+  });
+
+  it("matches the Markdown and HTML snapshots", () => {
+    const snapshot = fixture();
+    const summary = summarize("P", snapshot);
+    const diagrams = [diagram("mermaid", "graph TD\nA-->B\n"), diagram("plantuml", "@startuml\nA->B\n@enduml\n", { imageUrl: svgToDataUrl("<svg/>"), embed: "P/report-assets/flow.svg" })];
+    expect(buildReport("md", summary, snapshot, diagrams, AT)).toMatchSnapshot();
+    expect(buildReport("html", summary, snapshot, diagrams, AT)).toMatchSnapshot();
+  });
+
+  it("escapes table pipes in Markdown and hostile text in HTML", () => {
+    const snapshot = fixture();
+    const summary = summarize("P", snapshot);
+    expect(buildReport("md", summary, snapshot, [], AT)).toContain("Payments \\| Gateway");
+    const html = buildReport("html", summary, snapshot, [], AT);
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("Use &lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quotes&quot;");
+    expect(escapeHtml(`<a href="x">&</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;");
+  });
+
+  it("fences diagram source with the fence rule and embeds rendered SVGs", () => {
+    const snapshot = fixture();
+    const summary = summarize("P", snapshot);
+    const md = buildReport("md", summary, snapshot, [
+      diagram("mermaid", "graph TD\n%% ``` inside\nA-->B"),
+      diagram("plantuml", "@startuml\n@enduml", { embed: "P/report-assets/flow.svg" }),
+    ], AT);
+    expect(md).toContain("````mermaid\ngraph TD\n%% ``` inside\nA-->B\n````");
+    expect(md).toContain("![[P/report-assets/flow.svg]]");
+  });
+
+  it("HTML shows images only as data URLs, else the source", () => {
+    const snapshot = fixture();
+    const summary = summarize("P", snapshot);
+    const html = buildReport("html", summary, snapshot, [
+      diagram("plantuml", "@startuml\n@enduml", { imageUrl: svgToDataUrl("<svg/>") }),
+      diagram("d2", "a -> b"),
+    ], AT);
+    expect(html).toContain(`<img src="data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}"`);
+    expect(html).toContain("Diagram could not be rendered. Source:</p><pre>a -&gt; b</pre>");
+  });
+
+  it("wraps the note with front matter", () => {
+    expect(reportNote("# Payments\n", AT)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
+  });
+});
