@@ -1,6 +1,6 @@
 # Architect Companion
 
-An Obsidian plugin. Desktop-only; makes no network requests unless you turn on Kroki rendering (see [Network use](#network-use)).
+An Obsidian plugin. Desktop-only; the plugin's own code makes no network requests unless you turn on Kroki rendering. The Notes preview loads remote images or embeds that a note itself contains, as reading view does (see [Network use](#network-use)).
 
 ## Features
 
@@ -16,7 +16,8 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - **Diagrams**: New diagrams start from a syntax you pick, with one of its starter examples or a blank file. Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`. The source editor uses Obsidian's CodeMirror with syntax highlighting that follows your theme.
 - **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`. With the Excalidraw plugin installed, New sketch can also create Excalidraw drawings in `sketches/`. They open in Excalidraw, and export and delete from the Sketches panel.
-- **Report**: export the architecture report as a note in the project folder, or as a PDF.
+- **Notes**: Markdown notes kept in the project's `notes/` folder (any depth), created from templates (Blank, Meeting, Stakeholder interview, Research / spike, Design review), and existing vault notes linked into the project without changing them. Notes preview here and open in Obsidian's editor. Mark notes "Include in report" to add them to the report. Linked notes are tracked as wikilinks in `notes/_index.md`, so Obsidian keeps them current when notes are renamed or moved (with "Automatically update internal links" on).
+- **Report**: export the architecture report as a note in the project folder, or as a PDF. Every sketch in the project appears in a Sketches section after Diagrams: the PDF renders tldraw sketches (as PNG, so their text prints exactly as drawn) and Excalidraw drawings as pictures; the Markdown note embeds them, writing each tldraw sketch as an SVG to `report-assets/` and embedding Excalidraw drawings directly. Notes marked "Include in report" appear in a Notes section: embedded live in the Markdown report; in the PDF, converted to text with their Mermaid and other diagram blocks, embedded diagram files, sketches, Excalidraw drawings and vault images (up to 512 KB) rendered as pictures.
 - **Field help**: every form field and dialog field has a bold label and a (?) icon; hover it, or focus it with Tab, to see what the field collects. The wording lives in `src/ui/field-help.ts`.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
@@ -34,6 +35,8 @@ Moving to another screen within the workspace while an editor has unsaved change
 | Add quality characteristic | Opens the catalog picker for the active project. |
 | New diagram | Opens the new diagram dialog in the active project. |
 | New sketch | Opens the new sketch dialog in the active project. |
+| New note | Opens the new note dialog in the active project. |
+| Link existing note | Picks a vault note to link into the active project. |
 | Export architecture report | Exports the report for the active project as a note or a PDF. |
 
 Right-clicking a folder in the file explorer offers **Open as Architect project** or **Make Architect project…**.
@@ -50,6 +53,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
   risks/risks.json
   diagrams/
   sketches/
+  notes/
 ```
 
 ## Settings
@@ -62,11 +66,13 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 
 ## Network use
 
-Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Nothing else leaves the vault.
+Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Apart from Kroki, the plugin's own code sends nothing out of the vault.
+
+The Notes preview renders a note the way Obsidian's reading view does, so remote images, iframes or other embeds written in the note (for example `![](https://…)`) are loaded when you preview it. This applies to project notes and linked notes, and happens whenever the preview shows or refreshes a note. The PDF report never loads remote content: remote images in report notes become placeholders. Exporting an Excalidraw drawing, including one in the PDF report's Sketches section or embedded in a report note, may let the Excalidraw plugin fetch remote images or fonts used in the drawing.
 
 ## Third-party code
 
-The plugin bundles React and [tldraw](https://tldraw.dev) (used by Sketches). React is MIT-licensed; tldraw has its own licence. Without a licence key, tldraw shows its watermark on the canvas. That is fine for personal use; a public release needs a licence decision. Sketches make no network requests: tldraw's fonts, icons and translations are bundled into `main.js`, embeds are turned off, and images, videos and bookmark previews are shown only when they are stored inside the sketch file (a remote image in a `.tldr` file is not loaded). Remote links, images and embeds in a `.tldr` file made elsewhere are removed from it the next time you edit it in the plugin.
+The plugin bundles React and [tldraw](https://tldraw.dev) (used by Sketches). React is MIT-licensed; tldraw has its own licence. Without a licence key, tldraw shows its watermark on the canvas. That is fine for personal use; a public release needs a licence decision. tldraw sketches make no network requests: tldraw's fonts, icons and translations are bundled into `main.js`, embeds are turned off, and images, videos and bookmark previews are shown only when they are stored inside the sketch file (a remote image in a `.tldr` file is not loaded). Remote links, images and embeds in a `.tldr` file made elsewhere are removed from it the next time you edit it in the plugin.
 
 ## Installation (from source)
 

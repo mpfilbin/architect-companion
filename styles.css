@@ -218,11 +218,23 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-sketch-host button.tlui-button:not(.tlui-button__low) { background-color: transparent; }
 .ac-sketch-host button.tlui-button__low { background-color: var(--tl-color-low); }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
+/* The hidden tldraw editor that renders sketches for the PDF report (spec §5.4). */
+.ac-offscreen-sketch { position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; pointer-events: none; }
 
 /* The sketch canvas fills the module panel: the module becomes a column and the split takes the free height. */
 .ac-module:has(> .ac-sketches) { display: flex; flex-direction: column; }
 .ac-sketches { align-items: stretch; flex: 1; min-height: 0; }
 .ac-sketch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Notes module: grouped list with search, and a rendered preview. */
+.ac-notes-list { display: flex; flex-direction: column; gap: var(--size-2-2); }
+.ac-notes-search { width: 100%; }
+.ac-notes-group h4 { margin: var(--size-4-2) 0 var(--size-2-2); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.ac-note-main { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--size-4-3); }
+.ac-note-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--size-4-3); }
+.ac-note-header h3 { margin: 0; }
+.ac-note-in-report { display: inline-flex; align-items: center; gap: var(--size-2-2); white-space: nowrap; }
+.ac-note-body { margin-top: var(--size-4-3); border-top: var(--border-width) solid var(--background-modifier-border); padding-top: var(--size-4-3); }
 
 /* Architecture style topology schematics (StyleTopology.svelte): theme colours, accent on the defining element. */
 .ac-topology { margin: var(--size-4-3) auto; width: 100%; max-width: 420px; }

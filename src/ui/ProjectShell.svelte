@@ -14,6 +14,7 @@
   import RequirementsModule from "./requirements/RequirementsModule.svelte";
   import type { ProjectState } from "./state";
   import SketchesModule from "./sketches/SketchesModule.svelte";
+  import NotesModule from "./notes/NotesModule.svelte";
 
   let { host, project, initialRoute }: { host: WorkspaceHost; project: ProjectState; initialRoute: Route } = $props();
 
@@ -98,6 +99,8 @@
       <DiagramsModule {host} {project} item={route.item} onroute={(item) => go("diagrams", item)} />
     {:else if route.module === "sketches"}
       <SketchesModule {host} {project} item={route.item} onroute={(item) => go("sketches", item)} />
+    {:else if route.module === "notes"}
+      <NotesModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("notes", item, tab)} />
     {/if}
   </main>
 </div>

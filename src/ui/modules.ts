@@ -8,6 +8,7 @@ export const MODULES: { id: string; title: string; icon: string; enabled: boolea
   { id: "requirements", title: "Requirements", icon: "list-checks", enabled: true },
   { id: "diagrams", title: "Diagrams", icon: "network", enabled: true },
   { id: "sketches", title: "Sketches", icon: "pen-line", enabled: true },
+  { id: "notes", title: "Notes", icon: "notebook-pen", enabled: true },
 ];
 
 export function isModuleEnabled(id: string): boolean {

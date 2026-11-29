@@ -2,9 +2,9 @@ import type { App } from "obsidian";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import type { NavigationGuard } from "./navigation-guard";
 
-export type ModuleId = "overview" | "architecture" | "requirements" | "quality" | "risks" | "decisions" | "diagrams" | "sketches";
+export type ModuleId = "overview" | "architecture" | "requirements" | "quality" | "risks" | "decisions" | "diagrams" | "sketches" | "notes";
 
-export const MODULE_IDS: readonly ModuleId[] = ["overview", "architecture", "requirements", "quality", "risks", "decisions", "diagrams", "sketches"];
+export const MODULE_IDS: readonly ModuleId[] = ["overview", "architecture", "requirements", "quality", "risks", "decisions", "diagrams", "sketches", "notes"];
 
 /** Where a workspace tab is: module, open item ("" = new, null = list), and active tab within the module. */
 export interface Route {

@@ -22,7 +22,11 @@ export type ColorScheme = "light" | "dark";
 
 export interface SketchCanvasProps {
   snapshot: unknown | null;
-  colorScheme: ColorScheme;
+  /**
+   * Applied to tldraw's user preferences, which are one global, persisted setting shared by every open
+   * editor. Left out for the hidden PDF export so it cannot switch the user's open sketches.
+   */
+  colorScheme?: ColorScheme;
   onReady(editor: Editor): void;
   onChange(snapshot: TLEditorSnapshot): void;
   onLoadError(): void;
@@ -68,7 +72,7 @@ export function SketchCanvas(props: SketchCanvasProps) {
       onMount={(editor) => {
         props.onReady(editor);
         if (!applySnapshot(editor, props.snapshot)) props.onLoadError();
-        editor.user.updateUserPreferences({ colorScheme: props.colorScheme });
+        if (props.colorScheme) editor.user.updateUserPreferences({ colorScheme: props.colorScheme });
         // No bookmark unfurling (it fetches the page): a pasted URL becomes plain text (spec §5.3).
         editor.registerExternalContentHandler("url", async ({ url, point }) => {
           const at = point ?? editor.getViewportPageBounds().center;

@@ -13,6 +13,7 @@ export const PROJECT_FOLDERS = [
   "decisions",
   "diagrams",
   "sketches",
+  "notes",
   "architecture",
   "quality",
   "requirements",

@@ -3,14 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { KrokiClient } from "../../src/services/kroki";
-import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../src/services/report-export";
+import { REPORT_NOTE, REPORT_PDF, budgetStages, exportReportNote, exportReportPdf } from "../../src/services/report-export";
 import type { PdfWindow } from "../../src/services/pdf";
+import { EXCALIDRAW_PLUGIN_ID } from "../../src/services/excalidraw";
 import { makeApp, seedProject } from "../support/vault";
+import { pngHeader } from "../support/png";
 
 beforeEach(() => resetObsidianStandIn());
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 const AT = new Date("2026-11-29T12:00:00.000Z");
+const PNG = new Uint8Array([137, 80, 78, 71]).buffer;
+const pngUrl = `data:image/png;base64,${Buffer.from(new Uint8Array(PNG)).toString("base64")}`;
+// About 2.1M base64 characters: over the PDF's URL budget on its own.
+const hugePng = async () => new Uint8Array(1_600_000).buffer;
 
 async function setup(enabled: boolean, status = 200) {
   const env = makeApp();
@@ -76,11 +82,11 @@ describe("report export", () => {
   });
 
   it("falls back to diagram source in the PDF when rendered images would make it too large", async () => {
-    const { store, snapshot, kroki, request } = await setup(true);
+    const { env, store, snapshot, kroki, request } = await setup(true);
     const huge = `<svg>${"x".repeat(1_600_000)}</svg>`;
     request.mockImplementation(async () => ({ status: 200, text: huge, arrayBuffer: enc(huge) }));
     const { win, BrowserWindow, page } = pdfWindow();
-    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(win.loadURL).toHaveBeenCalled();
     expect(page()).not.toContain("<img");
     expect(page()).toContain("Diagram could not be rendered. Source:</p><pre>@startuml");
@@ -91,7 +97,7 @@ describe("report export", () => {
     await env.vault.seed("P/diagrams/big.d2", `${"a -> b\n".repeat(250_000)}`);
     const snapshot = await store.loadAll();
     const { BrowserWindow } = pdfWindow();
-    await expect(exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow })).rejects.toThrow(
+    await expect(exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app })).rejects.toThrow(
       "This report is too large to export as PDF. Export the Markdown note instead.",
     );
     expect(BrowserWindow).not.toHaveBeenCalled();
@@ -108,11 +114,180 @@ describe("report export", () => {
       destroy: vi.fn(),
     };
     const BrowserWindow = vi.fn(function () { return win; }) as never;
-    const file = await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    const file = await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(file.path).toBe(`P/${REPORT_PDF}`);
     expect(new Uint8Array(env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array([37, 80, 68, 70]));
     expect(html).toContain("<!doctype html>");
     expect(html.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(2);
     expect(html).not.toMatch(/src="https?:/);
+  });
+
+  it("embeds report notes in the Markdown note and converts them in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n- one\n");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    await exportReportNote({ store, kroki, snapshot, now: AT });
+    expect(env.vault.text(`P/${REPORT_NOTE}`)).toContain("## Notes\n\n### Kickoff\n\n![[Kickoff]]");
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
+    expect(page()).toContain("<h3>Kickoff</h3>");
+    expect(page()).toContain("<h4>Agenda</h4>");
+    expect(page()).not.toContain("![[Kickoff]]");
+  });
+
+  it("renders note diagrams and sketches as pictures in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n```mermaid\nflowchart LR\n```\n\n![[s.tldr]]\n");
+    await env.vault.seed("P/sketches/s.tldr", "{}");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    const tldrawPng = vi.fn(async () => PNG);
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng });
+    const notes = page().slice(page().indexOf("<h2>Notes</h2>"));
+    expect(notes).toContain("<h3>Kickoff</h3>");
+    // The Mermaid fence stays SVG; the tldraw embed is rasterized.
+    expect(notes.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(1);
+    expect(notes).toContain(`<img src="${pngUrl}"`);
+    // Once for the note's embed, once for the Sketches section.
+    expect(tldrawPng).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops note pictures before module diagrams when the PDF would be too large", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n![[s.tldr]]\n");
+    await env.vault.seed("P/sketches/s.tldr", "{}");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    const { win, BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: hugePng });
+    expect(win.loadURL).toHaveBeenCalled();
+    expect(page()).toContain("Embedded: s.tldr (not included)");
+    expect(page()).toContain('<img src="data:image/svg+xml;base64,');
+  });
+});
+
+function withExcalidraw(app: unknown, createSVG?: () => Promise<SVGSVGElement>) {
+  const ea = {
+    createSVG: vi.fn(createSVG ?? (async () => {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("id", "ex");
+      return svg;
+    })),
+    createPNG: vi.fn(),
+  };
+  (app as any).plugins = { getPlugin: (id: string) => (id === EXCALIDRAW_PLUGIN_ID ? { ea } : null) };
+  return ea;
+}
+
+const sectionOf = (text: string, start: string, end: string) => text.slice(text.indexOf(start), text.indexOf(end));
+
+describe("sketches section", () => {
+  async function withSketches() {
+    const ctx = await setup(false);
+    await ctx.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
+    await ctx.env.vault.seed("P/sketches/map.excalidraw.md", "# Excalidraw\n");
+    return ctx;
+  }
+
+  it("renders tldraw sketches and Excalidraw drawings as images in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    const ea = withExcalidraw(env.app);
+    const tldrawPng = vi.fn(async () => PNG);
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng });
+    const section = sectionOf(page(), "<h2>Sketches</h2>", "</main>");
+    expect(section).toContain("<h3>A</h3>");
+    expect(section).toContain("<h3>Map</h3>");
+    // tldraw is rasterized for the PDF (print-time text layout can reflow its foreignObject labels); Excalidraw stays SVG.
+    expect(section).toContain(`<img src="${pngUrl}" alt="A">`);
+    expect(section.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(1);
+    expect(tldrawPng).toHaveBeenCalledWith({ document: {} });
+    expect(section).not.toContain("width=");
+    expect(ea.createSVG).toHaveBeenCalledWith("P/sketches/map.excalidraw.md", true, { withBackground: true, withTheme: false });
+    expect(page().indexOf("<h2>Architecture decisions</h2>")).toBeLessThan(page().indexOf("<h2>Sketches</h2>"));
+  });
+
+  it("sizes a tldraw sketch's PNG at the sketch's 1x size in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => pngHeader(1200, 800) });
+    expect(sectionOf(page(), "<h2>Sketches</h2>", "</main>")).toMatch(/<img src="data:image\/png;base64,[^"]+" alt="A" width="600" height="400">/);
+  });
+
+  it("shows placeholders in the PDF when a sketch can't be rendered", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    const { BrowserWindow, page } = pdfWindow();
+    // No Excalidraw plugin, and the tldraw renderer gives nothing.
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => null });
+    expect(page()).toContain('<h3>A</h3>\n<p class="muted">Sketch could not be rendered: A</p>');
+    expect(page()).toContain('<h3>Map</h3>\n<p class="muted">Sketch could not be rendered: Map</p>');
+  });
+
+  it("shows placeholders in the PDF when a renderer throws or none is given", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    withExcalidraw(env.app, async () => { throw new Error("boom"); });
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
+    expect(page()).toContain("Sketch could not be rendered: A");
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => { throw new Error("timeout"); } });
+    expect(page()).toContain("Sketch could not be rendered: A");
+    expect(page()).toContain("Sketch could not be rendered: Map");
+    expect(sectionOf(page(), "<h2>Sketches</h2>", "</main>")).not.toContain("<img");
+  });
+
+  it("writes tldraw SVGs to report-assets and embeds them, and embeds Excalidraw drawings, in the Markdown note", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    const tldrawSvg = vi.fn(async () => "<svg>t</svg>");
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg });
+    expect(env.vault.text("P/report-assets/a.tldr.svg")).toBe("<svg>t</svg>");
+    const note = env.vault.text(`P/${REPORT_NOTE}`)!;
+    expect(note).toContain("### A\n\n![[P/report-assets/a.tldr.svg]]");
+    expect(note).toContain("### Map\n\n![[P/sketches/map.excalidraw.md]]");
+    expect(note.indexOf("## Sketches")).toBeGreaterThan(note.indexOf("## Diagrams"));
+  });
+
+  it("writes a placeholder line in the Markdown note when a tldraw sketch can't be rendered", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    await exportReportNote({ store, kroki, snapshot, now: AT });
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg: async () => { throw new Error("timeout"); } });
+    expect(env.vault.text(`P/${REPORT_NOTE}`)).toContain("### A\n\n_Sketch could not be rendered: A_");
+    expect(env.vault.text("P/report-assets/a.tldr.svg")).toBeUndefined();
+  });
+
+  it("omits the section when the project has no sketches", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await exportReportNote({ store, kroki, snapshot, now: AT });
+    expect(env.vault.text(`P/${REPORT_NOTE}`)).not.toContain("## Sketches");
+  });
+
+  it("drops sketch pictures together with note pictures when the PDF would be too large", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    await env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
+    const { win, BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: hugePng });
+    expect(win.loadURL).toHaveBeenCalled();
+    expect(page()).toContain('<p class="muted">Sketch could not be rendered: A</p>');
+    // The Diagrams module's images survive.
+    expect(sectionOf(page(), "<h2>Diagrams</h2>", "<h2>Sketches</h2>")).toContain('<img src="data:image/svg+xml;base64,');
+  });
+});
+
+describe("budgetStages", () => {
+  const note = { title: "N", missing: false, embed: null, blocks: [
+    { kind: "picture" as const, alt: "p", url: "data:p", placeholder: "Embedded: p (not included)" },
+    { kind: "image" as const, alt: "d", url: "data:d", embed: null, lang: "mermaid", source: "x" },
+  ] };
+  const diagram = { diagram: { fileName: "a.mmd", title: "A", type: "mermaid", updatedAt: 0, source: "x" }, imageUrl: "data:m", embed: null };
+
+  const sketch = { title: "S", url: "data:s", embed: null };
+
+  it("drops note and sketch pictures, then note diagrams, then module diagrams, cumulatively", () => {
+    const stages = budgetStages([note], [diagram], [sketch]);
+    const urls = stages.map((s) => [...s.notes[0].blocks.map((b) => ("url" in b ? b.url : null)), s.sketches[0].url, s.diagrams[0].imageUrl]);
+    expect(urls).toEqual([
+      ["data:p", "data:d", "data:s", "data:m"],
+      [null, "data:d", null, "data:m"],
+      [null, null, null, "data:m"],
+      [null, null, null, null],
+    ]);
   });
 });

@@ -8,6 +8,7 @@ describe("summarize", () => {
     snapshot.adrs = [sampleAdr()];
     snapshot.diagramCount = 2;
     snapshot.sketchCount = 3;
+    snapshot.noteCount = 4;
     snapshot.architecture.primaryStyleId = "layered";
     snapshot.quality.items = [
       {
@@ -23,7 +24,7 @@ describe("summarize", () => {
       name: "Payments",
       primaryStyleId: "layered",
       drivingCharacteristics: ["Performance"],
-      counts: { decisions: 1, characteristics: 1, requirements: 0, risks: 0, diagrams: 2, sketches: 3, blocks: 0 },
+      counts: { decisions: 1, characteristics: 1, requirements: 0, risks: 0, diagrams: 2, sketches: 3, notes: 4, blocks: 0 },
     });
   });
 });
