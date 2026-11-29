@@ -6,6 +6,8 @@ import { WorkspaceLeaf, notices, resetObsidianStandIn } from "obsidian";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
 import { StoreRegistry } from "../../src/storage/StoreRegistry";
 import { makeApp, seedProject } from "../support/vault";
+import { MODULE_IDS } from "../../src/ui/host";
+import { isModuleEnabled } from "../../src/ui/modules";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -30,9 +32,17 @@ describe("parseViewState", () => {
     expect(parseViewState({ projectPath: 3, module: "bogus", item: 1, tab: 2 })).toEqual({
       projectPath: null, module: "overview", item: null, tab: null,
     });
-    expect(parseViewState({ projectPath: "P", module: "risks", item: "RSK-001", tab: "heatmap" })).toEqual({
-      projectPath: "P", module: "risks", item: "RSK-001", tab: "heatmap",
+    expect(parseViewState({ projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap" })).toEqual({
+      projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap",
     });
+  });
+
+  it("falls back to the overview for modules that are not enabled", () => {
+    for (const id of MODULE_IDS) {
+      const state = parseViewState({ projectPath: "P", module: id, item: "X", tab: "t" });
+      expect(state.module).toBe(isModuleEnabled(id) ? id : "overview");
+      if (!isModuleEnabled(id)) expect(state).toEqual({ projectPath: "P", module: "overview", item: null, tab: null });
+    }
   });
 
   it("maps the Phase 1 `adr` key to `item`", () => {

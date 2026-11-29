@@ -5,6 +5,7 @@ import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
 import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
+import { isModuleEnabled } from "./modules";
 import { ProjectState } from "./state";
 import Workspace from "./Workspace.svelte";
 
@@ -20,13 +21,16 @@ export interface WorkspaceViewState {
 /** View state comes from workspace.json, which users can edit, so validate it. Accepts Phase 1's `adr` key. */
 export function parseViewState(value: unknown): WorkspaceViewState {
   const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const module = MODULE_IDS.includes(record.module as ModuleId) ? (record.module as ModuleId) : "overview";
-  const item = typeof record.item === "string" ? record.item : typeof record.adr === "string" ? record.adr : null;
+  const requested = record.module as ModuleId;
+  // A module that is not enabled yet has no pane, so saved state pointing at it opens the overview instead.
+  const enabled = MODULE_IDS.includes(requested) && isModuleEnabled(requested);
+  const module: ModuleId = enabled ? requested : "overview";
+  const item = !enabled ? null : typeof record.item === "string" ? record.item : typeof record.adr === "string" ? record.adr : null;
   return {
     projectPath: typeof record.projectPath === "string" && record.projectPath ? record.projectPath : null,
     module,
     item,
-    tab: typeof record.tab === "string" ? record.tab : null,
+    tab: enabled && typeof record.tab === "string" ? record.tab : null,
   };
 }
 
