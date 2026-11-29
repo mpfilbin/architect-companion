@@ -49,4 +49,16 @@ describe("RiskEditor", () => {
     const { target } = await setup();
     expect(target.querySelector<HTMLButtonElement>(".ac-save")!.disabled).toBe(true);
   });
+
+  it("shows the help block, assessment headings and residual class badge", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-help")?.textContent).toContain("Before you record a risk");
+    expect(target.querySelector(".ac-help")?.textContent).toContain("Status: use Closed only when the risk no longer exists");
+    const headings = [...target.querySelectorAll("h3")].map((h) => h.textContent);
+    expect(headings).toEqual(["Initial assessment", "Residual assessment"]);
+    expect(target.querySelector(".ac-residual-class")?.textContent).toBeTruthy();
+    choose(target, "residualEffect", "catastrophic");
+    choose(target, "residualFrequency", "frequent");
+    expect(target.querySelector(".ac-residual-class")?.textContent).toBe("Unacceptable");
+  });
 });

@@ -75,4 +75,9 @@ describe("RisksModule", () => {
     click(target.querySelector<HTMLButtonElement>(".ac-clear-filter")!);
     expect(target.querySelectorAll("tbody tr")).toHaveLength(2);
   });
+
+  it("shows Untitled for a nameless risk", async () => {
+    const { target } = await setup([risk("RSK-001", { name: "" })]);
+    expect(target.querySelector("tbody tr td:nth-child(2)")?.textContent).toBe("Untitled");
+  });
 });

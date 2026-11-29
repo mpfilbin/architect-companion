@@ -89,7 +89,7 @@
             {@const cls = classificationMeta(residualClass(risk))}
             <tr onclick={() => onroute(risk.id, active)}>
               <td class="ac-adr-id">{risk.id}</td>
-              <td>{risk.name}</td>
+              <td>{risk.name || "Untitled"}</td>
               <td>{labelOf(ADM_PHASES, risk.admPhase)}</td>
               <td><ImpactBadge effect={risk.initialEffect} frequency={risk.initialFrequency} /></td>
               <td><ImpactBadge effect={risk.residualEffect} frequency={risk.residualFrequency} /></td>

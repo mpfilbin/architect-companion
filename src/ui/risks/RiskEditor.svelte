@@ -3,7 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { warningsFor } from "../../domain/risk-rules";
-  import { ADM_PHASES, CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES, blankRisk } from "../../domain/risks";
+  import { ADM_PHASES, CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES, blankRisk, classificationMeta, residualClass } from "../../domain/risks";
   import type { ArchitectureRisk } from "../../domain/types";
   import AdrLinksField from "../components/AdrLinksField.svelte";
   import ChoiceField from "../components/ChoiceField.svelte";
@@ -41,6 +41,7 @@
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
   let warnings = $derived(warningsFor($draft));
+  let residualMeta = $derived(classificationMeta(residualClass($draft)));
   let adrs = $derived($current?.snapshot.adrs ?? []);
 
   onMount(() => {
@@ -92,6 +93,16 @@
 
 <div class="ac-form">
   {#each warnings as warning (warning)}<div class="ac-callout ac-callout-orange">{warning}</div>{/each}
+  <div class="ac-help">
+    <strong>Before you record a risk</strong>
+    <p class="ac-muted"><strong>Name:</strong> one event that could happen, such as "Checkout cannot handle a 10× traffic spike", not a broad topic like "Scalability".</p>
+    <p class="ac-muted"><strong>Category and ADM phase:</strong> the category is who would own the response; the phase is where the risk first matters.</p>
+    <p class="ac-muted"><strong>Owner:</strong> the person who can act on the risk, not only report it.</p>
+    <p class="ac-muted"><strong>Initial assessment:</strong> rate it as if nothing is done. Effect is the damage if it happens; frequency is how often it is expected.</p>
+    <p class="ac-muted"><strong>Mitigation:</strong> the specific action you will take, and which rating it changes.</p>
+    <p class="ac-muted"><strong>Residual assessment:</strong> rate it as it will stand once that action is in place. If nothing changes, keep the initial ratings.</p>
+    <p class="ac-muted"><strong>Status:</strong> use Closed only when the risk no longer exists, not when the mitigation is planned.</p>
+  </div>
   <label class="ac-field"><span>Name</span><input name="name" type="text" placeholder="What could go wrong" bind:value={$draft.name} /></label>
   <div class="ac-form-row">
     <ChoiceField label="Category" name="category" bind:value={$draft.category} options={opts(CATEGORIES)} />
@@ -102,16 +113,22 @@
     <label class="ac-field"><span>Owner</span><input name="owner" type="text" placeholder="Who carries this risk" bind:value={$draft.owner} /></label>
     <ChoiceField label="Status" name="status" bind:value={$draft.status} options={opts(RISK_STATUSES)} />
   </div>
-  <h3>Before mitigation <ImpactBadge effect={$draft.initialEffect} frequency={$draft.initialFrequency} /></h3>
+  <h3>Initial assessment</h3>
   <div class="ac-form-row">
     <ChoiceField label="Effect" name="initialEffect" bind:value={$draft.initialEffect} options={opts(EFFECTS)} />
     <ChoiceField label="Frequency" name="initialFrequency" bind:value={$draft.initialFrequency} options={opts(FREQUENCIES)} />
   </div>
+  <div class="ac-impact-row"><span class="ac-muted">Initial impact</span><ImpactBadge effect={$draft.initialEffect} frequency={$draft.initialFrequency} /></div>
   <label class="ac-field"><span>Mitigation</span><textarea name="mitigation" placeholder="The action that reduces the effect, the frequency, or both" bind:value={$draft.mitigation}></textarea></label>
-  <h3>After mitigation <ImpactBadge effect={$draft.residualEffect} frequency={$draft.residualFrequency} /></h3>
+  <h3>Residual assessment</h3>
   <div class="ac-form-row">
     <ChoiceField label="Effect" name="residualEffect" bind:value={$draft.residualEffect} options={opts(EFFECTS)} />
     <ChoiceField label="Frequency" name="residualFrequency" bind:value={$draft.residualFrequency} options={opts(FREQUENCIES)} />
+  </div>
+  <div class="ac-impact-row">
+    <span class="ac-muted">Residual impact</span>
+    <ImpactBadge effect={$draft.residualEffect} frequency={$draft.residualFrequency} />
+    <span class="ac-badge ac-badge-{residualMeta.color} ac-residual-class">{residualMeta.label}</span>
   </div>
   <AdrLinksField {adrs} value={$draft.adrIds} onchange={(ids) => ($draft.adrIds = ids)} description="Decisions that mitigate this risk or accept it" />
   <label class="ac-field"><span>Notes</span><textarea name="notes" bind:value={$draft.notes}></textarea></label>
