@@ -111,7 +111,7 @@ describe("SketchEditorModel", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(confirmReplace).not.toHaveBeenCalled();
     expect(env.vault.text(FILE)).toBe("{broken");
-    expect(notices).toContain("Your edits to s weren't saved because the sketch file couldn't be read.");
+    expect(notices).toEqual(["Your edits to S weren't saved because the sketch file couldn't be read."]);
   });
 
   it("leaves an unreadable file without a notice when nothing was drawn", async () => {
