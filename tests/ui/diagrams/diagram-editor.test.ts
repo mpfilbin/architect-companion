@@ -12,10 +12,10 @@ afterEach(() => vi.useRealTimers());
 
 const FILE = "P/diagrams/flow.mmd";
 
-async function setup() {
+async function setup(initial = "graph TD\n") {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  await env.vault.seed(FILE, "graph TD\n");
+  await env.vault.seed(FILE, initial);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const doc = await project.store.readDiagram("flow.mmd");
@@ -150,5 +150,42 @@ describe("DiagramEditorModel", () => {
     expect(maxInFlight).toBe(1);
     expect(get(model.conflict)).toBeNull();
     expect(get(model.dirty)).toBe(false);
+  });
+
+  it("saves a file that lacks a trailing newline without a false conflict, and still sees external changes", async () => {
+    vi.useFakeTimers();
+    const { env, model } = await setup("graph TD");
+    model.edit("graph LR");
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(env.vault.text(FILE)).toBe("graph LR\n"));
+    expect(get(model.conflict)).toBeNull();
+
+    const other = await setup("graph TD");
+    other.model.edit("mine");
+    await other.env.vault.seed(FILE, "theirs");
+    await other.project.reload();
+    await vi.waitFor(() => expect(get(other.model.conflict)).toBe("theirs\n"));
+    expect(other.env.vault.text(FILE)).toBe("theirs");
+  });
+
+  it("after stop(), does not close or report the file gone when the flushed save finds it deleted", async () => {
+    vi.useFakeTimers();
+    const { env, model, onclose } = await setup();
+    model.edit("graph LR");
+    await env.vault.delete(env.vault.getFileByPath(FILE)!);
+    model.stop();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(onclose).not.toHaveBeenCalled();
+    expect(notices).not.toContain("That diagram no longer exists");
+  });
+
+  it("after stop(), tells the user when the flushed save hits a disk conflict", async () => {
+    vi.useFakeTimers();
+    const { env, model } = await setup();
+    model.edit("mine");
+    await env.vault.seed(FILE, "theirs\n");
+    model.stop();
+    await vi.waitFor(() => expect(notices).toContain("Your last edits to Flow weren't saved because the file changed on disk."));
+    expect(env.vault.text(FILE)).toBe("theirs\n");
   });
 });

@@ -25,6 +25,8 @@ export class DiagramEditorModel {
   private resyncAfterSave = false;
   private saveAgain = false;
   private closed = false;
+  /** Set by stop(): the editor is unmounting, so it must not sync, close or navigate any more. */
+  private stopped = false;
   private deleting = false;
 
   constructor(private readonly options: { project: ProjectState; doc: DiagramDoc; onclose: () => void; guard?: NavigationGuard; delay?: number }) {
@@ -52,7 +54,8 @@ export class DiagramEditorModel {
   }
 
   stop(): void {
-    this.flush();
+    this.flush(); // starts the last save synchronously; it finishes after the editor is gone
+    this.stopped = true;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.unregister?.();
@@ -91,14 +94,14 @@ export class DiagramEditorModel {
   }
 
   async sync(): Promise<void> {
-    if (this.closed || this.deleting) return;
+    if (this.stopped || this.closed || this.deleting) return;
     if (this.saving) {
       this.resyncAfterSave = true;
       return;
     }
     const ticket = ++this.syncTicket;
     const disk = await this.readDisk();
-    if (ticket !== this.syncTicket || this.closed || this.deleting) return;
+    if (ticket !== this.syncTicket || this.stopped || this.closed || this.deleting) return;
     if (this.saving) {
       // A save started while we were reading; what we read may predate it. Look again once it settles.
       this.resyncAfterSave = true;
@@ -142,6 +145,8 @@ export class DiagramEditorModel {
       if (disk !== get(this.loaded)) {
         this.autosave.cancel();
         this.conflict.set(disk);
+        // Once unmounted there is no conflict banner, so say the last edits were dropped.
+        if (this.stopped) new Notice(`Your last edits to ${this.options.doc.title} weren't saved because the file changed on disk.`);
         return;
       }
       const text = get(this.source);
@@ -163,17 +168,17 @@ export class DiagramEditorModel {
     }
   }
 
-  /** The file's current text, or null when it no longer exists. */
+  /** The file's current text, newline-terminated like `loaded`, or null when it no longer exists. */
   private async readDisk(): Promise<string | null> {
     try {
-      return (await this.options.project.store.readDiagram(this.fileName)).source;
+      return withTrailingNewline((await this.options.project.store.readDiagram(this.fileName)).source);
     } catch {
       return null;
     }
   }
 
   private close(): void {
-    if (this.closed) return;
+    if (this.closed || this.stopped) return;
     this.closed = true;
     this.options.onclose();
   }
