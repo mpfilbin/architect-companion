@@ -23,7 +23,7 @@
   <thead>
     <tr>
       <th>Style</th><th>Topology</th><th>Cost</th><th>Fit</th>
-      {#each columns as item, index (`${index}-${item.id}`)}<th>{item.name}</th>{/each}
+      {#each columns as item, index (`${index}-${item.id}`)}<th class="ac-driver-col">{item.name}</th>{/each}
     </tr>
   </thead>
   <tbody>
@@ -34,7 +34,7 @@
         <td>{topologyLabel(style)}</td>
         <td class="ac-num ac-cost">{costLabel(style.costTier)}</td>
         <td class="ac-num {fitTone(score) ? `ac-fit ac-fit-${fitTone(score)}` : ''}">{score == null ? "—" : score.toFixed(1)}</td>
-        {#each columns as item, index (`${index}-${item.id}`)}<td class="ac-num">{ratings[item.catalogId] ?? "—"}</td>{/each}
+        {#each columns as item, index (`${index}-${item.id}`)}<td class="ac-num ac-driver-col">{ratings[item.catalogId] ?? "—"}</td>{/each}
       </tr>
     {/each}
   </tbody>

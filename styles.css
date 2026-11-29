@@ -196,3 +196,5 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-fit-orange { color: var(--color-orange); }
 .ac-fit-yellow { color: var(--color-yellow); }
 .ac-fit-green { color: var(--color-green); }
+/* Driving-characteristic rating columns: centred under their headers. */
+.ac-table .ac-driver-col { text-align: center; }

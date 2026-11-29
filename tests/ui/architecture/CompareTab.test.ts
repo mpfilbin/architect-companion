@@ -27,6 +27,8 @@ describe("CompareTab", () => {
     expect(target.querySelector(".ac-callout-orange")).toBeNull();
     const heads = [...target.querySelectorAll("thead th")].map((th) => th.textContent);
     expect(heads).toEqual(["Style", "Topology", "Cost", "Fit", "Performance", "Security", "Scalability", "Cost"]);
+    const centred = (cells: Element[]) => cells.map((cell) => cell.classList.contains("ac-driver-col"));
+    expect(centred([...target.querySelectorAll("thead th")])).toEqual([false, false, false, false, true, true, true, true]);
     const rows = [...target.querySelectorAll("tbody tr")];
     expect(rows).toHaveLength(STYLES.length);
     const scores = STYLES.map((s) => scoreStyle(s, items, "") ?? 0).sort((a, b) => b - a);
@@ -37,6 +39,7 @@ describe("CompareTab", () => {
       expect(fit.className.includes("ac-fit"), fit.textContent!).toBe(tone !== null);
       if (tone) expect(fit.classList.contains(`ac-fit-${tone}`), `${fit.textContent} → ${tone}`).toBe(true);
       expect(row.children[2].classList.contains("ac-cost")).toBe(true);
+      expect(centred([...row.children])).toEqual([false, false, false, false, true, true, true, true]);
     }
     expect(target.textContent).toContain("Layered / N-tier · primary");
     expect(target.textContent).toContain(
