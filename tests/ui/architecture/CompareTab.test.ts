@@ -36,4 +36,17 @@ describe("CompareTab", () => {
       "Fit is a weighted average of the style profile against your driving and high-priority characteristics. 5 is a strong fit.",
     );
   });
+
+  it("tolerates two driver items that share an id", () => {
+    const items = [
+      { ...newQualityItem("performance", "dup"), driving: true },
+      { ...newQualityItem("security", "dup"), driving: true },
+    ];
+    const target = render(CompareTab, { doc, items });
+    const heads = [...target.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(heads).toEqual(["Style", "Topology", "Cost", "Fit", "Performance", "Security"]);
+    const rows = [...target.querySelectorAll("tbody tr")];
+    expect(rows).toHaveLength(STYLES.length);
+    expect(rows.every((r) => r.children.length === 6)).toBe(true);
+  });
 });
