@@ -6,7 +6,7 @@ import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectStore } from "../storage/ProjectStore";
 import type { KrokiClient } from "./kroki";
 import { mermaidSvg } from "./mermaid";
-import { htmlToPdf, type BrowserWindowCtor } from "./pdf";
+import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
 
 export const REPORT_NOTE = "Architecture report.md";
 export const REPORT_PDF = "Architecture report.pdf";
@@ -66,6 +66,13 @@ export async function exportReportPdf(input: ReportInput & { BrowserWindow: Brow
     }
     entries.push({ diagram, imageUrl, embed: null });
   }
-  const html = buildReport("html", summarize(input.store.root, input.snapshot), input.snapshot, entries, now);
+  const summary = summarize(input.store.root, input.snapshot);
+  let html = buildReport("html", summary, input.snapshot, entries, now);
+  if (pdfDataUrl(html).length > PDF_MAX_URL_CHARS) {
+    // Too big for Chromium's URL limit: drop the rendered images and show each diagram's source instead.
+    const withoutImages = entries.map((entry) => ({ ...entry, imageUrl: null }));
+    html = buildReport("html", summary, input.snapshot, withoutImages, now);
+    if (pdfDataUrl(html).length > PDF_MAX_URL_CHARS) throw new Error(PDF_TOO_LARGE);
+  }
   return input.store.writeExport(REPORT_PDF, await htmlToPdf(html, input.BrowserWindow));
 }

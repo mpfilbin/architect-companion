@@ -24,6 +24,18 @@ async function setup(enabled: boolean, status = 200) {
   return { env, store, snapshot, kroki, request };
 }
 
+function pdfWindow() {
+  let html = "";
+  const win: PdfWindow = {
+    webContents: { printToPDF: vi.fn(async () => new Uint8Array([37, 80, 68, 70])), setWindowOpenHandler: vi.fn(), on: vi.fn() },
+    loadURL: vi.fn(async (url: string) => { html = Buffer.from(url.split(",")[1], "base64").toString("utf8"); }),
+    isDestroyed: () => false,
+    destroy: vi.fn(),
+  };
+  const BrowserWindow = vi.fn(function () { return win; }) as never;
+  return { win, BrowserWindow, page: () => html };
+}
+
 describe("report export", () => {
   it("writes the note with front matter, a Mermaid fence and a Kroki SVG embed", async () => {
     const { env, store, snapshot, kroki } = await setup(true);
@@ -61,6 +73,29 @@ describe("report export", () => {
     await exportReportNote({ store: failing.store, kroki: failing.kroki, snapshot: failing.snapshot, now: AT });
     expect(failing.env.vault.text(`P/${REPORT_NOTE}`)).toContain("```plantuml");
     expect(failing.env.vault.text("P/report-assets/context.puml.svg")).toBeUndefined();
+  });
+
+  it("falls back to diagram source in the PDF when rendered images would make it too large", async () => {
+    const { store, snapshot, kroki, request } = await setup(true);
+    const huge = `<svg>${"x".repeat(1_600_000)}</svg>`;
+    request.mockImplementation(async () => ({ status: 200, text: huge, arrayBuffer: enc(huge) }));
+    const { win, BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    expect(win.loadURL).toHaveBeenCalled();
+    expect(page()).not.toContain("<img");
+    expect(page()).toContain("Diagram could not be rendered. Source:</p><pre>@startuml");
+  });
+
+  it("refuses a PDF that is too large even without images", async () => {
+    const { env, store, kroki } = await setup(false);
+    await env.vault.seed("P/diagrams/big.d2", `${"a -> b\n".repeat(250_000)}`);
+    const snapshot = await store.loadAll();
+    const { BrowserWindow } = pdfWindow();
+    await expect(exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow })).rejects.toThrow(
+      "This report is too large to export as PDF. Export the Markdown note instead.",
+    );
+    expect(BrowserWindow).not.toHaveBeenCalled();
+    expect(env.vault.binary(`P/${REPORT_PDF}`)).toBeUndefined();
   });
 
   it("prints the PDF from self-contained HTML with data-URL images", async () => {

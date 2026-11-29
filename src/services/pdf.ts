@@ -30,6 +30,17 @@ export const PDF_PRINT_OPTIONS = {
 };
 
 const LOAD_WAIT_MS = 3000;
+const PRINT_TIMEOUT_MS = 60_000;
+
+/** Chromium refuses URLs over 2,097,152 characters; stay safely below that. */
+export const PDF_MAX_URL_CHARS = 2_000_000;
+export const PDF_TOO_LARGE = "This report is too large to export as PDF. Export the Markdown note instead.";
+const PDF_TIMED_OUT = "PDF export timed out.";
+
+/** The data URL the PDF window loads for `html`. */
+export function pdfDataUrl(html: string): string {
+  return `data:text/html;base64,${base64Utf8(html)}`;
+}
 
 function defaultLoad(id: string): unknown {
   const req = (window as unknown as { require?: (id: string) => unknown }).require;
@@ -58,22 +69,30 @@ export function resolveBrowserWindow(load: (id: string) => unknown = defaultLoad
 
 /** Prints self-contained HTML (from report.toHtml) to PDF bytes. No temp files, no remote loads. */
 export async function htmlToPdf(html: string, BrowserWindow: BrowserWindowCtor): Promise<ArrayBuffer> {
+  const url = pdfDataUrl(html);
+  if (url.length > PDF_MAX_URL_CHARS) throw new Error(PDF_TOO_LARGE);
   const window = new BrowserWindow(PDF_WINDOW_OPTIONS);
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", (event) => event.preventDefault());
-    let timer: ReturnType<typeof setTimeout> | null = null;
     await Promise.race([
-      window.loadURL(`data:text/html;base64,${base64Utf8(html)}`),
+      window.loadURL(url),
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, LOAD_WAIT_MS);
       }),
     ]);
     if (timer !== null) clearTimeout(timer);
-    const pdf = await window.webContents.printToPDF(PDF_PRINT_OPTIONS);
+    const pdf = await Promise.race([
+      window.webContents.printToPDF(PDF_PRINT_OPTIONS),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(PDF_TIMED_OUT)), PRINT_TIMEOUT_MS);
+      }),
+    ]);
     const bytes = pdf instanceof Uint8Array ? pdf : new Uint8Array(pdf);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   } finally {
+    if (timer !== null) clearTimeout(timer);
     if (!window.isDestroyed()) window.destroy();
   }
 }
