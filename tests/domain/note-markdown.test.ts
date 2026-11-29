@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { inlineText, noteToBlocks } from "../../src/domain/note-markdown";
 
+/**
+ * Wall-clock budget for the 1 MB linear-time checks. This takes about 125 ms on a laptop, but CI runners are several
+ * times slower and share the CPU between test files, and a 500 ms budget failed there. A parse that is quadratic in
+ * the input takes far longer than this on 1 MB, so the budget still catches one.
+ */
+const MEGABYTE_BUDGET_MS = 2000;
+
 describe("noteToBlocks", () => {
   it("strips frontmatter and maps headings to h4 and paragraphs", () => {
     expect(noteToBlocks("---\ndate: 2026-11-29\n---\n# Title\n\nFirst line\nsecond line\n\n### Sub ###\n")).toEqual([
@@ -104,7 +111,7 @@ describe("noteToBlocks hardening", () => {
       for (const note of [line, `# ${line}`, `- ${line}`, `> ${line}`, `a | b\n--|--\n${line} | x`]) {
         const start = performance.now();
         const blocks = noteToBlocks(note);
-        expect(performance.now() - start).toBeLessThan(500);
+        expect(performance.now() - start).toBeLessThan(MEGABYTE_BUDGET_MS);
         expect(JSON.stringify(blocks)).toContain(JSON.stringify(line).slice(1, -1));
       }
     },
@@ -114,7 +121,7 @@ describe("noteToBlocks hardening", () => {
     const note = "[a](\n**a** [b](c)\n".repeat(60000);
     const start = performance.now();
     const [block] = noteToBlocks(note);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(MEGABYTE_BUDGET_MS);
     expect(block).toMatchObject({ kind: "p" });
     expect((block as { text: string }).text.split("\n").slice(0, 2)).toEqual(["[a](", "a b"]);
   });
