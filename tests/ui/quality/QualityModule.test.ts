@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { newQualityItem } from "../../../src/domain/quality";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
+import { ProjectState } from "../../../src/ui/state";
+import { click, render } from "../../support/svelte";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+async function setup(items = [newQualityItem("performance", "q1")]) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs: [] }, null, 2)}\n`);
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const onroute = vi.fn();
+  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
+  const target = render(QualityModule, { host, project, item: null, tab: null, onroute, onopenadr: vi.fn() });
+  return { env, target, onroute };
+}
+
+describe("QualityModule", () => {
+  it("lists items and opens the editor", async () => {
+    const { target, onroute } = await setup();
+    expect(target.querySelector("h2")?.textContent).toBe("Quality attributes");
+    expect(target.textContent).toContain("Choose up to three drivers");
+    expect(target.textContent).toContain("Operational · medium");
+    click(target.querySelector<HTMLButtonElement>(".ac-quality-row")!);
+    expect(onroute).toHaveBeenCalledWith("q1", null);
+  });
+
+  it("warns when more than three characteristics are driving", async () => {
+    const ids = ["performance", "security", "cost", "privacy"];
+    const { target } = await setup(ids.map((id, i) => ({ ...newQualityItem(id, `q${i}`), driving: true })));
+    expect(target.textContent).toContain("4 driving");
+    expect(target.textContent).toContain(
+      "4 characteristics are marked driving. An architecture can only optimize a few. Keep the top three.",
+    );
+  });
+
+  it("adds a characteristic from the catalog", async () => {
+    const { env, target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+    expect(modals).toHaveLength(1);
+    const dropdown = settingNamed("Characteristic").dropdowns[0];
+    expect(dropdown.options.has("performance")).toBe(false);
+    dropdown.change("security");
+    await settingNamed("Add").buttons[0].click();
+    await vi.waitFor(() =>
+      expect(JSON.parse(env.vault.text("P/quality/characteristics.json")!).items.map((i: { catalogId: string }) => i.catalogId)).toEqual([
+        "performance",
+        "security",
+      ]),
+    );
+  });
+
+  it("shows relevant tensions", async () => {
+    const { target } = await setup();
+    expect(target.textContent).toContain("Performance vs Security");
+    expect(target.textContent).toContain("One side is not in this project yet.");
+  });
+
+  it("shows the empty state", async () => {
+    const { target } = await setup([]);
+    expect(target.textContent).toContain("No characteristics yet");
+    expect(target.textContent).toContain("Add characteristics to see known tensions.");
+  });
+});

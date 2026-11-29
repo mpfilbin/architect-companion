@@ -6,6 +6,7 @@
   import type { ModuleId, Route, WorkspaceHost } from "./host";
   import { MODULES } from "./modules";
   import Overview from "./overview/Overview.svelte";
+  import QualityModule from "./quality/QualityModule.svelte";
   import RequirementsModule from "./requirements/RequirementsModule.svelte";
   import type { ProjectState } from "./state";
 
@@ -58,6 +59,8 @@
       <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
     {:else if route.module === "requirements"}
       <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
+    {:else if route.module === "quality"}
+      <QualityModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("quality", item, tab)} onopenadr={(file) => go("decisions", file)} />
     {:else if route.module === "decisions"}
       {#if route.item !== null}
         {#key route.item}

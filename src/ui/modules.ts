@@ -4,7 +4,7 @@ export const MODULES: { id: string; title: string; icon: string; enabled: boolea
   { id: "architecture", title: "Architecture", icon: "boxes", enabled: false },
   { id: "risks", title: "Risks", icon: "shield-alert", enabled: false },
   { id: "decisions", title: "Decisions", icon: "scroll-text", enabled: true },
-  { id: "quality", title: "Quality", icon: "scale", enabled: false },
+  { id: "quality", title: "Quality", icon: "scale", enabled: true },
   { id: "requirements", title: "Requirements", icon: "list-checks", enabled: true },
   { id: "diagrams", title: "Diagrams", icon: "network", enabled: false },
   { id: "sketches", title: "Sketches", icon: "pen-line", enabled: false },
