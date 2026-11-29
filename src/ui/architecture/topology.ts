@@ -24,6 +24,8 @@ export interface TopologyEdge {
   to: [number, number];
   /** Asynchronous or replicated flow. */
   dashed?: boolean;
+  /** An arrowhead at both ends (publish and subscribe). */
+  both?: boolean;
 }
 
 export interface Topology {
@@ -85,6 +87,38 @@ function microservices(): Topology {
     description: "an API gateway in front of many small services, each with its own database",
     shapes: [gateway, ...services, ...stores],
     edges: [...services.map((s) => edge(bottom(gateway), top(s))), ...services.map((s, i) => edge(bottom(s), top(stores[i])))],
+  };
+}
+
+/** Four services, each with its own database drawn inside it, in a row at `y`. */
+function servicesWithOwnData(y: number): TopologyShape[] {
+  return [0, 1, 2, 3].flatMap((i) => {
+    const service = { ...box(12 + i * 76, y, 68, 56, "Service"), labelTop: true };
+    return [service, db(service.x + 12, y + 24, 44, 28, "DB")];
+  });
+}
+
+function microservicesOrchestrated(): Topology {
+  const gateway = box(100, 4, 120, 24, "API gateway");
+  const orchestrator = box(100, 46, 120, 28, "Orchestrator", true);
+  const shapes = servicesWithOwnData(112);
+  const services = shapes.filter((s) => s.kind === "box");
+  return {
+    description: "an API gateway in front of a central orchestrator that directs each service; each service has its own database",
+    shapes: [gateway, orchestrator, ...shapes],
+    edges: [edge(bottom(gateway), top(orchestrator)), ...services.map((s) => edge(bottom(orchestrator), top(s)))],
+  };
+}
+
+function microservicesChoreographed(): Topology {
+  const gateway = box(12, 4, 120, 24, "API gateway");
+  const shapes = servicesWithOwnData(46);
+  const services = shapes.filter((s) => s.kind === "box");
+  const broker = box(10, 132, 300, 26, "Event broker", true);
+  return {
+    description: "services that publish and react to each other's events through an event broker, with no central coordinator; each service has its own database",
+    shapes: [gateway, ...shapes, broker],
+    edges: [edge(bottom(gateway), [services[0].x + services[0].w / 2, services[0].y]), ...services.map((s) => ({ ...edge(bottom(s), [s.x + s.w / 2, broker.y], true), both: true }))],
   };
 }
 
@@ -156,3 +190,14 @@ export const TOPOLOGIES: Record<string, Topology> = {
   "space-based": spaceBased(),
   pipeline: pipeline(),
 };
+
+const MICROSERVICES_BY_PATTERN: Record<string, Topology> = {
+  orchestration: microservicesOrchestrated(),
+  choreography: microservicesChoreographed(),
+};
+
+/** The schematic for a style; Microservices is drawn by its integration pattern when one is chosen. */
+export function topologyFor(styleId: string, integrationPattern: string): Topology | undefined {
+  if (styleId === "microservices" && MICROSERVICES_BY_PATTERN[integrationPattern]) return MICROSERVICES_BY_PATTERN[integrationPattern];
+  return TOPOLOGIES[styleId];
+}

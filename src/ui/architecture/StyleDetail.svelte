@@ -97,7 +97,7 @@
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
   <p>{style.summary}</p>
-  <StyleTopology styleId={style.id} styleName={style.name} />
+  <StyleTopology styleId={style.id} styleName={style.name} {pattern} />
   <div class="ac-actions">
     <span class="ac-badge {style.topology === 'distributed' ? 'ac-badge-purple' : 'ac-badge-blue'}">{topologyLabel(style)}</span>
     <span class="ac-badge ac-badge-plain">{style.partitioning === "domain" ? "Domain" : "Technical"} partitioning</span>
