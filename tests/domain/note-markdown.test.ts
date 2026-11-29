@@ -87,6 +87,16 @@ describe("noteToBlocks hardening", () => {
     expect(performance.now() - start).toBeLessThan(100);
   });
 
+  it("reads headings with long space runs and a stray line terminator in linear time", () => {
+    const spaces = " ".repeat(40000);
+    const start = performance.now();
+    expect(noteToBlocks(`# ${spaces}x\r`)).toEqual([{ kind: "h4", text: "x" }]);
+    expect(noteToBlocks(`# ${spaces}x\u2028`)).toEqual([{ kind: "h4", text: "x" }]);
+    expect(noteToBlocks(`# ${spaces}x\u2029 ##`)).toEqual([{ kind: "h4", text: "x" }]);
+    expect(noteToBlocks("# a\rb\r")).toEqual([{ kind: "h4", text: "a\rb" }]);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+
   it("treats fence languages that are Object prototype keys as code", () => {
     expect(noteToBlocks("```constructor\nx\n```\n\n```__proto__\ny\n```\n")).toEqual([
       { kind: "code", lang: "constructor", text: "x" },

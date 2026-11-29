@@ -17,8 +17,11 @@ export const DIAGRAM_FENCES: Record<string, string> = {
 };
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)/;
-/** Opening marker only; the closing `#` sequence is stripped in code (a lazy regex for it backtracks cubically). */
-const HEADING = /^\s{0,3}#{1,6}(?:\s+(.*))?$/;
+/**
+ * Opening marker only. One `\s` then `[^]*` (which also matches a stray `\r` or U+2028) leaves the regex nothing to
+ * backtrack over; the capture is trimmed and the closing `#` sequence stripped in code.
+ */
+const HEADING = /^\s{0,3}#{1,6}(?:\s([^]*))?$/;
 const CLOSING_HASHES = /(?:^|\s)#+$/;
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
@@ -104,7 +107,7 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      const text = (heading[1] ?? "").trimEnd().replace(CLOSING_HASHES, "").trimEnd();
+      const text = (heading[1] ?? "").trim().replace(CLOSING_HASHES, "").trimEnd();
       blocks.push({ kind: "h4", text: inlineText(text) });
       continue;
     }
