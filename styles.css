@@ -40,6 +40,14 @@
 .ac-list { list-style: none; margin: 0; padding: 0; }
 .ac-list-row { display: grid; grid-template-columns: 4em 1fr auto 7em; align-items: center; gap: var(--size-4-3); width: 100%; height: auto; padding: var(--size-4-2); background: transparent; box-shadow: none; text-align: left; border-bottom: var(--border-width) solid var(--background-modifier-border); border-radius: 0; white-space: normal; }
 .ac-list-row:hover { background: var(--background-modifier-hover); }
+/* A button that reads as a link: Obsidian's link colour, left-aligned, wrapping, no button chrome. */
+button.ac-link { display: inline; height: auto; padding: 0; margin: 0; background: none; box-shadow: none; border: none; color: var(--link-color); font: inherit; text-align: left; white-space: normal; cursor: var(--cursor-link, pointer); }
+button.ac-link:hover { background: none; box-shadow: none; color: var(--link-color-hover); text-decoration: underline; }
+button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 2px; border-radius: var(--radius-s); }
+/* Decision "Referenced by": the kind as a small column, then the linked item. */
+.ac-references .ac-list-row { grid-template-columns: 9em 1fr; align-items: baseline; padding: var(--size-4-2) var(--size-4-1); }
+.ac-references .ac-list-row:hover { background: none; }
+.ac-references .ac-list-row > .ac-muted { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.04em; }
 .ac-adr-id { font-family: var(--font-monospace); color: var(--text-muted); }
 
 .ac-badge { font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); border-radius: var(--radius-l); text-transform: capitalize; background: var(--background-modifier-border); color: var(--text-muted); }
