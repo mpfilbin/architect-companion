@@ -25,7 +25,8 @@ const ACCEPT = { svg: "image/svg+xml", png: "image/png" } as const;
 
 const obsidianRequest: KrokiRequest = async (param) => {
   const response = await requestUrl(param);
-  return { status: response.status, text: response.text, arrayBuffer: response.arrayBuffer };
+  const failed = response.status < 200 || response.status >= 300;
+  return { status: response.status, text: failed ? response.text : "", arrayBuffer: response.arrayBuffer };
 };
 
 /**
@@ -58,7 +59,7 @@ export class KrokiClient {
   async test(): Promise<{ ok: true } | { ok: false; message: string }> {
     try {
       if (!this.enabled) throw new Error(OFF);
-      await this.svgUnchecked("mermaid", "graph TD\nA-->B\n");
+      await this.call("mermaid", "graph TD\nA-->B\n", "svg");
       return { ok: true };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : "Connection failed" };
@@ -108,6 +109,7 @@ export class KrokiClient {
         }),
         timeout,
       ]);
+      if (!this.enabled) throw new Error(OFF);
       if (response.status < 200 || response.status >= 300) {
         const detail = (response.text ?? "").trim().slice(0, 500);
         throw new Error(detail || `Kroki returned ${response.status}`);

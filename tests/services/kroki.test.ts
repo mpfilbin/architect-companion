@@ -88,4 +88,26 @@ describe("KrokiClient", () => {
     const failing = client(true, vi.fn(async () => ({ status: 500, text: "boom", arrayBuffer: enc("boom") })));
     expect(await failing.kroki.test()).toEqual({ ok: false, message: "boom" });
   });
+
+  it("contacts the server on every connection test", async () => {
+    const { kroki, request } = client();
+    expect(await kroki.test()).toEqual({ ok: true });
+    expect(await kroki.test()).toEqual({ ok: true });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops a response that arrives after Kroki was turned off, without caching it", async () => {
+    let resolve!: (value: ReturnType<typeof ok>) => void;
+    const request = vi.fn()
+      .mockImplementationOnce(() => new Promise((r) => { resolve = r; }))
+      .mockImplementation(async () => ok("<svg/>"));
+    const { kroki, settings } = client(true, request as unknown as KrokiRequest);
+    const pending = expect(kroki.svg("d2", "a")).rejects.toThrow("Kroki is off. Enable it in Settings → Architect Companion.");
+    settings.enabled = false;
+    resolve(ok("<svg/>"));
+    await pending;
+    settings.enabled = true;
+    await kroki.svg("d2", "a");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 });

@@ -67,4 +67,9 @@ describe("kroki settings", () => {
     expect(mergeKroki({ enabled: true, url: "file:///etc" })).toEqual({ enabled: false, url: "https://kroki.io" });
     expect(mergeKroki([])).toEqual({ enabled: false, url: "https://kroki.io" });
   });
+
+  it("rejects a present but non-string url, and defaults a missing one", () => {
+    expect(mergeKroki({ enabled: true, url: 42 })).toEqual({ enabled: false, url: "https://kroki.io" });
+    expect(mergeKroki({ enabled: true })).toEqual({ enabled: true, url: "https://kroki.io" });
+  });
 });

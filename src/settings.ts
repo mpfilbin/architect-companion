@@ -22,6 +22,7 @@ export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI
 export function mergeKroki(value: unknown): KrokiSettings {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_KROKI };
   const record = value as Record<string, unknown>;
+  if ("url" in record && typeof record.url !== "string") return { ...DEFAULT_KROKI };
   try {
     const url = normalizeKrokiUrl(typeof record.url === "string" ? record.url : "");
     return { enabled: record.enabled === true, url };
