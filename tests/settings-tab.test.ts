@@ -82,6 +82,18 @@ describe("Diagrams settings", () => {
     expect(notices).toContain("Kroki server saved");
   });
 
+  it("puts the stored URL back in the field when the user declines a new host", async () => {
+    const { plugin } = setup(true);
+    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
+    const saving = settingNamed("Kroki server").buttons[0].click();
+    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
+    await settingNamed("Enable").buttons[0].click(); // Cancel
+    await saving;
+    expect(plugin.settings.kroki.url).toBe("https://kroki.io");
+    expect(settingNamed("Kroki server").texts[0].getValue()).toBe("https://kroki.io");
+    expect(plugin.saveSettings).not.toHaveBeenCalled();
+  });
+
   it("does not store a new host the user declined, and resets to the default", async () => {
     const { plugin } = setup(true);
     plugin.settings.kroki.url = "https://kroki.example.com";

@@ -1,4 +1,4 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
 import { confirmAction } from "./ui/modals/ConfirmModal";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
@@ -43,11 +43,23 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
         }),
       );
     let draft = kroki.url;
+    let field: TextComponent | null = null;
     new Setting(containerEl)
       .setName("Kroki server")
       .setDesc("Use https://kroki.io or your own Kroki server.")
-      .addText((text) => text.setPlaceholder(DEFAULT_KROKI_URL).setValue(kroki.url).onChange((value) => (draft = value)))
-      .addButton((button) => button.setButtonText("Save").onClick(() => this.saveUrl(draft)));
+      .addText((text) => {
+        field = text;
+        text.setPlaceholder(DEFAULT_KROKI_URL).setValue(kroki.url).onChange((value) => (draft = value));
+      })
+      .addButton((button) =>
+        button.setButtonText("Save").onClick(() =>
+          this.saveUrl(draft, () => {
+            // Declined: show the stored URL again so the field doesn't look saved.
+            draft = this.plugin.settings.kroki.url;
+            field?.setValue(draft);
+          }),
+        ),
+      );
     new Setting(containerEl).setName("Reset to kroki.io").addButton((button) =>
       button.setButtonText("Reset").onClick(async () => {
         if (await this.saveUrl(DEFAULT_KROKI_URL)) this.display();
@@ -75,7 +87,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
   }
 
   /** Only a URL that came out of normalizeKrokiUrl is ever stored. */
-  private async saveUrl(input: string): Promise<boolean> {
+  private async saveUrl(input: string, onDecline?: () => void): Promise<boolean> {
     let url: string;
     try {
       url = normalizeKrokiUrl(input);
@@ -84,7 +96,10 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
       return false;
     }
     const kroki = this.plugin.settings.kroki;
-    if (kroki.enabled && url !== kroki.url && !(await this.confirmHost(url))) return false;
+    if (kroki.enabled && url !== kroki.url && !(await this.confirmHost(url))) {
+      onDecline?.();
+      return false;
+    }
     kroki.url = url;
     await this.plugin.saveSettings();
     new Notice("Kroki server saved");
