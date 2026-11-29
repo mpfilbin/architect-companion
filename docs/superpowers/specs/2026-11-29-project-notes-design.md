@@ -146,7 +146,7 @@ Each note's Markdown is converted by `src/domain/note-markdown.ts` (pure) into t
 | ` ```mermaid ` | Picture, rendered locally (`mermaidSvg`) |
 | ` ``` ` + an app diagram type (`plantuml`, `c4plantuml`, `graphviz`, `dot`, `d2`, `structurizr`, `bpmn`, `ditaa`, `blockdiag`, `erd`) | Picture via Kroki when enabled; otherwise the code |
 | `![[x.puml]]` etc. (any `DIAGRAM_EXTENSIONS` file except `.excalidraw`) | Picture by the same rules as Diagrams-module files |
-| `![[x.tldr]]` | Picture from a hidden tldraw export (§5.4) |
+| `![[x.tldr]]` | PNG picture from a hidden tldraw export (§5.4) |
 | `![[x.excalidraw.md]]`, `![[x.excalidraw]]` | Picture via the Excalidraw adapter (C-16) when available; a `.excalidraw` file falls back to Kroki when enabled |
 | `![[img.png]]`, `![](rel/img.jpg)` for png, jpg, jpeg, gif, webp, svg in the vault | Picture read from the vault (`vault.readBinary`) |
 | Embedded notes (`![[Note]]`, `![[Note#Heading]]`), remote images, unknown embeds | Muted placeholder "Embedded: <name> (not included)" |
@@ -157,7 +157,9 @@ Each note's Markdown is converted by `src/domain/note-markdown.ts` (pure) into t
 
 ### 5.4 Hidden tldraw export
 
-To render `![[x.tldr]]`, the exporter mounts a tldraw editor with `mountSketch` into a detached, off-screen container attached to `document.body` (fixed position, outside the viewport, fixed size), applies the sketch's snapshot, calls `exportSvg`, and unmounts in a `finally` block. A 10-second timeout, an invalid sketch or an empty canvas yields the placeholder. No React root or tldraw CSS may outlive the export (as `unmountAllSketches` guarantees today). Exports run one at a time.
+To render `![[x.tldr]]`, the exporter mounts a tldraw editor with `mountSketch` into a detached, off-screen container attached to `document.body` (fixed position, outside the viewport, fixed size), applies the sketch's snapshot, exports it light, and unmounts in a `finally` block. A 10-second timeout, an invalid sketch or an empty canvas yields the placeholder. No React root or tldraw CSS may outlive the export (as `unmountAllSketches` guarantees today). Exports run one at a time.
+
+There are two exports sharing that mount, queue and teardown: `renderSketchPng` (a light, opaque PNG, `exportPng(false, { darkMode: false })`) for the PDF, and `renderSketchSvg` (`exportSvg({ darkMode: false })`) for the Markdown note. The PDF is rasterized because tldraw draws text as HTML in a `<foreignObject>` sized to fit it exactly: Chromium's print pipeline (`printToPDF`) lays that text out slightly wider, so a one-line label wraps and its last word is clipped. A PNG made by Obsidian's normal rendering can't reflow. Excalidraw drawings stay SVG (their text is SVG `<text>`).
 
 ### 5.5 Size budget
 
@@ -172,9 +174,9 @@ The PDF loads as one data URL capped at `PDF_MAX_URL_CHARS` (2,000,000). When th
 
 Every sketch `ProjectStore.listSketches()` returns (tldraw `.tldr` files and Excalidraw drawings in `sketches/`) appears in a **Sketches** section after Diagrams and before Notes, one `h3` per sketch with its title, in `listSketches()` order. With no sketches the section is omitted. A sketch that can't be rendered shows "Sketch could not be rendered: <title>".
 
-- **PDF:** a tldraw sketch is parsed (`parseSketch`) and rendered with the hidden tldraw export (§5.4); an Excalidraw drawing is exported with the adapter's `exportSvg` when the Excalidraw plugin can export. Each SVG becomes a `data:` URL picture. These pictures are dropped in the first size-budget stage (§5.5).
-- **Markdown note:** Obsidian can't render a `.tldr` embed, so a tldraw sketch is rendered with the same hidden export, written to `report-assets/<fileName>.svg` (the whole file name, as for diagram assets) and embedded as `![[<root>/report-assets/<fileName>.svg]]`. An Excalidraw drawing is embedded by its vault path; the Excalidraw plugin renders it in the note.
-- `src/ui/report/export-report.ts` passes `renderSketchSvg` to both exports; without it, tldraw sketches get the placeholder.
+- **PDF:** a tldraw sketch is parsed (`parseSketch`) and rendered to PNG with the hidden tldraw export (§5.4); an Excalidraw drawing is exported with the adapter's `exportSvg` when the Excalidraw plugin can export. Each result becomes a `data:` URL picture (`image/png` for tldraw, `image/svg+xml` for Excalidraw). These pictures are dropped in the first size-budget stage (§5.5).
+- **Markdown note:** Obsidian can't render a `.tldr` embed, so a tldraw sketch is rendered to SVG with the hidden export, written to `report-assets/<fileName>.svg` (the whole file name, as for diagram assets) and embedded as `![[<root>/report-assets/<fileName>.svg]]`. An Excalidraw drawing is embedded by its vault path; the Excalidraw plugin renders it in the note.
+- `src/ui/report/export-report.ts` passes `renderSketchPng` to the PDF export (`tldrawPng`) and `renderSketchSvg` to the Markdown export (`tldrawSvg`); without one, tldraw sketches get the placeholder.
 
 ## 6. Security
 
@@ -194,7 +196,7 @@ Update `docs/security/threat-model.md`:
 - `ProjectStore`: listing with subfolders and the index excluded, create from template, delete, link and unlink, report toggle, missing entries, the summary count.
 - UI: the module's groups, search, badges, Missing state; preview actions and report toggle; New note dialog with field help and repeat-click guard; link picker exclusions; Overview tile; commands.
 - Report: Markdown embeds and Missing lines; PDF blocks for each embed kind with rendering services faked; the size budget's stages; the 512 KB cap.
-- Hidden tldraw export: mount, export, teardown, timeout; nothing left mounted.
+- Hidden tldraw export (SVG and PNG): mount, export, teardown, timeout, one shared queue; nothing left mounted.
 - `docs/testing/notes-manual-checks.md`: link rewriting after a rename, preview fidelity (links, callouts, Mermaid, embeds), and a PDF with every embed kind.
 
 ## 8. Documentation
