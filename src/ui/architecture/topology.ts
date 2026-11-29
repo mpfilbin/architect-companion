@@ -179,9 +179,71 @@ function pipeline(): Topology {
   };
 }
 
+function hexagonal(): Topology {
+  const ports: TopologyShape = { kind: "group", x: 84, y: 28, w: 152, h: 124, label: "Ports" };
+  const core = box(110, 66, 100, 48, "Domain core", true);
+  const api = box(6, 40, 66, 30, "REST API");
+  const tests = box(6, 110, 66, 30, "Test driver");
+  const store = db(250, 34, 64, 44, "Database");
+  const email = box(250, 110, 64, 30, "Email");
+  return {
+    description:
+      "a domain core inside a boundary of ports, driven by adapters such as an API and a test driver, and driving adapters such as a database and email",
+    shapes: [ports, core, api, tests, store, email],
+    edges: [
+      edge([api.x + api.w, 55], [core.x, 80]),
+      edge([tests.x + tests.w, 125], [core.x, 100]),
+      edge([core.x + core.w, 80], [store.x, 56]),
+      edge([core.x + core.w, 100], [email.x, 125]),
+    ],
+  };
+}
+
+function serverless(): Topology {
+  const gateway = box(16, 6, 120, 28, "API gateway");
+  const source = box(184, 6, 120, 28, "Event source");
+  const functions = [0, 1, 2, 3].map((i) => box(16 + i * 76, 66, 60, 34, "Function", true));
+  const store = db(40, 132, 100, 42, "Managed DB");
+  const queue = box(180, 136, 100, 34, "Managed queue");
+  return {
+    description:
+      "an API gateway and event sources triggering short-lived functions on demand, which keep their state in managed databases and queues",
+    shapes: [gateway, source, ...functions, store, queue],
+    edges: [
+      edge(bottom(gateway), top(functions[0])),
+      edge(bottom(gateway), top(functions[1])),
+      edge(bottom(source), top(functions[2]), true),
+      edge(bottom(source), top(functions[3]), true),
+      edge(bottom(functions[0]), top(store)),
+      edge(bottom(functions[1]), top(store)),
+      edge(bottom(functions[2]), top(queue), true),
+      edge(bottom(functions[3]), top(queue), true),
+    ],
+  };
+}
+
+function cellBased(): Topology {
+  const router = box(90, 4, 140, 26, "Cell router", true);
+  const cells: TopologyShape[] = [0, 1, 2].map((i) => ({ kind: "group", x: 10 + i * 104, y: 40, w: 92, h: 104, label: "Cell" }));
+  const inner = cells.flatMap((c) => [box(c.x + 12, c.y + 22, 68, 28, "Services"), db(c.x + 16, c.y + 60, 60, 36, "DB")]);
+  const control = box(10, 152, 300, 24, "Control plane");
+  return {
+    description:
+      "a thin cell router sending each customer to one of several identical, isolated cells, each a full copy of the services and data, managed by a shared control plane",
+    shapes: [router, ...cells, ...inner, control],
+    edges: [
+      ...cells.map((c) => edge(bottom(router), top(c))),
+      ...cells.map((c) => edge([c.x + c.w / 2, control.y], bottom(c), true)),
+    ],
+  };
+}
+
 export const TOPOLOGIES: Record<string, Topology> = {
   layered: layered(),
   "modular-monolith": modularMonolith(),
+  hexagonal: hexagonal(),
+  serverless: serverless(),
+  "cell-based": cellBased(),
   microkernel: microkernel(),
   microservices: microservices(),
   "service-based": serviceBased(),
