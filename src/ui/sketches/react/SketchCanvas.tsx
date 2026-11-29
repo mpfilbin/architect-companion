@@ -27,6 +27,8 @@ export interface SketchCanvasProps {
    * editor. Left out for the hidden PDF export so it cannot switch the user's open sketches.
    */
   colorScheme?: ColorScheme;
+  /** The user's tldraw license key. Empty or missing leaves tldraw to its own default. */
+  licenseKey?: string;
   onReady(editor: Editor): void;
   onChange(snapshot: TLEditorSnapshot): void;
   onLoadError(): void;
@@ -65,6 +67,7 @@ export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean
 export function SketchCanvas(props: SketchCanvasProps) {
   return (
     <Tldraw
+      licenseKey={props.licenseKey || undefined}
       assetUrls={TLDRAW_ASSET_URLS}
       shapeUtils={SHAPE_UTILS}
       assets={INLINE_ASSETS}

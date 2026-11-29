@@ -28,11 +28,12 @@ export function openExportReport(
       const view = get(project.current);
       if (!view) return false;
       const input = { kroki: plugin.kroki, snapshot: view.snapshot };
+      const licenseKey = plugin.settings.tldrawLicenseKey;
       // The PDF rasterizes tldraw sketches (print layout can reflow their text); the note embeds SVG assets.
       const result = await project.run((store) =>
         format === "pdf" && BrowserWindow
-          ? exportReportPdf({ ...input, store, BrowserWindow, app, tldrawPng: renderSketchPng })
-          : exportReportNote({ ...input, store, tldrawSvg: renderSketchSvg }),
+          ? exportReportPdf({ ...input, store, BrowserWindow, app, tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) })
+          : exportReportNote({ ...input, store, tldrawSvg: (snapshot) => renderSketchSvg(snapshot, undefined, licenseKey) }),
       );
       if (!result.ok) return false;
       if (format === "md") await openInNewTab(app, result.value);

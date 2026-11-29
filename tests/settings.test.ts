@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, MAX_RECENT_PROJECTS, addRecent, mergeKroki, mergeSettings, removeRecent } from "../src/settings";
+import { DEFAULT_SETTINGS, MAX_LICENSE_KEY_LENGTH, MAX_RECENT_PROJECTS, addRecent, mergeKroki, mergeLicenseKey, mergeSettings, removeRecent } from "../src/settings";
 
 const entry = (path: string, openedAt = "2026-01-01T00:00:00.000Z") => ({ path, name: path, openedAt });
 
@@ -71,5 +71,29 @@ describe("kroki settings", () => {
   it("rejects a present but non-string url, and defaults a missing one", () => {
     expect(mergeKroki({ enabled: true, url: 42 })).toEqual({ enabled: false, url: "https://kroki.io" });
     expect(mergeKroki({ enabled: true })).toEqual({ enabled: true, url: "https://kroki.io" });
+  });
+});
+
+describe("tldraw license key", () => {
+  it("defaults to empty", () => {
+    expect(mergeSettings(null).tldrawLicenseKey).toBe("");
+    expect(DEFAULT_SETTINGS.tldrawLicenseKey).toBe("");
+  });
+
+  it("keeps a stored key, trimmed", () => {
+    expect(mergeSettings({ tldrawLicenseKey: "  tldraw-abc.def==  " }).tldrawLicenseKey).toBe("tldraw-abc.def==");
+  });
+
+  it("drops anything that is not a string, or is absurdly long", () => {
+    for (const value of [42, true, null, [], {}, "x".repeat(MAX_LICENSE_KEY_LENGTH + 1)]) {
+      expect(mergeLicenseKey(value), String(value)).toBe("");
+    }
+    expect(mergeLicenseKey("x".repeat(MAX_LICENSE_KEY_LENGTH))).toHaveLength(MAX_LICENSE_KEY_LENGTH);
+  });
+
+  it("does not let the key disturb the other settings", () => {
+    const result = mergeSettings({ tldrawLicenseKey: "k", recentProjects: [entry("A")], kroki: { enabled: true, url: "https://kroki.io" } });
+    expect(result.recentProjects).toEqual([entry("A")]);
+    expect(result.kroki.enabled).toBe(true);
   });
 });

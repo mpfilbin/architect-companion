@@ -6,12 +6,15 @@
   let {
     app,
     snapshot,
+    licenseKey = "",
     onchange,
     onloaderror,
     onready,
   }: {
     app: App;
     snapshot: unknown | null;
+    /** The user's tldraw license key; read once, when the editor mounts. */
+    licenseKey?: string;
     onchange: (snapshot: unknown) => void;
     onloaderror: () => void;
     onready: (island: SketchIsland) => void;
@@ -27,8 +30,8 @@
 
   onMount(() => {
     if (!el) return;
-    // svelte-ignore state_referenced_locally -- the snapshot is read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror });
+    // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
+    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror });
     onready(island);
     themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });

@@ -1,5 +1,6 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
+import { MAX_LICENSE_KEY_LENGTH } from "./settings";
 import { confirmAction } from "./ui/modals/ConfirmModal";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 
@@ -24,6 +25,45 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
         }),
       );
     this.displayDiagrams(containerEl);
+    this.displaySketches(containerEl);
+  }
+
+  private displaySketches(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName("Sketches").setHeading();
+    let draft = this.plugin.settings.tldrawLicenseKey;
+    let field: TextComponent | null = null;
+    new Setting(containerEl)
+      .setName("tldraw license key")
+      .setDesc(
+        "Sketches are drawn with tldraw, which needs a license key for production use. It is used for sketches and the PDF report, and applies the next time a sketch opens. Stored in this plugin's data.json in your vault.",
+      )
+      .addText((text) => {
+        field = text;
+        text.inputEl.type = "password";
+        text.setPlaceholder("Paste your license key").setValue(draft).onChange((value) => (draft = value));
+      })
+      .addButton((button) => button.setButtonText("Save").onClick(() => this.saveLicenseKey(draft)))
+      .addButton((button) =>
+        button.setButtonText("Clear").onClick(async () => {
+          if (await this.saveLicenseKey("")) {
+            draft = "";
+            field?.setValue("");
+          }
+        }),
+      );
+  }
+
+  /** Stores the key trimmed; a blank key clears it. Returns whether it was stored. */
+  private async saveLicenseKey(input: string): Promise<boolean> {
+    const key = input.trim();
+    if (key.length > MAX_LICENSE_KEY_LENGTH) {
+      new Notice("That license key is too long.");
+      return false;
+    }
+    this.plugin.settings.tldrawLicenseKey = key;
+    await this.plugin.saveSettings();
+    new Notice(key ? "tldraw license key saved. Reopen a sketch to apply it." : "tldraw license key cleared.");
+    return true;
   }
 
   private displayDiagrams(containerEl: HTMLElement): void {

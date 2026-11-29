@@ -99,6 +99,7 @@
   <SketchHost
     app={host.app}
     snapshot={doc.snapshot}
+    licenseKey={host.plugin.settings.tldrawLicenseKey}
     onchange={(snapshot) => model.changed(snapshot)}
     onloaderror={() => model.loadFailed()}
     onready={(ready) => (island = ready)}

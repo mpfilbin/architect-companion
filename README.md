@@ -122,6 +122,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 | Recent projects → Clear | Forgets the recent projects list (does not touch any files). |
 | Diagrams → Render non-Mermaid diagrams with Kroki | Off by default. Turning it on asks you to confirm the server host. |
 | Diagrams → Kroki server | The Kroki URL (default `https://kroki.io`). Changing it while Kroki is on asks you to confirm the new host. Also has Reset and Test connection. |
+| Sketches → tldraw license key | Your tldraw license key, if you have one. Used by the sketch editor and by the PDF report's hidden sketch renderer, and applied the next time a sketch opens. It is stored as plain text in the plugin's `data.json` in your vault, so it is copied wherever your vault syncs. Leave it empty to run tldraw without a key. |
 
 ## Network use
 

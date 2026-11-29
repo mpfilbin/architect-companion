@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { KrokiClient } from "../src/services/kroki";
+import { MAX_LICENSE_KEY_LENGTH } from "../src/settings";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 
 beforeEach(() => resetObsidianStandIn());
@@ -114,5 +115,67 @@ describe("Diagrams settings", () => {
     await settingNamed("Test connection").buttons[0].click();
     expect(notices).toContain("Kroki responded");
     expect(on.request).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Sketches settings", () => {
+  function setup(tldrawLicenseKey = "") {
+    resetObsidianStandIn();
+    const plugin: any = {
+      settings: { recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey },
+      saveSettings: vi.fn(async () => {}),
+      clearRecentProjects: vi.fn(async () => {}),
+    };
+    const tab = new ArchitectCompanionSettingTab(new App() as any, plugin);
+    tab.display();
+    return { plugin, tab };
+  }
+
+  it("shows a Sketches section with an empty, masked license key field", () => {
+    setup();
+    expect((settingNamed("Sketches") as any).heading).toBe(true);
+    const row = settingNamed("tldraw license key");
+    expect(row.texts[0].getValue()).toBe("");
+    expect(row.texts[0].inputEl.type).toBe("password");
+  });
+
+  it("shows the stored key", () => {
+    setup("tldraw-key");
+    expect(settingNamed("tldraw license key").texts[0].getValue()).toBe("tldraw-key");
+  });
+
+  it("saves the key trimmed and says when it takes effect", async () => {
+    const { plugin } = setup();
+    settingNamed("tldraw license key").texts[0].change("  tldraw-key  ");
+    await settingNamed("tldraw license key").buttons[0].click();
+    expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(notices).toContain("tldraw license key saved. Reopen a sketch to apply it.");
+  });
+
+  it("refuses a key that is too long, leaving the stored one alone", async () => {
+    const { plugin } = setup("tldraw-key");
+    settingNamed("tldraw license key").texts[0].change("x".repeat(MAX_LICENSE_KEY_LENGTH + 1));
+    await settingNamed("tldraw license key").buttons[0].click();
+    expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
+    expect(plugin.saveSettings).not.toHaveBeenCalled();
+    expect(notices).toContain("That license key is too long.");
+  });
+
+  it("clears the key", async () => {
+    const { plugin } = setup("tldraw-key");
+    await settingNamed("tldraw license key").buttons[1].click();
+    expect(plugin.settings.tldrawLicenseKey).toBe("");
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(settingNamed("tldraw license key").texts[0].getValue()).toBe("");
+    expect(notices).toContain("tldraw license key cleared.");
+  });
+
+  it("treats saving a blank field as clearing", async () => {
+    const { plugin } = setup("tldraw-key");
+    settingNamed("tldraw license key").texts[0].change("   ");
+    await settingNamed("tldraw license key").buttons[0].click();
+    expect(plugin.settings.tldrawLicenseKey).toBe("");
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
   });
 });

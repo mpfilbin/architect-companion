@@ -269,6 +269,7 @@ class ValueComponent<V> {
 
 export class TextComponent extends ValueComponent<string> {
   placeholder = "";
+  inputEl: HTMLInputElement | HTMLTextAreaElement = typeof document === "undefined" ? ({} as any) : document.createElement("input");
   constructor() {
     super("");
   }

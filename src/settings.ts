@@ -14,6 +14,8 @@ export interface KrokiSettings {
 export interface ArchitectCompanionSettings {
   recentProjects: RecentProject[];
   kroki: KrokiSettings;
+  /** The user's tldraw license key; empty means none. Passed to every tldraw editor the plugin mounts. */
+  tldrawLicenseKey: string;
 }
 
 export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
@@ -31,9 +33,19 @@ export function mergeKroki(value: unknown): KrokiSettings {
   }
 }
 
+/** Real license keys are a few hundred characters; this only stops a corrupt data.json from being carried around. */
+export const MAX_LICENSE_KEY_LENGTH = 4096;
+
+/** The tldraw license key from data.json: a trimmed string within the cap, otherwise none. */
+export function mergeLicenseKey(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const key = value.trim();
+  return key.length <= MAX_LICENSE_KEY_LENGTH ? key : "";
+}
+
 export const MAX_RECENT_PROJECTS = 10;
 
-export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI } };
+export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI }, tldrawLicenseKey: "" };
 
 function isRecent(value: unknown): value is RecentProject {
   if (!value || typeof value !== "object") return false;
@@ -60,6 +72,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
       .slice(0, MAX_RECENT_PROJECTS)
       .map((item) => ({ path: item.path, name: item.name, openedAt: item.openedAt })),
     kroki: mergeKroki(record.kroki),
+    tldrawLicenseKey: mergeLicenseKey(record.tldrawLicenseKey),
   };
 }
 

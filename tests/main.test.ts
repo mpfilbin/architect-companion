@@ -45,7 +45,14 @@ function fakeMenu() {
 describe("ArchitectCompanionPlugin", () => {
   it("validates stored settings", async () => {
     const { plugin } = await load({ recentProjects: [{ path: 1 }] });
-    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" } });
+    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "" });
+  });
+
+  it("loads a stored tldraw license key and keeps it when settings are saved", async () => {
+    const { plugin } = await load({ tldrawLicenseKey: " tldraw-key " });
+    expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
+    await plugin.rememberProject("A", "Alpha");
+    expect(plugin.data.tldrawLicenseKey).toBe("tldraw-key");
   });
 
   it("registers the workspace view, ribbon icon, commands and settings tab", async () => {
@@ -106,7 +113,7 @@ describe("ArchitectCompanionPlugin", () => {
     await plugin.forgetProject("B");
     expect(plugin.settings.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
     await plugin.clearRecentProjects();
-    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" } });
+    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "" });
   });
 
   it("adds New … commands that open an item in the active project", async () => {

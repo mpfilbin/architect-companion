@@ -26,7 +26,7 @@ async function setup() {
   await seedProject(env.vault, "P");
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const plugin: any = { kroki: new KrokiClient(() => ({ enabled: false, url: "https://kroki.io" }), vi.fn()) };
+  const plugin: any = { kroki: new KrokiClient(() => ({ enabled: false, url: "https://kroki.io" }), vi.fn()), settings: { tldrawLicenseKey: "tldraw-key" } };
   return { env, project, plugin };
 }
 
@@ -71,8 +71,11 @@ describe("openExportReport", () => {
     settingNamed("Format").dropdowns[0].change("pdf");
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
-    expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow, tldrawPng: renderSketchPng });
+    expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow });
     expect(exportPdf.mock.calls[0][0]).not.toHaveProperty("tldrawSvg");
+    // The hidden renderer is mounted with the user's tldraw license key.
+    await exportPdf.mock.calls[0][0].tldrawPng({ document: {} });
+    expect(renderSketchPng).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
   });
 
   it("exports the Markdown note with the hidden sketch renderer", async () => {
@@ -82,7 +85,8 @@ describe("openExportReport", () => {
     openExportReport(env.app, plugin, project, () => null);
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(exportNote).toHaveBeenCalledTimes(1));
-    expect(exportNote.mock.calls[0][0]).toMatchObject({ tldrawSvg: renderSketchSvg });
     expect(exportNote.mock.calls[0][0]).not.toHaveProperty("tldrawPng");
+    await exportNote.mock.calls[0][0].tldrawSvg({ document: {} });
+    expect(renderSketchSvg).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
   });
 });
