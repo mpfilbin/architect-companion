@@ -13,7 +13,7 @@ describe("bundle guard", () => {
     expect(bundleViolations(text, { "cdn.tldraw.com": 1 })).toEqual([]);
   });
 
-  it("starts with no allowance", () => {
-    expect(ALLOWED_OCCURRENCES).toEqual({ "cdn.tldraw.com": 0 });
+  it("allows only tldraw's single CDN base URL constant", () => {
+    expect(ALLOWED_OCCURRENCES).toEqual({ "cdn.tldraw.com": 1 });
   });
 });

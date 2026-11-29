@@ -14,6 +14,7 @@ import { AddCharacteristicModal } from "./ui/quality/AddCharacteristicModal";
 import { openExportReport } from "./ui/report/export-report";
 import { InitProjectModal } from "./ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "./ui/modals/ProjectSuggestModal";
+import { unmountAllSketches } from "./ui/sketches/react/mountSketch";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
@@ -38,6 +39,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addCommand({ id: "add-quality-characteristic", name: "Add quality characteristic", callback: () => void this.addCharacteristic() });
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addFolderMenuItem(menu, file)));
     this.addSettingTab(new ArchitectCompanionSettingTab(this.app, this));
+  }
+
+  onunload(): void {
+    unmountAllSketches();
   }
 
   /** Reveals an existing workspace tab, or opens one on the welcome screen. */

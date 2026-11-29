@@ -2,8 +2,17 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** Allowed occurrence counts. Raise only with a recorded reason (see the Phase 5 plan, decision 4). */
-export const ALLOWED_OCCURRENCES = { "cdn.tldraw.com": 0 };
+/**
+ * Allowed occurrence counts. Raise only with a recorded reason (see the Phase 5 plan, decision 4).
+ *
+ * cdn.tldraw.com: 1. The one occurrence is CDN_BASE_URL in @tldraw/editor lib/utils/assets.mjs, also used by
+ * lib/license/LicenseManager.mjs. The asset defaults built from it are all overridden
+ * (tests/ui/sketches/assets.test.ts). Its only live use is LicenseManager.maybeTrack, which fetches only when
+ * window.location.protocol is "https:" or "vscode-webview:", the hostname is not localhost, and NODE_ENV is
+ * production. Obsidian runs on app://obsidian.md (desktop) and capacitor://localhost (mobile), so it is not
+ * expected to fire; verified manually with DevTools (docs/testing/phase-5-manual-checks.md).
+ */
+export const ALLOWED_OCCURRENCES = { "cdn.tldraw.com": 1 };
 
 export function bundleViolations(text, allowed = ALLOWED_OCCURRENCES) {
   return Object.keys(allowed).flatMap((needle) => {

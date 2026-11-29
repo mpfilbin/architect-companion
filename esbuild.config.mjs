@@ -27,6 +27,7 @@ const context = await esbuild.context({
   target: "es2020",
   logLevel: "info",
   sourcemap: production ? false : "inline",
+  minify: production,
   // React + tldraw are large; shake out unused code.
   treeShaking: true,
   define: { "process.env.NODE_ENV": JSON.stringify(production ? "production" : "development") },

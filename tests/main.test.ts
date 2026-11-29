@@ -13,6 +13,9 @@ import { AddCharacteristicModal } from "../src/ui/quality/AddCharacteristicModal
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
 
+// main.ts imports the tldraw island; tests never load real React or tldraw.
+vi.mock("../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+
 beforeEach(() => resetObsidianStandIn());
 
 async function load(stored?: unknown) {
@@ -176,5 +179,12 @@ describe("ArchitectCompanionPlugin", () => {
     expect(plugin.commands.map((c: any) => c.id)).toContain("export-architecture-report");
     plugin.commands.find((c: any) => c.id === "export-architecture-report").callback();
     await vi.waitFor(() => expect(notices).toContain("Open an Architect Companion project first"));
+  });
+
+  it("unmounts every sketch island on unload", async () => {
+    const { plugin } = await load();
+    const { unmountAllSketches } = await import("../src/ui/sketches/react/mountSketch");
+    plugin.onunload();
+    expect(unmountAllSketches).toHaveBeenCalled();
   });
 });

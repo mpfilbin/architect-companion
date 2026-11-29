@@ -1,0 +1,77 @@
+import { createRoot, type Root } from "react-dom/client";
+import type { Editor } from "tldraw";
+import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../../services/tldraw-css";
+import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
+import { TLDRAW_CSS } from "./tldraw-css-text";
+
+export type { ColorScheme };
+
+export interface SketchIslandProps {
+  snapshot: unknown | null;
+  colorScheme: ColorScheme;
+  onChange(snapshot: unknown): void;
+  onLoadError(): void;
+}
+
+export interface SketchIsland {
+  update(props: Partial<{ snapshot: unknown | null; colorScheme: ColorScheme }>): void;
+  exportSvg(): Promise<string | null>;
+  exportPng(transparent: boolean): Promise<ArrayBuffer | null>;
+  unmount(): void;
+}
+
+const EXPORT_SCALE = 2;
+const mounted = new Set<() => void>();
+
+/** The only bridge from Svelte to React/tldraw (spec §4). */
+export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIsland {
+  acquireTldrawCss(TLDRAW_CSS);
+  el.classList.add("ac-sketch");
+  const root: Root = createRoot(el);
+  let editor: Editor | null = null;
+  root.render(
+    <SketchCanvas
+      snapshot={props.snapshot}
+      colorScheme={props.colorScheme}
+      onReady={(ready) => (editor = ready)}
+      onChange={(snapshot) => props.onChange(snapshot)}
+      onLoadError={() => props.onLoadError()}
+    />,
+  );
+
+  const teardown = () => {
+    if (!mounted.delete(teardown)) return;
+    root.unmount();
+    releaseTldrawCss();
+  };
+  mounted.add(teardown);
+
+  const shapeIds = () => (editor ? [...editor.getCurrentPageShapeIds()] : []);
+
+  return {
+    update(next) {
+      if (!editor) return;
+      if ("snapshot" in next && !applySnapshot(editor, next.snapshot ?? null)) props.onLoadError();
+      if (next.colorScheme) editor.user.updateUserPreferences({ colorScheme: next.colorScheme });
+    },
+    async exportSvg() {
+      const ids = shapeIds();
+      if (!editor || ids.length === 0) return null;
+      const result = await editor.getSvgString(ids);
+      return result?.svg ?? null;
+    },
+    async exportPng(transparent) {
+      const ids = shapeIds();
+      if (!editor || ids.length === 0) return null;
+      const image = await editor.toImage(ids, { format: "png", background: !transparent, scale: EXPORT_SCALE });
+      return image.blob.arrayBuffer();
+    },
+    unmount: teardown,
+  };
+}
+
+/** Plugin unload: no React root or tldraw CSS may outlive the plugin. */
+export function unmountAllSketches(): void {
+  for (const teardown of [...mounted]) teardown();
+  removeTldrawCss();
+}
