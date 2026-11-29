@@ -13,6 +13,7 @@ import {
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
+import { isValidSketchFileName, parseSketch, sketchFileName, sketchTitle, type SketchDoc, type SketchInfo } from "../domain/sketches";
 import {
   isRecord,
   normalizeArchitecture,
@@ -58,7 +59,9 @@ export const NOT_A_PROJECT = "This folder is not an Architect Companion project"
 const GONE = "That decision no longer exists";
 const DIAGRAM_INVALID = "Diagram file name is not valid";
 const DIAGRAM_GONE = "That diagram no longer exists";
-const EXPORT_PATTERNS = [/^diagrams\/exports\/[^/\\]+$/, /^report-assets\/[^/\\]+$/];
+const SKETCH_INVALID = "Sketch file name is not valid";
+const SKETCH_GONE = "That sketch no longer exists";
+const EXPORT_PATTERNS = [/^diagrams\/exports\/[^/\\]+$/, /^report-assets\/[^/\\]+$/, /^sketches\/exports\/[^/\\]+$/];
 const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
 
 function isAllowedExport(relative: string): boolean {
@@ -332,6 +335,63 @@ export class ProjectStore {
       await this.app.fileManager.trashFile(file);
       await this.touchMeta();
     });
+  }
+
+  listSketches(): SketchInfo[] {
+    return this.list("sketches", [SKETCH_EXTENSION])
+      .filter((file) => isValidSketchFileName(file.name))
+      .map((file) => this.sketchInfo(file))
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
+  }
+
+  sketchFile(fileName: string): TFile | null {
+    if (!isValidSketchFileName(fileName)) return null;
+    return this.file(`sketches/${fileName}`);
+  }
+
+  async readSketch(fileName: string): Promise<SketchDoc> {
+    const file = this.existingSketch(fileName);
+    const text = await this.app.vault.read(file);
+    const parsed = parseSketch(text);
+    return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
+  }
+
+  createSketch(title: string): Promise<SketchDoc> {
+    return this.serialize(async () => {
+      const fileName = sketchFileName(title, (name) => this.file(`sketches/${name}`) !== null);
+      await this.writeText(`sketches/${fileName}`, "{}\n");
+      await this.touchMeta();
+      return this.readSketch(fileName);
+    });
+  }
+
+  saveSketch(fileName: string, text: string): Promise<SketchDoc> {
+    return this.serialize(async () => {
+      const file = this.existingSketch(fileName);
+      await this.app.vault.process(file, () => text);
+      await this.touchMeta();
+      const parsed = parseSketch(text);
+      return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
+    });
+  }
+
+  deleteSketch(fileName: string): Promise<void> {
+    return this.serialize(async () => {
+      const file = this.existingSketch(fileName);
+      await this.app.fileManager.trashFile(file);
+      await this.touchMeta();
+    });
+  }
+
+  private existingSketch(fileName: string): TFile {
+    if (!isValidSketchFileName(fileName)) throw new Error(SKETCH_INVALID);
+    const file = this.file(`sketches/${fileName}`);
+    if (!file) throw new Error(SKETCH_GONE);
+    return file;
+  }
+
+  private sketchInfo(file: TFile): SketchInfo {
+    return { fileName: file.name, title: sketchTitle(file.name), updatedAt: file.stat.mtime };
   }
 
   exportExists(relative: string): boolean {
