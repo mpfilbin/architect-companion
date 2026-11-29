@@ -13,7 +13,7 @@ import {
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
-import { isValidSketchFileName, parseSketch, sketchFileName, sketchTitle, type SketchDoc, type SketchInfo } from "../domain/sketches";
+import { isValidSketchFileName, parseSketch, sketchEngine, sketchFileName, sketchTitle, type SketchDoc, type SketchInfo } from "../domain/sketches";
 import {
   isRecord,
   normalizeArchitecture,
@@ -391,7 +391,7 @@ export class ProjectStore {
   }
 
   private sketchInfo(file: TFile): SketchInfo {
-    return { fileName: file.name, title: sketchTitle(file.name), updatedAt: file.stat.mtime };
+    return { fileName: file.name, title: sketchTitle(file.name), engine: sketchEngine(file.name), updatedAt: file.stat.mtime };
   }
 
   exportExists(relative: string): boolean {

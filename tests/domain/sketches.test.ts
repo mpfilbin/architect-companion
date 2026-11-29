@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  SKETCH_EXTENSION, isValidSketchFileName, parseSketch, sanitizeSketchRecord, sanitizeSketchSnapshot, serializeSketch,
-  sketchFileName, sketchTitle,
+  SKETCH_EXTENSION, isAnySketchName, isExcalidrawSketchName, isValidSketchFileName, parseSketch, sanitizeSketchRecord,
+  sanitizeSketchSnapshot, serializeSketch, sketchEngine, sketchFileName, sketchTitle, uniqueSketchBase,
 } from "../../src/domain/sketches";
 
 describe("sketch rules", () => {
@@ -104,5 +104,40 @@ describe("sketch snapshot sanitiser (C-15: no network)", () => {
     for (const value of [null, 1, "x", [], {}, { document: {} }, { store: null }]) {
       expect(sanitizeSketchSnapshot(value)).toEqual(value);
     }
+  });
+});
+
+describe("sketch engines", () => {
+  it("recognises Excalidraw drawings by name, safely", () => {
+    expect(isExcalidrawSketchName("map.excalidraw.md")).toBe(true);
+    expect(isExcalidrawSketchName("map.excalidraw")).toBe(true);
+    expect(isExcalidrawSketchName(".excalidraw.md")).toBe(false);
+    expect(isExcalidrawSketchName(".hidden.excalidraw.md")).toBe(false);
+    expect(isExcalidrawSketchName("a/b.excalidraw.md")).toBe(false);
+    expect(isExcalidrawSketchName("notes.md")).toBe(false);
+    expect(isExcalidrawSketchName("board.tldr")).toBe(false);
+  });
+
+  it("accepts either engine and reports which", () => {
+    expect(isAnySketchName("board.tldr")).toBe(true);
+    expect(isAnySketchName("map.excalidraw.md")).toBe(true);
+    expect(isAnySketchName("readme.md")).toBe(false);
+    expect(sketchEngine("board.tldr")).toBe("tldraw");
+    expect(sketchEngine("map.excalidraw.md")).toBe("excalidraw");
+    expect(sketchEngine("map.excalidraw")).toBe("excalidraw");
+  });
+
+  it("titles Excalidraw drawings without their extension", () => {
+    expect(sketchTitle("context-map.excalidraw.md")).toBe("Context Map");
+    expect(sketchTitle("context-map.excalidraw")).toBe("Context Map");
+    expect(sketchTitle("Drawing 2026-11-29 10.15.excalidraw.md")).toBe("Drawing 2026-11-29 10.15");
+    expect(sketchTitle("new-board.tldr")).toBe("New Board");
+  });
+
+  it("picks a base name free across every sketch extension", () => {
+    const files = new Set(["context-map.tldr", "context-map-2.excalidraw.md", "context-map-3.excalidraw"]);
+    expect(uniqueSketchBase("Context map", (name) => files.has(name))).toBe("context-map-4");
+    expect(uniqueSketchBase("Fresh", () => false)).toBe("fresh");
+    expect(() => uniqueSketchBase("   ", () => false)).toThrow("Sketch name is required");
   });
 });
