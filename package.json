@@ -5,7 +5,7 @@
   "description": "An architecture companion for Obsidian.",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "type": "module",
   "scripts": {
