@@ -111,6 +111,13 @@ describe("SketchEditorModel", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(confirmReplace).not.toHaveBeenCalled();
     expect(env.vault.text(FILE)).toBe("{broken");
+    expect(notices).toContain("Your edits to s weren't saved because the sketch file couldn't be read.");
+  });
+
+  it("leaves an unreadable file without a notice when nothing was drawn", async () => {
+    const { model } = await setup("{broken", true);
+    model.stop();
+    expect(notices).toEqual([]);
   });
 
   it("treats a canvas load failure as unreadable", async () => {
