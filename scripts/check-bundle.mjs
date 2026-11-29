@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
  * (tests/ui/sketches/assets.test.ts). Its only live use is LicenseManager.maybeTrack, which fetches only when
  * window.location.protocol is "https:" or "vscode-webview:", the hostname is not localhost, and NODE_ENV is
  * production. Obsidian runs on app://obsidian.md (desktop) and capacitor://localhost (mobile), so it is not
- * expected to fire; to be verified manually with DevTools (docs/testing/phase-5-manual-checks.md).
+ * expected to fire; verified with DevTools on 2026-11-29 for tldraw 4.5.12 (docs/testing/phase-5-manual-checks.md); re-check after upgrades.
  */
 export const ALLOWED_OCCURRENCES = { "cdn.tldraw.com": 1 };
 
