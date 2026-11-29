@@ -36,15 +36,21 @@
       return;
     }
     if (kind !== "mermaid" && !host.plugin.kroki.enabled) return;
+    imageUrl = null;
     rendering = true;
     try {
       if (kind === "mermaid") {
-        if (!mermaidEl) return;
-        dropChild();
         const owner = new Component();
         owner.load();
+        const scratch = document.createElement("div");
+        await renderMermaidPreview(host.app, text, scratch, owner);
+        if (mine !== ticket || !mermaidEl) {
+          owner.unload();
+          return;
+        }
+        dropChild();
+        mermaidEl.replaceChildren(...Array.from(scratch.childNodes));
         child = owner;
-        await renderMermaidPreview(host.app, text, mermaidEl, owner);
       } else {
         const svg = await host.plugin.kroki.svg(kind, text);
         if (mine === ticket) imageUrl = svgToDataUrl(svg);

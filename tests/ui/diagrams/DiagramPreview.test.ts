@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App, markdownRenders, resetObsidianStandIn } from "obsidian";
+import { flushSync, mount } from "svelte";
+import { App, MarkdownRenderer, markdownRenders, resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
+import PreviewHarness from "./PreviewHarness.svelte";
 import { click, render } from "../../support/svelte";
 
 beforeEach(() => resetObsidianStandIn());
@@ -60,5 +62,51 @@ describe("DiagramPreview", () => {
     const { target } = setup("d2", "a ->", true, { status: 400, text: "syntax error", arrayBuffer: enc("syntax error") });
     await vi.advanceTimersByTimeAsync(700);
     await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")?.textContent).toBe("syntax error"));
+  });
+
+  it("keeps only the newest Mermaid render when an older one finishes late", async () => {
+    vi.useFakeTimers();
+    const original = MarkdownRenderer.render.bind(MarkdownRenderer);
+    let release!: () => void;
+    let calls = 0;
+    vi.spyOn(MarkdownRenderer, "render").mockImplementation(async (...args) => {
+      calls += 1;
+      if (calls === 1) await new Promise<void>((resolve) => (release = resolve));
+      return original(...args);
+    });
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), vi.fn()), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = document.body.appendChild(document.createElement("div"));
+    const api = mount(PreviewHarness, { target, props: { host, type: "mermaid", source: "graph TD\nA-->B" } } as never) as { set(t: string, s: string): void };
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(calls).toBe(1);
+    api.set("mermaid", "graph TD\nC-->D");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelectorAll(".ac-mermaid pre")).toHaveLength(1));
+    release();
+    await vi.advanceTimersByTimeAsync(10);
+    const pres = target.querySelectorAll(".ac-mermaid pre");
+    expect(pres).toHaveLength(1);
+    expect(pres[0].textContent).toContain("C-->D");
+    vi.restoreAllMocks();
+  });
+
+  it("drops the previous image when a later render fails", async () => {
+    vi.useFakeTimers();
+    let ok = true;
+    const request = vi.fn(async () => (ok ? { status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") } : { status: 400, text: "bad", arrayBuffer: enc("bad") }));
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = document.body.appendChild(document.createElement("div"));
+    const api = mount(PreviewHarness, { target, props: { host, type: "d2", source: "a -> b" } } as never) as { set(t: string, s: string): void };
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
+    ok = false;
+    api.set("d2", "a -> c");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")?.textContent).toBe("bad"));
+    expect(target.querySelector("img")).toBeNull();
   });
 });
