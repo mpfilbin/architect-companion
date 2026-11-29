@@ -187,4 +187,15 @@ describe("ArchitectCompanionPlugin", () => {
     plugin.onunload();
     expect(unmountAllSketches).toHaveBeenCalled();
   });
+
+  it("adds a New sketch command", async () => {
+    const { plugin, workspace } = await load();
+    expect(plugin.commands.map((c: any) => c.id)).toContain("new-sketch");
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    plugin.commands.find((c: any) => c.id === "new-sketch").callback();
+    await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "sketches", item: "", tab: null },
+    }));
+  });
 });
