@@ -1,8 +1,23 @@
 import esbuild from "esbuild";
 import esbuildSvelte from "esbuild-svelte";
+import { readFile } from "node:fs/promises";
 import process from "process";
 
 const production = process.argv[2] === "production";
+
+/**
+ * tldraw loads fonts, icons and translations from its CDN unless given URLs. Inline every file under
+ * @tldraw/assets as a data URL so the plugin never fetches them (threat model C-15).
+ */
+const tldrawAssetsAsDataUrls = {
+  name: "tldraw-assets-data-urls",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]@tldraw[\\/]assets[\\/].+\.(woff2?|svg|png|json)$/ }, async (args) => ({
+      contents: await readFile(args.path),
+      loader: "dataurl",
+    }));
+  },
+};
 
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
@@ -12,9 +27,14 @@ const context = await esbuild.context({
   target: "es2020",
   logLevel: "info",
   sourcemap: production ? false : "inline",
-  treeShaking: false,
+  // React + tldraw are large; shake out unused code.
+  treeShaking: true,
+  define: { "process.env.NODE_ENV": JSON.stringify(production ? "production" : "development") },
+  // tldraw/tldraw.css is imported as text and injected only while a sketch is open (src/services/tldraw-css.ts).
+  loader: { ".css": "text" },
   outfile: "main.js",
   plugins: [
+    tldrawAssetsAsDataUrls,
     esbuildSvelte({
       compilerOptions: { css: "injected" },
     }),
