@@ -170,4 +170,14 @@ describe("StyleDetail", () => {
     expectFieldsHelped((await setup("layered")).target, 1);
     expectFieldsHelped((await setup("microservices")).target, 2);
   });
+
+  it("shows the selected style's topology schematic, labelled for screen readers", async () => {
+    const { target } = await setup("microkernel");
+    const svg = target.querySelector(".ac-topology svg")!;
+    expect(svg.getAttribute("role")).toBe("img");
+    expect(svg.getAttribute("aria-label")).toMatch(/^Topology of Microkernel \/ plugin: a core system with plug-in/);
+    expect([...svg.querySelectorAll("text")].map((t) => t.textContent)).toContain("Core system");
+    expect(svg.querySelector(".is-accent text")?.textContent).toBe("Core system");
+    expect(svg.querySelectorAll("line").length).toBe(4);
+  });
 });

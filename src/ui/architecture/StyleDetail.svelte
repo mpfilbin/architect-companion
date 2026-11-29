@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StyleTopology from "./StyleTopology.svelte";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
@@ -96,6 +97,7 @@
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
   <p>{style.summary}</p>
+  <StyleTopology styleId={style.id} styleName={style.name} />
   <div class="ac-actions">
     <span class="ac-badge {style.topology === 'distributed' ? 'ac-badge-purple' : 'ac-badge-blue'}">{topologyLabel(style)}</span>
     <span class="ac-badge ac-badge-plain">{style.partitioning === "domain" ? "Domain" : "Technical"} partitioning</span>

@@ -176,3 +176,15 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-module:has(> .ac-sketches) { display: flex; flex-direction: column; }
 .ac-sketches { align-items: stretch; flex: 1; min-height: 0; }
 .ac-sketch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Architecture style topology schematics (StyleTopology.svelte): theme colours, accent on the defining element. */
+.ac-topology { margin: var(--size-4-3) 0; max-width: 420px; }
+.ac-topology svg { display: block; width: 100%; height: auto; font-family: var(--font-interface); }
+.ac-topology-box rect, .ac-topology-db path, .ac-topology-db ellipse { fill: var(--background-secondary); stroke: var(--text-muted); stroke-width: 1.2; }
+.ac-topology .is-accent rect, .ac-topology .is-accent path, .ac-topology .is-accent ellipse { fill: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary)); stroke: var(--interactive-accent); }
+.ac-topology-box text, .ac-topology-db text { fill: var(--text-normal); font-size: 10px; text-anchor: middle; dominant-baseline: central; }
+.ac-topology-group { fill: none; stroke: var(--text-faint); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.ac-topology-group-label { fill: var(--text-muted); font-size: 9px; }
+.ac-topology-edge { stroke: var(--text-muted); stroke-width: 1.2; }
+.ac-topology-edge.is-dashed { stroke-dasharray: 4 3; }
+.ac-topology-arrowhead { fill: var(--text-muted); }
