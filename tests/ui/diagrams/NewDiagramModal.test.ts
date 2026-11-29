@@ -42,6 +42,23 @@ describe("NewDiagramModal", () => {
     expect(onsubmit).toHaveBeenCalledWith("Context", "d2", BLANK_STARTER_ID);
   });
 
+  it("ignores Create while a submit is still running", async () => {
+    let finish!: (ok: boolean) => void;
+    const onsubmit = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    new NewDiagramModal(makeApp().app, onsubmit).open();
+    const create = settingNamed("Create").buttons[0];
+    const first = create.click();
+    await create.click();
+    expect(onsubmit).toHaveBeenCalledTimes(1);
+    finish(false);
+    await first;
+    const retry = create.click();
+    expect(onsubmit).toHaveBeenCalledTimes(2);
+    finish(true);
+    await retry;
+    expect(modals[0].isOpen).toBe(false);
+  });
+
   it("stays open when the submit fails", async () => {
     new NewDiagramModal(makeApp().app, vi.fn(async () => false)).open();
     await settingNamed("Create").buttons[0].click();

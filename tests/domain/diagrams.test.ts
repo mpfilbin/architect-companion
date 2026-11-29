@@ -108,10 +108,10 @@ describe("diagram syntaxes and starters", () => {
     expect(blank("mermaid")).toBe("flowchart LR\n");
     expect(blank("graphviz")).toBe("digraph G {\n}\n");
     expect(blank("blockdiag")).toBe("blockdiag {\n}\n");
-    // Kroki rejects an empty body, so the syntaxes with comments start with one.
-    expect(blank("d2")).toBe("# Start here\n");
+    // Kroki rejects an empty body. ERD renders a comment alone; D2 returns an empty SVG for one, and ditaa has no
+    // comments, so both start with a single shape. Structurizr needs a view, and so a system to show.
     expect(blank("erd")).toBe("# Start here\n");
-    // ditaa has no comments; Structurizr needs a view, and so a system to show.
+    expect(blank("d2")).toBe("Start here\n");
     expect(blank("ditaa")).toContain("| Start here |");
     expect(blank("structurizr")).toContain('softwareSystem "System"');
     expect(blank("structurizr")).toContain("systemContext system");

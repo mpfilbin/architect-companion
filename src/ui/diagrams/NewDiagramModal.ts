@@ -6,6 +6,7 @@ export class NewDiagramModal extends Modal {
   private title = "";
   private type = DIAGRAM_SYNTAXES[0]?.id ?? "";
   private starterId = "";
+  private submitting = false;
 
   constructor(app: App, private readonly onsubmit: (title: string, type: string, starterId: string) => Promise<boolean>) {
     super(app);
@@ -32,7 +33,14 @@ export class NewDiagramModal extends Modal {
         .setButtonText("Create")
         .setCta()
         .onClick(async () => {
-          if (await this.onsubmit(this.title, this.type, this.starterId)) this.close();
+          // A second click while the file is still being written would create a suffixed duplicate.
+          if (this.submitting) return;
+          this.submitting = true;
+          try {
+            if (await this.onsubmit(this.title, this.type, this.starterId)) this.close();
+          } finally {
+            this.submitting = false;
+          }
         }),
     );
   }

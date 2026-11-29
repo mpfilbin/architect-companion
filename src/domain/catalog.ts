@@ -859,7 +859,7 @@ const BLANK_SOURCES: Record<string, string> = {
   c4plantuml: "@startuml\n!include <C4/C4_Context>\n\n@enduml\n",
   mermaid: "flowchart LR\n",
   graphviz: "digraph G {\n}\n",
-  d2: "# Start here\n",
+  d2: "Start here\n",
   structurizr: `workspace {
   model {
     system = softwareSystem "System"
