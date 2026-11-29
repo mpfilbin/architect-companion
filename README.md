@@ -124,6 +124,8 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 | Diagrams → Kroki server | The Kroki URL (default `https://kroki.io`). Changing it while Kroki is on asks you to confirm the new host. Also has Reset and Test connection. |
 | Sketches → tldraw license key | Your tldraw license key, if you have one. Used by the sketch editor and by the PDF report's hidden sketch renderer, and applied the next time a sketch opens. It is stored as plain text in the plugin's `data.json` in your vault, so it is copied wherever your vault syncs. Leave it empty to run tldraw without a key. |
 
+![The plugin's settings in Obsidian: recent projects, the Kroki diagram settings and the tldraw license key](docs/screenshots/settings.png)
+
 ## Network use
 
 Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Apart from Kroki, the plugin's own code sends nothing out of the vault.
