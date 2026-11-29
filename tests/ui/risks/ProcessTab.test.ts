@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_ADM_GUIDE, RISK_TIPS } from "../../../src/domain/risks";
+import { ADM_GUIDE, ADM_PHASES, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../../src/domain/risks";
 import ProcessTab from "../../../src/ui/risks/ProcessTab.svelte";
 import { render } from "../../support/svelte";
 
@@ -32,7 +32,7 @@ describe("ProcessTab", () => {
     const target = render(ProcessTab, {});
     const sections = [...target.querySelectorAll<HTMLDetailsElement>("details.ac-process-section")];
     expect(sections.map((d) => d.querySelector("summary")?.textContent?.trim())).toEqual([
-      "The six steps", "Rating scales", "How a rating becomes a class", "Risk across the ADM", "Tips",
+      "The six steps", "Rating scales", "How a rating becomes a class", "The ADM and where risk fits", "Tips",
     ]);
     expect(sections.map((d) => d.open)).toEqual([true, false, false, false, false]);
     expect(target.lastElementChild?.textContent).toContain("TOGAF is a registered trademark of The Open Group.");
@@ -63,11 +63,42 @@ describe("ProcessTab", () => {
     for (const level of [...EFFECTS, ...FREQUENCIES]) expect(level.detail.length, level.id).toBeGreaterThan(10);
   });
 
-  it("lists the ADM guide and the tips", () => {
+  it("explains every ADM phase: its purpose, outputs and risk work", () => {
     const target = render(ProcessTab, {});
-    const adm = [...target.querySelectorAll(".ac-process-adm li")];
-    expect(adm.map((li) => li.querySelector("strong")?.textContent)).toEqual(RISK_ADM_GUIDE.map((g) => g.phase));
-    expect(RISK_ADM_GUIDE.map((g) => g.phase)).toEqual(["Preliminary", "A · Vision", "B–D · Architecture domains", "E–F · Solutions and migration", "G · Governance", "H · Change"]);
+    expect(ADM_GUIDE.map((g) => g.id)).toEqual(ADM_PHASES.map((p) => p.id));
+    const section = [...target.querySelectorAll("details")].find((d) => d.querySelector("summary")?.textContent?.includes("ADM"))!;
+    expect(section.querySelector(".ac-process-adm-intro")?.textContent).toContain("Architecture Development Method");
+    const items = [...section.querySelectorAll(".ac-process-adm > li")];
+    expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual(ADM_PHASES.map((p) => p.label));
+    items.forEach((li, i) => {
+      const guide = ADM_GUIDE[i];
+      for (const text of [guide.purpose, guide.outputs, guide.risk]) expect(text.length, guide.id).toBeGreaterThan(10);
+      expect(li.textContent).toContain(guide.purpose);
+      expect(li.querySelector(".ac-process-adm-outputs")?.textContent).toBe(`Key outputs: ${guide.outputs}`);
+      expect(li.querySelector(".ac-process-adm-risk")?.textContent).toBe(`Risk work: ${guide.risk}`);
+    });
+  });
+
+  it("draws the ADM cycle inside the ADM section", () => {
+    const target = render(ProcessTab, {});
+    const cycle = target.querySelector<SVGElement>("details .ac-adm-cycle svg")!;
+    expect(cycle.getAttribute("role")).toBe("img");
+    expect(cycle.getAttribute("aria-label")).toMatch(/Preliminary/);
+    expect(cycle.getAttribute("aria-label")).toMatch(/Requirements Management/);
+    const letters = [...cycle.querySelectorAll(".ac-adm-node .ac-adm-letter")].map((t) => t.textContent);
+    expect(letters).toEqual(["A", "B", "C", "D", "E", "F", "G", "H"]);
+    expect([...cycle.querySelectorAll(".ac-adm-node .ac-adm-name")].map((t) => t.textContent)).toEqual([
+      "Vision", "Business", "Info systems", "Technology", "Solutions", "Migration", "Governance", "Change",
+    ]);
+    expect(cycle.querySelector(".ac-adm-preliminary text")?.textContent).toBe("Preliminary");
+    expect([...cycle.querySelectorAll(".ac-adm-centre text")].map((t) => t.textContent)).toEqual(["Requirements", "management"]);
+    // One arrow from Preliminary, eight around the ring, and a two-way dashed spoke to each phase.
+    expect(cycle.querySelectorAll("line.ac-topology-edge:not(.is-dashed)")).toHaveLength(9);
+    expect(cycle.querySelectorAll("line.ac-topology-edge.is-dashed")).toHaveLength(8);
+  });
+
+  it("lists the tips", () => {
+    const target = render(ProcessTab, {});
     expect([...target.querySelectorAll(".ac-process-tips li")].map((li) => li.textContent)).toEqual(RISK_TIPS);
     expect(RISK_TIPS.length).toBeGreaterThanOrEqual(4);
   });

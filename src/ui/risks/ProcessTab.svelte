@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { CLASSIFICATIONS, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_ADM_GUIDE, RISK_TIPS } from "../../domain/risks";
+  import { ADM_GUIDE, ADM_PHASES, CLASSIFICATIONS, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../domain/risks";
+  import AdmCycle from "./AdmCycle.svelte";
   import ProcessLoop from "./ProcessLoop.svelte";
 </script>
 
@@ -57,10 +58,28 @@
 </details>
 
 <details class="ac-process-section">
-  <summary>Risk across the ADM</summary>
-  <p class="ac-muted">Risk work is not a single phase. It starts before the architecture does and continues through change.</p>
+  <summary>The ADM and where risk fits</summary>
+  <div class="ac-process-adm-intro">
+    <p class="ac-muted">
+      The Architecture Development Method (ADM) is TOGAF's repeatable cycle for developing an architecture. A Preliminary phase prepares
+      the organization; phases A to H then take the work from a vision to a running, governed architecture; and Requirements Management
+      sits at the centre, feeding every phase.
+    </p>
+    <p class="ac-muted">
+      The cycle is iterative. Phases are revisited as understanding grows, and a change in Phase H can start a new cycle. Risk work runs
+      through all of it, not just one phase.
+    </p>
+  </div>
+  <AdmCycle />
   <ul class="ac-process-adm">
-    {#each RISK_ADM_GUIDE as item (item.phase)}<li><strong>{item.phase}</strong><span class="ac-muted">{item.activity}</span></li>{/each}
+    {#each ADM_GUIDE as guide, i (guide.id)}
+      <li>
+        <strong>{ADM_PHASES[i].label}</strong>
+        <div class="ac-muted">{guide.purpose}</div>
+        <div class="ac-hint ac-process-adm-outputs">Key outputs: {guide.outputs}</div>
+        <div class="ac-process-adm-risk">Risk work: {guide.risk}</div>
+      </li>
+    {/each}
   </ul>
 </details>
 
