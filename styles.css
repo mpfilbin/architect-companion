@@ -102,3 +102,6 @@
 .ac-tone-green .ac-dot.is-on { background: var(--color-green); }
 .ac-tone-yellow .ac-dot.is-on { background: var(--color-yellow); }
 .ac-tone-red .ac-dot.is-on { background: var(--color-red); }
+
+.ac-blocks-actions { margin-bottom: var(--size-4-3); }
+.ac-block-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
