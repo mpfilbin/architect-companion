@@ -198,4 +198,29 @@ describe("ArchitectCompanionPlugin", () => {
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "sketches", item: "", tab: null },
     }));
   });
+
+  it("registers the notes commands", async () => {
+    const { plugin } = await load();
+    expect(plugin.commands.map((c: any) => c.id)).toEqual(expect.arrayContaining(["new-note", "link-note"]));
+  });
+
+  it("New note opens the notes module with a new item", async () => {
+    const { plugin, workspace } = await load();
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    plugin.commands.find((c: any) => c.id === "new-note").callback();
+    await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "notes", item: "", tab: null },
+    }));
+  });
+
+  it("Link existing note opens the notes module on the link tab", async () => {
+    const { plugin, workspace } = await load();
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    plugin.commands.find((c: any) => c.id === "link-note").callback();
+    await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "notes", item: null, tab: "link" },
+    }));
+  });
 });

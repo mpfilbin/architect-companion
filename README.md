@@ -16,6 +16,7 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - **Diagrams**: New diagrams start from a syntax you pick, with one of its starter examples or a blank file. Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`. The source editor uses Obsidian's CodeMirror with syntax highlighting that follows your theme.
 - **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`. With the Excalidraw plugin installed, New sketch can also create Excalidraw drawings in `sketches/`. They open in Excalidraw, and export and delete from the Sketches panel.
+- **Notes**: Markdown notes kept in the project's `notes/` folder (any depth), created from templates (Blank, Meeting, Stakeholder interview, Research / spike, Design review), and existing vault notes linked into the project without changing them. Notes preview here and open in Obsidian's editor. Mark notes "Include in report" to add them to the report. Linked notes are tracked as wikilinks in `notes/_index.md`, so Obsidian keeps them current when notes are renamed or moved (with "Automatically update internal links" on).
 - **Report**: export the architecture report as a note in the project folder, or as a PDF.
 - **Field help**: every form field and dialog field has a bold label and a (?) icon; hover it, or focus it with Tab, to see what the field collects. The wording lives in `src/ui/field-help.ts`.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
@@ -34,6 +35,8 @@ Moving to another screen within the workspace while an editor has unsaved change
 | Add quality characteristic | Opens the catalog picker for the active project. |
 | New diagram | Opens the new diagram dialog in the active project. |
 | New sketch | Opens the new sketch dialog in the active project. |
+| New note | Opens the new note dialog in the active project. |
+| Link existing note | Picks a vault note to link into the active project. |
 | Export architecture report | Exports the report for the active project as a note or a PDF. |
 
 Right-clicking a folder in the file explorer offers **Open as Architect project** or **Make Architect project…**.
@@ -50,6 +53,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
   risks/risks.json
   diagrams/
   sketches/
+  notes/
 ```
 
 ## Settings

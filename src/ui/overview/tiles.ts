@@ -20,6 +20,7 @@ export function buildTiles(summary: ProjectSummary): Tile[] {
     { label: "Requirements", detail: "Functional, quality, and constraints", module: "requirements", count: summary.counts.requirements },
     { label: "Diagrams", detail: "Mermaid, PlantUML, and other diagrams", module: "diagrams", count: summary.counts.diagrams },
     { label: "Sketches", detail: "Freeform drawings", module: "sketches", count: summary.counts.sketches },
+    { label: "Notes", detail: "Meeting notes, research and linked vault notes", module: "notes", count: summary.counts.notes },
   ];
   return rows.map((row) => ({ ...row, enabled: isModuleEnabled(row.module) }));
 }
