@@ -13,9 +13,12 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Requirements**: a register (ID, statement, type, MoSCoW priority, status), an **Elicit** tab with question prompts that capture a draft, and a **Qualify** tab that flags vague wording, missing sources and missing measures. A requirement that passes the checks is marked qualified when saved.
 - **Quality attributes**: add characteristics from the catalog, set priority, mark up to three as driving, write a measurable quality scenario, and link decisions. **Trade-offs** list the known tensions between your characteristics, with your lean and a "Record as decision" shortcut.
 - **Risks**: a TOGAF-style register with initial and residual effect and frequency, impact and classification, **heat maps** that filter the register, and a **Process** guide.
+- **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
-Architecture, Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
+Leaving an editor with unsaved changes asks before discarding them.
+
+Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
 
 ### Commands
 

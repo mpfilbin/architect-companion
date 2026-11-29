@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version reviewed** | `architect-companion` 0.3.0 (Phase 2: Requirements, Quality, Risks) |
-| **Status** | Phase 2 reviewed (no confirmed findings; final-review fixes applied). Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
+| **Version reviewed** | `architect-companion` 0.4.0 (Phase 3) |
+| **Status** | Phase 3 reviewed (no confirmed findings); Phase 2 reviewed earlier (final-review fixes applied). Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
 
 ---
 
@@ -91,7 +91,7 @@ As section 4; no further items in Phase 1.
 - **C-8 Deletes go to trash**: `fileManager.trashFile` honors the user's trash setting.
 - **C-9 Duplicate-id tolerance**: rendering tolerates duplicate ids in project data (keyed lists use indexes for references; recents deduped).
 - **C-10 Supersede safety**: supersede never rewrites a decision whose frontmatter could not be parsed.
-- **C-11 Item-level read-modify-write**. Module JSON saves (`ProjectStore.updateDoc`) re-read the file inside `vault.process`, change only the edited item, refuse content that doesn't parse or whose entries the normalizer would drop (wrong shape, entries without an id), renumber a new item whose id is already taken, and run one at a time per project (`serialize`, shared through `StoreRegistry`).
+- **C-11 Item-level read-modify-write**. Module JSON saves (`ProjectStore.updateDoc`) re-read the file inside `vault.process`, change only the edited item, refuse content that doesn't parse or whose entries the normalizer would drop (wrong shape, entries without an id), renumber a new item whose id is already taken, and run one at a time per project (`serialize`, shared through `StoreRegistry`). `architecture/system.json` is now written through `updateDoc` with the same dropped-entry refusal (`blocks`).
 - Desktop-only; no network requests; no Node/Electron APIs. (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
@@ -131,3 +131,4 @@ _TODO._
 | 2026-11-28 | (Phase 1 PR, final review) | — | Fixed duplicate-key crash, supersede rewrite of unparseable ADR, misleading open-failure notice, double-save; C-3 limits documented. |
 | 2026-11-28 | (Phase 2 PR) | — | Phase 2: item-level JSON writes (C-11), serialized saves, shared stores; no new network, DOM or regex surfaces. |
 | 2026-11-28 | (Phase 2 PR, final review) | — | Fixed new-item id collision overwriting another item, saves dropping entries the normalizer skips (C-11 extended), touchMeta failure failing a completed save, double-click creating two trade-off decisions. |
+| 2026-11-29 | (Phase 3 PR) | — | Phase 3: Architecture module and the discard-unsaved-changes prompt. No new capabilities: no network, no new file locations. Style ids are validated against the catalog before they are written. The discard prompt only gates navigation and writes nothing. |
