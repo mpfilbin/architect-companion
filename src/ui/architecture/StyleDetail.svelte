@@ -3,7 +3,7 @@
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
-  import { provenanceNote, styleDecision, topologyLabel } from "../../domain/architecture";
+  import { styleDecision, topologyLabel } from "../../domain/architecture";
   import {
     CHARACTERISTICS, INTEGRATION_PATTERNS, costLabel, effectiveRatings, integrationPatternByValue, type StyleProfile,
   } from "../../domain/catalog";
@@ -96,13 +96,13 @@
     <button class="mod-cta ac-use-style" disabled={isPrimary} onclick={usePrimary}>{isPrimary ? "Primary style" : "Use this style"}</button>
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
-  <p>{style.summary}</p>
-  <StyleTopology styleId={style.id} styleName={style.name} {pattern} />
   <div class="ac-actions">
     <span class="ac-badge {style.topology === 'distributed' ? 'ac-badge-purple' : 'ac-badge-blue'}">{topologyLabel(style)}</span>
     <span class="ac-badge ac-badge-plain">{style.partitioning === "domain" ? "Domain" : "Technical"} partitioning</span>
     <span class="ac-badge ac-badge-green ac-badge-plain">Cost {costLabel(style.costTier)}</span>
   </div>
+  <p>{style.summary}</p>
+  <StyleTopology styleId={style.id} styleName={style.name} {pattern} />
   {#if style.id === "microservices"}
     <div class="ac-field">
       <FieldLabel label="Integration pattern" help="style.integrationPattern" />
@@ -122,11 +122,12 @@
   </div>
   <div class="ac-field">
     <strong>Watch for</strong>
-    {#each style.pitfalls as pitfall (pitfall)}<span class="ac-muted">{pitfall}</span>{/each}
+    <ul class="ac-pitfalls">
+      {#each style.pitfalls as pitfall (pitfall)}<li>{pitfall}</li>{/each}
+    </ul>
   </div>
   <div class="ac-field">
     <strong>Fit profile</strong>
-    <span class="ac-hint">{provenanceNote(style)}</span>
     {#each rated as item (item.id)}
       <div class="ac-rating-row">
         <span class="ac-muted" title={item.definition}>{item.name}</span>

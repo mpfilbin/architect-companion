@@ -18,12 +18,6 @@ export function ratingTone(value: number): "green" | "yellow" | "red" {
   return value >= 4 ? "green" : value === 3 ? "yellow" : "red";
 }
 
-export function provenanceNote(style: StyleProfile): string {
-  return style.fromWorksheet
-    ? "Based on Mark Richards' Architecture Styles Worksheet (v2.0). Agility, security, and availability are estimates. Cost: more dots means cheaper."
-    : "Estimated. This style is not on the Architecture Styles Worksheet. Cost: more dots means cheaper.";
-}
-
 /** The app's "Record as decision" ADR for a style; saveAdr assigns the number and file name. */
 export function styleDecision(style: StyleProfile, rationale: string, date: string): Adr {
   return {
