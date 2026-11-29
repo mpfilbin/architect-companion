@@ -27,7 +27,7 @@ Re-read the document, and update it if the change matches a row, in the same PR.
 | New launch/open capability: `executeCommandById`, `window.open`, `shell.openExternal`, URL/protocol handlers | Commands and URLs can come from untrusted text |
 | New interpolation of strings into YAML, Markdown syntax, `style=` or HTML | Injection into the note or an exported file. Triggered in Phase 4: the report note and PDF HTML (C-14) |
 | Any change to `.github/workflows/*`, `esbuild.config.mjs`, release scripts, `dependabot.yml`, branch rules | Build/release boundary |
-| New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain. Triggered in Phase 5: react, react-dom, tldraw, @tldraw/assets (TB-7) |
+| New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain. Triggered in Phase 5: react, react-dom, tldraw, @tldraw/assets |
 | Relaxing or removing any control in section 6 | Controls are listed because something relies on them |
 | Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model. Triggered in Phase 4: Electron for PDF export only (C-13) |
 
@@ -50,9 +50,9 @@ A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `a
 - A hostile note or project folder shared with the user (synced vault, cloned git repo, downloaded project) containing crafted ADR Markdown or JSON.
 - A tampered `data.json` or `workspace.json`.
 - A crafted `.tldr` sketch file shared with the user (see "Sketches DOM" under E-1).
-- **TB-7, supply chain:** the bundled dependencies below.
+- **Supply chain:** the bundled dependencies below.
 
-#### Dependencies (TB-7)
+#### Dependencies (supply chain)
 
 Phase 5 adds `react`, `react-dom`, `tldraw` and `@tldraw/assets` (all bundled into `main.js`). An npm query found no install scripts in any of them or in their dependencies; the only packages with install scripts are the pre-existing toolchain (`esbuild`, and `fsevents` as an optional native dependency). Licences: React and react-dom are MIT. tldraw uses the tldraw licence; no licence key is configured and the watermark is kept (ships for personal use; revisit before any public release, spec §12.1). tldraw code is bundled unmodified.
 
@@ -68,6 +68,7 @@ Project files → `ProjectStore` (`cachedRead`) → `domain/` parsers (`parseAdr
 | Project writes (`storage/ProjectStore.ts`) | – | T-2, T-3 | – | – | – | – |
 | Settings / view state | – | T-4 | – | – | – | – |
 | UI rendering (Svelte) | – | – | – | – | – | E-1 |
+| Sketches (tldraw React island, `src/ui/sketches/react/`) | – | – | – | I-1 | – | E-1 |
 
 ## 4. Findings
 
@@ -80,7 +81,7 @@ None confirmed. Items below are reasoned risks with controls in place:
 - **D-1 Super-linear scans** over a crafted ADR. Controlled by C-6.
 - **D-2 Crash on duplicate ids** from a merged or hand-edited data file. Controlled by C-9.
 - **E-1 Markup injection** from note content into the workspace view. Controlled by C-7. Sketches are the exception: tldraw (React) renders user-provided shapes and SVG inside our container, so a crafted `.tldr` file is hostile input. This is a reasoned risk under E-1; the user's own files are the expected source, and the plugin never loads sketch content through `innerHTML` or `{@html}`.
-- **N-1 Unexpected network requests from tldraw** (Phase 5). Controlled by C-15.
+- **I-1 Information disclosure via an unexpected outbound request from tldraw** (Phase 5), for example the page URL sent by its watermark tracking call. Controlled by C-15. Controlled by C-15.
 
 ## 5. Full register
 
@@ -112,7 +113,7 @@ As section 4; no further items in Phase 1.
 - **Sketches DOM and global CSS.** tldraw's stylesheet is imported as text (esbuild `.css` text loader) and injected as `<style id="ac-tldraw-css">` only while a sketch is mounted (`src/services/tldraw-css.ts`, reference-counted); it is removed when the last sketch unmounts and on plugin unload (`unmountAllSketches()` in `onunload`).
 - **Build changes (`esbuild.config.mjs`).** `treeShaking: true`, `process.env.NODE_ENV` defined as `production` or `development`, the `.css` text loader, the `tldraw-assets-data-urls` plugin, and minification in production builds (`main.js` about 5.9 MB, above the spec's 4 MB target; accepted per spec §12.2). `NODE_ENV` being `production` is what makes `maybeTrack` eligible, which is why its protocol condition matters.
 - **C-1 extension (Phase 5):** `ProjectStore.writeExport` also accepts `sketches/exports/<name>`.
-- Desktop-only; no network requests unless Kroki is enabled (C-12); Electron only for PDF export (C-13). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
+- Desktop-only; no network requests at runtime unless Kroki is enabled (C-12); see C-15 for the one tldraw CDN string allowed in the bundle; Electron only for PDF export (C-13). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
 
@@ -154,4 +155,4 @@ _TODO._
 | 2026-11-28 | (Phase 2 PR, final review) | — | Fixed new-item id collision overwriting another item, saves dropping entries the normalizer skips (C-11 extended), touchMeta failure failing a completed save, double-click creating two trade-off decisions. |
 | 2026-11-29 | (Phase 3 PR) | — | Phase 3: Architecture module and the discard-unsaved-changes prompt. No new capabilities: no network, no new file locations. Style ids are validated against the catalog before they are written. The discard prompt only gates navigation and writes nothing. |
 | 2026-11-29 | (Phase 4 PR) | — | Phase 4: Diagrams and the report. New capabilities: opt-in Kroki network use (C-12), Electron for PDF export (C-13), diagram and report file writes (C-1 extended with an export allow-list), and report Markdown/HTML generation (C-14). Reviewed in code; final-review fixes added the report CSP, the PDF size guard and print timeout, and collision-free export names. Manual checks pending (`docs/testing/phase-4-manual-checks.md`). |
-| 2026-11-29 | (Phase 5 PR) | — | Phase 5: Sketches. New capabilities: bundled React and tldraw (TB-7; no install scripts found), sketch file writes and `sketches/exports/` (C-1 extended), tldraw DOM rendering of user-provided `.tldr` content (E-1, reasoned risk), global CSS injected only while mounted, and build changes (minification, bundle guard). C-15 added: no network, with a user-approved allowance of one `cdn.tldraw.com` string (tldraw's `CDN_BASE_URL`; `maybeTrack` not expected to fire under `app://`). Reviewed in code. Manual checks pending (`docs/testing/phase-5-manual-checks.md`), including the DevTools network and `location.protocol` checks. |
+| 2026-11-29 | (Phase 5 PR) | — | Phase 5: Sketches. New capabilities: bundled React and tldraw (supply chain; no install scripts found), sketch file writes and `sketches/exports/` (C-1 extended), tldraw DOM rendering of user-provided `.tldr` content (E-1, reasoned risk), global CSS injected only while mounted, and build changes (minification, bundle guard). C-15 added: no network, with a user-approved allowance of one `cdn.tldraw.com` string (tldraw's `CDN_BASE_URL`; `maybeTrack` not expected to fire under `app://`). Reviewed in code. Manual checks pending (`docs/testing/phase-5-manual-checks.md`), including the DevTools network and `location.protocol` checks. |
