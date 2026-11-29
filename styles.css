@@ -105,3 +105,6 @@
 
 .ac-blocks-actions { margin-bottom: var(--size-4-3); }
 .ac-block-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
+.ac-table-static tbody tr { cursor: default; }
+.ac-table-static tbody tr:hover { background: transparent; }
+.ac-num { font-variant-numeric: tabular-nums; }
