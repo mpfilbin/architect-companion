@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { TLDRAW_ASSET_URLS } from "../../../src/ui/sketches/react/assets";
 
