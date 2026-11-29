@@ -74,6 +74,14 @@ describe("buildReport", () => {
     expect(html).toContain("Diagram could not be rendered. Source:</p><pre>a -&gt; b</pre>");
   });
 
+  it("HTML carries a CSP that blocks scripts and remote loads", () => {
+    const snapshot = fixture();
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT);
+    expect(html).toContain(
+      `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`,
+    );
+  });
+
   it("wraps the note with front matter", () => {
     expect(reportNote("# Payments\n", AT)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
   });
