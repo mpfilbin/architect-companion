@@ -1,7 +1,7 @@
 import type { App, TFile } from "obsidian";
 import type { DiagramDoc } from "../domain/diagrams";
 import { noteToBlocks } from "../domain/note-markdown";
-import { buildReport, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
+import { buildReport, pngToDataUrl, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
@@ -17,13 +17,17 @@ export const REPORT_PDF = "Architecture report.pdf";
 
 /** Renders a tldraw snapshot to SVG text (the hidden export, `renderSketchSvg`), or null when it can't. */
 export type TldrawSvg = (snapshot: unknown) => Promise<string | null>;
+/**
+ * Renders a tldraw snapshot to a light, opaque PNG (the hidden export, `renderSketchPng`), or null when it can't.
+ * The PDF uses this rather than SVG: print-time layout can reflow the text in tldraw's foreignObject labels.
+ */
+export type TldrawPng = (snapshot: unknown) => Promise<ArrayBuffer | null>;
 
 export interface ReportInput {
   store: ProjectStore;
   kroki: KrokiClient;
   snapshot: ProjectSnapshot;
   now?: Date;
-  tldrawSvg?: TldrawSvg | null;
 }
 
 async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
@@ -62,11 +66,11 @@ async function renderedNotes(store: ProjectStore, ctx: NoteRenderContext): Promi
   return notes;
 }
 
-/** A tldraw sketch rendered to SVG, or null when there is no renderer, the file is gone or rendering fails. */
-async function tldrawSketchSvg(store: ProjectStore, fileName: string, tldrawSvg: TldrawSvg | null): Promise<string | null> {
-  if (!tldrawSvg) return null;
+/** A tldraw sketch rendered by `render`, or null when there is no renderer, the file is gone or rendering fails. */
+async function renderTldrawSketch<T>(store: ProjectStore, fileName: string, render: ((snapshot: unknown) => Promise<T | null>) | null): Promise<T | null> {
+  if (!render) return null;
   try {
-    return await tldrawSvg(parseSketch((await store.readSketch(fileName)).text).snapshot);
+    return await render(parseSketch((await store.readSketch(fileName)).text).snapshot);
   } catch {
     return null;
   }
@@ -83,7 +87,7 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
     if (info.engine === "excalidraw") {
       embed = store.sketchFile(info.fileName)?.path ?? null;
     } else {
-      const svg = await tldrawSketchSvg(store, info.fileName, tldrawSvg);
+      const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
       if (svg) {
         try {
           // The whole file name, like diagram assets, so a.tldr can't collide with another asset.
@@ -100,23 +104,28 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
   return sketches;
 }
 
-/** The Sketches section for the PDF: every sketch rendered to a data-URL SVG, or a placeholder. */
-async function renderedSketches(store: ProjectStore, app: App, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+/**
+ * The Sketches section for the PDF: Excalidraw drawings as data-URL SVGs, tldraw sketches as data-URL PNGs (see
+ * TldrawPng), or a placeholder.
+ */
+async function renderedSketches(store: ProjectStore, app: App, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
   const excalidraw = excalidrawApi(app);
   const sketches: ReportSketch[] = [];
   for (const info of store.listSketches()) {
-    let svg: string | null = null;
+    let url: string | null = null;
     if (info.engine === "excalidraw") {
       const file = store.sketchFile(info.fileName);
       try {
-        svg = excalidraw?.canExport && file ? await excalidraw.exportSvg(file) : null;
+        const svg = excalidraw?.canExport && file ? await excalidraw.exportSvg(file) : null;
+        url = svg ? svgToDataUrl(svg) : null;
       } catch {
-        svg = null;
+        url = null;
       }
     } else {
-      svg = await tldrawSketchSvg(store, info.fileName, tldrawSvg);
+      const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
+      url = png ? pngToDataUrl(png) : null;
     }
-    sketches.push({ title: info.title, url: svg ? svgToDataUrl(svg) : null, embed: null });
+    sketches.push({ title: info.title, url, embed: null });
   }
   return sketches;
 }
@@ -130,7 +139,7 @@ function noteFile(file: TFile): NoteFile {
  * The vault and renderers behind a note's embeds. `readText`/`readBinary` only receive files `resolve` returned;
  * if one vanished in between, the error becomes a placeholder in `renderNoteBlocks`.
  */
-function renderContext(app: App, kroki: KrokiClient, tldrawSvg: TldrawSvg | null): NoteRenderContext {
+function renderContext(app: App, kroki: KrokiClient, tldrawPng: TldrawPng | null): NoteRenderContext {
   const fileAt = (path: string) => app.vault.getFileByPath(path);
   const excalidraw = excalidrawApi(app);
   return {
@@ -143,7 +152,7 @@ function renderContext(app: App, kroki: KrokiClient, tldrawSvg: TldrawSvg | null
     mermaidSvg,
     kroki,
     excalidrawSvg: excalidraw?.canExport ? async (file) => excalidraw.exportSvg(fileAt(file.path)!) : null,
-    tldrawSvg,
+    tldrawPng,
   };
 }
 
@@ -151,7 +160,7 @@ function renderContext(app: App, kroki: KrokiClient, tldrawSvg: TldrawSvg | null
  * The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs and rendered tldraw
  * sketches become embeds of files in report-assets/; Excalidraw drawings are embedded directly.
  */
-export async function exportReportNote(input: ReportInput): Promise<TFile> {
+export async function exportReportNote(input: ReportInput & { tldrawSvg?: TldrawSvg | null }): Promise<TFile> {
   const now = input.now ?? new Date();
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
@@ -199,9 +208,12 @@ export function budgetStages(notes: ReportNote[], diagrams: ReportDiagram[], ske
   ];
 }
 
-/** The report as a PDF, printed from self-contained HTML in a sandboxed window (C-13). */
+/**
+ * The report as a PDF, printed from self-contained HTML in a sandboxed window (C-13). tldraw sketches are
+ * rasterized (`tldrawPng`) rather than embedded as SVG, so print layout can't reflow their text.
+ */
 export async function exportReportPdf(
-  input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App },
+  input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null },
 ): Promise<TFile> {
   const now = input.now ?? new Date();
   const entries: ReportDiagram[] = [];
@@ -215,8 +227,8 @@ export async function exportReportPdf(
     }
     entries.push({ diagram, imageUrl, embed: null });
   }
-  const sketches = await renderedSketches(input.store, input.app, input.tldrawSvg ?? null);
-  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawSvg ?? null));
+  const sketches = await renderedSketches(input.store, input.app, input.tldrawPng ?? null);
+  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
   // Too big for Chromium's URL limit: trim the report in stages until it fits.
   const summary = summarize(input.store.root, input.snapshot);
   for (const stage of budgetStages(notes, entries, sketches)) {

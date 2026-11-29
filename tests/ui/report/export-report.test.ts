@@ -15,9 +15,9 @@ vi.mock("../../../src/services/report-export", async (importOriginal) => {
   exportNote.mockImplementation(actual.exportReportNote);
   return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote };
 });
-vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn() }));
+vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
 
-import { renderSketchSvg } from "../../../src/ui/sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../../../src/ui/sketches/react/render-sketch-svg";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -63,7 +63,7 @@ describe("openExportReport", () => {
     expect(modals.find((m) => m.titleEl.textContent === "Export report")!.isOpen).toBe(true);
   });
 
-  it("exports the PDF with the app and the hidden sketch renderer", async () => {
+  it("exports the PDF with the app and the hidden PNG sketch renderer", async () => {
     const { env, project, plugin } = await setup();
     exportPdf.mockResolvedValueOnce({ path: "P/Architecture report.pdf" });
     const BrowserWindow = (function () {}) as never;
@@ -71,7 +71,8 @@ describe("openExportReport", () => {
     settingNamed("Format").dropdowns[0].change("pdf");
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
-    expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow, tldrawSvg: renderSketchSvg });
+    expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow, tldrawPng: renderSketchPng });
+    expect(exportPdf.mock.calls[0][0]).not.toHaveProperty("tldrawSvg");
   });
 
   it("exports the Markdown note with the hidden sketch renderer", async () => {
@@ -82,5 +83,6 @@ describe("openExportReport", () => {
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(exportNote).toHaveBeenCalledTimes(1));
     expect(exportNote.mock.calls[0][0]).toMatchObject({ tldrawSvg: renderSketchSvg });
+    expect(exportNote.mock.calls[0][0]).not.toHaveProperty("tldrawPng");
   });
 });

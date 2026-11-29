@@ -5,7 +5,7 @@ import { resolveBrowserWindow, type BrowserWindowCtor } from "../../services/pdf
 import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../services/report-export";
 import { confirmAction } from "../modals/ConfirmModal";
 import { openInNewTab } from "../obsidian-actions";
-import { renderSketchSvg } from "../sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../sketches/react/render-sketch-svg";
 import type { ProjectState } from "../state";
 import { ExportReportModal } from "./ExportReportModal";
 
@@ -27,9 +27,12 @@ export function openExportReport(
       }
       const view = get(project.current);
       if (!view) return false;
-      const input = { store: project.store, kroki: plugin.kroki, snapshot: view.snapshot, tldrawSvg: renderSketchSvg };
+      const input = { kroki: plugin.kroki, snapshot: view.snapshot };
+      // The PDF rasterizes tldraw sketches (print layout can reflow their text); the note embeds SVG assets.
       const result = await project.run((store) =>
-        format === "pdf" && BrowserWindow ? exportReportPdf({ ...input, store, BrowserWindow, app }) : exportReportNote({ ...input, store }),
+        format === "pdf" && BrowserWindow
+          ? exportReportPdf({ ...input, store, BrowserWindow, app, tldrawPng: renderSketchPng })
+          : exportReportNote({ ...input, store, tldrawSvg: renderSketchSvg }),
       );
       if (!result.ok) return false;
       if (format === "md") await openInNewTab(app, result.value);

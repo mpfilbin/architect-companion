@@ -2,7 +2,7 @@ import {
   TOPOLOGIES, characteristicById, costLabel, diagramTypeLabel, effectiveRatings, integrationPatternByValue, styleById,
 } from "./catalog";
 import type { DiagramDoc } from "./diagrams";
-import { base64Utf8 } from "./encoding";
+import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
 import { fence } from "./markdown";
 import {
@@ -518,6 +518,10 @@ export function buildReport(
 
 export function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;base64,${base64Utf8(svg)}`;
+}
+
+export function pngToDataUrl(png: ArrayBuffer): string {
+  return `data:image/png;base64,${base64Bytes(png)}`;
 }
 
 /** The report as an Obsidian note: front matter, then the Markdown body. */

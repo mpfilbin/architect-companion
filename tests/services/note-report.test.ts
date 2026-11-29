@@ -31,7 +31,7 @@ function ctx(overrides: Partial<NoteRenderContext> = {}): NoteRenderContext {
     mermaidSvg: async (source) => `<svg>${source}</svg>`,
     kroki: { enabled: true, svg: async (type, source) => `<svg>${type}:${source}</svg>` },
     excalidrawSvg: async () => "<svg>excalidraw</svg>",
-    tldrawSvg: async () => "<svg>tldraw</svg>",
+    tldrawPng: async () => new Uint8Array([1, 2, 3]).buffer,
     ...overrides,
   };
 }
@@ -70,10 +70,17 @@ describe("renderNoteBlocks", () => {
     expect(big).toEqual({ kind: "picture", alt: "big.png", url: null, placeholder: "Image too large for the PDF (over 512 KB): big.png" });
   });
 
-  it("renders tldraw and Excalidraw sketches, or placeholders without a renderer", async () => {
+  it("renders tldraw sketches as PNG and Excalidraw drawings as SVG, or placeholders without a renderer", async () => {
     const embeds = [{ kind: "embed" as const, target: "sketch.tldr", name: "sketch.tldr" }, { kind: "embed" as const, target: "draw.excalidraw.md", name: "draw.excalidraw.md" }];
-    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx())).map((b) => b.kind === "picture" && b.url)).toEqual([url("<svg>tldraw</svg>"), url("<svg>excalidraw</svg>")]);
-    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx({ tldrawSvg: null, excalidrawSvg: null }))).map((b) => b.kind === "picture" && b.url)).toEqual([null, null]);
+    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx())).map((b) => b.kind === "picture" && b.url)).toEqual(["data:image/png;base64,AQID", url("<svg>excalidraw</svg>")]);
+    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx({ tldrawPng: null, excalidrawSvg: null }))).map((b) => b.kind === "picture" && b.url)).toEqual([null, null]);
+  });
+
+  it("passes the sketch's snapshot to the PNG renderer, and shows the placeholder when it gives nothing", async () => {
+    const tldrawPng = vi.fn(async () => null);
+    const [block] = await renderNoteBlocks([{ kind: "embed", target: "sketch.tldr", name: "sketch.tldr" }], "P/notes/N.md", ctx({ tldrawPng }));
+    expect(tldrawPng).toHaveBeenCalledWith({ document: {} });
+    expect(block).toEqual({ kind: "picture", alt: "sketch.tldr", url: null, placeholder: "Embedded: sketch.tldr (not included)" });
   });
 
   it("does not include embedded notes, remote images, or unknown targets", async () => {

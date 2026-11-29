@@ -1,7 +1,7 @@
 import { diagramTypeForFile } from "../domain/diagrams";
 import { base64Bytes } from "../domain/encoding";
 import type { NoteBlock } from "../domain/note-markdown";
-import { svgToDataUrl, type ReportBlock } from "../domain/report";
+import { pngToDataUrl, svgToDataUrl, type ReportBlock } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 
 export function placeholderFor(name: string): string {
@@ -29,7 +29,8 @@ export interface NoteRenderContext {
   mermaidSvg(source: string): Promise<string>;
   kroki: { enabled: boolean; svg(type: string, source: string): Promise<string> };
   excalidrawSvg: ((file: NoteFile) => Promise<string>) | null;
-  tldrawSvg: ((snapshot: unknown) => Promise<string | null>) | null;
+  /** tldraw sketches are rasterized for the PDF: print layout can reflow their foreignObject text (spec §5.4). */
+  tldrawPng: ((snapshot: unknown) => Promise<ArrayBuffer | null>) | null;
 }
 
 async function diagramBlock(type: string, source: string, ctx: NoteRenderContext): Promise<ReportBlock> {
@@ -61,9 +62,9 @@ async function embedBlock(target: string, name: string, sourcePath: string, ctx:
     const diagramType = diagramTypeForFile(file.name);
     if (diagramType) return diagramBlock(diagramType, await ctx.readText(file), ctx);
     if (lower.endsWith(".tldr")) {
-      if (!ctx.tldrawSvg) return picture(name, null);
-      const svg = await ctx.tldrawSvg(parseSketch(await ctx.readText(file)).snapshot);
-      return picture(name, svg ? svgToDataUrl(svg) : null);
+      if (!ctx.tldrawPng) return picture(name, null);
+      const png = await ctx.tldrawPng(parseSketch(await ctx.readText(file)).snapshot);
+      return picture(name, png ? pngToDataUrl(png) : null);
     }
     const mime = IMAGE_TYPES[lower.slice(lower.lastIndexOf(".") + 1)];
     if (mime) {

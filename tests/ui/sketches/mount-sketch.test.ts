@@ -10,6 +10,7 @@ const editor = {
   registerExternalAssetHandler: vi.fn(),
   getCurrentPageShapeIds: vi.fn(() => new Set(["shape:a"])),
   getSvgString: vi.fn(async () => ({ svg: "<svg/>" })),
+  toImage: vi.fn(async () => ({ blob: new Blob([new Uint8Array([137, 80])]) })),
 };
 
 vi.mock("tldraw", async () => {
@@ -37,6 +38,7 @@ import { mountSketch } from "../../../src/ui/sketches/react/mountSketch";
 beforeEach(() => {
   editor.user.updateUserPreferences.mockReset();
   editor.getSvgString.mockClear();
+  editor.toImage.mockClear();
 });
 
 describe("mountSketch colour scheme", () => {
@@ -56,6 +58,16 @@ describe("mountSketch colour scheme", () => {
     expect(editor.user.updateUserPreferences).not.toHaveBeenCalled();
     expect(await island.exportSvg({ darkMode: false })).toBe("<svg/>");
     expect(editor.getSvgString).toHaveBeenCalledWith(["shape:a"], { darkMode: false });
+    island.unmount();
+  });
+
+  it("passes darkMode through to the PNG export, and keeps the PNG export's defaults without it", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await island.whenReady();
+    expect(new Uint8Array((await island.exportPng(false, { darkMode: false }))!)).toEqual(new Uint8Array([137, 80]));
+    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { darkMode: false, format: "png", background: true, scale: 2 });
+    await island.exportPng(true);
+    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { format: "png", background: false, scale: 2 });
     island.unmount();
   });
 });
