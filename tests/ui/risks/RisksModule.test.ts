@@ -58,6 +58,9 @@ describe("RisksModule", () => {
     expect(target.textContent).toContain("No architecture risks yet");
     const process = await setup([], "process");
     expect(process.target.textContent).toContain("TOGAF is a registered trademark of The Open Group.");
+    const classes = process.target.querySelector(".ac-class-list")!;
+    expect([...classes.querySelectorAll(".ac-badge")].map((b) => b.textContent)).toEqual(["Unacceptable", "Tolerable", "Acceptable"]);
+    expect(process.target.querySelector(".ac-section .ac-adr-link")).toBeNull();
   });
 
   it("renders a filtered register with a Clear bar", async () => {
