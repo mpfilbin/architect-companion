@@ -69,9 +69,13 @@
   }
 
   async function toggleReport(event: Event): Promise<void> {
-    const include = (event.currentTarget as HTMLInputElement).checked;
+    // currentTarget is cleared once the event has been dispatched, so keep the element for after the save.
+    const input = event.currentTarget as HTMLInputElement;
+    const include = input.checked;
     const result = await project.run((store) => store.setInReport(note.path, include));
     if (result.ok) inReport = include;
+    // A failed save leaves the box as it was: `inReport` is unchanged, so set the DOM back by hand.
+    else input.checked = inReport;
   }
 
   async function unlink(): Promise<void> {

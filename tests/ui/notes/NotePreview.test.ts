@@ -71,6 +71,17 @@ describe("NotePreview", () => {
     await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toContain("[[Kickoff]]"));
   });
 
+  it("resets Include in report when saving fails", async () => {
+    const { target, project } = await setup("P/notes/Kickoff.md");
+    vi.spyOn(project.store, "setInReport").mockRejectedValueOnce(new Error("notes/_index.md could not be read"));
+    const toggle = target.querySelector<HTMLInputElement>(".ac-note-in-report input")!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(project.store.setInReport).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toggle.checked).toBe(false);
+  });
+
   it("offers Unlink for a linked note, not Delete", async () => {
     const { target, vault, onclosed } = await setup("Team/Weekly.md");
     expect(target.querySelector(".ac-note-delete")).toBeNull();
