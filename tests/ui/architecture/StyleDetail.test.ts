@@ -40,7 +40,8 @@ describe("StyleDetail", () => {
     expect(text).toContain("Monolithic");
     expect(text).toContain("Technical partitioning");
     expect(text).toContain("Cost $");
-    expect(text).toContain("Based on Mark Richards' Architecture Styles Worksheet (v2.0).");
+    expect(text).not.toContain("Architecture Styles Worksheet");
+    expect([...target.querySelectorAll(".ac-pitfalls > li")].map((li) => li.textContent)).toEqual(styleById("layered")!.pitfalls);
     expect(target.querySelectorAll(".ac-dots").length).toBeGreaterThan(0);
     expect(target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!.placeholder).toBe(
       "What in the domain or constraints makes this style the right bet?",

@@ -124,7 +124,9 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-style-row.is-active { background: var(--background-modifier-active-hover); }
 .ac-style-text { display: flex; flex-direction: column; flex: 1; gap: var(--size-2-1); }
 .ac-style-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--size-4-3); }
-.ac-rating-row { display: flex; justify-content: space-between; align-items: center; gap: var(--size-4-3); }
+.ac-rating-row { display: flex; justify-content: space-between; align-items: center; gap: var(--size-4-3); padding-block: var(--size-2-1); }
+.ac-pitfalls { margin: 0; padding-inline-start: 1.4em; font-size: var(--font-ui-small); color: var(--text-muted); }
+.ac-pitfalls > li + li { margin-top: var(--size-2-1); }
 .ac-dots { display: inline-flex; gap: var(--size-2-1); }
 .ac-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--background-modifier-border); }
 .ac-tone-green .ac-dot.is-on { background: var(--color-green); }
@@ -182,7 +184,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-sketch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 /* Architecture style topology schematics (StyleTopology.svelte): theme colours, accent on the defining element. */
-.ac-topology { margin: var(--size-4-3) 0; max-width: 420px; }
+.ac-topology { margin: var(--size-4-3) auto; width: 100%; max-width: 420px; }
 .ac-topology svg { display: block; width: 100%; height: auto; font-family: var(--font-interface); }
 .ac-topology-box rect, .ac-topology-db path, .ac-topology-db ellipse { fill: var(--background-secondary); stroke: var(--text-muted); stroke-width: 1.2; }
 .ac-topology .is-accent rect, .ac-topology .is-accent path, .ac-topology .is-accent ellipse { fill: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary)); stroke: var(--interactive-accent); }

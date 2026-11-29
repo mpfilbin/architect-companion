@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ORDERED_STYLES, newBlock, provenanceNote, ratingTone, styleDecision, styleDrivers, topologyLabel,
+  ORDERED_STYLES, newBlock, ratingTone, styleDecision, styleDrivers, topologyLabel,
 } from "../../src/domain/architecture";
 import { STYLES, styleById } from "../../src/domain/catalog";
 import { newQualityItem } from "../../src/domain/quality";
@@ -28,15 +28,6 @@ describe("architecture rules", () => {
 
   it("tones ratings green, yellow and red", () => {
     expect([5, 4, 3, 2, 1].map(ratingTone)).toEqual(["green", "green", "yellow", "red", "red"]);
-  });
-
-  it("uses the app's provenance notes", () => {
-    expect(provenanceNote({ ...STYLES[0], fromWorksheet: true })).toBe(
-      "Based on Mark Richards' Architecture Styles Worksheet (v2.0). Agility, security, and availability are estimates. Cost: more dots means cheaper.",
-    );
-    expect(provenanceNote({ ...STYLES[0], fromWorksheet: false })).toBe(
-      "Estimated. This style is not on the Architecture Styles Worksheet. Cost: more dots means cheaper.",
-    );
   });
 
   it("builds the app's style decision", () => {
