@@ -1,4 +1,5 @@
 import { Modal, Notice, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
 import { ProjectStore } from "../../storage/ProjectStore";
 import { FolderSuggestModal } from "./FolderSuggestModal";
@@ -15,13 +16,11 @@ export class NewProjectModal extends Modal {
   onOpen(): void {
     this.titleEl.setText("New project");
     const { contentEl } = this;
-    new Setting(contentEl)
-      .setName("Name")
+    fieldHelp(new Setting(contentEl).setName("Name"), "project.name")
       .addText((text) => text.setPlaceholder("Payments platform").onChange((value) => (this.name = value)));
-    new Setting(contentEl)
-      .setName("Description")
+    fieldHelp(new Setting(contentEl).setName("Description"), "project.description")
       .addTextArea((text) => text.setPlaceholder("What this system is for").onChange((value) => (this.description = value)));
-    const location = new Setting(contentEl).setName("Location").setDesc(this.locationText());
+    const location = fieldHelp(new Setting(contentEl).setName("Location"), "project.location").setDesc(this.locationText());
     location.addButton((button) =>
       button.setButtonText("Choose folder…").onClick(() => {
         new FolderSuggestModal(this.app, (folder) => {

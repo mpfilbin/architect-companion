@@ -3,6 +3,7 @@
   import { today } from "../../domain/adr";
   import { characteristicById, type Tension } from "../../domain/catalog";
   import type { Adr, TradeoffNote } from "../../domain/types";
+  import FieldLabel from "../components/FieldLabel.svelte";
   import type { ProjectState } from "../state";
 
   let {
@@ -101,14 +102,20 @@
   <div class="ac-issue-title">{left} vs {right}</div>
   <div class="ac-muted">{tension.note}</div>
   {#if !bothPresent}<div class="ac-hint">One side is not in this project yet.</div>{/if}
-  <textarea placeholder="How will you lean, and what are you giving up?" value={text} oninput={onInput}></textarea>
-  <div class="ac-actions">
-    <select class="dropdown" aria-label="Linked decision" value={note?.adrFileName ?? ""} onchange={link}>
-      <option value="">No linked decision</option>
-      {#each adrs as adr (adr.fileName)}
-        <option value={adr.fileName}>{adr.id} {adr.title}</option>
-      {/each}
-    </select>
+  <label class="ac-field">
+    <FieldLabel label="Resolution" help="quality.tradeoff" />
+    <textarea placeholder="How will you lean, and what are you giving up?" value={text} oninput={onInput}></textarea>
+  </label>
+  <div class="ac-actions ac-tradeoff-actions">
+    <label class="ac-field">
+      <FieldLabel label="Linked decision" help="quality.tradeoffAdr" />
+      <select class="dropdown" aria-label="Linked decision" value={note?.adrFileName ?? ""} onchange={link}>
+        <option value="">No linked decision</option>
+        {#each adrs as adr (adr.fileName)}
+          <option value={adr.fileName}>{adr.id} {adr.title}</option>
+        {/each}
+      </select>
+    </label>
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
 </div>

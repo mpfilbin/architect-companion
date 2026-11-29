@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -104,34 +105,34 @@
     <p class="ac-muted"><strong>Residual assessment:</strong> rate it as it will stand once that action is in place. If nothing changes, keep the initial ratings.</p>
     <p class="ac-muted"><strong>Status:</strong> use Closed only when the risk no longer exists, not when the mitigation is planned.</p>
   </div>
-  <label class="ac-field"><span>Name</span><input name="name" type="text" placeholder="What could go wrong" bind:value={$draft.name} /></label>
+  <label class="ac-field"><FieldLabel label="Name" help="risk.name" /><input name="name" type="text" placeholder="What could go wrong" bind:value={$draft.name} /></label>
   {#if !$draft.name.trim()}<div class="ac-hint ac-required">Risk name is required</div>{/if}
   <div class="ac-form-row">
-    <ChoiceField label="Category" name="category" bind:value={$draft.category} options={opts(CATEGORIES)} />
-    <ChoiceField label="ADM phase" name="admPhase" bind:value={$draft.admPhase} options={opts(ADM_PHASES)} />
+    <ChoiceField label="Category" name="category" help="risk.category" bind:value={$draft.category} options={opts(CATEGORIES)} />
+    <ChoiceField label="ADM phase" name="admPhase" help="risk.admPhase" bind:value={$draft.admPhase} options={opts(ADM_PHASES)} />
   </div>
-  <label class="ac-field"><span>Description</span><textarea name="description" placeholder="Where it comes from, and what it threatens" bind:value={$draft.description}></textarea></label>
+  <label class="ac-field"><FieldLabel label="Description" help="risk.description" /><textarea name="description" placeholder="Where it comes from, and what it threatens" bind:value={$draft.description}></textarea></label>
   <div class="ac-form-row">
-    <label class="ac-field"><span>Owner</span><input name="owner" type="text" placeholder="Who carries this risk" bind:value={$draft.owner} /></label>
-    <ChoiceField label="Status" name="status" bind:value={$draft.status} options={opts(RISK_STATUSES)} />
+    <label class="ac-field"><FieldLabel label="Owner" help="risk.owner" /><input name="owner" type="text" placeholder="Who carries this risk" bind:value={$draft.owner} /></label>
+    <ChoiceField label="Status" name="status" help="risk.status" bind:value={$draft.status} options={opts(RISK_STATUSES)} />
   </div>
   <h3>Initial assessment</h3>
   <div class="ac-form-row">
-    <ChoiceField label="Effect" name="initialEffect" bind:value={$draft.initialEffect} options={opts(EFFECTS)} />
-    <ChoiceField label="Frequency" name="initialFrequency" bind:value={$draft.initialFrequency} options={opts(FREQUENCIES)} />
+    <ChoiceField label="Effect" name="initialEffect" help="risk.initialEffect" bind:value={$draft.initialEffect} options={opts(EFFECTS)} />
+    <ChoiceField label="Frequency" name="initialFrequency" help="risk.initialFrequency" bind:value={$draft.initialFrequency} options={opts(FREQUENCIES)} />
   </div>
   <div class="ac-impact-row"><span class="ac-muted">Initial impact</span><ImpactBadge effect={$draft.initialEffect} frequency={$draft.initialFrequency} /></div>
-  <label class="ac-field"><span>Mitigation</span><textarea name="mitigation" placeholder="The action that reduces the effect, the frequency, or both" bind:value={$draft.mitigation}></textarea></label>
+  <label class="ac-field"><FieldLabel label="Mitigation" help="risk.mitigation" /><textarea name="mitigation" placeholder="The action that reduces the effect, the frequency, or both" bind:value={$draft.mitigation}></textarea></label>
   <h3>Residual assessment</h3>
   <div class="ac-form-row">
-    <ChoiceField label="Effect" name="residualEffect" bind:value={$draft.residualEffect} options={opts(EFFECTS)} />
-    <ChoiceField label="Frequency" name="residualFrequency" bind:value={$draft.residualFrequency} options={opts(FREQUENCIES)} />
+    <ChoiceField label="Effect" name="residualEffect" help="risk.residualEffect" bind:value={$draft.residualEffect} options={opts(EFFECTS)} />
+    <ChoiceField label="Frequency" name="residualFrequency" help="risk.residualFrequency" bind:value={$draft.residualFrequency} options={opts(FREQUENCIES)} />
   </div>
   <div class="ac-impact-row">
     <span class="ac-muted">Residual impact</span>
     <ImpactBadge effect={$draft.residualEffect} frequency={$draft.residualFrequency} />
     <span class="ac-badge ac-badge-{residualMeta.color} ac-residual-class">{residualMeta.label}</span>
   </div>
-  <AdrLinksField {adrs} value={$draft.adrIds} onchange={(ids) => ($draft.adrIds = ids)} description="Decisions that mitigate this risk or accept it" />
-  <label class="ac-field"><span>Notes</span><textarea name="notes" bind:value={$draft.notes}></textarea></label>
+  <AdrLinksField {adrs} value={$draft.adrIds} onchange={(ids) => ($draft.adrIds = ids)} description="Decisions that mitigate this risk or accept it" help="risk.adrIds" />
+  <label class="ac-field"><FieldLabel label="Notes" help="risk.notes" /><textarea name="notes" bind:value={$draft.notes}></textarea></label>
 </div>

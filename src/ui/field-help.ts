@@ -1,0 +1,82 @@
+/**
+ * Help text shown by the (?) icon next to each form field. Kept in one place so the wording can be reviewed
+ * and edited without touching the forms. Each entry says what the field collects and how to fill it in.
+ */
+export const FIELD_HELP = {
+  // Risks (TOGAF risk management: rate before and after mitigation)
+  "risk.name": "A short name for what could go wrong, such as \"Payment provider outage\". It identifies the risk in the register and on the heat map.",
+  "risk.category": "The kind of risk: strategic, financial, organizational, technical, compliance, operational, schedule or external. Used to group the register.",
+  "risk.admPhase": "The TOGAF ADM phase where this risk was found or must be handled. Preliminary covers the framework; A to H follow the ADM cycle.",
+  "risk.description": "Where the risk comes from and what it threatens: the cause, the event, and the impact on the system or the business.",
+  "risk.owner": "The person or team accountable for watching this risk and carrying out its mitigation.",
+  "risk.status": "Where the risk is in its life cycle: identified, assessed, being mitigated, being monitored, or closed.",
+  "risk.initialEffect": "How bad the impact would be if the risk happened today, before any mitigation. Catastrophic is the worst, negligible the least.",
+  "risk.initialFrequency": "How often the risk is expected to happen before any mitigation, from frequent down to unlikely.",
+  "risk.mitigation": "The action that reduces the effect, the frequency, or both, such as adding a fallback provider or a retry policy.",
+  "risk.residualEffect": "How bad the impact would still be after the mitigation is in place.",
+  "risk.residualFrequency": "How often the risk is still expected to happen after the mitigation is in place.",
+  "risk.adrIds": "Architecture decisions that mitigate this risk or explicitly accept it.",
+  "risk.notes": "Anything else worth keeping: assumptions, evidence, review dates or open questions.",
+
+  // Requirements
+  "requirement.statement": "What is required, in one testable sentence, such as \"Customers can export invoices as CSV within 2 seconds\".",
+  "requirement.type": "Functional (what the system does), non-functional (a quality it must show), business or technical constraint (a limit it cannot break), or assumption (something taken as true).",
+  "requirement.priority": "MoSCoW priority: must, should, could, or won't (this time).",
+  "requirement.status": "Where the requirement stands: captured, qualified (clear and testable), accepted, or rejected.",
+  "requirement.source": "Who or what the requirement comes from: a stakeholder, a regulation, or another system.",
+  "requirement.acceptanceCriteria": "How you will know the requirement is met: conditions or examples a tester could check, such as Given / When / Then.",
+  "requirement.linkedCharacteristic": "The quality characteristic this requirement supports, such as performance or security. It links the requirement into the quality view.",
+  "requirement.adrIds": "Architecture decisions that satisfy or constrain this requirement.",
+  "requirement.notes": "Anything else worth keeping: background, open questions or links.",
+
+  // Decisions (architecture decision records)
+  "decision.title": "The decision as a short, active phrase, such as \"Use a modular monolith\". It becomes the record's title and file name.",
+  "decision.status": "Proposed while under discussion, accepted once agreed, deprecated when no longer followed, superseded when a newer decision replaces it.",
+  "decision.date": "When the decision was made or last changed status.",
+  "decision.supersedes": "An earlier decision this one replaces. The earlier record should then be marked superseded.",
+  "decision.tags": "Comma-separated keywords for finding related decisions, such as data, security, integration.",
+  "decision.context": "The forces at work: the problem, constraints and drivers that make a decision necessary now.",
+  "decision.decision": "The choice made, in a sentence a new engineer can repeat, and briefly why.",
+  "decision.consequences": "What becomes easier, harder or newly risky as a result, including costs you accept.",
+  "decision.alternatives": "The other options considered and why each was not chosen.",
+  "decision.compliance": "The requirements, constraints or quality characteristics this decision satisfies, and how you will check it is followed.",
+  "decision.notes": "Follow-ups, links and open questions.",
+
+  // Quality characteristics (ISO 25010) and quality-attribute scenarios
+  "quality.priority": "How much this characteristic matters to the system's success. High means it shapes the architecture.",
+  "quality.driving": "Driving characteristics are the few that decide the architecture style. Mark only the ones that would change your choice of style.",
+  "quality.source": "Who or what generates the stimulus, such as a customer, an operator, or a scheduled job.",
+  "quality.stimulus": "The event or condition that triggers the response, such as a spike in orders.",
+  "quality.environment": "The conditions when the stimulus happens, such as normal operation, peak load, or a deployment.",
+  "quality.response": "What the system should do in reaction to the stimulus.",
+  "quality.measure": "How you will know the response is good enough, as a number you can test, such as p95 under 200 ms.",
+  "quality.adrIds": "Architecture decisions that address this characteristic.",
+  "quality.notes": "Context, trade-offs, or open questions about this characteristic.",
+  "quality.tradeoff": "How you will resolve the tension between these two characteristics: which one you will favour, and what you accept giving up on the other.",
+  "quality.tradeoffAdr": "An architecture decision that records this trade-off. Record as decision creates one from your note.",
+  "quality.characteristic": "The quality characteristic to add, from the ISO 25010 model, such as performance efficiency or security.",
+
+  // Architecture
+  "style.integrationPattern": "How the services coordinate a business workflow: one service directs the others (orchestration), or each reacts to events (choreography). It changes the fit profile scores below.",
+  "style.rationale": "Why this architecture style fits: what in the domain, the driving characteristics or the constraints makes it the right bet.",
+  "block.name": "The name of this building block, such as \"Billing service\" or \"Orders module\".",
+  "block.kind": "What sort of block this is, from the kinds the selected architecture style uses, such as layer, module or service.",
+  "block.responsibility": "What this block is responsible for, in a sentence or two. A clear responsibility keeps blocks from overlapping.",
+  "block.technology": "The main technology it is built with, such as Postgres, Spring Boot or a message queue.",
+  "block.dependsOn": "The other blocks this one calls or needs in order to work. Switch on each dependency.",
+
+  // Projects
+  "project.name": "The project's display name. It names the project folder when the project is created.",
+  "project.description": "What the system is for, in a sentence. It appears on the overview and in the report.",
+  "project.location": "The vault folder the project folder is created in.",
+
+  // Diagrams, sketches and the report
+  "diagram.name": "The diagram's name. It becomes the source file name in the project's diagrams folder.",
+  "diagram.starter": "A starting template: the diagram type and some example source to edit.",
+  "diagram.format": "SVG keeps the diagram as sharp vector graphics; PNG makes an image that works anywhere.",
+  "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
+  "sketch.format": "SVG keeps the sketch as vector graphics. PNG makes an image, with a white or a transparent background.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the style, quality attributes, trade-offs, requirements, risks, decisions and diagrams.",
+} as const;
+
+export type FieldHelpKey = keyof typeof FIELD_HELP;

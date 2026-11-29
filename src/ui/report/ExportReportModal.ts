@@ -1,4 +1,5 @@
 import { Modal, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
 
 export type ReportExportFormat = "md" | "pdf";
 
@@ -11,7 +12,7 @@ export class ExportReportModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("Export report");
-    new Setting(this.contentEl).setName("Format").addDropdown((dropdown) => {
+    fieldHelp(new Setting(this.contentEl).setName("Format"), "report.format").addDropdown((dropdown) => {
       dropdown.addOption("md", "Markdown note");
       if (this.options.pdfAvailable) dropdown.addOption("pdf", "PDF");
       dropdown.setValue(this.format).onChange((value) => (this.format = value as ReportExportFormat));

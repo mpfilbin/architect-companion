@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -184,12 +185,12 @@
 
 <div class="ac-form">
   <label class="ac-field">
-    <span>Title</span>
+    <FieldLabel label="Title" help="decision.title" />
     <input name="title" type="text" placeholder="Use a modular monolith" bind:value={draft.title} />
   </label>
   <div class="ac-form-row">
     <label class="ac-field">
-      <span>Status</span>
+      <FieldLabel label="Status" help="decision.status" />
       <select class="dropdown" name="status" bind:value={draft.status}>
         {#each ADR_STATUSES as option (option)}
           <option value={option}>{option.charAt(0).toUpperCase() + option.slice(1)}</option>
@@ -197,11 +198,11 @@
       </select>
     </label>
     <label class="ac-field">
-      <span>Date</span>
+      <FieldLabel label="Date" help="decision.date" />
       <input name="date" type="date" bind:value={draft.date} />
     </label>
     <label class="ac-field">
-      <span>Supersedes</span>
+      <FieldLabel label="Supersedes" help="decision.supersedes" />
       <select class="dropdown" name="supersedes" bind:value={draft.supersedes}>
         <option value="">None</option>
         {#each others as other (other.fileName)}
@@ -210,14 +211,14 @@
       </select>
     </label>
     <label class="ac-field">
-      <span>Tags</span>
+      <FieldLabel label="Tags" help="decision.tags" />
       <input name="tags" type="text" placeholder="comma, separated" bind:value={tags} oninput={() => (draft.tags = parseTags(tags))} />
     </label>
   </div>
 
   {#each ADR_SECTIONS as section (section.key)}
     <label class="ac-field">
-      <span>{section.heading}</span>
+      <FieldLabel label={section.heading} help={`decision.${section.key}`} />
       <textarea name={section.key} bind:value={draft[section.key]}></textarea>
       <span class="ac-hint">{section.hint}</span>
     </label>

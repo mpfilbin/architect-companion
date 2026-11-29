@@ -17,6 +17,7 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Diagrams**: Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`. The source editor uses Obsidian's CodeMirror with syntax highlighting that follows your theme.
 - **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`.
 - **Report**: export the architecture report as a note in the project folder, or as a PDF.
+- **Field help**: every form field and dialog field has a bold label and a (?) icon; hover it, or focus it with Tab, to see what the field collects. The wording lives in `src/ui/field-help.ts`.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
 Moving to another screen within the workspace while an editor has unsaved changes asks before discarding them. Closing the Obsidian tab or using Obsidian's back and forward navigation does not ask.

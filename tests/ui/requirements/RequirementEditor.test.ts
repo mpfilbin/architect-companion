@@ -8,6 +8,7 @@ import RequirementEditor from "../../../src/ui/requirements/RequirementEditor.sv
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -102,5 +103,10 @@ describe("RequirementEditor", () => {
       ["REQ-002", "First"],
       ["REQ-003", "Second"],
     ]);
+  });
+
+  it("labels every field in bold with a help icon", async () => {
+    const { target } = await setup("");
+    expectFieldsHelped(target, 9);
   });
 });

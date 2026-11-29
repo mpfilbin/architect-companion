@@ -1,4 +1,5 @@
 import { Modal, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
 
 export class EditDetailsModal extends Modal {
   private name: string;
@@ -17,9 +18,8 @@ export class EditDetailsModal extends Modal {
   onOpen(): void {
     this.titleEl.setText("Project details");
     const { contentEl } = this;
-    new Setting(contentEl).setName("Name").addText((text) => text.setValue(this.name).onChange((value) => (this.name = value)));
-    new Setting(contentEl)
-      .setName("Description")
+    fieldHelp(new Setting(contentEl).setName("Name"), "project.name").addText((text) => text.setValue(this.name).onChange((value) => (this.name = value)));
+    fieldHelp(new Setting(contentEl).setName("Description"), "project.description")
       .addTextArea((text) => text.setValue(this.description).onChange((value) => (this.description = value)));
     new Setting(contentEl).setName("Save").addButton((button) =>
       button

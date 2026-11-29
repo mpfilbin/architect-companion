@@ -10,6 +10,7 @@ import StyleDetail from "../../../src/ui/architecture/StyleDetail.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 afterEach(() => vi.useRealTimers());
@@ -163,5 +164,10 @@ describe("StyleDetail", () => {
     expect(adr).toContain('title: "Adopt Layered / N-tier"');
     expect(adr).toContain('tags: ["style"]');
     expect(adr).toContain("Use Layered / N-tier as the primary architectural style.");
+  });
+
+  it("labels every field in bold with a help icon", async () => {
+    expectFieldsHelped((await setup("layered")).target, 1);
+    expectFieldsHelped((await setup("microservices")).target, 2);
   });
 });

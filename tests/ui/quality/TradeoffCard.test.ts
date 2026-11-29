@@ -10,6 +10,7 @@ import TradeoffCard from "../../../src/ui/quality/TradeoffCard.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 afterEach(() => vi.useRealTimers());
@@ -149,5 +150,10 @@ describe("TradeoffCard", () => {
     flushSync();
     expect(button.disabled).toBe(false);
     expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(1);
+  });
+
+  it("labels the resolution and linked decision in bold with help icons", async () => {
+    const { target } = await setup();
+    expectFieldsHelped(target, 2);
   });
 });

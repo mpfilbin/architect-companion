@@ -1,4 +1,5 @@
 import { Modal, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
 
 export class NewSketchModal extends Modal {
   private title = "";
@@ -9,7 +10,7 @@ export class NewSketchModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("New sketch");
-    new Setting(this.contentEl).setName("Name").addText((text) => text.setPlaceholder("Context sketch").onChange((value) => (this.title = value)));
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "sketch.name").addText((text) => text.setPlaceholder("Context sketch").onChange((value) => (this.title = value)));
     new Setting(this.contentEl).setName("Create").addButton((button) =>
       button
         .setButtonText("Create")

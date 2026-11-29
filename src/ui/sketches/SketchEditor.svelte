@@ -51,6 +51,7 @@
   function openExport(): void {
     new ExportFormatModal<SketchFormat>(host.app, {
       title: "Export sketch",
+      help: "sketch.format",
       formats: [
         { id: "svg", label: "SVG (vector)" },
         { id: "png", label: "PNG (white background)" },

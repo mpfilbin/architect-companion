@@ -8,6 +8,7 @@ import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -180,5 +181,10 @@ describe("DecisionEditor", () => {
     await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalled());
     expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(2);
     expect(notices).toEqual(["Decision saved"]);
+  });
+
+  it("labels every field in bold with a help icon", async () => {
+    const { target } = await setup("0001-use-kafka.md");
+    expectFieldsHelped(target, 11);
   });
 });

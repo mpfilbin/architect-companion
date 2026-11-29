@@ -8,6 +8,7 @@ import QualityEditor from "../../../src/ui/quality/QualityEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -49,5 +50,10 @@ describe("QualityEditor", () => {
     await settingNamed("Remove").buttons[1].click();
     await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
     expect(JSON.parse(env.vault.text("P/quality/characteristics.json")!).items).toEqual([]);
+  });
+
+  it("labels every field in bold with a help icon", async () => {
+    const { target } = await setup();
+    expectFieldsHelped(target, 9);
   });
 });

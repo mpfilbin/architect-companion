@@ -1,16 +1,18 @@
 import { Modal, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
+import type { FieldHelpKey } from "../field-help";
 
 export class ExportFormatModal<T extends string> extends Modal {
   private format: T;
 
-  constructor(app: App, private readonly options: { title: string; formats: { id: T; label: string }[]; onsubmit: (format: T) => Promise<boolean> }) {
+  constructor(app: App, private readonly options: { title: string; formats: { id: T; label: string }[]; help: FieldHelpKey; onsubmit: (format: T) => Promise<boolean> }) {
     super(app);
     this.format = options.formats[0].id;
   }
 
   onOpen(): void {
     this.titleEl.setText(this.options.title);
-    new Setting(this.contentEl).setName("Format").addDropdown((dropdown) => {
+    fieldHelp(new Setting(this.contentEl).setName("Format"), this.options.help).addDropdown((dropdown) => {
       for (const format of this.options.formats) dropdown.addOption(format.id, format.label);
       dropdown.setValue(this.format).onChange((value) => (this.format = value as T));
     });

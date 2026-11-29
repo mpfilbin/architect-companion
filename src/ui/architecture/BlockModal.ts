@@ -1,4 +1,6 @@
 import { Modal, Setting, type App } from "obsidian";
+import { addHelpIcon, fieldHelp } from "../components/help";
+import { FIELD_HELP } from "../field-help";
 import type { BuildingBlock } from "../../domain/types";
 
 export interface BlockModalOptions {
@@ -22,23 +24,22 @@ export class BlockModal extends Modal {
     const { mode, kinds, others } = this.options;
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add building block" : "Edit building block");
-    new Setting(contentEl).setName("Name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
+    fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
     // A block without a kind would show the first option while keeping ""; make them agree.
     if (!this.draft.kind && kinds.length > 0) this.draft.kind = kinds[0];
     const options = kinds.includes(this.draft.kind) || !this.draft.kind ? kinds : [...kinds, this.draft.kind];
-    new Setting(contentEl).setName("Kind").addDropdown((dropdown) => {
+    fieldHelp(new Setting(contentEl).setName("Kind"), "block.kind").addDropdown((dropdown) => {
       for (const kind of options) dropdown.addOption(kind, kind);
       dropdown.setValue(this.draft.kind).onChange((value) => (this.draft.kind = value));
     });
-    new Setting(contentEl)
-      .setName("Responsibility")
+    fieldHelp(new Setting(contentEl).setName("Responsibility"), "block.responsibility")
       .addTextArea((text) => text.setValue(this.draft.responsibility).onChange((value) => (this.draft.responsibility = value)));
     if (mode === "edit") {
-      new Setting(contentEl)
-        .setName("Technology")
+      fieldHelp(new Setting(contentEl).setName("Technology"), "block.technology")
         .addText((text) => text.setValue(this.draft.technology).onChange((value) => (this.draft.technology = value)));
       if (others.length > 0) {
-        contentEl.createEl("h4", { text: "Depends on" });
+        const heading = contentEl.createEl("h4", { text: "Depends on", cls: "ac-field-label" });
+        addHelpIcon(heading, FIELD_HELP["block.dependsOn"]);
         for (const other of others) {
           new Setting(contentEl)
             .setName(other.name)

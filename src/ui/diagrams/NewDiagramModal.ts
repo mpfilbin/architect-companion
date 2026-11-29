@@ -1,4 +1,5 @@
 import { Modal, Setting, type App } from "obsidian";
+import { fieldHelp } from "../components/help";
 import { DIAGRAM_STARTERS } from "../../domain/catalog";
 
 export class NewDiagramModal extends Modal {
@@ -11,8 +12,8 @@ export class NewDiagramModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("New diagram");
-    new Setting(this.contentEl).setName("Name").addText((text) => text.setPlaceholder("Checkout flow").onChange((value) => (this.title = value)));
-    new Setting(this.contentEl).setName("Starter").addDropdown((dropdown) => {
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "diagram.name").addText((text) => text.setPlaceholder("Checkout flow").onChange((value) => (this.title = value)));
+    fieldHelp(new Setting(this.contentEl).setName("Starter"), "diagram.starter").addDropdown((dropdown) => {
       for (const starter of DIAGRAM_STARTERS) dropdown.addOption(starter.id, starter.label);
       dropdown.setValue(this.starterId).onChange((value) => (this.starterId = value));
     });

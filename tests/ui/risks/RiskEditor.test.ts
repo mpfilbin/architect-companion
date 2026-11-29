@@ -7,6 +7,7 @@ import RiskEditor from "../../../src/ui/risks/RiskEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
+import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -90,5 +91,10 @@ describe("RiskEditor", () => {
       ["RSK-001", "First"],
       ["RSK-002", "Second"],
     ]);
+  });
+
+  it("labels every field in bold with a help icon", async () => {
+    const { target } = await setup();
+    expectFieldsHelped(target, 13);
   });
 });

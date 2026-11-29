@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
   import { provenanceNote, styleDecision, topologyLabel } from "../../domain/architecture";
@@ -102,7 +103,7 @@
   </div>
   {#if style.id === "microservices"}
     <div class="ac-field">
-      <strong>Integration pattern</strong>
+      <FieldLabel label="Integration pattern" help="style.integrationPattern" />
       <select class="dropdown" name="integrationPattern" aria-label="Integration pattern" value={pattern || "none"} onchange={onPattern}>
         <option value="none">Not chosen</option>
         {#each INTEGRATION_PATTERNS as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
@@ -132,7 +133,7 @@
     {/each}
   </div>
   <label class="ac-field">
-    <span>Why this style</span>
+    <FieldLabel label="Why this style" help="style.rationale" />
     <textarea
       name="rationale"
       placeholder="What in the domain or constraints makes this style the right bet?"

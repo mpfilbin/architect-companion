@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { FieldHelpKey } from "../field-help";
+  import FieldLabel from "./FieldLabel.svelte";
   import type { Adr } from "../../domain/types";
   import StatusBadge from "./StatusBadge.svelte";
 
@@ -7,7 +9,8 @@
     value,
     onchange,
     description = "",
-  }: { adrs: Adr[]; value: string[]; onchange: (ids: string[]) => void; description?: string } = $props();
+    help,
+  }: { adrs: Adr[]; value: string[]; onchange: (ids: string[]) => void; description?: string; help: FieldHelpKey } = $props();
 
   let available = $derived(adrs.filter((adr) => !value.includes(adr.id)));
   let placeholder = $derived(
@@ -23,7 +26,7 @@
 </script>
 
 <div class="ac-field ac-adr-links">
-  <span>Linked decisions</span>
+  <FieldLabel label="Linked decisions" {help} />
   {#if description}<span class="ac-hint">{description}</span>{/if}
   {#if value.length > 0}
     <ul class="ac-list">

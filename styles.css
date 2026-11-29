@@ -30,6 +30,8 @@
 .ac-tile-count { font-size: var(--font-ui-larger); font-weight: var(--font-bold); }
 
 .ac-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--size-4-2); }
+.ac-tradeoff-actions { align-items: flex-end; }
+.ac-tradeoff .ac-field { margin-top: var(--size-4-2); }
 .ac-issue { border-left: 3px solid var(--color-yellow); padding: var(--size-4-1) var(--size-4-3); background: var(--background-primary-alt); border-radius: var(--radius-s); }
 .ac-issue-red { border-left-color: var(--color-red); }
 .ac-issue-orange { border-left-color: var(--color-orange); }
@@ -49,6 +51,14 @@
 .ac-form-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--size-4-3); }
 .ac-field { display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-field > span { font-size: var(--font-ui-small); color: var(--text-muted); }
+/* Field labels: bold, followed by a (?) icon whose Obsidian tooltip says what the field collects. */
+.ac-field > .ac-field-label, .ac-field-label { display: inline-flex; align-items: center; gap: var(--size-2-2); font-weight: var(--font-semibold); color: var(--text-normal); }
+.ac-help-slot { display: inline-flex; }
+.ac-help { display: inline-flex; align-items: center; color: var(--text-faint); cursor: help; border-radius: var(--radius-s); }
+.ac-help svg { width: var(--icon-xs); height: var(--icon-xs); }
+.ac-help:hover, .ac-help:focus-visible { color: var(--text-accent); }
+.ac-help:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 1px; }
+.ac-setting-field .setting-item-name { display: flex; align-items: center; gap: var(--size-2-2); font-weight: var(--font-semibold); }
 .ac-field textarea { min-height: 6em; resize: vertical; }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .ac-actions { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }

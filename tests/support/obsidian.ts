@@ -79,6 +79,10 @@ export function setIcon(el: HTMLElement, icon: string): void {
   el.setAttribute("data-icon", icon);
 }
 
+export function setTooltip(el: HTMLElement, tooltip: string, _options?: unknown): void {
+  el.setAttribute("data-tooltip", tooltip);
+}
+
 export class Notice {
   constructor(public message: string) {
     notices.push(message);
@@ -323,6 +327,9 @@ export class ButtonComponent {
 export class Setting {
   name = "";
   desc = "";
+  // Only in DOM tests; node-environment tests never read them.
+  settingEl: HTMLElement = typeof document === "undefined" ? ({ classList: new Set() } as any) : document.createElement("div");
+  nameEl: HTMLElement = typeof document === "undefined" ? ({} as any) : this.settingEl.appendChild(document.createElement("div"));
   texts: TextComponent[] = [];
   textAreas: TextAreaComponent[] = [];
   toggles: ToggleComponent[] = [];
@@ -338,6 +345,7 @@ export class Setting {
   }
   setName(name: string): this {
     this.name = name;
+    if (typeof document !== "undefined") this.nameEl.textContent = name;
     return this;
   }
   setDesc(desc: string): this {

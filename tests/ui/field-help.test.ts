@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createdSettings, resetObsidianStandIn, Setting, settingNamed } from "obsidian";
+import { ADR_SECTIONS } from "../../src/domain/adr";
+import { CHARACTERISTICS } from "../../src/domain/catalog";
+import { newBlock } from "../../src/domain/architecture";
+import { BlockModal } from "../../src/ui/architecture/BlockModal";
+import { addHelpIcon, fieldHelp } from "../../src/ui/components/help";
+import { ExportDiagramModal } from "../../src/ui/diagrams/ExportDiagramModal";
+import { NewDiagramModal } from "../../src/ui/diagrams/NewDiagramModal";
+import { FIELD_HELP } from "../../src/ui/field-help";
+import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
+import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
+import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
+import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
+import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
+import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
+import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
+import { expectHelpIcon, expectSettingHelped } from "../support/field-help";
+import { makeApp } from "../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+describe("FIELD_HELP", () => {
+  it("has a full sentence for every field", () => {
+    for (const [key, text] of Object.entries(FIELD_HELP)) {
+      expect(text.length, key).toBeGreaterThan(30);
+      expect(text, key).toMatch(/[.)]$/);
+    }
+  });
+
+  it("covers every ADR section and quality scenario field, which are looked up by key", () => {
+    for (const section of ADR_SECTIONS) expect(FIELD_HELP).toHaveProperty(`decision.${section.key}`);
+    for (const key of ["source", "stimulus", "environment", "response", "measure"]) expect(FIELD_HELP).toHaveProperty(`quality.${key}`);
+  });
+});
+
+describe("help icons", () => {
+  it("adds a focusable (?) icon with the text as tooltip and accessible name", () => {
+    const parent = document.createElement("div");
+    expectHelpIcon(addHelpIcon(parent, "What this field collects."));
+  });
+
+  it("marks a Setting row as a field, keeping its name", () => {
+    const setting = fieldHelp(new Setting(document.createElement("div")).setName("Name"), "project.name");
+    expect(setting.nameEl.textContent).toBe("Name");
+    expectSettingHelped(setting);
+    expect(setting.nameEl.querySelector(".ac-help")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["project.name"]);
+  });
+});
+
+/** Every field row of the open dialog has help, and its action rows (the given names) do not. */
+function expectDialog(fields: string[], actions: string[]): void {
+  for (const name of fields) expectSettingHelped(settingNamed(name));
+  for (const name of actions) expect(settingNamed(name).settingEl.querySelector(".ac-help"), name).toBeNull();
+  expect(createdSettings.filter((s) => s.settingEl.classList.contains("ac-setting-field")).length).toBe(fields.length);
+}
+
+describe("dialogs", () => {
+  it("new project, initialize project and edit details", () => {
+    const { app } = makeApp();
+    new NewProjectModal(app, vi.fn()).open();
+    expectDialog(["Name", "Description", "Location"], ["Create"]);
+    resetObsidianStandIn();
+    new InitProjectModal(app, "Systems/Billing", vi.fn()).open();
+    expectDialog(["Name", "Description"], ["Initialize"]);
+    resetObsidianStandIn();
+    new EditDetailsModal(app, { name: "A", description: "B" }, vi.fn()).open();
+    expectDialog(["Name", "Description"], ["Save"]);
+  });
+
+  it("building block, including the Depends on heading", () => {
+    const { app } = makeApp();
+    const block = newBlock({ name: "API", kind: "Layer", responsibility: "" }, "b1");
+    const other = newBlock({ name: "DB", kind: "Layer", responsibility: "" }, "b2");
+    const modal = new BlockModal(app, { mode: "edit", block, kinds: ["Layer"], others: [other], onsubmit: vi.fn() });
+    modal.open();
+    expectDialog(["Name", "Kind", "Responsibility", "Technology"], ["Save", "DB"]);
+    expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help"));
+  });
+
+  it("add characteristic, new diagram and new sketch", () => {
+    const { app } = makeApp();
+    new AddCharacteristicModal(app, CHARACTERISTICS.slice(0, 2), vi.fn()).open();
+    expectDialog(["Characteristic"], ["Add"]);
+    resetObsidianStandIn();
+    new NewDiagramModal(app, vi.fn()).open();
+    expectDialog(["Name", "Starter"], ["Create"]);
+    resetObsidianStandIn();
+    new NewSketchModal(app, vi.fn()).open();
+    expectDialog(["Name"], ["Create"]);
+  });
+
+  it("export formats for diagrams, sketches and the report", () => {
+    const { app } = makeApp();
+    new ExportDiagramModal(app, vi.fn()).open();
+    expectDialog(["Format"], ["Export"]);
+    resetObsidianStandIn();
+    new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", onsubmit: vi.fn() }).open();
+    expectDialog(["Format"], ["Export"]);
+    expect(settingNamed("Format").nameEl.querySelector(".ac-help")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["sketch.format"]);
+    resetObsidianStandIn();
+    new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
+    expectDialog(["Format"], ["Export"]);
+  });
+});

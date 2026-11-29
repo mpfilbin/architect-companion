@@ -1,5 +1,6 @@
 <!-- src/ui/requirements/RequirementEditor.svelte -->
 <script lang="ts">
+  import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -111,25 +112,25 @@
 <div class="ac-form">
   {#if issues.length > 0}<div class="ac-callout ac-callout-orange">{issues[0]}</div>{/if}
   <label class="ac-field">
-    <span>Statement</span>
+    <FieldLabel label="Statement" help="requirement.statement" />
     <textarea name="statement" bind:value={$draft.statement}></textarea>
   </label>
   {#if !$draft.statement.trim()}<div class="ac-hint ac-required">Requirement statement is required</div>{/if}
   <div class="ac-form-row">
-    <ChoiceField label="Type" name="type" bind:value={$draft.type} options={REQUIREMENT_TYPES.map((t) => ({ id: t.value, label: t.label }))} />
-    <ChoiceField label="Priority" name="priority" bind:value={$draft.priority} options={REQUIREMENT_PRIORITIES.map((p) => ({ id: p.value, label: p.label }))} />
-    <ChoiceField label="Status" name="status" bind:value={$draft.status} options={REQUIREMENT_STATUSES.map((s) => ({ id: s.value, label: s.label }))} />
+    <ChoiceField label="Type" name="type" help="requirement.type" bind:value={$draft.type} options={REQUIREMENT_TYPES.map((t) => ({ id: t.value, label: t.label }))} />
+    <ChoiceField label="Priority" name="priority" help="requirement.priority" bind:value={$draft.priority} options={REQUIREMENT_PRIORITIES.map((p) => ({ id: p.value, label: p.label }))} />
+    <ChoiceField label="Status" name="status" help="requirement.status" bind:value={$draft.status} options={REQUIREMENT_STATUSES.map((s) => ({ id: s.value, label: s.label }))} />
   </div>
   <label class="ac-field">
-    <span>Source</span>
+    <FieldLabel label="Source" help="requirement.source" />
     <input name="source" type="text" placeholder="Stakeholder, regulation, or system" bind:value={$draft.source} />
   </label>
   <label class="ac-field">
-    <span>Acceptance criteria</span>
+    <FieldLabel label="Acceptance criteria" help="requirement.acceptanceCriteria" />
     <textarea name="acceptanceCriteria" bind:value={$draft.acceptanceCriteria}></textarea>
   </label>
   <label class="ac-field">
-    <span>Linked characteristic</span>
+    <FieldLabel label="Linked characteristic" help="requirement.linkedCharacteristic" />
     <select class="dropdown" name="linkedCharacteristic" value={$draft.linkedCharacteristics[0] ?? ""} onchange={setLinked}>
       <option value="">None</option>
       {#each characteristics as item (item.id)}
@@ -142,9 +143,10 @@
     value={$draft.adrIds}
     onchange={(ids) => ($draft.adrIds = ids)}
     description="Decisions that satisfy or constrain this requirement"
+    help="requirement.adrIds"
   />
   <label class="ac-field">
-    <span>Notes</span>
+    <FieldLabel label="Notes" help="requirement.notes" />
     <textarea name="notes" bind:value={$draft.notes}></textarea>
   </label>
 </div>

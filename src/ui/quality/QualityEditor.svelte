@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -13,13 +14,13 @@
 
   let { host, project, id, onclose }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void } = $props();
 
-  // Scenario fields, labels and tips verbatim from $APP/renderer/views/quality-view.tsx.
-  const SCENARIO: { key: "source" | "stimulus" | "environment" | "response" | "measure"; label: string; tip: string; description?: string; placeholder?: string }[] = [
-    { key: "source", label: "Source", tip: "Who or what generates the stimulus, such as a customer, an operator, or a scheduled job.", description: "Who or what generates the stimulus" },
-    { key: "stimulus", label: "Stimulus", tip: "The event or condition that triggers the response, such as a spike in orders." },
-    { key: "environment", label: "Environment", tip: "The conditions when the stimulus happens, such as normal operation, peak load, or a deployment." },
-    { key: "response", label: "Response", tip: "What the system should do in reaction to the stimulus." },
-    { key: "measure", label: "Measure", tip: "How you will know the response is good enough, as a number you can test, such as p95 under 200 ms.", description: "A number you can test", placeholder: "p95 under 200 ms" },
+  // Scenario fields and labels verbatim from $APP/renderer/views/quality-view.tsx; their help text is in field-help.ts.
+  const SCENARIO: { key: "source" | "stimulus" | "environment" | "response" | "measure"; label: string; description?: string; placeholder?: string }[] = [
+    { key: "source", label: "Source", description: "Who or what generates the stimulus" },
+    { key: "stimulus", label: "Stimulus" },
+    { key: "environment", label: "Environment" },
+    { key: "response", label: "Response" },
+    { key: "measure", label: "Measure", description: "A number you can test", placeholder: "p95 under 200 ms" },
   ];
 
   // svelte-ignore state_referenced_locally -- the editor is remounted per item via {#key}
@@ -84,27 +85,27 @@
       <ChoiceField
         label="Priority"
         name="priority"
-        hint="How much this characteristic matters to the system's success. High means it shapes the architecture."
+        help="quality.priority"
         bind:value={$draft.priority}
         options={QUALITY_PRIORITIES.map((p) => ({ id: p.value, label: p.label }))}
       />
       <div class="ac-field">
-        <span>Driving</span>
+        <FieldLabel label="Driving" help="quality.driving" />
         <button class="ac-driving" class:mod-cta={$draft.driving} onclick={() => ($draft.driving = !$draft.driving)}>
           {$draft.driving ? "Driving characteristic" : "Mark as driving"}
         </button>
       </div>
     </div>
     {#each SCENARIO as field (field.key)}
-      <label class="ac-field" title={field.tip}>
-        <span>{field.label}</span>
+      <label class="ac-field">
+        <FieldLabel label={field.label} help={`quality.${field.key}`} />
         <input name={field.key} type="text" placeholder={field.placeholder ?? ""} bind:value={$draft.scenario[field.key]} />
         {#if field.description}<span class="ac-hint">{field.description}</span>{/if}
       </label>
     {/each}
-    <AdrLinksField {adrs} value={$draft.adrIds} onchange={(ids) => ($draft.adrIds = ids)} description="Decisions that address this characteristic" />
-    <label class="ac-field" title="Context, trade-offs, or open questions about this characteristic.">
-      <span>Notes</span>
+    <AdrLinksField {adrs} value={$draft.adrIds} onchange={(ids) => ($draft.adrIds = ids)} description="Decisions that address this characteristic" help="quality.adrIds" />
+    <label class="ac-field">
+      <FieldLabel label="Notes" help="quality.notes" />
       <textarea name="notes" bind:value={$draft.notes}></textarea>
     </label>
   </div>
