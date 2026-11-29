@@ -31,4 +31,15 @@ describe("Debounced", () => {
     vi.advanceTimersByTime(600);
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("cancel drops a pending call", () => {
+    vi.useFakeTimers();
+    const run = vi.fn();
+    const d = new Debounced(600, run);
+    d.schedule();
+    d.cancel();
+    vi.advanceTimersByTime(600);
+    expect(run).not.toHaveBeenCalled();
+    expect(d.pending).toBe(false);
+  });
 });

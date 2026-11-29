@@ -112,3 +112,5 @@
 .ac-diagram-preview { display: flex; flex-direction: column; gap: var(--size-4-2); min-height: 200px; }
 .ac-diagram-image { max-width: 100%; background: var(--background-primary); }
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
+.ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
+.ac-source { width: 100%; min-height: 420px; font-family: var(--font-monospace); font-size: var(--font-ui-small); resize: vertical; tab-size: 2; }

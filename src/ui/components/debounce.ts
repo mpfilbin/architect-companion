@@ -1,4 +1,4 @@
-/** Runs `run` once, `delay` ms after the last schedule(); flush() runs a pending call immediately. */
+/** Runs `run` once, `delay` ms after the last schedule(); flush() runs a pending call now, cancel() drops it. */
 export class Debounced {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -18,5 +18,11 @@ export class Debounced {
     clearTimeout(this.timer);
     this.timer = null;
     this.run();
+  }
+
+  cancel(): void {
+    if (this.timer === null) return;
+    clearTimeout(this.timer);
+    this.timer = null;
   }
 }
