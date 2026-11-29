@@ -50,7 +50,16 @@ export class FakeVault {
     file.stat.mtime = this.clock++;
     this.emit("modify", file);
   }
+  /** Test hook: runs inside process() before the current content is read (simulates a concurrent edit). */
+  onBeforeProcess: ((file: TFile) => void) | null = null;
+
+  /** Test helper: change content without emitting events (an edit the store hasn't seen yet). */
+  poke(path: string, data: string): void {
+    this.contents.set(normalizePath(path), data);
+  }
+
   async process(file: TFile, fn: (data: string) => string): Promise<string> {
+    this.onBeforeProcess?.(file);
     const next = fn(this.contents.get(file.path) ?? "");
     await this.modify(file, next);
     return next;

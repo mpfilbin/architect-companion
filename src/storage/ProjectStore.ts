@@ -1,5 +1,6 @@
 import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
 import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
+import { removeById, replaceById } from "../domain/collections";
 import { errorText } from "../domain/errors";
 import {
   normalizeArchitecture,
@@ -9,7 +10,19 @@ import {
   normalizeRisks,
 } from "../domain/normalize";
 import { slugify } from "../domain/slug";
-import { SCHEMA_VERSION, type Adr, type ProjectMeta, type ProjectSnapshot } from "../domain/types";
+import {
+  SCHEMA_VERSION,
+  type Adr,
+  type ArchitectureRisk,
+  type ProjectMeta,
+  type ProjectSnapshot,
+  type QualityDoc,
+  type QualityItem,
+  type Requirement,
+  type RequirementsDoc,
+  type RisksDoc,
+  type TradeoffNote,
+} from "../domain/types";
 import {
   DIAGRAM_EXTENSIONS,
   PROJECT_FILES,
@@ -32,6 +45,10 @@ function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+function cannotSave(relative: string): string {
+  return `${relative} could not be read; fix or remove it before saving`;
+}
+
 async function ensureFolder(app: App, path: string): Promise<void> {
   if (app.vault.getFolderByPath(path)) return;
   try {
@@ -46,6 +63,7 @@ export class ProjectStore {
   readonly root: string;
   private readonly problemMap = new Map<string, string>();
   private readonly unreadable = new Set<string>();
+  private queue: Promise<unknown> = Promise.resolve();
 
   private constructor(private readonly app: App, root: string) {
     this.root = assertProjectRoot(root);
@@ -142,7 +160,26 @@ export class ProjectStore {
     return parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr;
   }
 
-  async saveAdr(input: Adr): Promise<Adr> {
+  /** Runs mutating operations one at a time, so overlapping saves can't race (e.g. both picking the same ADR number). */
+  private serialize<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  saveAdr(input: Adr): Promise<Adr> {
+    return this.serialize(() => this.doSaveAdr(input));
+  }
+
+  deleteAdr(fileName: string): Promise<void> {
+    return this.serialize(() => this.doDeleteAdr(fileName));
+  }
+
+  updateMeta(name: string, description: string): Promise<ProjectMeta> {
+    return this.serialize(() => this.doUpdateMeta(name, description));
+  }
+
+  private async doSaveAdr(input: Adr): Promise<Adr> {
     const title = input.title.trim();
     if (!title) throw new Error("Decision title is required");
     const existing = await this.listAdrs();
@@ -176,14 +213,14 @@ export class ProjectStore {
     return parseAdr(fileName, text, parseYaml).adr;
   }
 
-  async deleteAdr(fileName: string): Promise<void> {
+  private async doDeleteAdr(fileName: string): Promise<void> {
     const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
     await this.app.fileManager.trashFile(file);
     await this.touchMeta();
   }
 
-  async updateMeta(name: string, description: string): Promise<ProjectMeta> {
+  private async doUpdateMeta(name: string, description: string): Promise<ProjectMeta> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
     const current = await this.readMeta();
@@ -256,9 +293,104 @@ export class ProjectStore {
     }
   }
 
+  /**
+   * Re-reads `relative` inside vault.process, applies `mutate` to the normalized document and writes it back,
+   * so items edited on disk since the last load are preserved. Refuses files that don't parse.
+   */
+  private async updateDoc<T>(relative: string, normalize: (value: unknown) => T, mutate: (doc: T) => T): Promise<T> {
+    if (this.unreadable.has(relative)) throw new Error(cannotSave(relative));
+    const existing = this.file(relative);
+    let result: T | undefined;
+    if (!existing) {
+      result = mutate(normalize(null));
+      await this.writeText(relative, json(result));
+    } else {
+      await this.app.vault.process(existing, (data) => {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          this.unreadable.add(relative);
+          throw new Error(cannotSave(relative));
+        }
+        result = mutate(normalize(parsed));
+        return json(result);
+      });
+    }
+    await this.touchMeta();
+    return result as T;
+  }
+
+  upsertRequirement(item: Requirement): Promise<Requirement> {
+    return this.serialize(async () => {
+      if (!item.statement.trim()) throw new Error("Requirement statement is required");
+      const doc = await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
+        items: replaceById(d.items, item),
+      }));
+      return doc.items.find((existing) => existing.id === item.id) ?? item;
+    });
+  }
+
+  deleteRequirement(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
+        items: removeById(d.items, id),
+      }));
+    });
+  }
+
+  upsertQualityItem(item: QualityItem): Promise<QualityItem> {
+    return this.serialize(async () => {
+      const doc = await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+        ...d,
+        items: replaceById(d.items, item),
+      }));
+      return doc.items.find((existing) => existing.id === item.id) ?? item;
+    });
+  }
+
+  deleteQualityItem(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+        ...d,
+        items: removeById(d.items, id),
+      }));
+    });
+  }
+
+  /** Trade-off notes are keyed by their (leftId, rightId) pair, as in the app; an existing note keeps its id. */
+  upsertTradeoff(note: TradeoffNote): Promise<TradeoffNote> {
+    return this.serialize(async () => {
+      let saved = note;
+      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => {
+        const existing = d.tradeoffs.find((t) => t.leftId === note.leftId && t.rightId === note.rightId);
+        saved = { ...note, id: existing?.id ?? note.id };
+        const others = d.tradeoffs.filter((t) => !(t.leftId === note.leftId && t.rightId === note.rightId));
+        return { ...d, tradeoffs: [...others, saved] };
+      });
+      return saved;
+    });
+  }
+
+  upsertRisk(risk: ArchitectureRisk): Promise<ArchitectureRisk> {
+    return this.serialize(async () => {
+      if (!risk.name.trim()) throw new Error("Risk name is required");
+      const doc = await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({
+        items: replaceById(d.items, risk),
+      }));
+      return doc.items.find((existing) => existing.id === risk.id) ?? risk;
+    });
+  }
+
+  deleteRisk(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
+    });
+  }
+
   private async writeJson(relative: string, value: unknown): Promise<void> {
     if (this.unreadable.has(relative)) {
-      throw new Error(`${relative} could not be read; fix or remove it before saving`);
+      throw new Error(cannotSave(relative));
     }
     await this.writeText(relative, json(value));
   }
