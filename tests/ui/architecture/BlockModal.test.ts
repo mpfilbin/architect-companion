@@ -42,4 +42,14 @@ describe("BlockModal", () => {
     await settingNamed("Save").buttons[0].click();
     expect(onsubmit).toHaveBeenCalledWith({ ...block, technology: "Node", dependsOn: ["b2"] });
   });
+
+  it("submits the first kind when the block has no kind", async () => {
+    const onsubmit = vi.fn(async () => true);
+    const block = { id: "b1", name: "API", kind: "", responsibility: "", technology: "", dependsOn: [] };
+    new BlockModal(makeApp().app, { mode: "edit", block, kinds: ["Service", "Gateway"], others: [], onsubmit }).open();
+    expect([...settingNamed("Kind").dropdowns[0].options.keys()]).toEqual(["Service", "Gateway"]);
+    expect(settingNamed("Kind").dropdowns[0].getValue()).toBe("Service");
+    await settingNamed("Save").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith({ ...block, kind: "Service" });
+  });
 });

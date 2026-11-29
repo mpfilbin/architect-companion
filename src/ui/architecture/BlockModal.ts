@@ -23,6 +23,8 @@ export class BlockModal extends Modal {
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add building block" : "Edit building block");
     new Setting(contentEl).setName("Name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
+    // A block without a kind would show the first option while keeping ""; make them agree.
+    if (!this.draft.kind && kinds.length > 0) this.draft.kind = kinds[0];
     const options = kinds.includes(this.draft.kind) || !this.draft.kind ? kinds : [...kinds, this.draft.kind];
     new Setting(contentEl).setName("Kind").addDropdown((dropdown) => {
       for (const kind of options) dropdown.addOption(kind, kind);
