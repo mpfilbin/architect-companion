@@ -5,7 +5,7 @@ import { markdownRenders, resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import NotePreview from "../../../src/ui/notes/NotePreview.svelte";
 import { ProjectState } from "../../../src/ui/state";
-import { click, render } from "../../support/svelte";
+import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -40,6 +40,27 @@ describe("NotePreview", () => {
     const { vault } = await setup("P/notes/Kickoff.md");
     await vault.modify(vault.getFileByPath("P/notes/Kickoff.md")!, "# Kickoff\nChanged\n");
     await vi.waitFor(() => expect(markdownRenders.at(-1)?.markdown).toContain("Changed"));
+  });
+
+  it("shows only the latest render when changes arrive while a render is in flight", async () => {
+    const { target, vault } = await setup("P/notes/Kickoff.md");
+    const file = vault.getFileByPath("P/notes/Kickoff.md")!;
+    void vault.modify(file, "# Kickoff\nFirst\n");
+    void vault.modify(file, "# Kickoff\nSecond\n");
+    await vi.waitFor(() => expect(markdownRenders.at(-1)?.markdown).toContain("Second"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const copies = target.querySelectorAll(".ac-note-body pre");
+    expect(copies).toHaveLength(1);
+    expect(copies[0].textContent).toContain("Second");
+  });
+
+  it("renders nothing after it is unmounted", async () => {
+    const { vault } = await setup("P/notes/Kickoff.md");
+    const before = markdownRenders.length;
+    void vault.modify(vault.getFileByPath("P/notes/Kickoff.md")!, "# Kickoff\nLate\n");
+    unmountAll();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(markdownRenders).toHaveLength(before);
   });
 
   it("toggles Include in report", async () => {

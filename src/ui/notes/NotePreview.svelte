@@ -15,16 +15,33 @@
   // svelte-ignore state_referenced_locally -- the preview is keyed on the note, so these are fixed
   let inReport = $state(note.inReport);
 
+  /** Bumped by every render and by unmount; a render whose number is stale discards its output. */
+  let generation = 0;
+
+  /** Renders into a detached element; only the latest render swaps it in, so overlapping renders never stack up. */
   async function render(): Promise<void> {
-    owner?.unload();
-    owner = new Component();
-    owner.load();
-    body.empty();
+    const mine = ++generation;
+    const component = new Component();
+    component.load();
+    const el = document.createElement("div");
     try {
-      await MarkdownRenderer.render(host.app, await project.store.readNote(note.path), body, note.path, owner);
+      const markdown = await project.store.readNote(note.path);
+      if (mine !== generation) {
+        component.unload();
+        return;
+      }
+      await MarkdownRenderer.render(host.app, markdown, el, note.path, component);
     } catch (error) {
-      body.createEl("p", { cls: "ac-warning", text: errorText(error) });
+      el.replaceChildren();
+      el.createEl("p", { cls: "ac-warning", text: errorText(error) });
     }
+    if (mine !== generation) {
+      component.unload();
+      return;
+    }
+    owner?.unload();
+    owner = component;
+    body.replaceChildren(el);
   }
 
   function file() {
@@ -76,7 +93,11 @@
     void render();
     return () => host.app.vault.offref(ref);
   });
-  onDestroy(() => owner?.unload());
+  onDestroy(() => {
+    generation++;
+    owner?.unload();
+    owner = null;
+  });
 </script>
 
 <div class="ac-note-preview">
