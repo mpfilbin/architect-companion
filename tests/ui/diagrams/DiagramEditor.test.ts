@@ -27,7 +27,7 @@ async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", excali
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
   const onclose = vi.fn();
   const target = render(DiagramEditor, { host, project, doc, onclose });
-  return { env, target, onclose, request };
+  return { env, project, target, onclose, request };
 }
 
 describe("DiagramEditor", () => {
@@ -35,11 +35,21 @@ describe("DiagramEditor", () => {
     const { target } = await setup();
     expect(target.querySelector("h2")?.textContent).toBe("Flow");
     expect(target.textContent).toContain("PlantUML");
-    const text = target.querySelector<HTMLTextAreaElement>("textarea.ac-source")!;
-    text.setSelectionRange(0, 0);
+    const text = target.querySelector<HTMLElement>(".ac-source .cm-content")!;
+    expect(text.getAttribute("aria-label")).toBe("Diagram source");
     text.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
     flushSync();
-    expect(text.value.startsWith("  @startuml")).toBe(true);
+    expect(text.textContent!.startsWith("  @startuml")).toBe(true);
+    expect(target.querySelector(".ac-source .ac-tok-meta")?.textContent).toBe("@startuml");
+  });
+
+  it("shows a change made on disk without saving it back", async () => {
+    const { env, project, target } = await setup();
+    await env.vault.seed("P/diagrams/flow.puml", "@startuml\nactor A\n@enduml\n");
+    await project.reload();
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")!.textContent).toBe("@startumlactor A@enduml"));
+    expect(target.querySelector(".ac-banner")).toBeNull();
+    expect(env.vault.text("P/diagrams/flow.puml")).toBe("@startuml\nactor A\n@enduml\n");
   });
 
   it("exports SVG into diagrams/exports, confirming a replace", async () => {

@@ -113,7 +113,26 @@
 .ac-diagram-image { max-width: 100%; background: var(--background-primary); }
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
 .ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
-.ac-source { width: 100%; min-height: 420px; font-family: var(--font-monospace); font-size: var(--font-ui-small); resize: vertical; tab-size: 2; }
+/* Diagram source editor: Obsidian's CodeMirror, coloured with Obsidian's code variables so it follows the theme. */
+.ac-source { min-width: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-primary); overflow: hidden; }
+.ac-source:focus-within { border-color: var(--background-modifier-border-focus); }
+.ac-source .cm-editor { min-height: 420px; font-family: var(--font-monospace); font-size: var(--code-size); color: var(--code-normal); }
+.ac-source .cm-editor.cm-focused { outline: none; }
+.ac-source .cm-scroller { font-family: inherit; line-height: var(--line-height-normal); }
+.ac-source .cm-content { caret-color: var(--caret-color); padding: var(--size-4-2) 0; }
+.ac-source .cm-cursor { border-left-color: var(--caret-color); }
+.ac-source .cm-selectionBackground, .ac-source .cm-focused .cm-selectionBackground { background: var(--text-selection) !important; }
+.ac-source .cm-gutters { background: var(--background-secondary); color: var(--text-faint); border-right: var(--border-width) solid var(--background-modifier-border); }
+.ac-source .cm-matchingBracket { background: var(--background-modifier-hover); color: inherit; }
+.ac-tok-keyword { color: var(--code-keyword); }
+.ac-tok-string { color: var(--code-string); }
+.ac-tok-comment { color: var(--code-comment); font-style: italic; }
+.ac-tok-value { color: var(--code-value); }
+.ac-tok-operator { color: var(--code-operator); }
+.ac-tok-punctuation { color: var(--code-punctuation); }
+.ac-tok-meta { color: var(--code-important); }
+.ac-tok-tag { color: var(--code-tag); }
+.ac-tok-property { color: var(--code-property); }
 
 .ac-file-list { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-file-list.is-collapsed { width: auto; }

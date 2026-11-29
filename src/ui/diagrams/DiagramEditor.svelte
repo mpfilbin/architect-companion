@@ -12,6 +12,7 @@
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
   import { ExportDiagramModal } from "./ExportDiagramModal";
+  import SourceEditor from "./SourceEditor.svelte";
   import { excalidrawPluginInstalled } from "./excalidraw";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
@@ -24,18 +25,6 @@
 
   onMount(() => model.start());
   onDestroy(() => model.stop());
-
-  function onInput(event: Event): void {
-    model.edit((event.currentTarget as HTMLTextAreaElement).value);
-  }
-
-  function onKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Tab" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
-    event.preventDefault();
-    const el = event.currentTarget as HTMLTextAreaElement;
-    el.setRangeText("  ", el.selectionStart, el.selectionEnd, "end");
-    model.edit(el.value);
-  }
 
   async function exportAs(format: DiagramFormat): Promise<boolean> {
     model.flush();
@@ -95,6 +84,6 @@
 {/if}
 
 <div class="ac-diagram-editor">
-  <textarea class="ac-source" spellcheck="false" aria-label="Diagram source" value={$source} oninput={onInput} onkeydown={onKeydown}></textarea>
+  <SourceEditor text={$source} type={doc.type} onchange={(text) => model.edit(text)} />
   <DiagramPreview {host} type={doc.type} source={$source} />
 </div>

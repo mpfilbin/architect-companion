@@ -77,7 +77,7 @@ describe("DiagramsModule", () => {
 
   it("opens an item in the editor, and reports a missing one", async () => {
     const open = await setup("old.puml");
-    await vi.waitFor(() => expect(open.target.querySelector("textarea.ac-source")).not.toBeNull());
+    await vi.waitFor(() => expect(open.target.querySelector(".ac-source .cm-content")).not.toBeNull());
     const missing = await setup("gone.puml");
     await vi.waitFor(() => expect(missing.target.querySelector(".ac-warning")?.textContent).toBe("That diagram no longer exists"));
   });
