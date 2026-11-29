@@ -380,13 +380,13 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.statement.trim()) throw new Error("Requirement statement is required");
       let saved = item;
-      await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
+      const doc = await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
         if (options.isNew) {
           saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id) };
         }
         return { items: replaceById(d.items, saved) };
       });
-      return saved;
+      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
     });
   }
 
@@ -436,11 +436,11 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!risk.name.trim()) throw new Error("Risk name is required");
       let saved = risk;
-      await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
+      const doc = await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
         if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id) };
         return { items: replaceById(d.items, saved) };
       });
-      return saved;
+      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
     });
   }
 
