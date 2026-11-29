@@ -32,8 +32,24 @@ describe("report export", () => {
     const note = env.vault.text(`P/${REPORT_NOTE}`)!;
     expect(note.startsWith("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n")).toBe(true);
     expect(note).toContain("```mermaid\ngraph TD\nA-->B\n```");
-    expect(note).toContain("![[P/report-assets/context.svg]]");
-    expect(env.vault.text("P/report-assets/context.svg")).toBe("<svg k/>");
+    expect(note).toContain("![[P/report-assets/context.puml.svg]]");
+    expect(env.vault.text("P/report-assets/context.puml.svg")).toBe("<svg k/>");
+  });
+
+  it("names assets after the whole file name, so diagrams sharing a stem do not collide", async () => {
+    const { env, store, kroki, request } = await setup(true);
+    await env.vault.seed("P/diagrams/context.d2", "a -> b\n");
+    request.mockImplementation(async (params: unknown) => {
+      const svg = String((params as { url: string }).url).includes("/d2/") ? "<svg d2/>" : "<svg puml/>";
+      return { status: 200, text: svg, arrayBuffer: enc(svg) };
+    });
+    const snapshot = await store.loadAll();
+    await exportReportNote({ store, kroki, snapshot, now: AT });
+    const note = env.vault.text(`P/${REPORT_NOTE}`)!;
+    expect(note).toContain("![[P/report-assets/context.puml.svg]]");
+    expect(note).toContain("![[P/report-assets/context.d2.svg]]");
+    expect(env.vault.text("P/report-assets/context.puml.svg")).toBe("<svg puml/>");
+    expect(env.vault.text("P/report-assets/context.d2.svg")).toBe("<svg d2/>");
   });
 
   it("falls back to fenced source when Kroki is off or fails, sending nothing while off", async () => {
@@ -44,7 +60,7 @@ describe("report export", () => {
     const failing = await setup(true, 500);
     await exportReportNote({ store: failing.store, kroki: failing.kroki, snapshot: failing.snapshot, now: AT });
     expect(failing.env.vault.text(`P/${REPORT_NOTE}`)).toContain("```plantuml");
-    expect(failing.env.vault.text("P/report-assets/context.svg")).toBeUndefined();
+    expect(failing.env.vault.text("P/report-assets/context.puml.svg")).toBeUndefined();
   });
 
   it("prints the PDF from self-contained HTML with data-URL images", async () => {

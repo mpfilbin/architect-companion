@@ -48,7 +48,7 @@ describe("DiagramEditor", () => {
     expect(modals.at(-1)!.titleEl.textContent).toBe("Export diagram");
     expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (image)"]);
     await settingNamed("Export").buttons[0].click();
-    await vi.waitFor(() => expect(env.vault.text("P/diagrams/exports/flow.svg")).toBe("<svg/>"));
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/exports/flow.puml.svg")).toBe("<svg/>"));
     expect(notices).toContain("Diagram exported");
 
     resetObsidianStandIn();

@@ -30,10 +30,6 @@ async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
   return docs;
 }
 
-function baseName(fileName: string): string {
-  return fileName.replace(/\.[^.]+$/, "");
-}
-
 /** The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs become embeds. */
 export async function exportReportNote(input: ReportInput): Promise<TFile> {
   const now = input.now ?? new Date();
@@ -42,7 +38,8 @@ export async function exportReportNote(input: ReportInput): Promise<TFile> {
     let embed: string | null = null;
     if (diagram.type !== "mermaid" && input.kroki.enabled) {
       try {
-        const relative = `report-assets/${baseName(diagram.fileName)}.svg`;
+        // The whole file name, so context.puml and context.d2 do not share an asset.
+        const relative = `report-assets/${diagram.fileName}.svg`;
         await input.store.writeExport(relative, await input.kroki.svg(diagram.type, diagram.source));
         embed = `${input.store.root}/${relative}`;
       } catch {

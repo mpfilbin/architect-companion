@@ -39,7 +39,7 @@
 
   async function exportAs(format: DiagramFormat): Promise<boolean> {
     model.flush();
-    const relative = `diagrams/exports/${doc.fileName.replace(/\.[^.]+$/, "")}.${format}`;
+    const relative = `diagrams/exports/${doc.fileName}.${format}`;
     if (project.store.exportExists(relative)) {
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
