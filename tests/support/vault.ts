@@ -139,7 +139,7 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   const app = new App() as App & { vault: FakeVault };
   app.vault = vault;
   app.fileManager = { trashFile: async (file: TAbstractFile) => vault.delete(file) };
-  const workspace = {
+  const workspace: any = {
     leaves: [] as unknown[],
     activeView: null as unknown,
     getLeavesOfType: () => [] as unknown[],
@@ -151,7 +151,18 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
     },
     revealLeaf: async () => {},
     requestSaveLayout: () => {},
-    on: (name: string, cb: unknown) => ({ name, cb }),
+    handlers: new Map<string, Set<(...args: unknown[]) => void>>(),
+    on(name: string, cb: (...args: unknown[]) => void) {
+      if (!workspace.handlers.has(name)) workspace.handlers.set(name, new Set());
+      workspace.handlers.get(name)!.add(cb);
+      return { name, cb };
+    },
+    offref(ref: { name: string; cb: (...args: unknown[]) => void }) {
+      workspace.handlers.get(ref.name)?.delete(ref.cb);
+    },
+    trigger(name: string, ...args: unknown[]) {
+      for (const cb of workspace.handlers.get(name) ?? []) cb(...args);
+    },
   };
   app.workspace = workspace;
   return { app, vault, workspace };
