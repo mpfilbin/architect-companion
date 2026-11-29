@@ -118,6 +118,14 @@ describe("notes section", () => {
     expect(html).toContain('<p class="muted">Missing note: Gone</p>');
   });
 
+  it("writes a rendered picture as an escaped figure in the HTML report", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "Pics", missing: false, embed: null, blocks: [{ kind: "picture" as const, alt: 'say "hi" <b>', url: "data:image/png;base64,iVBORw==", placeholder: "Embedded: x (not included)" }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<figure><img src="data:image/png;base64,iVBORw==" alt="say &quot;hi&quot; &lt;b&gt;"></figure>');
+    expect(html).not.toContain("Embedded: x (not included)");
+  });
+
   it("omits the section when no notes are in the report", () => {
     const snapshot = fixture();
     expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT)).not.toContain("## Notes");
