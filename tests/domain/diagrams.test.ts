@@ -65,16 +65,45 @@ describe("diagram syntaxes and starters", () => {
     expect(startersFor("mermaid").map((s) => s.id)).toEqual(["sequence", "mermaid", BLANK_STARTER_ID]);
   });
 
-  it("gives Blank the smallest skeleton each syntax needs", () => {
+  it("offers a starter for each C4 view, each with its view's include", () => {
+    const c4 = startersFor("c4plantuml").filter((s) => s.id !== BLANK_STARTER_ID);
+    expect(c4.map((s) => [s.id, s.label])).toEqual([
+      ["c4", "System context"],
+      ["c4-container", "Container"],
+      ["c4-component", "Component"],
+      ["c4-dynamic", "Dynamic"],
+      ["c4-deployment", "Deployment"],
+    ]);
+    const includes = ["C4_Context", "C4_Container", "C4_Component", "C4_Dynamic", "C4_Deployment"];
+    c4.forEach((starter, i) => {
+      expect(starter.source, starter.id).toMatch(/^@startuml\n/);
+      expect(starter.source, starter.id).toContain(`!include <C4/${includes[i]}>`);
+      expect(starter.source.trimEnd(), starter.id).toMatch(/@enduml$/);
+    });
+  });
+
+  it("gives Blank the smallest skeleton that still renders", () => {
     const blank = (type: string) => startersFor(type).at(-1)!.source;
-    expect(blank("plantuml")).toBe("@startuml\n\n@enduml\n");
+    expect(blank("plantuml")).toBe("@startuml\ntitle Diagram\n@enduml\n");
     expect(blank("c4plantuml")).toBe("@startuml\n!include <C4/C4_Context>\n\n@enduml\n");
     expect(blank("mermaid")).toBe("flowchart LR\n");
     expect(blank("graphviz")).toBe("digraph G {\n}\n");
-    expect(blank("structurizr")).toBe("workspace {\n  model {\n  }\n  views {\n  }\n}\n");
     expect(blank("blockdiag")).toBe("blockdiag {\n}\n");
-    expect(blank("bpmn")).toContain("<definitions");
-    for (const type of ["d2", "ditaa", "erd"]) expect(blank(type), type).toBe("");
+    // Kroki rejects an empty body, so the syntaxes with comments start with one.
+    expect(blank("d2")).toBe("# Start here\n");
+    expect(blank("erd")).toBe("# Start here\n");
+    // ditaa has no comments; Structurizr needs a view, and so a system to show.
+    expect(blank("ditaa")).toContain("| Start here |");
+    expect(blank("structurizr")).toContain('softwareSystem "System"');
+    expect(blank("structurizr")).toContain("systemContext system");
+    for (const { id } of DIAGRAM_SYNTAXES) expect(blank(id).trim(), id).not.toBe("");
+  });
+
+  it("gives every BPMN source the layout section bpmn-js needs to draw it", () => {
+    for (const starter of startersFor("bpmn")) {
+      expect(starter.source, starter.id).toContain("<bpmndi:BPMNDiagram");
+      expect(starter.source, starter.id).toContain('xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"');
+    }
   });
 
   it("offers nothing for a type the dialog does not offer", () => {

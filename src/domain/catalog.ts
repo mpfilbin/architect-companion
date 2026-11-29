@@ -422,13 +422,85 @@ node "Region" {
   },
   {
     id: "c4",
-    label: "C4 context",
+    label: "System context",
     type: "c4plantuml",
     source: `@startuml
 !include <C4/C4_Context>
 Person(user, "User", "A person using the system")
 System(sys, "System", "The system under design")
 Rel(user, sys, "Uses")
+@enduml
+`,
+  },
+  {
+    id: "c4-container",
+    label: "Container",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Container>
+Person(user, "User", "A person using the system")
+System_Boundary(sys, "System") {
+  Container(web, "Web app", "Browser", "The user interface")
+  Container(api, "API", "Service", "Handles requests and business rules")
+  ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+}
+Rel(user, web, "Uses", "HTTPS")
+Rel(web, api, "Calls", "JSON/HTTPS")
+Rel(api, db, "Reads and writes", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-component",
+    label: "Component",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Component>
+Container(web, "Web app", "Browser", "The user interface")
+ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+Container_Boundary(api, "API") {
+  Component(controller, "Controller", "HTTP handler", "Accepts requests")
+  Component(service, "Domain service", "Module", "Applies the business rules")
+  Component(repository, "Repository", "Data access", "Loads and saves data")
+}
+Rel(web, controller, "Calls", "JSON/HTTPS")
+Rel(controller, service, "Uses")
+Rel(service, repository, "Uses")
+Rel(repository, db, "Reads and writes", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-dynamic",
+    label: "Dynamic",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Dynamic>
+Person(user, "User", "A person using the system")
+Container(web, "Web app", "Browser", "The user interface")
+Container(api, "API", "Service", "Handles requests and business rules")
+ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+Rel(user, web, "Submits an order")
+Rel(web, api, "Sends the order", "JSON/HTTPS")
+Rel(api, db, "Saves the order", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-deployment",
+    label: "Deployment",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(region, "Cloud region", "Cloud provider") {
+  Deployment_Node(host, "App host", "Container runtime") {
+    Container(api, "API", "Service", "Handles requests and business rules")
+  }
+  Deployment_Node(dbhost, "Managed database", "Database service") {
+    ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+  }
+}
+Rel(api, db, "Reads and writes", "SQL")
 @enduml
 `,
   },
@@ -481,7 +553,7 @@ Rel(user, sys, "Uses")
     label: "BPMN",
     type: "bpmn",
     source: `<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="http://architect.local/bpmn">
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://architect.local/bpmn">
   <process id="Process_1" isExecutable="false">
     <startEvent id="start" name="Start"/>
     <task id="task" name="Do the work"/>
@@ -489,6 +561,27 @@ Rel(user, sys, "Uses")
     <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
     <sequenceFlow id="f2" sourceRef="task" targetRef="end"/>
   </process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="100" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_di" bpmnElement="task">
+        <dc:Bounds x="190" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end">
+        <dc:Bounds x="344" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="136" y="118"/>
+        <di:waypoint x="190" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="290" y="118"/>
+        <di:waypoint x="344" y="118"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>
 `,
   },
@@ -528,22 +621,42 @@ export const BLANK_STARTER_ID = "blank";
 /** The syntaxes the New diagram dialog offers. Excalidraw drawings are made from the Sketches panel. */
 export const DIAGRAM_SYNTAXES = DIAGRAM_TYPES.filter((type) => type.id !== "excalidraw");
 
-/** The smallest source each syntax needs to render; syntaxes with no wrapper start empty. */
+/** The smallest source each syntax renders through Kroki, which rejects an empty diagram. */
 const BLANK_SOURCES: Record<string, string> = {
-  plantuml: "@startuml\n\n@enduml\n",
+  plantuml: "@startuml\ntitle Diagram\n@enduml\n",
   c4plantuml: "@startuml\n!include <C4/C4_Context>\n\n@enduml\n",
   mermaid: "flowchart LR\n",
   graphviz: "digraph G {\n}\n",
-  d2: "",
-  structurizr: "workspace {\n  model {\n  }\n  views {\n  }\n}\n",
+  d2: "# Start here\n",
+  structurizr: `workspace {
+  model {
+    system = softwareSystem "System"
+  }
+  views {
+    systemContext system "Context" {
+      include *
+      autolayout lr
+    }
+  }
+}
+`,
   bpmn: `<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="http://architect.local/bpmn">
-  <process id="Process_1" isExecutable="false"/>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" targetNamespace="http://architect.local/bpmn">
+  <process id="Process_1" isExecutable="false">
+    <startEvent id="start" name="Start"/>
+  </process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="100" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>
 `,
-  ditaa: "",
+  ditaa: "+------------+\n| Start here |\n+------------+\n",
   blockdiag: "blockdiag {\n}\n",
-  erd: "",
+  erd: "# Start here\n",
 };
 
 /** The starters for one syntax: its own examples, then Blank. Empty for a syntax the dialog does not offer. */
