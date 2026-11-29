@@ -29,6 +29,12 @@ const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const TABLE_DIVIDER = /^\s*(?:\|\s*)?:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
 const EMBED = /!\[\[([^[\]]+)\]\]|!\[([^[\]]*)\]\(([^)\s]+)\)/g;
 const EMBED_LINE = /^\s*(?:(?:!\[\[[^[\]]+\]\]|!\[[^[\]]*\]\([^)\s]+\))\s*)+$/;
+/**
+ * Inline rewriting (and embed-line detection) is skipped for text longer than this: several inline patterns
+ * rescan the rest of the text from each start position, so a hostile long line would take quadratic time
+ * (threat model D-1). Longer text is shown as written. A paragraph over the cap is rewritten line by line.
+ */
+export const INLINE_MAX_CHARS = 10_000;
 
 function safeDecode(value: string): string {
   try {
@@ -49,6 +55,7 @@ function embedOf(match: RegExpExecArray): { target: string; name: string } {
 
 /** Inline Markdown → display text: links show their text, emphasis markers go, embeds become a short note. */
 export function inlineText(text: string): string {
+  if (text.length > INLINE_MAX_CHARS) return text;
   return text
     .replace(EMBED, (...args) => `[Embedded: ${embedOf(args as unknown as RegExpExecArray).name}]`)
     .replace(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/g, "$2")
@@ -70,13 +77,19 @@ function cells(line: string): string[] {
     .map((cell) => inlineText(cell.replace(/\\\|/g, "|").trim()));
 }
 
+/** Rewrites joined lines as one text when short enough, so a link may span lines; otherwise line by line. */
+function inlineLines(lines: string[]): string {
+  const joined = lines.join("\n");
+  return joined.length > INLINE_MAX_CHARS ? lines.map(inlineText).join("\n") : inlineText(joined);
+}
+
 /** A line-based reading of a note, enough for the report. Anything unrecognised is paragraph text. */
 export function noteToBlocks(markdown: string): NoteBlock[] {
   const lines = splitFrontmatter(markdown).body.split(/\r?\n/);
   const blocks: NoteBlock[] = [];
   let paragraph: string[] = [];
   const flush = () => {
-    if (paragraph.length) blocks.push({ kind: "p", text: inlineText(paragraph.join("\n")) });
+    if (paragraph.length) blocks.push({ kind: "p", text: inlineLines(paragraph) });
     paragraph = [];
   };
 
@@ -111,7 +124,7 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
       blocks.push({ kind: "h4", text: inlineText(text) });
       continue;
     }
-    if (EMBED_LINE.test(line)) {
+    if (line.length <= INLINE_MAX_CHARS && EMBED_LINE.test(line)) {
       flush();
       for (const match of line.matchAll(EMBED)) blocks.push({ kind: "embed", ...embedOf(match as unknown as RegExpExecArray) });
       continue;
@@ -132,7 +145,7 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
       while (i < lines.length && QUOTE.test(lines[i])) quoted.push(QUOTE.exec(lines[i++])![1]);
       i -= 1;
       if (quoted[0]) quoted[0] = quoted[0].replace(/^\[![^\]]+\][+-]?\s*/, "");
-      blocks.push({ kind: "p", text: inlineText(quoted.filter((part, index) => index > 0 || part).join("\n")), muted: true });
+      blocks.push({ kind: "p", text: inlineLines(quoted.filter((part, index) => index > 0 || part)), muted: true });
       continue;
     }
     const item = LIST.exec(line);

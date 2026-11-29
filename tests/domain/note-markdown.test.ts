@@ -97,6 +97,34 @@ describe("noteToBlocks hardening", () => {
     expect(performance.now() - start).toBeLessThan(100);
   });
 
+  it.each(["_a ", "![a](", "[a](", "[[a", "**a ", "`a ", "~~a ", "==a "])(
+    "reads a 1 MB single line of %j in linear time, leaving it as plain text",
+    (pattern) => {
+      const line = pattern.repeat(Math.ceil((1024 * 1024) / pattern.length)).trim();
+      for (const note of [line, `# ${line}`, `- ${line}`, `> ${line}`, `a | b\n--|--\n${line} | x`]) {
+        const start = performance.now();
+        const blocks = noteToBlocks(note);
+        expect(performance.now() - start).toBeLessThan(500);
+        expect(JSON.stringify(blocks)).toContain(JSON.stringify(line).slice(1, -1));
+      }
+    },
+  );
+
+  it("reads a 1 MB paragraph of short hostile lines in linear time, still rewriting each line", () => {
+    const note = "[a](\n**a** [b](c)\n".repeat(60000);
+    const start = performance.now();
+    const [block] = noteToBlocks(note);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(block).toMatchObject({ kind: "p" });
+    expect((block as { text: string }).text.split("\n").slice(0, 2)).toEqual(["[a](", "a b"]);
+  });
+
+  it("does not read an over-long line of embeds as embed blocks", () => {
+    const line = "![[a.png]]".repeat(2000);
+    expect(noteToBlocks(line)).toEqual([{ kind: "p", text: line }]);
+    expect(noteToBlocks("![[a.png]] ![[b.png]]")).toHaveLength(2);
+  });
+
   it("treats fence languages that are Object prototype keys as code", () => {
     expect(noteToBlocks("```constructor\nx\n```\n\n```__proto__\ny\n```\n")).toEqual([
       { kind: "code", lang: "constructor", text: "x" },
