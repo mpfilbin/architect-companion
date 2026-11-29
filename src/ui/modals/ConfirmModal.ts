@@ -36,14 +36,14 @@ export class ConfirmModal extends Modal {
   }
 }
 
+/** Asks the user to confirm an action. Resolves true on confirm, false on cancel or dismiss. */
+export function confirmAction(app: App, options: { title: string; message: string; confirmText: string }): Promise<boolean> {
+  return new Promise((resolve) => {
+    new ConfirmModal(app, options, () => resolve(true), () => resolve(false)).open();
+  });
+}
+
 /** Asks before navigation discards an editor's unsaved changes. Resolves true to discard. */
 export function confirmDiscard(app: App): Promise<boolean> {
-  return new Promise((resolve) => {
-    new ConfirmModal(
-      app,
-      { title: "Discard unsaved changes?", message: "Your edits to this item have not been saved.", confirmText: "Discard" },
-      () => resolve(true),
-      () => resolve(false),
-    ).open();
-  });
+  return confirmAction(app, { title: "Discard unsaved changes?", message: "Your edits to this item have not been saved.", confirmText: "Discard" });
 }

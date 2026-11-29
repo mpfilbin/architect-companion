@@ -5,6 +5,7 @@ import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import { findProjects } from "./storage/discovery";
+import { KrokiClient } from "./services/kroki";
 import { PROJECT_FILES } from "./storage/paths";
 import type { ProjectStore } from "./storage/ProjectStore";
 import { StoreRegistry } from "./storage/StoreRegistry";
@@ -16,6 +17,8 @@ import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
   settings: ArchitectCompanionSettings = mergeSettings(null);
+
+  kroki = new KrokiClient(() => this.settings.kroki);
 
   private stores!: StoreRegistry;
 
@@ -128,6 +131,12 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
           }
         }),
     );
+  }
+
+  openSettings(): void {
+    const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+    setting?.open();
+    setting?.openTabById((this.manifest as { id: string }).id);
   }
 
   async rememberProject(path: string, name: string): Promise<void> {

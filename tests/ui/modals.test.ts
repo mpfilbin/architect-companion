@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { ConfirmModal, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
+import { ConfirmModal, confirmAction, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
 import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
@@ -89,5 +89,14 @@ describe("confirmDiscard", () => {
     const no = confirmDiscard(env.app);
     await settingNamed("Discard").buttons[0].click(); // Cancel
     expect(await no).toBe(false);
+  });
+});
+
+describe("confirmAction", () => {
+  it("resolves with the user's choice", async () => {
+    const env = makeApp();
+    const yes = confirmAction(env.app, { title: "Replace?", message: "It exists.", confirmText: "Replace" });
+    await settingNamed("Replace").buttons[1].click();
+    expect(await yes).toBe(true);
   });
 });

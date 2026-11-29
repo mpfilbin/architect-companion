@@ -326,6 +326,11 @@ export class Setting {
   toggles: ToggleComponent[] = [];
   dropdowns: DropdownComponent[] = [];
   buttons: ButtonComponent[] = [];
+  heading = false;
+  setHeading(): this {
+    this.heading = true;
+    return this;
+  }
   constructor(public containerEl: HTMLElement) {
     createdSettings.push(this);
   }
