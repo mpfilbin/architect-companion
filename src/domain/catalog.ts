@@ -289,7 +289,7 @@ export const STYLES: StyleProfile[] = [
     partitioning: "domain",
     costTier: 2,
     fromWorksheet: false,
-    ratings: fit(2, sheet(4, 3, 5, 3, 5, 5, 2, 4, 4, 2, 3), { agility: 4, security: 3, availability: 4 }),
+    ratings: fit(2, sheet(4, 2, 5, 2, 5, 5, 2, 4, 4, 2, 3), { agility: 4, security: 3, availability: 4 }),
   },
   {
     id: "cell-based",

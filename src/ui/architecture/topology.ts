@@ -223,16 +223,17 @@ function serverless(): Topology {
 }
 
 function cellBased(): Topology {
-  const router = box(90, 4, 140, 26, "Cell router", true);
-  const cells: TopologyShape[] = [0, 1, 2].map((i) => ({ kind: "group", x: 10 + i * 104, y: 40, w: 92, h: 104, label: "Cell" }));
-  const inner = cells.flatMap((c) => [box(c.x + 12, c.y + 22, 68, 28, "Services"), db(c.x + 16, c.y + 60, 60, 36, "DB")]);
-  const control = box(10, 152, 300, 24, "Control plane");
+  // The router and control plane span all cells so every link is a vertical edge long enough to show its line.
+  const router = box(10, 2, 300, 22, "Cell router", true);
+  const cells: TopologyShape[] = [0, 1, 2].map((i) => ({ kind: "group", x: 10 + i * 104, y: 50, w: 92, h: 84, label: "Cell" }));
+  const inner = cells.flatMap((c) => [box(c.x + 12, c.y + 20, 68, 24, "Services"), db(c.x + 16, c.y + 52, 60, 28, "DB")]);
+  const control = box(10, 156, 300, 22, "Control plane");
   return {
     description:
       "a thin cell router sending each customer to one of several identical, isolated cells, each a full copy of the services and data, managed by a shared control plane",
     shapes: [router, ...cells, ...inner, control],
     edges: [
-      ...cells.map((c) => edge(bottom(router), top(c))),
+      ...cells.map((c) => edge([c.x + c.w / 2, router.y + router.h], top(c))),
       ...cells.map((c) => edge([c.x + c.w / 2, control.y], bottom(c), true)),
     ],
   };
