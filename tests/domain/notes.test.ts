@@ -19,7 +19,8 @@ describe("notes index", () => {
   it("parses linked and report lists, ignoring junk and duplicates", () => {
     expect(parseNotesIndex({ linked: ["[[A]]", "[[A|alias]]", 3, "plain", "[[B#Heading]]"], report: "[[C]]" })).toEqual({
       linked: ["[[A]]", "[[B#Heading]]"],
-      report: [],
+      // A single wikilink written as a scalar is read as a one-entry list.
+      report: ["[[C]]"],
     });
     expect(parseNotesIndex(null)).toEqual({ linked: [], report: [] });
   });

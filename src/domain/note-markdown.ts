@@ -16,7 +16,8 @@ export const DIAGRAM_FENCES: Record<string, string> = {
   dot: "graphviz",
 };
 
-const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)/;
+/** A backtick fence's info string may not contain a backtick (CommonMark), so "```npm ci``` is…" is not a fence. */
+const FENCE = /^\s{0,3}(`{3,}(?=[^`]*$)|~{3,})\s*([\w+-]*)/;
 /**
  * Opening marker only. One `\s` then `[^]*` (which also matches a stray `\r` or U+2028) leaves the regex nothing to
  * backtrack over; the capture is trimmed and the closing `#` sequence stripped in code.
@@ -53,19 +54,25 @@ function embedOf(match: RegExpExecArray): { target: string; name: string } {
   return { target, name: match[2].trim() || target.split("/").pop() || target };
 }
 
-/** Inline Markdown → display text: links show their text, emphasis markers go, embeds become a short note. */
+/**
+ * Inline Markdown → display text: links show their text, emphasis markers go, embeds become a short note.
+ * Code spans are set aside first and restored verbatim, so `[label](url)` inside backticks stays literal.
+ */
 export function inlineText(text: string): string {
   if (text.length > INLINE_MAX_CHARS) return text;
+  const spans: string[] = [];
   return text
+    .replace(/\u0000/g, "")
+    .replace(/`([^`]+)`/g, (_, code: string) => `\u0000${spans.push(code) - 1}\u0000`)
     .replace(EMBED, (...args) => `[Embedded: ${embedOf(args as unknown as RegExpExecArray).name}]`)
     .replace(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/g, "$2")
     .replace(/\[\[([^[\]#]+)(?:#[^[\]]*)?\]\]/g, (_, path: string) => path.split("/").pop() ?? path)
     .replace(/\[([^[\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
     .replace(/(\*\*|__)(.+?)\1/g, "$2")
     .replace(/~~(.+?)~~/g, "$1")
     .replace(/==(.+?)==/g, "$1")
-    .replace(/(^|[\s(])([*_])(\S(?:.*?\S)?)\2(?=$|[\s).,!?:;])/g, "$1$3");
+    .replace(/(^|[\s(])([*_])(\S(?:.*?\S)?)\2(?=$|[\s).,!?:;])/g, "$1$3")
+    .replace(/\u0000(\d+)\u0000/g, (_, index: string) => spans[Number(index)] ?? "");
 }
 
 function cells(line: string): string[] {
@@ -83,9 +90,69 @@ function inlineLines(lines: string[]): string {
   return joined.length > INLINE_MAX_CHARS ? lines.map(inlineText).join("\n") : inlineText(joined);
 }
 
+function fenceCloser(marker: string): RegExp {
+  return new RegExp(`^\\s{0,3}${marker[0]}{${marker.length},}\\s*$`);
+}
+
+/** A trailing block ID. Only a `^` can start a match, so long space runs stay linear. */
+const BLOCK_ID = /(?:^|\s)\^[A-Za-z0-9-]+\s*$/;
+
+/**
+ * Removes what Obsidian hides in reading view, so it never reaches a report: `%% … %%` comments and HTML
+ * `<!-- … -->` comments (both may span lines; an unclosed one runs to the end of the note) and trailing block IDs
+ * (`^abc123`). Code fences are left untouched. A line that held only hidden content is dropped.
+ */
+function stripHidden(lines: string[]): string[] {
+  const out: string[] = [];
+  let comment: "%%" | "-->" | null = null;
+  let fenceClose: RegExp | null = null;
+  for (const line of lines) {
+    if (fenceClose) {
+      out.push(line);
+      if (fenceClose.test(line)) fenceClose = null;
+      continue;
+    }
+    const fence = comment ? null : FENCE.exec(line);
+    if (fence) {
+      fenceClose = fenceCloser(fence[1]);
+      out.push(line);
+      continue;
+    }
+    let rest = line;
+    let kept = "";
+    while (rest) {
+      if (comment) {
+        const end = rest.indexOf(comment);
+        if (end < 0) break;
+        rest = rest.slice(end + comment.length);
+        comment = null;
+        continue;
+      }
+      const percent = rest.indexOf("%%");
+      const html = rest.indexOf("<!--");
+      const start = percent < 0 ? html : html < 0 ? percent : Math.min(percent, html);
+      if (start < 0) {
+        kept += rest;
+        break;
+      }
+      kept += rest.slice(0, start);
+      if (start === percent) {
+        comment = "%%";
+        rest = rest.slice(start + 2);
+      } else {
+        comment = "-->";
+        rest = rest.slice(start + 4);
+      }
+    }
+    const visible = kept.replace(BLOCK_ID, "");
+    if (visible.trim() || !line.trim()) out.push(visible);
+  }
+  return out;
+}
+
 /** A line-based reading of a note, enough for the report. Anything unrecognised is paragraph text. */
 export function noteToBlocks(markdown: string): NoteBlock[] {
-  const lines = splitFrontmatter(markdown).body.split(/\r?\n/);
+  const lines = stripHidden(splitFrontmatter(markdown).body.split(/\r?\n/));
   const blocks: NoteBlock[] = [];
   let paragraph: string[] = [];
   const flush = () => {
@@ -100,7 +167,7 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
       flush();
       const marker = fence[1];
       const lang = fence[2].toLowerCase();
-      const close = new RegExp(`^\\s{0,3}${marker[0]}{${marker.length},}\\s*$`);
+      const close = fenceCloser(marker);
       const body: string[] = [];
       i += 1;
       while (i < lines.length && !close.test(lines[i])) body.push(lines[i++]);
@@ -129,7 +196,8 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
       for (const match of line.matchAll(EMBED)) blocks.push({ kind: "embed", ...embedOf(match as unknown as RegExpExecArray) });
       continue;
     }
-    if (line.includes("|") && i + 1 < lines.length && TABLE_DIVIDER.test(lines[i + 1])) {
+    // The divider must contain a pipe, so text followed by a plain `---` (a setext underline) is not a table.
+    if (line.includes("|") && i + 1 < lines.length && lines[i + 1].includes("|") && TABLE_DIVIDER.test(lines[i + 1])) {
       flush();
       const head = cells(line);
       const rows: string[][] = [];

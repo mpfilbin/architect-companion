@@ -68,7 +68,7 @@ describe("NotePreview", () => {
     const toggle = target.querySelector<HTMLInputElement>(".ac-note-in-report input")!;
     toggle.checked = true;
     toggle.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toContain("[[Kickoff]]"));
+    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toContain("[[P/notes/Kickoff]]"));
   });
 
   it("resets Include in report when saving fails", async () => {

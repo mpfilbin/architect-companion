@@ -440,11 +440,24 @@ export class ProjectStore {
   }
 
   /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */
+  /** A Markdown note: `.md`, but not an Excalidraw drawing (`*.excalidraw.md`), whose text is compressed scene data. */
+  private isNoteFile(file: TFile): boolean {
+    return file.extension === "md" && !file.name.toLowerCase().endsWith(".excalidraw.md");
+  }
+
+  /**
+   * The index entry for a note: its full vault path, not the shortest link text, so a note created later with the
+   * same name (for example in notes/, next to the index) can't take the link over.
+   */
+  private indexEntry(file: TFile): string {
+    return wikilink(file.path.replace(/\.md$/i, ""));
+  }
+
   private projectNoteFiles(): TFile[] {
     const prefix = `${projectPath(this.root, NOTES_FOLDER)}/`;
     const index = projectPath(this.root, NOTES_INDEX);
     return this.app.vault.getFiles().filter((file) => {
-      if (!file.path.startsWith(prefix) || file.path === index || file.extension !== "md") return false;
+      if (!file.path.startsWith(prefix) || file.path === index || !this.isNoteFile(file)) return false;
       return !file.path.slice(prefix.length).split("/").some((segment) => segment.startsWith("."));
     });
   }
@@ -461,7 +474,7 @@ export class ProjectStore {
     const linkpath = linkpathOf(entry);
     if (!linkpath) return null;
     const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, this.indexPath());
-    return file && file.extension === "md" ? file : null;
+    return file && this.isNoteFile(file) ? file : null;
   }
 
   /**
@@ -494,8 +507,13 @@ export class ProjectStore {
     }
     await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
       const next = mutate(parseNotesIndex(frontmatter));
-      frontmatter.linked = next.linked;
-      frontmatter.report = next.report;
+      // Keep entries the index doesn't manage (hand-written paths, other values) instead of silently dropping them.
+      const unmanaged = (value: unknown): unknown[] =>
+        (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).filter(
+          (entry) => typeof entry !== "string" || !linkpathOf(entry),
+        );
+      frontmatter.linked = [...next.linked, ...unmanaged(frontmatter.linked)];
+      frontmatter.report = [...next.report, ...unmanaged(frontmatter.report)];
     });
     await this.touchMeta();
   }
@@ -550,7 +568,7 @@ export class ProjectStore {
   /** The note's file, only if it is a project note or a linked note (as of the last listNotes()). */
   noteFile(path: string): TFile | null {
     const file = this.app.vault.getFileByPath(path);
-    if (!file || file.extension !== "md") return null;
+    if (!file || !this.isNoteFile(file)) return null;
     if (this.isProjectNote(file)) return file;
     return this.lastLinked.some((linked) => linked.path === path) ? file : null;
   }
@@ -559,7 +577,7 @@ export class ProjectStore {
     // Checked against this call's own listing, not the shared lastLinked cache an overlapping listing may replace.
     const { notes } = await this.listNotes();
     const file = notes.some((note) => note.path === path) ? this.app.vault.getFileByPath(path) : null;
-    if (!file || file.extension !== "md") throw new Error(NOTE_GONE);
+    if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
     return this.app.vault.cachedRead(file);
   }
 
@@ -598,8 +616,8 @@ export class ProjectStore {
       // Refuse paths inside the project before looking the file up, so the reason is the same whether or not it exists.
       if (normalizePath(path).startsWith(`${this.root}/`)) throw new Error("Choose a note outside this project");
       const file = this.app.vault.getFileByPath(path);
-      if (!file || file.extension !== "md") throw new Error(NOTE_GONE);
-      const entry = wikilink(this.app.metadataCache.fileToLinktext(file, this.indexPath(), true));
+      if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
+      const entry = this.indexEntry(file);
       await this.updateNotesIndex((index) =>
         index.linked.some((existing) => this.entryMatches(existing, file.path)) ? index : { ...index, linked: [...index.linked, entry] },
       );
@@ -624,7 +642,7 @@ export class ProjectStore {
         const without = index.report.filter((entry) => !this.entryMatches(entry, key));
         if (!include) return { ...index, report: without };
         if (!file) throw new Error(NOTE_GONE);
-        const entry = wikilink(this.app.metadataCache.fileToLinktext(file, this.indexPath(), true));
+        const entry = this.indexEntry(file);
         return { ...index, report: [...without, entry] };
       });
     });
@@ -634,7 +652,7 @@ export class ProjectStore {
     const linked = new Set(this.lastLinked.map((file) => file.path));
     return this.app.vault
       .getFiles()
-      .filter((file) => file.extension === "md" && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path))
+      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
   }
 

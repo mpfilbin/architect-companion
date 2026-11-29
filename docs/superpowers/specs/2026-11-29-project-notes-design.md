@@ -49,7 +49,7 @@ This file is managed by Architect Companion. It lists notes linked into this pro
 
 - `linked`: notes outside the project folder that the project refers to.
 - `report`: notes (project or linked) included in the report, in report order.
-- Each entry is `[[<linktext>]]`, where `<linktext>` is `metadataCache.fileToLinktext(file, indexPath, true)`. Entries are resolved with `metadataCache.getFirstLinkpathDest(linkpath, indexPath)`; an entry that does not resolve is **missing**.
+- Each entry is `[[<path>]]`, the note's full vault path without `.md`, so a note created later with the same name cannot take the link over. Entries are resolved with `metadataCache.getFirstLinkpathDest(linkpath, indexPath)`; an entry that does not resolve is **missing**.
 - Obsidian rewrites property links when a note is renamed or moved, if its "Automatically update internal links" setting is on. When it is off, the entry becomes missing and the Notes module says so (§4.2). Nothing fails silently.
 - The index is created on the first write. Writes go through `app.fileManager.processFrontMatter`, so YAML is never built by hand. Reads parse the file's frontmatter with `parseYaml`, as ADRs are read. An index whose frontmatter cannot be parsed is treated as empty lists, reported as a project problem (like other unreadable project files), and refused for writing until it is fixed, so it is never overwritten.
 - The index lives in the project folder, so the existing change watcher (`ProjectStore.watch`) reloads the module when it changes, including when Obsidian rewrites a link.
@@ -143,6 +143,7 @@ Each note's Markdown is converted by `src/domain/note-markdown.ts` (pure) into t
 | `**bold**`, `_italic_`, `~~strike~~`, `` `code` ``, `==highlight==` | Plain text, markers removed |
 | `[[Note\|alias]]`, `[[Note]]`, `[text](url)` | Display text only |
 | Raw HTML | Escaped text, never interpreted |
+| `%% … %%` and `<!-- … -->` comments, trailing block IDs (`^abc123`) | Removed, as reading view hides them (code fences are left as written) |
 | ` ```mermaid ` | Picture, rendered locally (`mermaidSvg`) |
 | ` ``` ` + an app diagram type (`plantuml`, `c4plantuml`, `graphviz`, `dot`, `d2`, `structurizr`, `bpmn`, `ditaa`, `blockdiag`, `erd`) | Picture via Kroki when enabled; otherwise the code |
 | `![[x.puml]]` etc. (any `DIAGRAM_EXTENSIONS` file except `.excalidraw`) | Picture by the same rules as Diagrams-module files |

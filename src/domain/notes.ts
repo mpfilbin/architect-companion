@@ -50,6 +50,7 @@ export function wikilink(linktext: string): string {
 }
 
 function linkList(value: unknown): string[] {
+  if (typeof value === "string") value = [value];
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
   for (const entry of value) {

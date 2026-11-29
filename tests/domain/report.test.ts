@@ -145,6 +145,24 @@ describe("notes section", () => {
   });
 });
 
+describe("note content in the HTML report", () => {
+  it("drops a note's own title heading, which would repeat the note's h3", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "Platform sync", missing: false, embed: null, blocks: [{ kind: "h4" as const, text: "platform sync" }, { kind: "h4" as const, text: "Agenda" }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain("<h3>Platform sync</h3>");
+    expect(html).not.toContain("<h4>platform sync</h4>");
+    expect(html).toContain("<h4>Agenda</h4>");
+  });
+
+  it("keeps line breaks in quotes and callouts", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "N", missing: false, embed: null, blocks: [{ kind: "p" as const, text: "first <b>\nsecond", muted: true }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<p class="muted">first &lt;b&gt;<br>second</p>');
+  });
+});
+
 describe("sketches section", () => {
   const notes = [{ title: "Kickoff", missing: false, embed: "notes/Kickoff", blocks: [] }];
 

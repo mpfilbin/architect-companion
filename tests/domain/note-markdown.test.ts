@@ -141,3 +141,40 @@ describe("inlineText", () => {
     expect(inlineText("snake_case_name stays")).toBe("snake_case_name stays");
   });
 });
+
+describe("hidden content and edge cases", () => {
+  it("drops Obsidian and HTML comments, which reading view hides", () => {
+    expect(noteToBlocks("Shown %% hidden %% text\n\n%%\nprivate: vendor X\n%%\n\nAfter <!-- note --> this\n\n<!--\nall\nhidden\n-->\nVisible")).toEqual([
+      { kind: "p", text: "Shown  text" },
+      { kind: "p", text: "After  this" },
+      { kind: "p", text: "Visible" },
+    ]);
+    expect(noteToBlocks("Before\n%% never closed\nsecret")).toEqual([{ kind: "p", text: "Before" }]);
+  });
+
+  it("drops trailing block IDs, and keeps comments inside code fences", () => {
+    expect(noteToBlocks("A paragraph ^abc-123\n\n- item ^x1\n\n^lone\n\n```\n%% kept %% ^kept\n```")).toEqual([
+      { kind: "p", text: "A paragraph" },
+      { kind: "list", items: ["item"], ordered: false },
+      { kind: "code", lang: "", text: "%% kept %% ^kept" },
+    ]);
+  });
+
+  it("does not read a line with inline triple backticks as a fence", () => {
+    expect(noteToBlocks("```npm ci``` is required\n\n# Next\n\n- item")).toEqual([
+      { kind: "p", text: "``npm ci`` is required" },
+      { kind: "h4", text: "Next" },
+      { kind: "list", items: ["item"], ordered: false },
+    ]);
+  });
+
+  it("does not read text followed by a plain --- as a table", () => {
+    expect(noteToBlocks("See [[Spec|the spec]] | more\n---\n")).toEqual([{ kind: "p", text: "See the spec | more" }]);
+  });
+
+  it("keeps link syntax inside code spans literal", () => {
+    expect(inlineText("Use `[label](https://x)` and `[[Note]]` syntax, not [label](https://x)")).toBe(
+      "Use [label](https://x) and [[Note]] syntax, not label",
+    );
+  });
+});

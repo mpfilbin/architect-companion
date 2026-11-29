@@ -53,7 +53,7 @@ describe("ProjectStore notes", () => {
     const { vault, store } = await setup();
     await vault.seed("Team/Weekly.md", "# Weekly\n");
     await store.linkNote("Team/Weekly.md");
-    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("linked:\n  - \"[[Weekly]]\"");
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("linked:\n  - \"[[Team/Weekly]]\"");
     expect(vault.text(`P/${NOTES_INDEX}`)).toContain("This file is managed by Architect Companion.");
     const { notes } = await store.listNotes();
     expect(notes.find((n) => n.source === "linked")).toMatchObject({ path: "Team/Weekly.md", title: "Weekly", folder: "Team" });
@@ -114,7 +114,7 @@ describe("ProjectStore notes", () => {
     await store.setInReport("P/notes/A.md", true);
     await store.deleteNote("P/notes/A.md");
     expect(vault.getFileByPath("P/notes/A.md")).toBeNull();
-    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("[[A]]");
+    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("P/notes/A");
     await expect(store.deleteNote("Team/B.md")).rejects.toThrow("That note no longer exists");
     await expect(store.deleteNote(`P/${NOTES_INDEX}`)).rejects.toThrow("That note no longer exists");
   });
@@ -175,5 +175,42 @@ describe("ProjectStore notes", () => {
     await vault.seed("Team/B.md", "b");
     await store.linkNote("Team/B.md");
     expect((await store.loadAll()).noteCount).toBe(2);
+  });
+  it("does not treat Excalidraw drawings as notes", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/Kickoff.md", "# Kickoff\n");
+    await vault.seed("P/notes/Drawing.excalidraw.md", "compressed scene");
+    await vault.seed("Team/Board.excalidraw.md", "compressed scene");
+    await vault.seed("Team/Weekly.md", "# Weekly\n");
+    expect((await store.listNotes()).notes.map((n) => n.title)).toEqual(["Kickoff"]);
+    expect(store.linkCandidates().map((f) => f.path)).toEqual(["Team/Weekly.md"]);
+    await expect(store.linkNote("Team/Board.excalidraw.md")).rejects.toThrow("That note no longer exists");
+  });
+
+  it("keeps a linked note when a same-named note is created later", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Projects/Kickoff.md", "# Kickoff\n");
+    await store.linkNote("Projects/Kickoff.md");
+    await store.setInReport("Projects/Kickoff.md", true);
+    // The index stores full paths, so the new notes/Kickoff.md (next to the index) can't take the link over.
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain('"[[Projects/Kickoff]]"');
+    await store.createNote("Kickoff", "blank");
+    const { notes, missing } = await store.listNotes();
+    expect(notes.find((n) => n.source === "linked")).toMatchObject({ path: "Projects/Kickoff.md", inReport: true });
+    expect(notes.find((n) => n.source === "project")).toMatchObject({ path: "P/notes/Kickoff.md", inReport: false });
+    expect(missing).toEqual([]);
+    expect((await store.reportNotes("Architecture report.md")).map((n) => n.path)).toEqual(["Projects/Kickoff.md"]);
+  });
+
+  it("keeps hand-written index entries it does not manage when it writes the index", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed(`P/${NOTES_INDEX}`, '---\nlinked: []\nreport:\n  - "Notes/B.md"\n  - 42\n---\nBody\n');
+    await store.setInReport("P/notes/A.md", true);
+    const text = vault.text(`P/${NOTES_INDEX}`)!;
+    expect(text).toContain("[[P/notes/A]]");
+    expect(text).toContain("Notes/B.md");
+    expect(text).toContain("42");
+    expect(text).toContain("Body\n");
   });
 });

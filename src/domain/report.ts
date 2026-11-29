@@ -334,7 +334,10 @@ function buildBlocks(
       }
       blocks.push({ kind: "h3", text: note.title });
       if (note.embed !== null) blocks.push({ kind: "embed", link: note.embed });
-      blocks.push(...note.blocks);
+      // A note's own title heading (templates start with "# <title>") would repeat the h3 just above it.
+      const [first, ...rest] = note.blocks;
+      const repeatsTitle = first?.kind === "h4" && first.text.trim().toLowerCase() === note.title.trim().toLowerCase();
+      blocks.push(...(repeatsTitle ? rest : note.blocks));
     }
   }
 
@@ -462,7 +465,7 @@ function toHtml(blocks: ReportBlock[], title: string): string {
         case "h4":
           return `<${block.kind}>${escapeHtml(block.text)}</${block.kind}>`;
         case "p":
-          return block.muted ? `<p class="muted">${escapeHtml(block.text)}</p>` : paragraphs(block.text);
+          return block.muted ? `<p class="muted">${escapeHtml(block.text).replace(/\r?\n/g, "<br>")}</p>` : paragraphs(block.text);
         case "labeled":
           return `<div class="label">${escapeHtml(block.label)}</div>${block.text.trim() ? paragraphs(block.text) : ""}`;
         case "list": {
