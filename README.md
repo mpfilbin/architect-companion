@@ -61,7 +61,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 
 ## Network use
 
-Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render or export a diagram. Mermaid diagrams never leave your machine. Nothing else leaves the vault.
+Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Nothing else leaves the vault.
 
 ## Installation (from source)
 
