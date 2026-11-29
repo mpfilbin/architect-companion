@@ -85,7 +85,7 @@ describe("dialogs", () => {
     expectDialog(["Characteristic"], ["Add"]);
     resetObsidianStandIn();
     new NewDiagramModal(app, vi.fn()).open();
-    expectDialog(["Name", "Starter"], ["Create"]);
+    expectDialog(["Name", "Syntax", "Starter"], ["Create"]);
     resetObsidianStandIn();
     new NewSketchModal(app, vi.fn()).open();
     expectDialog(["Name"], ["Create"]);

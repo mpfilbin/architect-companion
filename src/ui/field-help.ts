@@ -72,7 +72,8 @@ export const FIELD_HELP = {
 
   // Diagrams, sketches and the report
   "diagram.name": "The diagram's name. It becomes the source file name in the project's diagrams folder.",
-  "diagram.starter": "A starting template: the diagram type and some example source to edit.",
+  "diagram.syntax": "The diagram language the source is written in. It sets the file type and how the diagram renders.",
+  "diagram.starter": "Example source to start from in the chosen syntax, or Blank for an empty diagram.",
   "diagram.format": "SVG keeps the diagram as sharp vector graphics; PNG makes an image that works anywhere.",
   "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
   "sketch.editor": "Which drawing tool to use. tldraw sketches open here in the Sketches panel; Excalidraw sketches open in the Excalidraw plugin's own tab.",

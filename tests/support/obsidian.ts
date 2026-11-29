@@ -289,19 +289,29 @@ export class ToggleComponent extends ValueComponent<boolean> {
 }
 
 export class DropdownComponent extends ValueComponent<string> {
-  options = new Map<string, string>();
+  private added = new Map<string, string>();
   selectEl: HTMLSelectElement = typeof document === "undefined" ? ({ querySelector: () => null } as any) : document.createElement("select");
   constructor() {
     super("");
   }
+  /** The current options. With a DOM they are read from the select, so emptying it (as real code does) clears them. */
+  get options(): Map<string, string> {
+    if (typeof document === "undefined") return this.added;
+    return new Map([...this.selectEl.options].map((option) => [option.value, option.textContent ?? ""]));
+  }
   addOption(value: string, label: string): this {
-    this.options.set(value, label);
+    this.added.set(value, label);
     if (typeof document !== "undefined") {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = label;
       this.selectEl.appendChild(option);
     }
+    return this;
+  }
+  setValue(value: string): this {
+    super.setValue(value);
+    if (typeof document !== "undefined") this.selectEl.value = value;
     return this;
   }
 }
