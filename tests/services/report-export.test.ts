@@ -76,11 +76,11 @@ describe("report export", () => {
   });
 
   it("falls back to diagram source in the PDF when rendered images would make it too large", async () => {
-    const { store, snapshot, kroki, request } = await setup(true);
+    const { env, store, snapshot, kroki, request } = await setup(true);
     const huge = `<svg>${"x".repeat(1_600_000)}</svg>`;
     request.mockImplementation(async () => ({ status: 200, text: huge, arrayBuffer: enc(huge) }));
     const { win, BrowserWindow, page } = pdfWindow();
-    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(win.loadURL).toHaveBeenCalled();
     expect(page()).not.toContain("<img");
     expect(page()).toContain("Diagram could not be rendered. Source:</p><pre>@startuml");
@@ -91,7 +91,7 @@ describe("report export", () => {
     await env.vault.seed("P/diagrams/big.d2", `${"a -> b\n".repeat(250_000)}`);
     const snapshot = await store.loadAll();
     const { BrowserWindow } = pdfWindow();
-    await expect(exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow })).rejects.toThrow(
+    await expect(exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app })).rejects.toThrow(
       "This report is too large to export as PDF. Export the Markdown note instead.",
     );
     expect(BrowserWindow).not.toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe("report export", () => {
       destroy: vi.fn(),
     };
     const BrowserWindow = vi.fn(function () { return win; }) as never;
-    const file = await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    const file = await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(file.path).toBe(`P/${REPORT_PDF}`);
     expect(new Uint8Array(env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array([37, 80, 68, 70]));
     expect(html).toContain("<!doctype html>");
@@ -123,9 +123,23 @@ describe("report export", () => {
     await exportReportNote({ store, kroki, snapshot, now: AT });
     expect(env.vault.text(`P/${REPORT_NOTE}`)).toContain("## Notes\n\n### Kickoff\n\n![[Kickoff]]");
     const { BrowserWindow, page } = pdfWindow();
-    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(page()).toContain("<h3>Kickoff</h3>");
     expect(page()).toContain("<h4>Agenda</h4>");
     expect(page()).not.toContain("![[Kickoff]]");
+  });
+
+  it("renders note diagrams and sketches as pictures in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n```mermaid\nflowchart LR\n```\n\n![[s.tldr]]\n");
+    await env.vault.seed("P/sketches/s.tldr", "{}");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    const tldrawSvg = vi.fn(async () => "<svg>t</svg>");
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawSvg });
+    const notes = page().slice(page().indexOf("<h2>Notes</h2>"));
+    expect(notes).toContain("<h3>Kickoff</h3>");
+    expect(notes.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(2);
+    expect(tldrawSvg).toHaveBeenCalledTimes(1);
   });
 });

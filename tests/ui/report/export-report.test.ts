@@ -7,6 +7,16 @@ import { openExportReport } from "../../../src/ui/report/export-report";
 import { ProjectState } from "../../../src/ui/state";
 import { makeApp, seedProject } from "../../support/vault";
 
+const exportPdf = vi.hoisted(() => vi.fn());
+vi.mock("../../../src/services/report-export", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/services/report-export")>();
+  exportPdf.mockImplementation(actual.exportReportPdf);
+  return { ...actual, exportReportPdf: exportPdf };
+});
+vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn() }));
+
+import { renderSketchSvg } from "../../../src/ui/sketches/react/render-sketch-svg";
+
 beforeEach(() => resetObsidianStandIn());
 
 async function setup() {
@@ -49,5 +59,16 @@ describe("openExportReport", () => {
     await settingNamed("Replace").buttons[0].click(); // Cancel
     await exporting;
     expect(modals.find((m) => m.titleEl.textContent === "Export report")!.isOpen).toBe(true);
+  });
+
+  it("exports the PDF with the app and the hidden sketch renderer", async () => {
+    const { env, project, plugin } = await setup();
+    exportPdf.mockResolvedValueOnce({ path: "P/Architecture report.pdf" });
+    const BrowserWindow = (function () {}) as never;
+    openExportReport(env.app, plugin, project, () => BrowserWindow);
+    settingNamed("Format").dropdowns[0].change("pdf");
+    await settingNamed("Export").buttons[0].click();
+    await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
+    expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow, tldrawSvg: renderSketchSvg });
   });
 });

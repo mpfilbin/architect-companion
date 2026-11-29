@@ -1,13 +1,14 @@
-import type { TFile } from "obsidian";
+import type { App, TFile } from "obsidian";
 import type { DiagramDoc } from "../domain/diagrams";
 import { noteToBlocks } from "../domain/note-markdown";
 import { buildReport, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote } from "../domain/report";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectStore } from "../storage/ProjectStore";
+import { excalidrawApi } from "./excalidraw";
 import type { KrokiClient } from "./kroki";
 import { mermaidSvg } from "./mermaid";
-import { plainNoteBlocks } from "./note-report";
+import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
 import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
 
 export const REPORT_NOTE = "Architecture report.md";
@@ -32,14 +33,54 @@ async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
   return docs;
 }
 
-/** The report's notes: the Markdown note embeds each one; the HTML/PDF report carries its converted content. */
-async function reportNotes(store: ProjectStore, from: string, html: boolean): Promise<ReportNote[]> {
-  return (await store.reportNotes(from)).map((entry) => ({
+/** The report's notes for the Markdown note: each one is embedded. */
+async function noteEmbeds(store: ProjectStore): Promise<ReportNote[]> {
+  return (await store.reportNotes(REPORT_NOTE)).map((entry) => ({
     title: entry.title,
     missing: entry.missing,
-    embed: html || entry.missing ? null : entry.linktext,
-    blocks: html && !entry.missing ? plainNoteBlocks(noteToBlocks(entry.markdown)) : [],
+    embed: entry.missing ? null : entry.linktext,
+    blocks: [],
   }));
+}
+
+/** The report's notes for the PDF: converted content, with diagrams, sketches and images rendered. */
+async function renderedNotes(store: ProjectStore, ctx: NoteRenderContext): Promise<ReportNote[]> {
+  const notes: ReportNote[] = [];
+  for (const entry of await store.reportNotes(REPORT_PDF)) {
+    notes.push({
+      title: entry.title,
+      missing: entry.missing,
+      embed: null,
+      blocks: entry.missing || !entry.path ? [] : await renderNoteBlocks(noteToBlocks(entry.markdown), entry.path, ctx),
+    });
+  }
+  return notes;
+}
+
+function noteFile(file: TFile): NoteFile {
+  const dot = file.name.indexOf(".");
+  return { path: file.path, name: file.name, extension: dot >= 0 ? file.name.slice(dot + 1) : "", size: file.stat.size };
+}
+
+/**
+ * The vault and renderers behind a note's embeds. `readText`/`readBinary` only receive files `resolve` returned;
+ * if one vanished in between, the error becomes a placeholder in `renderNoteBlocks`.
+ */
+function renderContext(app: App, kroki: KrokiClient, tldrawSvg: ((snapshot: unknown) => Promise<string | null>) | null): NoteRenderContext {
+  const fileAt = (path: string) => app.vault.getFileByPath(path);
+  const excalidraw = excalidrawApi(app);
+  return {
+    resolve(target, sourcePath) {
+      const file = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
+      return file ? noteFile(file) : null;
+    },
+    readText: async (file) => app.vault.cachedRead(fileAt(file.path)!),
+    readBinary: async (file) => app.vault.readBinary(fileAt(file.path)!),
+    mermaidSvg,
+    kroki,
+    excalidrawSvg: excalidraw?.canExport ? async (file) => excalidraw.exportSvg(fileAt(file.path)!) : null,
+    tldrawSvg,
+  };
 }
 
 /** The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs become embeds. */
@@ -60,13 +101,15 @@ export async function exportReportNote(input: ReportInput): Promise<TFile> {
     }
     entries.push({ diagram, imageUrl: null, embed });
   }
-  const notes = await reportNotes(input.store, REPORT_NOTE, false);
+  const notes = await noteEmbeds(input.store);
   const markdown = buildReport("md", summarize(input.store.root, input.snapshot), input.snapshot, entries, now, notes);
   return input.store.writeExport(REPORT_NOTE, reportNote(markdown, now));
 }
 
 /** The report as a PDF, printed from self-contained HTML in a sandboxed window (C-13). */
-export async function exportReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor }): Promise<TFile> {
+export async function exportReportPdf(
+  input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawSvg?: ((snapshot: unknown) => Promise<string | null>) | null },
+): Promise<TFile> {
   const now = input.now ?? new Date();
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
@@ -80,7 +123,7 @@ export async function exportReportPdf(input: ReportInput & { BrowserWindow: Brow
     entries.push({ diagram, imageUrl, embed: null });
   }
   const summary = summarize(input.store.root, input.snapshot);
-  const notes = await reportNotes(input.store, REPORT_PDF, true);
+  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawSvg ?? null));
   let html = buildReport("html", summary, input.snapshot, entries, now, notes);
   if (pdfDataUrl(html).length > PDF_MAX_URL_CHARS) {
     // Too big for Chromium's URL limit: drop the rendered images and show each diagram's source instead.

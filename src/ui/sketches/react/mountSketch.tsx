@@ -17,6 +17,8 @@ export interface SketchIsland {
   update(props: Partial<{ snapshot: unknown | null; colorScheme: ColorScheme }>): void;
   exportSvg(): Promise<string | null>;
   exportPng(transparent: boolean): Promise<ArrayBuffer | null>;
+  /** Resolves once the tldraw editor has mounted. */
+  whenReady(): Promise<void>;
   unmount(): void;
 }
 
@@ -29,11 +31,16 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   el.classList.add("ac-sketch");
   const root: Root = createRoot(el);
   let editor: Editor | null = null;
+  let markReady: () => void = () => {};
+  const ready = new Promise<void>((resolve) => (markReady = resolve));
   root.render(
     <SketchCanvas
       snapshot={props.snapshot}
       colorScheme={props.colorScheme}
-      onReady={(ready) => (editor = ready)}
+      onReady={(next) => {
+        editor = next;
+        markReady();
+      }}
       onChange={(snapshot) => props.onChange(snapshot)}
       onLoadError={() => props.onLoadError()}
     />,
@@ -66,6 +73,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       const image = await editor.toImage(ids, { format: "png", background: !transparent, scale: EXPORT_SCALE });
       return image.blob.arrayBuffer();
     },
+    whenReady: () => ready,
     unmount: teardown,
   };
 }
