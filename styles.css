@@ -122,6 +122,11 @@
 .ac-file-list-header .ac-spacer { flex: 1; }
 .ac-sketch-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ac-sketch-host { position: relative; flex: 1; min-height: 320px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
+/* Obsidian gives every <button> a background and shadow that outrank tldraw's own (transparent) button
+   styles, so the style panel and toolbars showed a grey tile behind each button. Undo just those two. */
+.ac-sketch-host button { box-shadow: none; }
+.ac-sketch-host button.tlui-button:not(.tlui-button__low) { background-color: transparent; }
+.ac-sketch-host button.tlui-button__low { background-color: var(--tl-color-low); }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
 
 /* The sketch canvas fills the module panel: the module becomes a column and the split takes the free height. */
