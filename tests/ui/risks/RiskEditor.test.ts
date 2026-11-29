@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import { flushSync } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { notices, resetObsidianStandIn } from "obsidian";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import RiskEditor from "../../../src/ui/risks/RiskEditor.svelte";
+import { ProjectState } from "../../../src/ui/state";
+import { click, render } from "../../support/svelte";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+async function setup() {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "", onclose: vi.fn(), onsaved: vi.fn() };
+  return { env, props, target: render(RiskEditor, props) };
+}
+
+function choose(target: HTMLElement, name: string, value: string): void {
+  const select = target.querySelector<HTMLSelectElement>(`select[name=${name}]`)!;
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+}
+
+describe("RiskEditor", () => {
+  it("creates a risk with RSK numbering and shows warnings live", async () => {
+    const { env, props, target } = await setup();
+    expect(target.querySelector("h2")?.textContent).toBe("New risk");
+    expect(target.textContent).toContain("Rate the risk before mitigation, then again after it.");
+    const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
+    expect(name.placeholder).toBe("What could go wrong");
+    name.value = "Vendor lock-in";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    choose(target, "residualEffect", "negligible");
+    choose(target, "residualFrequency", "unlikely");
+    expect(target.textContent).toContain("Residual impact is lower than the initial rating, but no mitigation is recorded.");
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("RSK-001"));
+    expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items[0]).toMatchObject({ id: "RSK-001", name: "Vendor lock-in" });
+    expect(notices).toContain("Risk saved");
+  });
+
+  it("keeps Save disabled without a name", async () => {
+    const { target } = await setup();
+    expect(target.querySelector<HTMLButtonElement>(".ac-save")!.disabled).toBe(true);
+  });
+});

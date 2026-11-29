@@ -2,7 +2,7 @@
 export const MODULES: { id: string; title: string; icon: string; enabled: boolean }[] = [
   { id: "overview", title: "Overview", icon: "layout-dashboard", enabled: true },
   { id: "architecture", title: "Architecture", icon: "boxes", enabled: false },
-  { id: "risks", title: "Risks", icon: "shield-alert", enabled: false },
+  { id: "risks", title: "Risks", icon: "shield-alert", enabled: true },
   { id: "decisions", title: "Decisions", icon: "scroll-text", enabled: true },
   { id: "quality", title: "Quality", icon: "scale", enabled: true },
   { id: "requirements", title: "Requirements", icon: "list-checks", enabled: true },

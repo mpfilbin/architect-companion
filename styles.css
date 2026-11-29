@@ -78,3 +78,8 @@
 .ac-badge-red { background: rgba(var(--color-red-rgb), 0.2); color: var(--color-red); }
 .ac-badge-blue { background: rgba(var(--color-blue-rgb), 0.2); color: var(--color-blue); }
 .ac-checkbox { display: flex; align-items: center; gap: var(--size-4-2); }
+
+.ac-heatmaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--size-4-6); }
+.ac-heatmap-grid { display: grid; grid-template-columns: 6.5rem repeat(5, minmax(0, 1fr)); gap: var(--size-2-2); align-items: center; }
+.ac-heat-cell { height: auto; min-height: 2.5rem; background: var(--background-primary-alt); box-shadow: none; }
+.ac-process li { margin-bottom: var(--size-4-2); }
