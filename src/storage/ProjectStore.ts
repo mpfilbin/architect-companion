@@ -13,7 +13,17 @@ import {
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
-import { isValidSketchFileName, parseSketch, sketchEngine, sketchFileName, sketchTitle, type SketchDoc, type SketchInfo } from "../domain/sketches";
+import {
+  EXCALIDRAW_EXTENSIONS,
+  isAnySketchName,
+  isValidSketchFileName,
+  parseSketch,
+  sketchEngine,
+  sketchFileName,
+  sketchTitle,
+  type SketchDoc,
+  type SketchInfo,
+} from "../domain/sketches";
 import {
   isRecord,
   normalizeArchitecture,
@@ -338,15 +348,25 @@ export class ProjectStore {
   }
 
   listSketches(): SketchInfo[] {
-    return this.list("sketches", [SKETCH_EXTENSION])
-      .filter((file) => isValidSketchFileName(file.name))
+    return this.list("sketches", [SKETCH_EXTENSION, ...EXCALIDRAW_EXTENSIONS])
+      .filter((file) => isAnySketchName(file.name))
       .map((file) => this.sketchInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
   }
 
   sketchFile(fileName: string): TFile | null {
-    if (!isValidSketchFileName(fileName)) return null;
+    if (!isAnySketchName(fileName)) return null;
     return this.file(`sketches/${fileName}`);
+  }
+
+  /** The vault path of the project's sketches folder (where Excalidraw is asked to create drawings). */
+  sketchFolder(): string {
+    return projectPath(this.root, "sketches");
+  }
+
+  /** Records a change made outside this store (Excalidraw created a drawing in sketches/). */
+  touchSketches(): Promise<void> {
+    return this.serialize(() => this.touchMeta());
   }
 
   async readSketch(fileName: string): Promise<SketchDoc> {
@@ -377,7 +397,7 @@ export class ProjectStore {
 
   deleteSketch(fileName: string): Promise<void> {
     return this.serialize(async () => {
-      const file = this.existingSketch(fileName);
+      const file = this.existingAnySketch(fileName);
       await this.app.fileManager.trashFile(file);
       await this.touchMeta();
     });
@@ -385,6 +405,13 @@ export class ProjectStore {
 
   private existingSketch(fileName: string): TFile {
     if (!isValidSketchFileName(fileName)) throw new Error(SKETCH_INVALID);
+    const file = this.file(`sketches/${fileName}`);
+    if (!file) throw new Error(SKETCH_GONE);
+    return file;
+  }
+
+  private existingAnySketch(fileName: string): TFile {
+    if (!isAnySketchName(fileName)) throw new Error(SKETCH_INVALID);
     const file = this.file(`sketches/${fileName}`);
     if (!file) throw new Error(SKETCH_GONE);
     return file;
