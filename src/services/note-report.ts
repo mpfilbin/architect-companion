@@ -1,7 +1,7 @@
 import { diagramTypeForFile } from "../domain/diagrams";
 import { base64Bytes } from "../domain/encoding";
 import type { NoteBlock } from "../domain/note-markdown";
-import { pngPicture, svgToDataUrl, type ReportBlock } from "../domain/report";
+import { SKETCH_PNG_PIXEL_RATIO, pngPicture, svgToDataUrl, type ReportBlock } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 
 export function placeholderFor(name: string): string {
@@ -9,9 +9,6 @@ export function placeholderFor(name: string): string {
 }
 
 export const IMAGE_MAX_BYTES = 512 * 1024;
-
-/** tldraw's default PNG pixel ratio; renderSketchPng exports at scale 1, so its PNGs are twice the drawing's size. */
-export const SKETCH_PNG_PIXEL_RATIO = 2;
 
 const IMAGE_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",

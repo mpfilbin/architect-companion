@@ -1,3 +1,4 @@
+import { SKETCH_PNG_PIXEL_RATIO } from "../../../domain/report";
 import { mountSketch, type SketchIsland } from "./mountSketch";
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -16,11 +17,11 @@ export function renderSketchSvg(snapshot: unknown, timeoutMs = 10_000): Promise<
  * fit it; Chromium's print layout can measure that text slightly wider and wrap and clip it, so the PDF gets a
  * picture rasterized by Obsidian's normal rendering instead. Shares renderSketchSvg's queue.
  *
- * Scale 1, so the PNG has tldraw's default PNG pixel ratio (SKETCH_PNG_PIXEL_RATIO): twice the drawing's size,
- * crisp in print. The report shows it at the drawing's size (pngPicture).
+ * Scale 1 at SKETCH_PNG_PIXEL_RATIO, so the PNG is twice the drawing's size, crisp in print. The report shows it
+ * at the drawing's size (pngPicture with the same ratio).
  */
 export function renderSketchPng(snapshot: unknown, timeoutMs = 10_000): Promise<ArrayBuffer | null> {
-  return renderQueued(snapshot, timeoutMs, (island) => island.exportPng(false, { darkMode: false, scale: 1 }));
+  return renderQueued(snapshot, timeoutMs, (island) => island.exportPng(false, { darkMode: false, scale: 1, pixelRatio: SKETCH_PNG_PIXEL_RATIO }));
 }
 
 function renderQueued<T>(snapshot: unknown, timeoutMs: number, exportFrom: (island: SketchIsland) => Promise<T | null>): Promise<T | null> {

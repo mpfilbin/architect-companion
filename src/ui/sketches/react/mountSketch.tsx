@@ -20,9 +20,9 @@ export interface SketchIsland {
   exportSvg(options?: { darkMode?: boolean }): Promise<string | null>;
   /**
    * As exportSvg, `darkMode` fixes the export's theme; by default it follows the user's tldraw preference.
-   * `scale` defaults to EXPORT_SCALE; tldraw's toImage multiplies it by its PNG pixel ratio (2).
+   * `scale` defaults to EXPORT_SCALE; tldraw's toImage multiplies it by `pixelRatio` (tldraw's default: 2).
    */
-  exportPng(transparent: boolean, options?: { darkMode?: boolean; scale?: number }): Promise<ArrayBuffer | null>;
+  exportPng(transparent: boolean, options?: { darkMode?: boolean; scale?: number; pixelRatio?: number }): Promise<ArrayBuffer | null>;
   /** Resolves once the tldraw editor has mounted. */
   whenReady(): Promise<void>;
   unmount(): void;

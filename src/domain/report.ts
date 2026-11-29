@@ -528,6 +528,9 @@ function pngToDataUrl(png: ArrayBuffer): string {
   return `data:image/png;base64,${base64Bytes(png)}`;
 }
 
+/** Pixel ratio of the PDF's tldraw rasters: renderSketchPng exports at it, and pngPicture divides by it. */
+export const SKETCH_PNG_PIXEL_RATIO = 2;
+
 /** A PNG's pixel size from its IHDR chunk, or null when the bytes don't start like a PNG. */
 export function pngDimensions(png: ArrayBuffer): { width: number; height: number } | null {
   if (png.byteLength < 24) return null;

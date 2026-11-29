@@ -89,10 +89,10 @@ describe("renderSketchSvg", () => {
 });
 
 describe("renderSketchPng", () => {
-  it("mounts off-screen, exports a light opaque PNG at scale 1 (tldraw's pixel ratio 2), and tears down", async () => {
+  it("mounts off-screen, exports a light opaque PNG at scale 1 and pixel ratio 2, and tears down", async () => {
     expect(await renderSketchPng({ document: {} })).toBe(PNG);
     expect(lastProps).not.toHaveProperty("colorScheme");
-    expect(island.exportPng).toHaveBeenCalledWith(false, { darkMode: false, scale: 1 });
+    expect(island.exportPng).toHaveBeenCalledWith(false, { darkMode: false, scale: 1, pixelRatio: 2 });
     expect(island.unmount).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".ac-offscreen-sketch")).toBeNull();
   });
