@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version reviewed** | `architect-companion` 0.5.0 (Phase 4) |
-| **Status** | Phase 4 reviewed in code; the manual checks in `docs/testing/phase-4-manual-checks.md` are pending. Phases 2 and 3 reviewed earlier. Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
+| **Version reviewed** | `architect-companion` 0.6.0 (Phase 5) |
+| **Status** | Phase 5 reviewed in code; the manual checks in `docs/testing/phase-5-manual-checks.md` are pending, including the DevTools network check that backs C-15. Phase 4's manual checks (`docs/testing/phase-4-manual-checks.md`) are also pending. Phases 2 and 3 reviewed earlier. Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
 
 ---
 
@@ -20,14 +20,14 @@ Re-read the document, and update it if the change matches a row, in the same PR.
 | Change type | Why it triggers a re-read |
 |---|---|
 | New or changed DOM/HTML sink (`innerHTML`, `{@html}`, `insertAdjacentHTML`, `srcdoc`, `MarkdownRenderer` output copied elsewhere) | The plugin runs un-sandboxed in the Obsidian renderer |
-| New outbound network request, `fetch`, `requestUrl`, WebSocket, image/link prefetch | Triggered in Phase 4: Kroki (C-12); `requestUrl` only in `src/services/kroki.ts` |
+| New outbound network request, `fetch`, `requestUrl`, WebSocket, image/link prefetch | Triggered in Phase 4: Kroki (C-12); `requestUrl` only in `src/services/kroki.ts`. Phase 5: tldraw bundled with no network use intended (C-15) |
 | New file-system capability: any `vault.create/modify/process/rename/delete`, `adapter.*`, `fs`, native file dialog, drag-and-drop import | Paths and contents come from notes or the user. Triggered in Phase 4: diagram files and exports (C-1) |
 | New text transform, regex or parser over note content, selection or settings | Super-linear time on hostile notes |
 | New persisted data (`saveData`, new keys in `data.json`, files in the vault) | Settings read from disk must be validated |
 | New launch/open capability: `executeCommandById`, `window.open`, `shell.openExternal`, URL/protocol handlers | Commands and URLs can come from untrusted text |
 | New interpolation of strings into YAML, Markdown syntax, `style=` or HTML | Injection into the note or an exported file. Triggered in Phase 4: the report note and PDF HTML (C-14) |
 | Any change to `.github/workflows/*`, `esbuild.config.mjs`, release scripts, `dependabot.yml`, branch rules | Build/release boundary |
-| New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain |
+| New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain. Triggered in Phase 5: react, react-dom, tldraw, @tldraw/assets (TB-7) |
 | Relaxing or removing any control in section 6 | Controls are listed because something relies on them |
 | Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model. Triggered in Phase 4: Electron for PDF export only (C-13) |
 
@@ -37,7 +37,7 @@ Add one line to every PR description: `Threat model: no impact` or `Threat model
 
 ### 2.1 What it is
 
-A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `architect.json`), shows a Svelte workspace view per project, and reads and writes the project's JSON and Markdown files through the vault API. Network access only to the user-configured Kroki server, and only when enabled (C-12). Electron is used only for PDF export (C-13).
+A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `architect.json`), shows a Svelte workspace view per project, and reads and writes the project's JSON and Markdown files through the vault API. Network access only to the user-configured Kroki server, and only when enabled (C-12). Electron is used only for PDF export (C-13). Sketches (Phase 5) embed React and tldraw in the workspace view and make no network requests (C-15).
 
 ### 2.2 Assets
 
@@ -49,6 +49,12 @@ A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `a
 
 - A hostile note or project folder shared with the user (synced vault, cloned git repo, downloaded project) containing crafted ADR Markdown or JSON.
 - A tampered `data.json` or `workspace.json`.
+- A crafted `.tldr` sketch file shared with the user (see "Sketches DOM" under E-1).
+- **TB-7, supply chain:** the bundled dependencies below.
+
+#### Dependencies (TB-7)
+
+Phase 5 adds `react`, `react-dom`, `tldraw` and `@tldraw/assets` (all bundled into `main.js`). An npm query found no install scripts in any of them or in their dependencies; the only packages with install scripts are the pre-existing toolchain (`esbuild`, and `fsevents` as an optional native dependency). Licences: React and react-dom are MIT. tldraw uses the tldraw licence; no licence key is configured and the watermark is kept (ships for personal use; revisit before any public release, spec §12.1). tldraw code is bundled unmodified.
 
 ### 2.4 Trust boundaries and data flow
 
@@ -73,7 +79,8 @@ None confirmed. Items below are reasoned risks with controls in place:
 - **T-4 Tampered `data.json` / `workspace.json`** steering the plugin to unexpected paths. Controlled by C-1 and C-5.
 - **D-1 Super-linear scans** over a crafted ADR. Controlled by C-6.
 - **D-2 Crash on duplicate ids** from a merged or hand-edited data file. Controlled by C-9.
-- **E-1 Markup injection** from note content into the workspace view. Controlled by C-7.
+- **E-1 Markup injection** from note content into the workspace view. Controlled by C-7. Sketches are the exception: tldraw (React) renders user-provided shapes and SVG inside our container, so a crafted `.tldr` file is hostile input. This is a reasoned risk under E-1; the user's own files are the expected source, and the plugin never loads sketch content through `innerHTML` or `{@html}`.
+- **N-1 Unexpected network requests from tldraw** (Phase 5). Controlled by C-15.
 
 ## 5. Full register
 
@@ -95,6 +102,16 @@ As section 4; no further items in Phase 1.
 - **C-12 Kroki** (`src/services/kroki.ts`): off by default. Enabling it, and changing the host while it is enabled, both need a confirmation naming the host. Diagram source is the only payload. The SVG response is shown only as an `<img>` data URL, never inserted into the DOM. Responses are capped at 5 MB with a 20 s timeout. "Test connection" sends a fixed Mermaid sample, not user diagram source. `requestUrl` is confined to `src/services/kroki.ts`. Tests prove no request goes out while Kroki is off, including "Test connection".
 - **C-13 PDF** (`src/services/pdf.ts`): a hidden `BrowserWindow` with `sandbox: true`, `javascript: false`, `contextIsolation: true` and `nodeIntegration: false`, loading a `data:` URL only. The primary protections are `javascript: false`, the sandbox, the report's Content-Security-Policy (`default-src 'none'; img-src data:; style-src 'unsafe-inline'`, so no scripts and no remote loads) and escaping of all user text (C-14). The `will-navigate` and window-open handlers are additional; they may be ineffective when the window is driven through the remote bridge, so nothing relies on them. The data URL is capped at 2,000,000 characters (Chromium refuses URLs over 2,097,152): an oversized report falls back to diagram source, and if it is still too large the export is refused with "This report is too large to export as PDF. Export the Markdown note instead." Printing times out after 60 s. The window is destroyed in `finally`. Electron is reached only via `window.require` in `src/services/pdf.ts`; when it is unavailable, PDF export is hidden.
 - **C-14 Report escaping** (`src/domain/report.ts`, `src/domain/markdown.ts`): HTML is built only by `buildReport("html")`, which escapes all user text (`escapeHtml`), embeds images only as data URLs, and carries a Content-Security-Policy meta tag (`default-src 'none'; img-src data:; style-src 'unsafe-inline'`). Markdown table cells escape `|`, and code is fenced with `fence()`. Reasoned risk: links, embeds and inline HTML in user text are interpreted in the user's own note, and Obsidian sanitizes note HTML.
+- **C-15 Sketches make no network requests** (`src/ui/sketches/react/`, `esbuild.config.mjs`, `scripts/check-bundle.mjs`):
+  - All tldraw fonts, icons, translations and embed icons are bundled as data URLs by an esbuild plugin (`tldraw-assets-data-urls`), and `assetUrls` is fully overridden (`src/ui/sketches/react/assets.ts`).
+  - Pasting a URL creates a text shape (the `url` external content handler in `SketchCanvas.tsx`); there is no bookmark unfurl, which would fetch the page.
+  - Pasted images stay inline in the snapshot as data URLs.
+  - Enforced by the bundle guard (`scripts/check-bundle.mjs`, run by `npm run build`; test `tests/build/check-bundle.test.ts`) and the asset-map test (`tests/ui/sketches/assets.test.ts`: no `http(s)` URL in the map).
+  - **Allowance (user decision):** the guard allows exactly 1 occurrence of `cdn.tldraw.com` in `main.js`. It is tldraw's `CDN_BASE_URL` (`@tldraw/editor`, `lib/utils/assets.mjs`); the asset defaults built from it are fully overridden. Its only live use is `LicenseManager.maybeTrack` (`@tldraw/editor`), which fetches a watermark-tracking image (`watermark-track.svg`, sending the page URL) only when `window.location.protocol` is `"https:"` or `"vscode-webview:"`, the hostname is not `localhost`, and `NODE_ENV` is `production`. Obsidian runs on `app://` (desktop) and `capacitor://localhost` (mobile), so it is not expected to fire. tldraw code is unmodified. A second occurrence, or any other count change, fails the build.
+  - This is a reasoned risk, not a demonstrated one. **Manual verification is pending**: the DevTools Network check and the `location.protocol` check in `docs/testing/phase-5-manual-checks.md` are the backstop.
+- **Sketches DOM and global CSS.** tldraw's stylesheet is imported as text (esbuild `.css` text loader) and injected as `<style id="ac-tldraw-css">` only while a sketch is mounted (`src/services/tldraw-css.ts`, reference-counted); it is removed when the last sketch unmounts and on plugin unload (`unmountAllSketches()` in `onunload`).
+- **Build changes (`esbuild.config.mjs`).** `treeShaking: true`, `process.env.NODE_ENV` defined as `production` or `development`, the `.css` text loader, the `tldraw-assets-data-urls` plugin, and minification in production builds (`main.js` about 5.9 MB, above the spec's 4 MB target; accepted per spec §12.2). `NODE_ENV` being `production` is what makes `maybeTrack` eligible, which is why its protocol condition matters.
+- **C-1 extension (Phase 5):** `ProjectStore.writeExport` also accepts `sketches/exports/<name>`.
 - Desktop-only; no network requests unless Kroki is enabled (C-12); Electron only for PDF export (C-13). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
@@ -111,6 +128,7 @@ As section 4; no further items in Phase 1.
 | Supersede never rewrites an unparseable decision | `ProjectStore.test.ts` "does not rewrite a superseded decision whose frontmatter could not be parsed" |
 | Double-clicking Save creates one decision | `DecisionEditor.test.ts` "saves only once when Save is clicked twice" |
 | An item edited on disk by someone else survives a save of a different item | `tests/storage/ProjectStore.items.test.ts` "keeps an item someone else edited on disk in the meantime" |
+| Sketches ship no remote asset URL and at most one `cdn.tldraw.com` string | `tests/ui/sketches/assets.test.ts`, `tests/build/check-bundle.test.ts`, `scripts/check-bundle.mjs` in `npm run build` |
 | Two overlapping saves cannot pick the same ADR number | `tests/storage/ProjectStore.items.test.ts` "gives two concurrent new decisions different numbers" |
 
 ## 8. Recommendations
@@ -136,3 +154,4 @@ _TODO._
 | 2026-11-28 | (Phase 2 PR, final review) | — | Fixed new-item id collision overwriting another item, saves dropping entries the normalizer skips (C-11 extended), touchMeta failure failing a completed save, double-click creating two trade-off decisions. |
 | 2026-11-29 | (Phase 3 PR) | — | Phase 3: Architecture module and the discard-unsaved-changes prompt. No new capabilities: no network, no new file locations. Style ids are validated against the catalog before they are written. The discard prompt only gates navigation and writes nothing. |
 | 2026-11-29 | (Phase 4 PR) | — | Phase 4: Diagrams and the report. New capabilities: opt-in Kroki network use (C-12), Electron for PDF export (C-13), diagram and report file writes (C-1 extended with an export allow-list), and report Markdown/HTML generation (C-14). Reviewed in code; final-review fixes added the report CSP, the PDF size guard and print timeout, and collision-free export names. Manual checks pending (`docs/testing/phase-4-manual-checks.md`). |
+| 2026-11-29 | (Phase 5 PR) | — | Phase 5: Sketches. New capabilities: bundled React and tldraw (TB-7; no install scripts found), sketch file writes and `sketches/exports/` (C-1 extended), tldraw DOM rendering of user-provided `.tldr` content (E-1, reasoned risk), global CSS injected only while mounted, and build changes (minification, bundle guard). C-15 added: no network, with a user-approved allowance of one `cdn.tldraw.com` string (tldraw's `CDN_BASE_URL`; `maybeTrack` not expected to fire under `app://`). Reviewed in code. Manual checks pending (`docs/testing/phase-5-manual-checks.md`), including the DevTools network and `location.protocol` checks. |

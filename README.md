@@ -15,12 +15,11 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Risks**: a TOGAF-style register with initial and residual effect and frequency, impact and classification, **heat maps** that filter the register, and a **Process** guide.
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - **Diagrams**: Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`.
+- **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`.
 - **Report**: export the architecture report as a note in the project folder, or as a PDF.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
 Moving to another screen within the workspace while an editor has unsaved changes asks before discarding them. Closing the Obsidian tab or using Obsidian's back and forward navigation does not ask.
-
-Sketches are coming in a later version; its navigation entry is shown but disabled.
 
 ### Commands
 
@@ -33,6 +32,7 @@ Sketches are coming in a later version; its navigation entry is shown but disabl
 | New decision | Opens a blank decision editor in the active project. |
 | Add quality characteristic | Opens the catalog picker for the active project. |
 | New diagram | Opens the new diagram dialog in the active project. |
+| New sketch | Opens the new sketch dialog in the active project. |
 | Export architecture report | Exports the report for the active project as a note or a PDF. |
 
 Right-clicking a folder in the file explorer offers **Open as Architect project** or **Make Architect project…**.
@@ -63,6 +63,10 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 
 Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Nothing else leaves the vault.
 
+## Third-party code
+
+The plugin bundles React and [tldraw](https://tldraw.dev) (used by Sketches). React is MIT-licensed; tldraw has its own licence. Without a licence key, tldraw shows its watermark on the canvas. That is fine for personal use; a public release needs a licence decision. Sketches make no network requests: tldraw's fonts, icons and translations are bundled into `main.js`.
+
 ## Installation (from source)
 
 ```bash
@@ -80,13 +84,13 @@ Uses the Node version in `.nvmrc` (24).
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Rebuilds `main.js` on change |
-| `npm run build` | Type-checks and builds a production `main.js` |
+| `npm run build` | Type-checks and builds a minified production `main.js`, then runs the bundle guard (`scripts/check-bundle.mjs`) |
 | `npm run typecheck` | Type-checks only |
 | `npm test` | Runs the Vitest suite |
 | `npm run test:coverage` | Runs tests with a coverage report |
 | `npm run release -- <major\|minor\|patch>` | Bumps the version everywhere and commits |
 
-Stack: TypeScript, Svelte 5, esbuild, Vitest (jsdom). See `AGENTS.md` for contribution, versioning and release rules.
+Stack: TypeScript, Svelte 5, React 19 and tldraw (Sketches only), esbuild, Vitest (jsdom). See `AGENTS.md` for contribution, versioning and release rules.
 
 ## License
 
