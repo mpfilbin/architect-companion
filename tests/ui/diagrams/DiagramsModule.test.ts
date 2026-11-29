@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { DIAGRAM_STARTERS } from "../../../src/domain/catalog";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import { KrokiClient } from "../../../src/services/kroki";
+import DiagramsModule from "../../../src/ui/diagrams/DiagramsModule.svelte";
+import { NavigationGuard } from "../../../src/ui/navigation-guard";
+import { ProjectState } from "../../../src/ui/state";
+import { click, render } from "../../support/svelte";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+async function setup(item: string | null, enabled = false) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  await env.vault.seed("P/diagrams/old.puml", "@startuml\n@enduml\n");
+  await env.vault.seed("P/diagrams/new-flow.mmd", "graph TD\n");
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const plugin = { kroki: new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), vi.fn()), openSettings: vi.fn() };
+  const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const onroute = vi.fn();
+  const target = render(DiagramsModule, { host, project, item, onroute });
+  return { env, target, onroute };
+}
+
+describe("DiagramsModule", () => {
+  it("lists diagrams newest first and shows the Kroki-off empty state", async () => {
+    const { target, onroute } = await setup(null);
+    const rows = [...target.querySelectorAll(".ac-diagram-row")].map((r) => r.textContent);
+    expect(rows[0]).toContain("New Flow");
+    expect(rows[0]).toContain("Mermaid");
+    expect(rows[1]).toContain("PlantUML");
+    expect(target.textContent).toContain("No diagram open");
+    expect(target.textContent).toContain("Mermaid renders here. Other diagram types render through Kroki, which is off; enable it in settings.");
+    click(target.querySelectorAll<HTMLButtonElement>(".ac-diagram-row")[1]);
+    expect(onroute).toHaveBeenCalledWith("old.puml");
+  });
+
+  it("uses the app's empty-state text when Kroki is on", async () => {
+    const { target } = await setup(null, true);
+    expect(target.textContent).toContain("Text diagrams render through Kroki. The source file in the project folder is what you keep.");
+  });
+
+  it("collapses and expands the list", async () => {
+    const { target } = await setup(null);
+    click(target.querySelector<HTMLButtonElement>("[aria-label='Collapse diagram list']")!);
+    expect(target.querySelector(".ac-diagram-row")).toBeNull();
+    click(target.querySelector<HTMLButtonElement>("[aria-label='Expand diagram list']")!);
+    expect(target.querySelector(".ac-diagram-row")).not.toBeNull();
+  });
+
+  it("creates a diagram from a starter and opens it", async () => {
+    const { env, target, onroute } = await setup(null);
+    click(target.querySelector<HTMLButtonElement>(".ac-new-diagram")!);
+    settingNamed("Name").texts[0].change("Checkout flow");
+    const starter = DIAGRAM_STARTERS[0];
+    settingNamed("Starter").dropdowns[0].change(starter.id);
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalled());
+    const fileName = onroute.mock.calls.at(-1)![0] as string;
+    expect(env.vault.text(`P/diagrams/${fileName}`)).toBe(starter.source.endsWith("\n") ? starter.source : `${starter.source}\n`);
+  });
+
+  it("opens an item in the editor, and reports a missing one", async () => {
+    const open = await setup("old.puml");
+    await vi.waitFor(() => expect(open.target.querySelector("textarea.ac-source")).not.toBeNull());
+    const missing = await setup("gone.puml");
+    await vi.waitFor(() => expect(missing.target.querySelector(".ac-warning")?.textContent).toBe("That diagram no longer exists"));
+  });
+
+  it("opens the New diagram modal when routed with item \"\"", async () => {
+    const { onroute } = await setup("");
+    await vi.waitFor(() => expect(modals.at(-1)?.titleEl.textContent).toBe("New diagram"));
+    expect(onroute).toHaveBeenCalledWith(null);
+  });
+});

@@ -159,4 +159,15 @@ describe("ArchitectCompanionPlugin", () => {
     await vi.waitFor(() => expect(notices).toContain("All catalog characteristics are already in this project"));
     expect(modals.length).toBe(opened);
   });
+
+  it("adds a New diagram command", async () => {
+    const { plugin, workspace } = await load();
+    expect(plugin.commands.map((c: any) => c.id)).toContain("new-diagram");
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    plugin.commands.find((c: any) => c.id === "new-diagram").callback();
+    await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "diagrams", item: "", tab: null },
+    }));
+  });
 });

@@ -114,3 +114,9 @@
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
 .ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
 .ac-source { width: 100%; min-height: 420px; font-family: var(--font-monospace); font-size: var(--font-ui-small); resize: vertical; tab-size: 2; }
+
+.ac-diagram-list { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
+.ac-diagram-list.is-collapsed { width: auto; }
+.ac-diagram-list-header { display: flex; align-items: center; gap: var(--size-4-2); }
+.ac-diagram-main { flex: 1; min-width: 0; }
+.ac-diagram-list-header .ac-spacer { flex: 1; }

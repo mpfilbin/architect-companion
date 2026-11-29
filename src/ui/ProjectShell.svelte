@@ -2,6 +2,7 @@
 <script lang="ts">
   import ArchitectureModule from "./architecture/ArchitectureModule.svelte";
   import Icon from "./components/Icon.svelte";
+  import DiagramsModule from "./diagrams/DiagramsModule.svelte";
   import DecisionEditor from "./decisions/DecisionEditor.svelte";
   import DecisionList from "./decisions/DecisionList.svelte";
   import type { ModuleId, Route, WorkspaceHost } from "./host";
@@ -89,6 +90,8 @@
           onnew={() => within("")}
         />
       {/if}
+    {:else if route.module === "diagrams"}
+      <DiagramsModule {host} {project} item={route.item} onroute={(item) => go("diagrams", item)} />
     {/if}
   </main>
 </div>
