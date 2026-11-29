@@ -1,4 +1,5 @@
 import type { ArchitectCompanionSettings } from "./settings";
+import type { ProjectStore } from "./storage/ProjectStore";
 
 /** The parts of the plugin that the rest of the code may depend on. */
 export interface ArchitectCompanionPluginLike {
@@ -9,4 +10,7 @@ export interface ArchitectCompanionPluginLike {
   clearRecentProjects(): Promise<void>;
   /** Shows the project in the active workspace tab, or a new one. */
   openProject(path: string): Promise<void>;
+  /** A shared store for the project at `path` (one per root). Pair every acquire with a release. */
+  acquireStore(path: string): Promise<ProjectStore>;
+  releaseStore(store: ProjectStore): void;
 }

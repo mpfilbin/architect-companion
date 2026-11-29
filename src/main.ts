@@ -4,6 +4,8 @@ import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import { findProjects } from "./storage/discovery";
 import { PROJECT_FILES } from "./storage/paths";
+import type { ProjectStore } from "./storage/ProjectStore";
+import { StoreRegistry } from "./storage/StoreRegistry";
 import { InitProjectModal } from "./ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "./ui/modals/ProjectSuggestModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
@@ -11,7 +13,10 @@ import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
   settings: ArchitectCompanionSettings = mergeSettings(null);
 
+  private stores!: StoreRegistry;
+
   async onload(): Promise<void> {
+    this.stores = new StoreRegistry(this.app);
     await this.loadSettings();
     this.registerView(VIEW_TYPE_WORKSPACE, (leaf) => new WorkspaceView(leaf, this));
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.openWorkspace());
@@ -31,6 +36,14 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     const leaf = this.app.workspace.getLeaf("tab");
     await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: null } });
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  acquireStore(path: string): Promise<ProjectStore> {
+    return this.stores.acquire(path);
+  }
+
+  releaseStore(store: ProjectStore): void {
+    this.stores.release(store);
   }
 
   async openProject(path: string): Promise<void> {

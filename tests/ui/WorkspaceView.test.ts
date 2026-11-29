@@ -4,11 +4,13 @@ import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceLeaf, notices, resetObsidianStandIn } from "obsidian";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
+import { StoreRegistry } from "../../src/storage/StoreRegistry";
 import { makeApp, seedProject } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-function plugin() {
+function plugin(app: any) {
+  const registry = new StoreRegistry(app);
   return {
     settings: { recentProjects: [] as any[] },
     saveSettings: vi.fn(),
@@ -16,6 +18,9 @@ function plugin() {
     forgetProject: vi.fn(async () => {}),
     clearRecentProjects: vi.fn(async () => {}),
     openProject: vi.fn(async () => {}),
+    acquireStore: (path: string) => registry.acquire(path),
+    releaseStore: (store: any) => registry.release(store),
+    registry,
   };
 }
 
@@ -32,7 +37,7 @@ describe("parseViewState", () => {
 describe("WorkspaceView", () => {
   it("shows the welcome screen without a project", async () => {
     const env = makeApp();
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
     await view.onOpen();
     flushSync();
     expect(view.contentEl.textContent).toContain("New project…");
@@ -43,7 +48,7 @@ describe("WorkspaceView", () => {
   it("opens a project, remembers it, and round-trips its state", async () => {
     const env = makeApp();
     await seedProject(env.vault, "P", "Payments");
-    const p = plugin();
+    const p = plugin(env.app);
     const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
     await view.setState({ projectPath: "P", module: "decisions", adr: null }, {} as any);
     flushSync();
@@ -56,9 +61,20 @@ describe("WorkspaceView", () => {
     expect(env.vault.listenerCount()).toBe(0);
   });
 
+  it("releases its store on close", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Payments");
+    const p = plugin(env.app);
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
+    await view.setState({ projectPath: "P" }, {} as any);
+    expect(p.registry.size()).toBe(1);
+    await view.onClose();
+    expect(p.registry.size()).toBe(0);
+  });
+
   it("falls back to the welcome screen when the folder is gone", async () => {
     const env = makeApp();
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
     await view.setState({ projectPath: "Missing" }, {} as any);
     flushSync();
     expect(notices).toEqual(["Project folder not found"]);
@@ -69,7 +85,7 @@ describe("WorkspaceView", () => {
   it("reports an unreadable architect.json distinctly", async () => {
     const env = makeApp();
     await env.vault.seed("P/architect.json", "{ broken");
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
     await view.setState({ projectPath: "P" }, {} as any);
     flushSync();
     expect(notices).toHaveLength(1);
@@ -82,7 +98,8 @@ describe("WorkspaceView", () => {
     const env = makeApp();
     await seedProject(env.vault, "P", "Alpha");
     await seedProject(env.vault, "Q", "Beta");
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+    const p = plugin(env.app);
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
     const first = view.setState({ projectPath: "P" }, {} as any);
     const second = view.setState({ projectPath: "Q" }, {} as any);
     await Promise.all([first, second]);
@@ -90,8 +107,10 @@ describe("WorkspaceView", () => {
     expect(view.contentEl.querySelectorAll(".ac-workspace")).toHaveLength(1);
     expect(view.getDisplayText()).toBe("Beta");
     expect(view.getState().projectPath).toBe("Q");
+    expect(p.registry.size()).toBe(1);
     await view.onClose();
     expect(env.vault.listenerCount()).toBe(0);
+    expect(p.registry.size()).toBe(0);
   });
 
   it("reloads when files in the project change", async () => {
@@ -99,7 +118,7 @@ describe("WorkspaceView", () => {
     try {
       const env = makeApp();
       await seedProject(env.vault, "P", "Payments");
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin() as any);
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
       await view.setState({ projectPath: "P" }, {} as any);
       await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
       // With fake timers, vi.waitFor advances the clock on every check.

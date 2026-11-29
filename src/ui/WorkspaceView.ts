@@ -3,7 +3,7 @@ import { mount, unmount } from "svelte";
 import { get } from "svelte/store";
 import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
-import { NOT_A_PROJECT, ProjectStore } from "../storage/ProjectStore";
+import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
 import type { ModuleId, WorkspaceHost } from "./host";
 import { ProjectState } from "./state";
 import Workspace from "./Workspace.svelte";
@@ -76,6 +76,7 @@ export class WorkspaceView extends ItemView {
     }
     this.stopWatching?.();
     this.stopWatching = null;
+    if (this.project) this.plugin.releaseStore(this.project.store);
     this.project = null;
   }
 
@@ -83,12 +84,14 @@ export class WorkspaceView extends ItemView {
     const token = ++this.renderToken;
     let project: ProjectState | null = null;
     let stopWatching: (() => void) | null = null;
+    let acquired: ProjectStore | null = null;
     let failure: unknown = null;
     let root = "";
     const path = this.viewState.projectPath;
     if (path) {
       try {
-        const store = await ProjectStore.open(this.app, path);
+        const store = await this.plugin.acquireStore(path);
+        acquired = store;
         root = store.root;
         project = new ProjectState(store);
         await project.reload();
@@ -97,12 +100,15 @@ export class WorkspaceView extends ItemView {
       } catch (error) {
         stopWatching?.();
         stopWatching = null;
+        if (acquired) this.plugin.releaseStore(acquired);
+        acquired = null;
         project = null;
         failure = error;
       }
     }
     if (token !== this.renderToken) {
       stopWatching?.();
+      if (acquired) this.plugin.releaseStore(acquired);
       return;
     }
     if (failure !== null) {
@@ -119,6 +125,7 @@ export class WorkspaceView extends ItemView {
         }
         if (token !== this.renderToken) {
           stopWatching?.();
+          if (acquired) this.plugin.releaseStore(acquired);
           return;
         }
       }
