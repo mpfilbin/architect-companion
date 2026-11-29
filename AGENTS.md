@@ -1,6 +1,6 @@
 # Agent Instructions
 
-Architect Companion is an Obsidian plugin (TypeScript + Svelte 5, bundled with esbuild, tested with Vitest). It is desktop-only and makes no network requests.
+Architect Companion is an Obsidian plugin (TypeScript + Svelte 5, bundled with esbuild, tested with Vitest). It is desktop-only and makes no network requests except to the Kroki server, and only when the user has enabled it.
 
 ## Branches, commits and pull requests
 
@@ -146,7 +146,8 @@ TZ=Pacific/Auckland npm test
 - `src/main.ts` is the plugin entry point (view, ribbon icon, commands, folder context menu). `src/settings.ts` holds settings (recent projects, validated on load) and `src/plugin-contract.ts` is the interface the UI sees instead of the plugin class.
 - `src/domain/` is pure TypeScript ported from the original Architect Companion app: types, normalizers, the ADR format (`adr.ts`), and the catalog, checks, risks, traceability and health logic. **It must not import from `obsidian`, `svelte` or the DOM**; YAML parsing is passed in as a function. Keep ported behavior identical: projects created by the app must load unchanged.
 - `src/storage/` reads and writes a project folder through the Obsidian vault API only (never `fs` or `vault.adapter`). `paths.ts` builds every path and keeps it inside the project root; `ProjectStore.ts` is the only writer; `discovery.ts` finds projects (folders containing `architect.json`).
-- `src/ui/` holds the Svelte 5 UI. `WorkspaceView.ts` is the single `ItemView` per project; `ProjectShell.svelte` hosts the module nav; each module lives in its own folder (`overview/`, `decisions/`, `requirements/`, `quality/`, `risks/`, `architecture/`). Shared state is `ProjectState` (`state.ts`), which reloads on vault events. Dialogs are Obsidian `Modal`s in `ui/modals/`.
+- `src/services/` holds side-effecting integrations (Kroki, Mermaid, PDF, rasterize); may import obsidian/Electron; `domain/` may not. Rule: `requestUrl` only in `src/services/kroki.ts`; Electron only in `src/services/pdf.ts`; Kroki output is shown only as `<img>` data URLs.
+- `src/ui/` holds the Svelte 5 UI. `WorkspaceView.ts` is the single `ItemView` per project; `ProjectShell.svelte` hosts the module nav; each module lives in its own folder (`overview/`, `decisions/`, `requirements/`, `quality/`, `risks/`, `architecture/`, `diagrams/`, `report/`). Shared state is `ProjectState` (`state.ts`), which reloads on vault events. Dialogs are Obsidian `Modal`s in `ui/modals/`.
   - **Shared editor:** `components/item-editor.ts` (`ItemEditor<T>`) is the shared editor controller. New editors must use it, not reimplement the conflict logic.
   - **Unsaved changes:** editors register with the view's `NavigationGuard` (`src/ui/navigation-guard.ts`), and every navigation path asks `host.confirmLeave()` before replacing the content. New editors built on `ItemEditor` get this by passing `guard: host.guard`, and the back button must call `editor.leave()`, not `close()`.
   - **Writes:** module JSON is written only through `ProjectStore.updateDoc`-based methods. These re-read the file inside `vault.process` and change one item, and all mutating store methods are serialized.

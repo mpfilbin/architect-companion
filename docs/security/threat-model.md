@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version reviewed** | `architect-companion` 0.4.0 (Phase 3) |
-| **Status** | Phase 3 reviewed (no confirmed findings); Phase 2 reviewed earlier (final-review fixes applied). Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
+| **Version reviewed** | `architect-companion` 0.5.0 (Phase 4) |
+| **Status** | Phase 4 reviewed (no confirmed findings); Phases 2 and 3 reviewed earlier. Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
 
 ---
 
@@ -20,16 +20,16 @@ Re-read the document, and update it if the change matches a row, in the same PR.
 | Change type | Why it triggers a re-read |
 |---|---|
 | New or changed DOM/HTML sink (`innerHTML`, `{@html}`, `insertAdjacentHTML`, `srcdoc`, `MarkdownRenderer` output copied elsewhere) | The plugin runs un-sandboxed in the Obsidian renderer |
-| New outbound network request, `fetch`, `requestUrl`, WebSocket, image/link prefetch | Today the plugin has none |
-| New file-system capability: any `vault.create/modify/process/rename/delete`, `adapter.*`, `fs`, native file dialog, drag-and-drop import | Paths and contents come from notes or the user |
+| New outbound network request, `fetch`, `requestUrl`, WebSocket, image/link prefetch | Triggered in Phase 4: Kroki (C-12); `requestUrl` only in `src/services/kroki.ts` |
+| New file-system capability: any `vault.create/modify/process/rename/delete`, `adapter.*`, `fs`, native file dialog, drag-and-drop import | Paths and contents come from notes or the user. Triggered in Phase 4: diagram files and exports (C-1) |
 | New text transform, regex or parser over note content, selection or settings | Super-linear time on hostile notes |
 | New persisted data (`saveData`, new keys in `data.json`, files in the vault) | Settings read from disk must be validated |
 | New launch/open capability: `executeCommandById`, `window.open`, `shell.openExternal`, URL/protocol handlers | Commands and URLs can come from untrusted text |
-| New interpolation of strings into YAML, Markdown syntax, `style=` or HTML | Injection into the note or an exported file |
+| New interpolation of strings into YAML, Markdown syntax, `style=` or HTML | Injection into the note or an exported file. Triggered in Phase 4: the report note and PDF HTML (C-14) |
 | Any change to `.github/workflows/*`, `esbuild.config.mjs`, release scripts, `dependabot.yml`, branch rules | Build/release boundary |
 | New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain |
 | Relaxing or removing any control in section 6 | Controls are listed because something relies on them |
-| Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model |
+| Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model. Triggered in Phase 4: Electron for PDF export only (C-13) |
 
 Add one line to every PR description: `Threat model: no impact` or `Threat model: updated (IDs)`. After a change that matches the table, re-run the PoC registry (section 9) against the new commit and append a row to section 11.
 
@@ -37,7 +37,7 @@ Add one line to every PR description: `Threat model: no impact` or `Threat model
 
 ### 2.1 What it is
 
-A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `architect.json`), shows a Svelte workspace view per project, and reads and writes the project's JSON and Markdown files through the vault API. No network access, no Node or Electron APIs.
+A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `architect.json`), shows a Svelte workspace view per project, and reads and writes the project's JSON and Markdown files through the vault API. Network access only to the user-configured Kroki server, and only when enabled (C-12). Electron is used only for PDF export (C-13).
 
 ### 2.2 Assets
 
@@ -81,7 +81,7 @@ As section 4; no further items in Phase 1.
 
 ## 6. Existing controls inventory
 
-- **C-1 Path confinement** (`storage/paths.ts`): project roots are normalized and refused if empty, the vault root, or containing `.`/`..` segments; every file path is built from the root plus a fixed relative path and must start with `root/`; ADR file names must end in `.md` and contain no `/`, `\` or leading `.`.
+- **C-1 Path confinement** (`storage/paths.ts`) (extended in Phase 4: `ProjectStore.writeExport` accepts only the four export locations, `diagrams/exports/<name>`, `report-assets/<name>`, `Architecture report.md` and `Architecture report.pdf`, and throws "Export path is not allowed" otherwise): project roots are normalized and refused if empty, the vault root, or containing `.`/`..` segments; every file path is built from the root plus a fixed relative path and must start with `root/`; ADR file names must end in `.md` and contain no `/`, `\` or leading `.`.
 - **C-2 YAML output** (`serializeAdr`): user strings are written as JSON-quoted scalars; `status` is constrained to the enum; `date` is written bare only when it matches `YYYY-MM-DD`, otherwise quoted; extra keys go through Obsidian's `stringifyYaml`.
 - **C-3 Content preservation** (`parseAdr` / `serializeAdr`): unknown sections, preamble and frontmatter keys are kept on save; the editor warns when a file changed on disk while the form is dirty. An explicit save replaces frontmatter that could not be parsed; an external edit made within the ~300 ms reload window before a save can be overwritten.
 - **C-4 No overwrite of unparseable JSON** (`ProjectStore.writeJson`).
@@ -92,7 +92,10 @@ As section 4; no further items in Phase 1.
 - **C-9 Duplicate-id tolerance**: rendering tolerates duplicate ids in project data (keyed lists use indexes for references; recents deduped).
 - **C-10 Supersede safety**: supersede never rewrites a decision whose frontmatter could not be parsed.
 - **C-11 Item-level read-modify-write**. Module JSON saves (`ProjectStore.updateDoc`) re-read the file inside `vault.process`, change only the edited item, refuse content that doesn't parse or whose entries the normalizer would drop (wrong shape, entries without an id), renumber a new item whose id is already taken, and run one at a time per project (`serialize`, shared through `StoreRegistry`). `architecture/system.json` is now written through `updateDoc` with the same dropped-entry refusal (`blocks`).
-- Desktop-only; no network requests; no Node/Electron APIs. (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
+- **C-12 Kroki** (`src/services/kroki.ts`): off by default. Enabling it, and changing the host while it is enabled, both need a confirmation naming the host. Diagram source is the only payload. The SVG response is shown only as an `<img>` data URL, never inserted into the DOM. Responses are capped at 5 MB with a 20 s timeout. `requestUrl` is confined to `src/services/kroki.ts`. Tests prove no request goes out while Kroki is off, including "Test connection".
+- **C-13 PDF** (`src/services/pdf.ts`): a hidden `BrowserWindow` with `sandbox: true`, `javascript: false`, `contextIsolation: true` and `nodeIntegration: false`. It loads a `data:` URL only; `will-navigate` is prevented and the window-open handler denies everything. The window is destroyed in `finally`. Electron is reached only via `window.require` in `src/services/pdf.ts`; when it is unavailable, PDF export is hidden.
+- **C-14 Report escaping** (`src/domain/report.ts`, `src/domain/markdown.ts`): HTML is built only by `buildReport("html")`, which escapes all user text (`escapeHtml`) and embeds images only as data URLs. Markdown table cells escape `|`, and code is fenced with `fence()`. Reasoned risk: links, embeds and inline HTML in user text are interpreted in the user's own note, and Obsidian sanitizes note HTML.
+- Desktop-only; no network requests unless Kroki is enabled (C-12); Electron only for PDF export (C-13). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
 
@@ -132,3 +135,4 @@ _TODO._
 | 2026-11-28 | (Phase 2 PR) | — | Phase 2: item-level JSON writes (C-11), serialized saves, shared stores; no new network, DOM or regex surfaces. |
 | 2026-11-28 | (Phase 2 PR, final review) | — | Fixed new-item id collision overwriting another item, saves dropping entries the normalizer skips (C-11 extended), touchMeta failure failing a completed save, double-click creating two trade-off decisions. |
 | 2026-11-29 | (Phase 3 PR) | — | Phase 3: Architecture module and the discard-unsaved-changes prompt. No new capabilities: no network, no new file locations. Style ids are validated against the catalog before they are written. The discard prompt only gates navigation and writes nothing. |
+| 2026-11-29 | (Phase 4 PR) | — | Phase 4: Diagrams and the report. New capabilities: opt-in Kroki network use (C-12), Electron for PDF export (C-13), diagram and report file writes (C-1 extended with an export allow-list), and report Markdown/HTML generation (C-14). No confirmed findings. |

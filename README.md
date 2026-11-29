@@ -1,6 +1,6 @@
 # Architect Companion
 
-An Obsidian plugin. Desktop-only; makes no network requests.
+An Obsidian plugin. Desktop-only; makes no network requests unless you turn on Kroki rendering (see [Network use](#network-use)).
 
 ## Features
 
@@ -14,11 +14,13 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Quality attributes**: add characteristics from the catalog, set priority, mark up to three as driving, write a measurable quality scenario, and link decisions. **Trade-offs** list the known tensions between your characteristics, with your lean and a "Record as decision" shortcut.
 - **Risks**: a TOGAF-style register with initial and residual effect and frequency, impact and classification, **heat maps** that filter the register, and a **Process** guide.
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
+- **Diagrams**: Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`.
+- **Report**: export the architecture report as a note in the project folder, or as a PDF.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
 Moving to another screen within the workspace while an editor has unsaved changes asks before discarding them. Closing the Obsidian tab or using Obsidian's back and forward navigation does not ask.
 
-Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
+Sketches are coming in a later version; its navigation entry is shown but disabled.
 
 ### Commands
 
@@ -30,6 +32,8 @@ Diagrams and Sketches are coming in later versions; their navigation entries are
 | New risk | Opens a blank risk editor in the active project. |
 | New decision | Opens a blank decision editor in the active project. |
 | Add quality characteristic | Opens the catalog picker for the active project. |
+| New diagram | Opens the new diagram dialog in the active project. |
+| Export architecture report | Exports the report for the active project as a note or a PDF. |
 
 Right-clicking a folder in the file explorer offers **Open as Architect project** or **Make Architect project…**.
 
@@ -52,6 +56,12 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 | Setting | What it does |
 | --- | --- |
 | Recent projects → Clear | Forgets the recent projects list (does not touch any files). |
+| Diagrams → Render non-Mermaid diagrams with Kroki | Off by default. Turning it on asks you to confirm the server host. |
+| Diagrams → Kroki server | The Kroki URL (default `https://kroki.io`). Changing it while Kroki is on asks you to confirm the new host. Also has Reset and Test connection. |
+
+## Network use
+
+Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render or export a diagram. Mermaid diagrams never leave your machine. Nothing else leaves the vault.
 
 ## Installation (from source)
 
