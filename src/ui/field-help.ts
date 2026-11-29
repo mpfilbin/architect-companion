@@ -78,6 +78,8 @@ export const FIELD_HELP = {
   "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
   "sketch.editor": "Which drawing tool to use. tldraw sketches open here in the Sketches panel; Excalidraw sketches open in the Excalidraw plugin's own tab.",
   "sketch.format": "SVG keeps the sketch as vector graphics. PNG makes an image, with a white or a transparent background.",
+  "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
+  "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
   "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the style, quality attributes, trade-offs, requirements, risks, decisions and diagrams.",
 } as const;
 

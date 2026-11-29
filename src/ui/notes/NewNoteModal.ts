@@ -1,0 +1,43 @@
+// src/ui/notes/NewNoteModal.ts
+import { Modal, Setting, type App } from "obsidian";
+import { NOTE_TEMPLATES } from "../../domain/notes";
+import { fieldHelp } from "../components/help";
+
+export class NewNoteModal extends Modal {
+  private title = "";
+  private templateId = NOTE_TEMPLATES[0].id;
+  private submitting = false;
+
+  constructor(app: App, private readonly onsubmit: (title: string, templateId: string) => Promise<boolean>) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.titleEl.setText("New note");
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "note.name").addText((text) =>
+      text.setPlaceholder("Platform sync").onChange((value) => (this.title = value)),
+    );
+    fieldHelp(new Setting(this.contentEl).setName("Template"), "note.template").addDropdown((dropdown) => {
+      for (const template of NOTE_TEMPLATES) dropdown.addOption(template.id, template.label);
+      dropdown.setValue(this.templateId).onChange((value) => (this.templateId = value));
+    });
+    new Setting(this.contentEl).setName("Create").addButton((button) =>
+      button
+        .setButtonText("Create")
+        .setCta()
+        .onClick(async () => {
+          if (this.submitting) return;
+          this.submitting = true;
+          try {
+            if (await this.onsubmit(this.title, this.templateId)) this.close();
+          } finally {
+            this.submitting = false;
+          }
+        }),
+    );
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
