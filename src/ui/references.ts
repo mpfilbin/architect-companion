@@ -1,6 +1,7 @@
 import type { ModuleId } from "./host";
 
 const BY_PATH: Record<string, ModuleId> = {
+  "/architecture": "architecture",
   "/risks": "risks",
   "/requirements": "requirements",
   "/quality": "quality",

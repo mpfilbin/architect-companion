@@ -15,6 +15,7 @@ describe("referenceTarget", () => {
 describe("healthTarget", () => {
   it("maps health links to modules", () => {
     expect(healthTarget("/risks")).toBe("risks");
-    expect(healthTarget("/architecture")).toBeNull();
+    expect(healthTarget("/architecture")).toBe("architecture");
+    expect(healthTarget("/diagrams")).toBeNull();
   });
 });

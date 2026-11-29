@@ -1,5 +1,6 @@
 <!-- src/ui/ProjectShell.svelte -->
 <script lang="ts">
+  import ArchitectureModule from "./architecture/ArchitectureModule.svelte";
   import Icon from "./components/Icon.svelte";
   import DecisionEditor from "./decisions/DecisionEditor.svelte";
   import DecisionList from "./decisions/DecisionList.svelte";
@@ -61,6 +62,8 @@
     {/if}
     {#if route.module === "overview"}
       <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+    {:else if route.module === "architecture"}
+      <ArchitectureModule {host} {project} tab={route.tab} onroute={(item, tab) => go("architecture", item, tab)} onopenadr={(file) => go("decisions", file)} />
     {:else if route.module === "requirements"}
       <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "risks"}

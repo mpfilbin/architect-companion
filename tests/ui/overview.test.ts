@@ -60,6 +60,17 @@ describe("Overview", () => {
     expect(onnavigate).toHaveBeenCalledWith("decisions", "0001-a.md");
   });
 
+  it("navigates from the Architecture tile and the architecture health issue", async () => {
+    const { target, onnavigate } = await setup();
+    const tile = [...target.querySelectorAll<HTMLButtonElement>(".ac-tile")].find((t) => t.textContent?.includes("Architecture"))!;
+    expect(tile.disabled).toBe(false);
+    click(tile);
+    expect(onnavigate).toHaveBeenCalledWith("architecture");
+    const issue = [...target.querySelectorAll<HTMLButtonElement>(".ac-link")].find((b) => b.textContent?.includes("No architecture style chosen"))!;
+    click(issue);
+    expect(onnavigate).toHaveBeenLastCalledWith("architecture");
+  });
+
   it("edits project details", async () => {
     const { target, env, host } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-edit-details")!);
