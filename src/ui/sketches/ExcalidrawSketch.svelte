@@ -2,7 +2,7 @@
   import { Notice } from "obsidian";
   import { errorText } from "../../domain/errors";
   import { sketchTitle } from "../../domain/sketches";
-  import type { ExcalidrawApi } from "../../services/excalidraw";
+  import { excalidrawApi, type ExcalidrawApi } from "../../services/excalidraw";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { ExportFormatModal } from "../modals/ExportFormatModal";
@@ -23,9 +23,10 @@
 
   async function openInExcalidraw(): Promise<void> {
     const file = project.store.sketchFile(fileName);
-    if (!file || !excalidraw) return;
+    const api = excalidrawApi(host.app);
+    if (!file || !api) return;
     try {
-      await excalidraw.open(file);
+      await api.open(file);
     } catch (error) {
       new Notice(errorText(error));
     }
@@ -33,7 +34,8 @@
 
   async function exportAs(format: SketchFormat): Promise<boolean> {
     const file = project.store.sketchFile(fileName);
-    if (!file || !excalidraw?.canExport) return false;
+    const api = excalidrawApi(host.app);
+    if (!file || !api?.canExport) return false;
     const relative = `sketches/exports/${fileName}${SUFFIX[format]}`;
     if (project.store.exportExists(relative)) {
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
@@ -41,7 +43,7 @@
     }
     let data: string | ArrayBuffer;
     try {
-      data = format === "svg" ? await excalidraw.exportSvg(file) : await excalidraw.exportPng(file, format === "png-transparent");
+      data = format === "svg" ? await api.exportSvg(file) : await api.exportPng(file, format === "png-transparent");
     } catch (error) {
       new Notice(`Excalidraw couldn't export the sketch: ${errorText(error)}`);
       return false;

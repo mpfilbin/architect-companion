@@ -47,9 +47,10 @@ export function excalidrawApi(app: App): ExcalidrawApi | null {
   const canCreate = isFunction(base.create);
   const canExport = isFunction(base.createSVG) && isFunction(base.createPNG);
 
-  /** Runs with a fresh instance (destroyed afterwards), or the base instance when getAPI is missing. */
+  /** Runs with a fresh instance (destroyed afterwards, never the base), or the base instance when getAPI is missing. */
   async function withInstance<T>(run: (ea: Automate) => Promise<T>): Promise<T> {
-    const fresh = isFunction(base.getAPI) ? base.getAPI() : null;
+    const made = isFunction(base.getAPI) ? base.getAPI() : null;
+    const fresh = made && typeof made === "object" && made !== base ? made : null;
     try {
       return await run(fresh ?? base);
     } finally {
@@ -57,31 +58,37 @@ export function excalidrawApi(app: App): ExcalidrawApi | null {
     }
   }
 
+  const noCreate = () => new Error("Excalidraw can't create drawings in this version.");
+  const noExport = () => new Error("Excalidraw can't export drawings in this version.");
+
   return {
     canCreate,
     canExport,
     create(folder, baseName) {
-      if (!canCreate) return Promise.reject(new Error("Excalidraw can't create drawings in this version."));
-      return withInstance((ea) => ea.create!({ filename: baseName, foldername: folder, onNewPane: true }));
+      if (!canCreate) return Promise.reject(noCreate());
+      return withInstance(async (ea) => {
+        if (!isFunction(ea.create)) throw noCreate();
+        return ea.create({ filename: baseName, foldername: folder, onNewPane: true });
+      });
     },
     async open(file) {
-      if (isFunction(base.openFileInNewOrAdjacentLeaf)) {
-        base.openFileInNewOrAdjacentLeaf(file);
-        return;
-      }
+      // Excalidraw returns null when its base instance has no target view (the normal case), so fall back to a tab.
+      if (isFunction(base.openFileInNewOrAdjacentLeaf) && base.openFileInNewOrAdjacentLeaf(file)) return;
       await app.workspace.getLeaf("tab").openFile(file);
     },
     exportSvg(file) {
-      if (!canExport) return Promise.reject(new Error("Excalidraw can't export drawings in this version."));
+      if (!canExport) return Promise.reject(noExport());
       return withInstance(async (ea) => {
-        const svg = await ea.createSVG!(file.path, true, { withBackground: true, withTheme: false });
+        if (!isFunction(ea.createSVG)) throw noExport();
+        const svg = await ea.createSVG(file.path, true, { withBackground: true, withTheme: false });
         return new XMLSerializer().serializeToString(svg);
       });
     },
     exportPng(file, transparent) {
-      if (!canExport) return Promise.reject(new Error("Excalidraw can't export drawings in this version."));
+      if (!canExport) return Promise.reject(noExport());
       return withInstance(async (ea) => {
-        const png = await ea.createPNG!(file.path, 2, { withBackground: !transparent, withTheme: false });
+        if (!isFunction(ea.createPNG)) throw noExport();
+        const png = await ea.createPNG(file.path, 2, { withBackground: !transparent, withTheme: false });
         return png.arrayBuffer();
       });
     },

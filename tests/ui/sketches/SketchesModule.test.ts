@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { EXCALIDRAW_PLUGIN_ID } from "../../../src/services/excalidraw";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
@@ -134,6 +134,40 @@ describe("SketchesModule", () => {
     expect(fake!.fresh.create).toHaveBeenCalledWith({ filename: "map-2", foldername: "P/sketches", onNewPane: true });
     await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("map-2.excalidraw.md"));
     expect(env.vault.text("P/sketches/map-2.excalidraw.md")).toBeDefined();
+  });
+
+  it("refuses to create when the plugin was removed after the dialog opened", async () => {
+    const { env, fake, target, onroute } = await setupExcalidraw(null, true);
+    click(target.querySelector<HTMLButtonElement>(".ac-new-sketch")!);
+    settingNamed("Name").texts[0].change("Fresh");
+    settingNamed("Editor").dropdowns[0].change("excalidraw");
+    (env.app as any).plugins = { getPlugin: () => null };
+    await settingNamed("Create").buttons[0].click();
+    expect(fake!.fresh.create).not.toHaveBeenCalled();
+    expect(onroute).not.toHaveBeenCalled();
+    expect(notices).toContain("Excalidraw isn't available. Enable the Excalidraw plugin and try again.");
+  });
+
+  it("uses the plugin state at action time for Open", async () => {
+    const { env, fake, target } = await setupExcalidraw("map.excalidraw.md", true);
+    (env.app as any).plugins = { getPlugin: () => null };
+    click(target.querySelector<HTMLButtonElement>(".ac-open-excalidraw")!);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(fake!.base.openFileInNewOrAdjacentLeaf).not.toHaveBeenCalled();
+  });
+
+  it("mentions Excalidraw in the empty state only when it can create", async () => {
+    const withIt = await setupExcalidraw(null, true);
+    expect(withIt.target.textContent).toContain("With the Excalidraw plugin");
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    (env.app as any).plugins = { getPlugin: (id: string) => (id === EXCALIDRAW_PLUGIN_ID ? { ea: {} } : null) };
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+    const target = render(SketchesModule, { host, project, item: null, onroute: vi.fn() });
+    expect(target.textContent).toContain("Freeform diagrams");
+    expect(target.textContent).not.toContain("With the Excalidraw plugin");
   });
 
   it("offers no Editor choice without the plugin", async () => {

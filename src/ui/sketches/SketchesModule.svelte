@@ -27,7 +27,12 @@
   }
 
   async function createExcalidraw(title: string): Promise<boolean> {
-    if (!excalidraw?.canCreate) return false;
+    // The plugin may have been disabled since the dialog opened.
+    excalidraw = excalidrawApi(host.app);
+    if (!excalidraw?.canCreate) {
+      new Notice("Excalidraw isn't available. Enable the Excalidraw plugin and try again.");
+      return false;
+    }
     let base: string;
     try {
       base = uniqueSketchBase(title, (name) => project.store.sketchFile(name) !== null);
@@ -47,6 +52,7 @@
   }
 
   function openNew(): void {
+    excalidraw = excalidrawApi(host.app);
     new NewSketchModal(
       host.app,
       async (title, engine: SketchEngine) => {
@@ -93,7 +99,7 @@
     {:else}
       <div class="ac-empty">
         <p><strong>No sketch open</strong></p>
-        <p>Freeform diagrams are saved as .tldr files in the project folder.{excalidraw ? " With the Excalidraw plugin, you can also create Excalidraw drawings." : ""}</p>
+        <p>Freeform diagrams are saved as .tldr files in the project folder.{excalidraw?.canCreate ? " With the Excalidraw plugin, you can also create Excalidraw drawings." : ""}</p>
       </div>
     {/if}
   </div>
