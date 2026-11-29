@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, MAX_RECENT_PROJECTS, addRecent, mergeSettings, removeRecent } from "../src/settings";
+import { DEFAULT_SETTINGS, MAX_RECENT_PROJECTS, addRecent, mergeKroki, mergeSettings, removeRecent } from "../src/settings";
 
 const entry = (path: string, openedAt = "2026-01-01T00:00:00.000Z") => ({ path, name: path, openedAt });
 
@@ -50,5 +50,21 @@ describe("addRecent / removeRecent", () => {
   });
   it("removes by path", () => {
     expect(removeRecent([entry("A"), entry("B")], "A")).toEqual([entry("B")]);
+  });
+});
+
+describe("kroki settings", () => {
+  it("defaults to off at kroki.io", () => {
+    expect(mergeSettings(null).kroki).toEqual({ enabled: false, url: "https://kroki.io" });
+  });
+
+  it("keeps valid values and normalizes the URL", () => {
+    expect(mergeKroki({ enabled: true, url: "https://kroki.example.com/" })).toEqual({ enabled: true, url: "https://kroki.example.com" });
+  });
+
+  it("treats a non-boolean enabled as false, and an invalid URL as the default with Kroki off", () => {
+    expect(mergeKroki({ enabled: "yes", url: "https://kroki.io" })).toEqual({ enabled: false, url: "https://kroki.io" });
+    expect(mergeKroki({ enabled: true, url: "file:///etc" })).toEqual({ enabled: false, url: "https://kroki.io" });
+    expect(mergeKroki([])).toEqual({ enabled: false, url: "https://kroki.io" });
   });
 });

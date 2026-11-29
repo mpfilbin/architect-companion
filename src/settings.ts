@@ -1,16 +1,38 @@
+import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
+
 export interface RecentProject {
   path: string;
   name: string;
   openedAt: string;
 }
 
+export interface KrokiSettings {
+  enabled: boolean;
+  url: string;
+}
+
 export interface ArchitectCompanionSettings {
   recentProjects: RecentProject[];
+  kroki: KrokiSettings;
+}
+
+export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
+
+/** Kroki settings from data.json (C-5): enabled must be literally true; an invalid URL turns Kroki off. */
+export function mergeKroki(value: unknown): KrokiSettings {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_KROKI };
+  const record = value as Record<string, unknown>;
+  try {
+    const url = normalizeKrokiUrl(typeof record.url === "string" ? record.url : "");
+    return { enabled: record.enabled === true, url };
+  } catch {
+    return { ...DEFAULT_KROKI };
+  }
 }
 
 export const MAX_RECENT_PROJECTS = 10;
 
-export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [] };
+export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI } };
 
 function isRecent(value: unknown): value is RecentProject {
   if (!value || typeof value !== "object") return false;
@@ -36,6 +58,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
     recentProjects: recent
       .slice(0, MAX_RECENT_PROJECTS)
       .map((item) => ({ path: item.path, name: item.name, openedAt: item.openedAt })),
+    kroki: mergeKroki(record.kroki),
   };
 }
 

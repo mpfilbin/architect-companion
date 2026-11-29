@@ -375,3 +375,8 @@ export function settingNamed(name: string): Setting {
   if (!found) throw new Error(`No setting named "${name}"`);
   return found;
 }
+
+/** Real network is never available in tests: code must inject a request function. */
+export async function requestUrl(_param: unknown): Promise<never> {
+  throw new Error("requestUrl stand-in: inject a request function in tests");
+}
