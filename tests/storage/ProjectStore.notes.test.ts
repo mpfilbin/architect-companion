@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { resetObsidianStandIn } from "obsidian";
+import { NOTES_INDEX } from "../../src/domain/notes";
+import { ProjectStore } from "../../src/storage/ProjectStore";
+import { makeApp, seedProject } from "../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+async function setup() {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  const store = await ProjectStore.open(env.app, "P");
+  return { ...env, store };
+}
+
+describe("ProjectStore notes", () => {
+  it("lists project notes at any depth, without the index or dot files", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/Kickoff.md", "# Kickoff\n");
+    await vault.seed("P/notes/meetings/Sync.md", "# Sync\n");
+    await vault.seed("P/notes/.hidden.md", "x");
+    await vault.seed(`P/${NOTES_INDEX}`, "---\nlinked: []\nreport: []\n---\n");
+    await vault.seed("P/notes/diagram.png", "x");
+    const { notes, missing } = await store.listNotes();
+    expect(notes.map((n) => [n.title, n.folder, n.source])).toEqual([
+      ["Sync", "meetings", "project"],
+      ["Kickoff", "", "project"],
+    ]);
+    expect(missing).toEqual([]);
+  });
+
+  it("creates a note from a template, with a readable name and clash suffix", async () => {
+    const { vault, store } = await setup();
+    const first = await store.createNote("Platform sync", "meeting");
+    expect(first.path).toBe("P/notes/Platform sync.md");
+    expect(vault.text("P/notes/Platform sync.md")).toContain("## Agenda");
+    const second = await store.createNote("Platform sync", "blank");
+    expect(second.path).toBe("P/notes/Platform sync 2.md");
+    expect(vault.text("P/notes/Platform sync 2.md")).toBe("# Platform sync\n");
+  });
+
+  it("links an outside note into the index, resolves it, and refuses project or missing files", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Team/Weekly.md", "# Weekly\n");
+    await store.linkNote("Team/Weekly.md");
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("linked:\n  - \"[[Weekly]]\"");
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("This file is managed by Architect Companion.");
+    const { notes } = await store.listNotes();
+    expect(notes.find((n) => n.source === "linked")).toMatchObject({ path: "Team/Weekly.md", title: "Weekly", folder: "Team" });
+    await expect(store.linkNote("P/notes/x.md")).rejects.toThrow("Choose a note outside this project");
+    await expect(store.linkNote("Nope.md")).rejects.toThrow("That note no longer exists");
+    await store.linkNote("Team/Weekly.md");
+    expect((vault.text(`P/${NOTES_INDEX}`)!.match(/Weekly/g) ?? []).length).toBe(1);
+  });
+
+  it("reports missing linked notes and removes them by entry", async () => {
+    const { vault, store } = await setup();
+    await vault.seed(`P/${NOTES_INDEX}`, "---\nlinked:\n  - \"[[Gone]]\"\nreport:\n  - \"[[Gone]]\"\n---\nBody\n");
+    const { missing } = await store.listNotes();
+    expect(missing).toEqual([{ entry: "[[Gone]]", linkpath: "Gone", inReport: true }]);
+    await store.unlinkNote("[[Gone]]");
+    expect((await store.listNotes()).missing).toEqual([]);
+    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("Gone");
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("Body\n");
+  });
+
+  it("toggles notes in the report, keeping order, and unlink also removes from the report", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("Team/B.md", "b");
+    await store.linkNote("Team/B.md");
+    await store.setInReport("P/notes/A.md", true);
+    await store.setInReport("Team/B.md", true);
+    let { notes } = await store.listNotes();
+    expect(notes.filter((n) => n.inReport).map((n) => n.title).sort()).toEqual(["A", "B"]);
+    expect((await store.reportNotes("Architecture report.md")).map((n) => n.title)).toEqual(["A", "B"]);
+    await store.setInReport("P/notes/A.md", false);
+    await store.unlinkNote("Team/B.md");
+    ({ notes } = await store.listNotes());
+    expect(notes.some((n) => n.inReport)).toBe(false);
+    expect(notes.map((n) => n.title)).toEqual(["A"]);
+  });
+
+  it("deletes only project notes, and drops them from the report", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("Team/B.md", "b");
+    await store.setInReport("P/notes/A.md", true);
+    await store.deleteNote("P/notes/A.md");
+    expect(vault.getFileByPath("P/notes/A.md")).toBeNull();
+    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("[[A]]");
+    await expect(store.deleteNote("Team/B.md")).rejects.toThrow("That note no longer exists");
+    await expect(store.deleteNote(`P/${NOTES_INDEX}`)).rejects.toThrow("That note no longer exists");
+  });
+
+  it("reads only project and linked notes", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "alpha");
+    await vault.seed("Elsewhere/C.md", "secret");
+    expect(await store.readNote("P/notes/A.md")).toBe("alpha");
+    await expect(store.readNote("Elsewhere/C.md")).rejects.toThrow("That note no longer exists");
+    expect(store.noteFile("Elsewhere/C.md")).toBeNull();
+  });
+
+  it("offers link candidates outside the project, not already linked", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Team/B.md", "b");
+    await vault.seed("Team/C.md", "c");
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("Team/pic.png", "x");
+    await store.linkNote("Team/B.md");
+    expect(store.linkCandidates().map((f) => f.path)).toEqual(["Team/C.md"]);
+  });
+
+  it("returns report entries with link text relative to the report, and missing entries", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "alpha");
+    await vault.seed(`P/${NOTES_INDEX}`, "---\nlinked: []\nreport:\n  - \"[[A]]\"\n  - \"[[Gone]]\"\n---\n");
+    expect(await store.reportNotes("Architecture report.md")).toEqual([
+      { title: "A", missing: false, linktext: "A", path: "P/notes/A.md", markdown: "alpha" },
+      { title: "Gone", missing: true, linktext: "Gone", path: null, markdown: "" },
+    ]);
+  });
+
+  it("treats an unparseable index as empty, reports a problem, and refuses to write it", async () => {
+    const { vault, store } = await setup();
+    await vault.seed(`P/${NOTES_INDEX}`, "---\nlinked: [unclosed\n---\n");
+    await vault.seed("Team/B.md", "b");
+    expect((await store.listNotes()).notes).toEqual([]);
+    expect(store.problems().map((p) => p.file)).toContain(NOTES_INDEX);
+    await expect(store.linkNote("Team/B.md")).rejects.toThrow(`${NOTES_INDEX} could not be read; fix or remove it before saving`);
+  });
+
+  it("counts project and resolved linked notes in the snapshot", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("Team/B.md", "b");
+    await store.linkNote("Team/B.md");
+    expect((await store.loadAll()).noteCount).toBe(2);
+  });
+});

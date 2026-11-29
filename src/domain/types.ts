@@ -11,6 +11,7 @@ export interface ProjectSummary {
     risks: number;
     diagrams: number;
     sketches: number;
+    notes: number;
     blocks: number;
   };
   primaryStyleId: string;
@@ -214,4 +215,5 @@ export interface ProjectSnapshot extends ProjectData {
   meta: ProjectMeta;
   diagramCount: number;
   sketchCount: number;
+  noteCount: number;
 }
