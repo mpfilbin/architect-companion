@@ -22,7 +22,9 @@ async function renderOnce(snapshot: unknown, timeoutMs: number): Promise<string 
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     let failed = false;
-    const mounted = mountSketch(host, { snapshot, colorScheme: "light", onChange: () => {}, onLoadError: () => (failed = true) });
+    // No colorScheme: tldraw's colour preference is global and persisted, so setting it here would switch the
+    // user's open Sketches editors. The export is made light through getSvgString's darkMode option instead.
+    const mounted = mountSketch(host, { snapshot, onChange: () => {}, onLoadError: () => (failed = true) });
     island = mounted;
     const timedOut = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), timeoutMs)));
     // One timeout bounds the whole export, so a hung font or asset load in getSvgString cannot stall the queue.
@@ -30,7 +32,7 @@ async function renderOnce(snapshot: unknown, timeoutMs: number): Promise<string 
     const exported = (async () => {
       await mounted.whenReady();
       await Promise.resolve();
-      return failed ? null : mounted.exportSvg();
+      return failed ? null : mounted.exportSvg({ darkMode: false });
     })();
     return await Promise.race([exported, timedOut]);
   } catch {

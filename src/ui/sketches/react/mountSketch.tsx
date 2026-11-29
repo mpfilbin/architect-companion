@@ -8,14 +8,16 @@ export type { ColorScheme };
 
 export interface SketchIslandProps {
   snapshot: unknown | null;
-  colorScheme: ColorScheme;
+  /** Omit to leave tldraw's shared user preferences untouched (see SketchCanvasProps.colorScheme). */
+  colorScheme?: ColorScheme;
   onChange(snapshot: unknown): void;
   onLoadError(): void;
 }
 
 export interface SketchIsland {
   update(props: Partial<{ snapshot: unknown | null; colorScheme: ColorScheme }>): void;
-  exportSvg(): Promise<string | null>;
+  /** `darkMode` fixes the export's theme; by default it follows the user's tldraw preference. */
+  exportSvg(options?: { darkMode?: boolean }): Promise<string | null>;
   exportPng(transparent: boolean): Promise<ArrayBuffer | null>;
   /** Resolves once the tldraw editor has mounted. */
   whenReady(): Promise<void>;
@@ -61,10 +63,10 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       if ("snapshot" in next && !applySnapshot(editor, next.snapshot ?? null)) props.onLoadError();
       if (next.colorScheme) editor.user.updateUserPreferences({ colorScheme: next.colorScheme });
     },
-    async exportSvg() {
+    async exportSvg(options) {
       const ids = shapeIds();
       if (!editor || ids.length === 0) return null;
-      const result = await editor.getSvgString(ids);
+      const result = await (options ? editor.getSvgString(ids, options) : editor.getSvgString(ids));
       return result?.svg ?? null;
     },
     async exportPng(transparent) {

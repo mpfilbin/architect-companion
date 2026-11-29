@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const island = { whenReady: vi.fn(), exportSvg: vi.fn(), unmount: vi.fn(), update: vi.fn(), exportPng: vi.fn() };
 let loadError = false;
 let mounts = 0;
+let lastProps: Record<string, unknown> = {};
 vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
   mountSketch: (_el: HTMLElement, props: { onLoadError(): void }) => {
     mounts += 1;
+    lastProps = props as unknown as Record<string, unknown>;
     if (loadError) props.onLoadError();
     return island;
   },
@@ -28,6 +30,12 @@ describe("renderSketchSvg", () => {
     expect(await renderSketchSvg({ document: {} })).toBe("<svg/>");
     expect(island.unmount).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".ac-offscreen-sketch")).toBeNull();
+  });
+
+  it("renders light without touching tldraw's shared colour-scheme preference", async () => {
+    await renderSketchSvg({ document: {} });
+    expect(lastProps).not.toHaveProperty("colorScheme");
+    expect(island.exportSvg).toHaveBeenCalledWith({ darkMode: false });
   });
 
   it("returns null on a load error or an empty canvas, still tearing down", async () => {
