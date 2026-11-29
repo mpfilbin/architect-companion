@@ -24,7 +24,7 @@ async function setup(item: string | null, seed = true) {
   }
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
   return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }) };
 }
@@ -53,7 +53,7 @@ async function setupExcalidraw(item: string | null, withPlugin: boolean) {
   const fake = withPlugin ? fakeExcalidraw(env) : null;
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
   return { env, fake, onroute, target: render(SketchesModule, { host, project, item, onroute }) };
 }
@@ -164,7 +164,7 @@ describe("SketchesModule", () => {
     (env.app as any).plugins = { getPlugin: (id: string) => (id === EXCALIDRAW_PLUGIN_ID ? { ea: {} } : null) };
     const project = new ProjectState(await ProjectStore.open(env.app, "P"));
     await project.reload();
-    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+    const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
     const target = render(SketchesModule, { host, project, item: null, onroute: vi.fn() });
     expect(target.textContent).toContain("Freeform diagrams");
     expect(target.textContent).not.toContain("With the Excalidraw plugin");

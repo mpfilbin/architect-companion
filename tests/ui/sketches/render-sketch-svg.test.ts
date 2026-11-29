@@ -27,6 +27,20 @@ beforeEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("license key", () => {
+  it("is passed to the hidden editor for both the SVG and the PNG export", async () => {
+    await renderSketchSvg({ document: {} }, undefined, "tldraw-key");
+    expect(lastProps).toHaveProperty("licenseKey", "tldraw-key");
+    await renderSketchPng({ document: {} }, undefined, "other-key");
+    expect(lastProps).toHaveProperty("licenseKey", "other-key");
+  });
+
+  it("is left out when none is given", async () => {
+    await renderSketchSvg({ document: {} });
+    expect(lastProps.licenseKey).toBeUndefined();
+  });
+});
+
 describe("renderSketchSvg", () => {
   it("mounts off-screen, exports, and tears down", async () => {
     expect(await renderSketchSvg({ document: {} })).toBe("<svg/>");

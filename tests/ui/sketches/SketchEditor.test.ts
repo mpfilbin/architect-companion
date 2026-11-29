@@ -7,7 +7,7 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
-let props: { onChange(s: unknown): void; onLoadError(): void } | null = null;
+let props: { onChange(s: unknown): void; onLoadError(): void; licenseKey?: string } | null = null;
 const island = {
   update: vi.fn(),
   exportSvg: vi.fn(async (): Promise<string | null> => "<svg/>"),
@@ -29,20 +29,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function setup(initial = "{}\n") {
+async function setup(initial = "{}\n", licenseKey = "") {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/sketches/s.tldr", initial);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const doc = await project.store.readSketch("s.tldr");
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: licenseKey } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
   const target = render(SketchEditor, { host, project, doc, onclose });
   return { env, target, onclose, project };
 }
 
 describe("SketchEditor", () => {
+  it("mounts tldraw with the license key from the plugin settings", async () => {
+    await setup("{}\n", "tldraw-key");
+    expect(props!.licenseKey).toBe("tldraw-key");
+    unmountAll();
+  });
+
   it("autosaves canvas changes and flushes on unmount", async () => {
     vi.useFakeTimers();
     const { env } = await setup();

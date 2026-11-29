@@ -10,6 +10,8 @@ export interface SketchIslandProps {
   snapshot: unknown | null;
   /** Omit to leave tldraw's shared user preferences untouched (see SketchCanvasProps.colorScheme). */
   colorScheme?: ColorScheme;
+  /** The user's tldraw license key (a plugin setting); read when the editor mounts. */
+  licenseKey?: string;
   onChange(snapshot: unknown): void;
   onLoadError(): void;
 }
@@ -43,6 +45,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
     <SketchCanvas
       snapshot={props.snapshot}
       colorScheme={props.colorScheme}
+      licenseKey={props.licenseKey}
       onReady={(next) => {
         editor = next;
         markReady();

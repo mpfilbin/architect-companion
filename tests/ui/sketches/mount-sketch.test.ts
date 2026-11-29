@@ -13,10 +13,13 @@ const editor = {
   toImage: vi.fn(async () => ({ blob: new Blob([new Uint8Array([137, 80])]) })),
 };
 
+const tldrawProps = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }));
+
 vi.mock("tldraw", async () => {
   const { useEffect } = await import("react");
   return {
     Tldraw: (props: { onMount(editor: unknown): void }) => {
+      tldrawProps.last = props as unknown as Record<string, unknown>;
       useEffect(() => void props.onMount(editor), []);
       return null;
     },
@@ -39,6 +42,24 @@ beforeEach(() => {
   editor.user.updateUserPreferences.mockReset();
   editor.getSvgString.mockClear();
   editor.toImage.mockClear();
+});
+
+describe("mountSketch license key", () => {
+  it("hands the license key to tldraw", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, licenseKey: "tldraw-key", onChange: () => {}, onLoadError: () => {} });
+    await island.whenReady();
+    expect(tldrawProps.last).toHaveProperty("licenseKey", "tldraw-key");
+    island.unmount();
+  });
+
+  it("leaves the key undefined when there is none, so tldraw behaves as before", async () => {
+    for (const licenseKey of [undefined, ""]) {
+      const island = mountSketch(document.createElement("div"), { snapshot: null, licenseKey, onChange: () => {}, onLoadError: () => {} });
+      await island.whenReady();
+      expect(tldrawProps.last!.licenseKey, String(licenseKey)).toBeUndefined();
+      island.unmount();
+    }
+  });
 });
 
 describe("mountSketch colour scheme", () => {

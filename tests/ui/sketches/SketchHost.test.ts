@@ -32,4 +32,11 @@ describe("SketchHost", () => {
     env.workspace.trigger("css-change");
     expect(island.update).toHaveBeenCalledTimes(1);
   });
+
+  it("mounts the island with the tldraw license key", () => {
+    const env = makeApp();
+    render(SketchHost, { app: env.app, snapshot: null, licenseKey: "tldraw-key", onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn() });
+    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ licenseKey: "tldraw-key" });
+    unmountAll();
+  });
 });
