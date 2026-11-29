@@ -54,6 +54,15 @@ describe("renderSketchSvg", () => {
     expect(document.querySelector(".ac-offscreen-sketch")).toBeNull();
   });
 
+  it("times out when the export itself never settles, and later exports still run", async () => {
+    island.exportSvg.mockReturnValue(new Promise(() => {}));
+    expect(await renderSketchSvg({}, 20)).toBeNull();
+    expect(island.unmount).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".ac-offscreen-sketch")).toBeNull();
+    island.exportSvg.mockResolvedValue("<svg/>");
+    expect(await renderSketchSvg({})).toBe("<svg/>");
+  });
+
   it("runs exports one at a time", async () => {
     let active = 0;
     let peak = 0;

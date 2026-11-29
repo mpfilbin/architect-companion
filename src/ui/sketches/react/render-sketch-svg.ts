@@ -22,12 +22,17 @@ async function renderOnce(snapshot: unknown, timeoutMs: number): Promise<string 
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     let failed = false;
-    island = mountSketch(host, { snapshot, colorScheme: "light", onChange: () => {}, onLoadError: () => (failed = true) });
-    const timedOut = new Promise<"timeout">((resolve) => (timer = setTimeout(() => resolve("timeout"), timeoutMs)));
-    if ((await Promise.race([island.whenReady().then(() => "ready" as const), timedOut])) === "timeout") return null;
-    await Promise.resolve();
-    if (failed) return null;
-    return await island.exportSvg();
+    const mounted = mountSketch(host, { snapshot, colorScheme: "light", onChange: () => {}, onLoadError: () => (failed = true) });
+    island = mounted;
+    const timedOut = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), timeoutMs)));
+    // One timeout bounds the whole export, so a hung font or asset load in getSvgString cannot stall the queue.
+    // A result arriving after the timeout is ignored: the island is already unmounted by then.
+    const exported = (async () => {
+      await mounted.whenReady();
+      await Promise.resolve();
+      return failed ? null : mounted.exportSvg();
+    })();
+    return await Promise.race([exported, timedOut]);
   } catch {
     return null;
   } finally {
