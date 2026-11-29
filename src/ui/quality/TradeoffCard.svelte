@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
   import { characteristicById, type Tension } from "../../domain/catalog";
   import type { Adr, TradeoffNote } from "../../domain/types";
@@ -27,11 +27,17 @@
   // svelte-ignore state_referenced_locally -- seeded once; later external changes apply only when no save is pending
   let text = $state(note?.decision ?? "");
   let timer: ReturnType<typeof setTimeout> | null = null;
+  // Saves of the text that have started but not finished. A reload that lands meanwhile still
+  // carries the old text, so adoption waits for them too.
+  let writing = 0;
   let recording = $state(false);
 
+  // Adopt external changes only when the note changes; typing must not re-run this.
   $effect(() => {
     const incoming = note?.decision ?? "";
-    if (timer === null && incoming !== text) text = incoming;
+    untrack(() => {
+      if (timer === null && writing === 0 && incoming !== text) text = incoming;
+    });
   });
 
   function payload(overrides: Partial<TradeoffNote> = {}): TradeoffNote {
@@ -49,17 +55,23 @@
     if (timer === null) return;
     clearTimeout(timer);
     timer = null;
-    void project.run((store) => store.upsertTradeoff(payload()));
+    save(payload());
   }
 
-  function onInput(): void {
+  function save(value: TradeoffNote): void {
+    writing++;
+    void project.run((store) => store.upsertTradeoff(value)).finally(() => writing--);
+  }
+
+  function onInput(event: Event): void {
+    text = (event.currentTarget as HTMLTextAreaElement).value;
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(flush, SAVE_DELAY);
   }
 
   function link(event: Event): void {
     const adrFileName = (event.currentTarget as HTMLSelectElement).value;
-    void project.run((store) => store.upsertTradeoff(payload({ adrFileName })));
+    save(payload({ adrFileName }));
   }
 
   async function record(): Promise<void> {
@@ -89,7 +101,7 @@
   <div class="ac-issue-title">{left} vs {right}</div>
   <div class="ac-muted">{tension.note}</div>
   {#if !bothPresent}<div class="ac-hint">One side is not in this project yet.</div>{/if}
-  <textarea placeholder="How will you lean, and what are you giving up?" bind:value={text} oninput={onInput}></textarea>
+  <textarea placeholder="How will you lean, and what are you giving up?" value={text} oninput={onInput}></textarea>
   <div class="ac-actions">
     <select class="dropdown" aria-label="Linked decision" value={note?.adrFileName ?? ""} onchange={link}>
       <option value="">No linked decision</option>

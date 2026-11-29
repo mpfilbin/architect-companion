@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { flushSync } from "svelte";
+import { flushSync, tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { styleById } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
+import ArchitectureModule from "../../../src/ui/architecture/ArchitectureModule.svelte";
 import StyleDetail from "../../../src/ui/architecture/StyleDetail.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
@@ -79,6 +80,77 @@ describe("StyleDetail", () => {
     expect(read().rationale).toBe("");
     unmountAll();
     await vi.waitFor(() => expect(read().rationale).toBe("Small team"));
+  });
+
+  // A native input event runs listeners on the textarea, then reaches the root's delegated handlers;
+  // the browser drains microtasks in between. Dispatching once without bubbling and awaiting a tick
+  // reproduces that checkpoint, then the bubbling dispatch reaches the delegated handler.
+  async function type(text: HTMLTextAreaElement, value: string): Promise<void> {
+    text.value = value;
+    text.dispatchEvent(new Event("input", { bubbles: false }));
+    await tick();
+    expect(text.value).toBe(value);
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+  }
+
+  it("keeps the first keystroke across a microtask checkpoint and saves it", async () => {
+    vi.useFakeTimers();
+    const { target, read } = await setup("layered");
+    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
+    await type(text, "S");
+    expect(text.value).toBe("S");
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(read().rationale).toBe("S"));
+    expect(text.value).toBe("S");
+  });
+
+  it("keeps the next keystroke after a completed save reloads the document", async () => {
+    vi.useFakeTimers();
+    // Rendered through the module so the reload after the save reaches StyleDetail as a new doc.
+    const { env, project } = await setup("layered");
+    unmountAll();
+    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(ArchitectureModule, { host, project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
+    const read = () => JSON.parse(env.vault.text(FILE)!);
+    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
+    text.value = "S";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(read().rationale).toBe("S"));
+    await type(text, "St");
+    expect(text.value).toBe("St");
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(read().rationale).toBe("St"));
+  });
+
+  it("does not revert to the old text when a reload lands while a save is still writing", async () => {
+    vi.useFakeTimers();
+    const { env, project } = await setup("layered");
+    unmountAll();
+    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(ArchitectureModule, { host, project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
+    const original = project.store.setRationale.bind(project.store);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(project.store, "setRationale").mockImplementation(async (value) => {
+      await gate;
+      return original(value);
+    });
+    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
+    text.value = "A";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(project.store.setRationale).toHaveBeenCalledWith("A");
+    await project.reload();
+    await tick();
+    expect(text.value).toBe("A");
+    release();
+    await vi.waitFor(() => expect(JSON.parse(env.vault.text(FILE)!).rationale).toBe("A"));
+    await tick();
+    expect(text.value).toBe("A");
   });
 
   it("records the style as a decision and opens it", async () => {

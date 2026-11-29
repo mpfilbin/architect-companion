@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { flushSync } from "svelte";
+import { flushSync, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { TENSIONS } from "../../../src/domain/catalog";
+import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
+import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
 import TradeoffCard from "../../../src/ui/quality/TradeoffCard.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
@@ -26,6 +28,32 @@ async function setup() {
 
 const tradeoffs = (env: ReturnType<typeof makeApp>) => JSON.parse(env.vault.text("P/quality/characteristics.json")!).tradeoffs;
 
+/** Renders the card through QualityModule, so each reload reaches it as a new note. */
+async function setupInModule(tradeoffs: object[] = []) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  const items = [newQualityItem("performance", "q1"), newQualityItem("security", "q2")];
+  await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs }, null, 2)}\n`);
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
+  const target = render(QualityModule, { host, project, item: null, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
+  const card = [...target.querySelectorAll(".ac-tradeoff")].find((c) => c.textContent?.includes("Performance vs Security"))!;
+  return { env, project, text: card.querySelector<HTMLTextAreaElement>("textarea")! };
+}
+
+// A native input event runs listeners on the textarea, then reaches the root's delegated handlers;
+// the browser drains microtasks in between. Dispatching once without bubbling and awaiting a tick
+// reproduces that checkpoint, then the bubbling dispatch reaches the delegated handler.
+async function type(text: HTMLTextAreaElement, value: string): Promise<void> {
+  text.value = value;
+  text.dispatchEvent(new Event("input", { bubbles: false }));
+  await tick();
+  expect(text.value).toBe(value);
+  text.dispatchEvent(new Event("input", { bubbles: true }));
+  await tick();
+}
+
 describe("TradeoffCard", () => {
   it("saves the lean text after a pause", async () => {
     vi.useFakeTimers();
@@ -37,6 +65,57 @@ describe("TradeoffCard", () => {
     flushSync();
     await vi.advanceTimersByTimeAsync(600);
     await vi.waitFor(() => expect(tradeoffs(env)[0]).toMatchObject({ leftId: "performance", rightId: "security", decision: "Favor security" }));
+  });
+
+  it("keeps the first keystroke across a microtask checkpoint and saves it", async () => {
+    vi.useFakeTimers();
+    const { env, target } = await setup();
+    const text = target.querySelector<HTMLTextAreaElement>("textarea")!;
+    await type(text, "F");
+    expect(text.value).toBe("F");
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+    expect(text.value).toBe("F");
+  });
+
+  it("keeps the next keystroke after a completed save reloads the note", async () => {
+    vi.useFakeTimers();
+    const { env, text } = await setupInModule();
+    text.value = "F";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+    await type(text, "Fa");
+    expect(text.value).toBe("Fa");
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("Fa"));
+  });
+
+  it("does not revert to the old text when a reload lands while a save is still writing", async () => {
+    vi.useFakeTimers();
+    const saved = { id: "t1", leftId: "performance", rightId: "security", decision: "Old", adrFileName: "" };
+    const { env, project, text } = await setupInModule([saved]);
+    expect(text.value).toBe("Old");
+    const original = project.store.upsertTradeoff.bind(project.store);
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.spyOn(project.store, "upsertTradeoff").mockImplementation(async (note) => {
+      await gate;
+      return original(note);
+    });
+    text.value = "F";
+    text.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(project.store.upsertTradeoff).toHaveBeenCalledTimes(1);
+    await project.reload();
+    await tick();
+    expect(text.value).toBe("F");
+    release();
+    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+    await tick();
+    expect(text.value).toBe("F");
   });
 
   it("flushes a pending save when it unmounts", async () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
   import { provenanceNote, styleDecision, topologyLabel } from "../../domain/architecture";
   import {
@@ -24,16 +24,31 @@
   let pattern = $state(doc.integrationPattern);
   let recording = $state(false);
 
-  const rationaleSave = new Debounced(SAVE_DELAY, () => void project.run((store) => store.setRationale(rationale)));
-  const patternSave = new Debounced(SAVE_DELAY, () => void project.run((store) => store.setIntegrationPattern(pattern)));
+  // Saves that have left the debounce but not finished writing. A reload that lands meanwhile
+  // still carries the old text, so adoption waits for them too.
+  let rationaleWriting = 0;
+  let patternWriting = 0;
+  const rationaleSave = new Debounced(SAVE_DELAY, () => {
+    rationaleWriting++;
+    void project.run((store) => store.setRationale(rationale)).finally(() => rationaleWriting--);
+  });
+  const patternSave = new Debounced(SAVE_DELAY, () => {
+    patternWriting++;
+    void project.run((store) => store.setIntegrationPattern(pattern)).finally(() => patternWriting--);
+  });
 
+  // Adopt disk changes only when the document changes; typing must not re-run these.
   $effect(() => {
     const incoming = doc.rationale;
-    if (!rationaleSave.pending && incoming !== rationale) rationale = incoming;
+    untrack(() => {
+      if (!rationaleSave.pending && rationaleWriting === 0 && incoming !== rationale) rationale = incoming;
+    });
   });
   $effect(() => {
     const incoming = doc.integrationPattern;
-    if (!patternSave.pending && incoming !== pattern) pattern = incoming;
+    untrack(() => {
+      if (!patternSave.pending && patternWriting === 0 && incoming !== pattern) pattern = incoming;
+    });
   });
 
   let isPrimary = $derived(doc.primaryStyleId === style.id);
@@ -45,6 +60,11 @@
     const value = (event.currentTarget as HTMLSelectElement).value;
     pattern = value === "none" ? "" : value;
     patternSave.schedule();
+  }
+
+  function onRationale(event: Event): void {
+    rationale = (event.currentTarget as HTMLTextAreaElement).value;
+    rationaleSave.schedule();
   }
 
   function usePrimary(): void {
@@ -116,8 +136,8 @@
     <textarea
       name="rationale"
       placeholder="What in the domain or constraints makes this style the right bet?"
-      bind:value={rationale}
-      oninput={() => rationaleSave.schedule()}
+      value={rationale}
+      oninput={onRationale}
     ></textarea>
   </label>
 </div>
