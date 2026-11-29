@@ -83,6 +83,16 @@ describe("ProjectStore.open and loadAll", () => {
     expect(store.problems()).toEqual([]);
   });
 
+  it("counts Excalidraw drawings in the sketch count, but not other files", async () => {
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/sketches/board.tldr", "{}");
+    await env.vault.seed("P/sketches/context-map.excalidraw.md", "---\nexcalidraw-plugin: parsed\n---\n");
+    await env.vault.seed("P/sketches/notes.md", "# not a sketch\n");
+    const store = await ProjectStore.open(env.app, "P");
+    const snapshot = await store.loadAll();
+    expect(snapshot.sketchCount).toBe(2);
+  });
+
   it("reports unreadable JSON and ADR frontmatter as problems", async () => {
     await seedProject(env.vault, "P");
     await env.vault.seed("P/risks/risks.json", "{ broken");

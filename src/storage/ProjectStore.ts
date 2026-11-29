@@ -208,7 +208,7 @@ export class ProjectStore {
       risks,
       adrs,
       diagramCount: this.list("diagrams", DIAGRAM_EXTENSIONS).length,
-      sketchCount: this.list("sketches", [SKETCH_EXTENSION]).length,
+      sketchCount: this.listSketches().length,
     };
   }
 
