@@ -1,5 +1,5 @@
 // Production-bundle guard (threat model C-15): the plugin must not reference tldraw's CDN.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -22,7 +22,21 @@ export function bundleViolations(text, allowed = ALLOWED_OCCURRENCES) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/**
+ * True when `argv1` (process.argv[1]) is this module. Compares real paths: through a symlinked checkout
+ * Node resolves import.meta.url to the real file while argv[1] keeps the link, and a plain string
+ * comparison would skip the check and let the build pass (fail open).
+ */
+export function isEntryPoint(argv1, moduleUrl) {
+  if (!argv1) return false;
+  try {
+    return realpathSync(argv1) === realpathSync(fileURLToPath(moduleUrl));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint(process.argv[1], import.meta.url)) {
   const file = process.argv[2] ?? "main.js";
   const violations = bundleViolations(readFileSync(file, "utf8"));
   if (violations.length > 0) {
