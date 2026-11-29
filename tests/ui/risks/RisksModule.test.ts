@@ -48,7 +48,7 @@ describe("RisksModule", () => {
 
   it("filters the register from a heat-map cell and clears the filter", async () => {
     const { target, onroute } = await setup([risk("RSK-001"), risk("RSK-002", { initialEffect: "negligible" })], "heatmap");
-    const cell = target.querySelector<HTMLButtonElement>('[aria-label="Initial, Critical, Likely, 1"]')!;
+    const cell = target.querySelector<HTMLButtonElement>('[aria-label="Initial: Critical effect, Likely frequency, High impact, 1 risk"]')!;
     click(cell);
     expect(onroute).toHaveBeenCalledWith(null, "register");
   });
