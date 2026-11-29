@@ -10,13 +10,15 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(item: string | null = null, tab: string | null = null) {
+const INDEX = '---\nlinked:\n  - "[[Weekly]]"\n  - "[[Gone]]"\nreport:\n  - "[[Kickoff]]"\n---\n';
+
+async function setup(item: string | null = null, tab: string | null = null, index = INDEX) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/notes/Kickoff.md", "# Kickoff\n");
   await env.vault.seed("P/notes/meetings/Sync.md", "# Sync\n");
   await env.vault.seed("Team/Weekly.md", "# Weekly\n");
-  await env.vault.seed("P/notes/_index.md", '---\nlinked:\n  - "[[Weekly]]"\n  - "[[Gone]]"\nreport:\n  - "[[Kickoff]]"\n---\n');
+  await env.vault.seed("P/notes/_index.md", index);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const onroute = vi.fn();
@@ -37,6 +39,18 @@ describe("NotesModule", () => {
     expect(groups[0].textContent).toContain("meetings");
     expect(groups[0].textContent).toContain("In report");
     expect(groups[1].textContent).toContain("Missing");
+  });
+
+  it("lists a report entry whose note was deleted as Missing, and removes it from the report", async () => {
+    const index = '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n  - "[[Deleted]]"\n---\n';
+    const { target, vault, onroute } = await setup("[[Deleted]]", null, index);
+    const row = [...target.querySelectorAll(".ac-note-row")].find((r) => r.textContent?.includes("Deleted"))!;
+    expect(row.textContent).toContain("Missing");
+    await vi.waitFor(() => expect(target.querySelector(".ac-note-remove-missing")).not.toBeNull());
+    click(target.querySelector<HTMLButtonElement>(".ac-note-remove-missing")!);
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith(null, null));
+    expect(vault.text("P/notes/_index.md")).not.toContain("Deleted");
+    expect(vault.text("P/notes/_index.md")).toContain("[[Kickoff]]");
   });
 
   it("filters by title", async () => {

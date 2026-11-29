@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { NOTES_INDEX } from "../../src/domain/notes";
 import { ProjectStore } from "../../src/storage/ProjectStore";
@@ -39,6 +39,16 @@ describe("ProjectStore notes", () => {
     expect(vault.text("P/notes/Platform sync 2.md")).toBe("# Platform sync\n");
   });
 
+  it("never creates a note at the index path", async () => {
+    const { vault, store } = await setup();
+    await vault.seed(`P/${NOTES_INDEX}`, "---\nlinked: []\nreport: []\n---\n");
+    expect((await store.createNote("_index", "blank")).path).toBe("P/notes/_index 2.md");
+    const { vault: fresh, store: other } = await setup();
+    expect((await other.createNote("_index", "blank")).path).toBe("P/notes/_index 2.md");
+    expect(fresh.text(`P/${NOTES_INDEX}`)).toBeUndefined();
+    expect(vault.text(`P/${NOTES_INDEX}`)).toBe("---\nlinked: []\nreport: []\n---\n");
+  });
+
   it("links an outside note into the index, resolves it, and refuses project or missing files", async () => {
     const { vault, store } = await setup();
     await vault.seed("Team/Weekly.md", "# Weekly\n");
@@ -62,6 +72,22 @@ describe("ProjectStore notes", () => {
     expect((await store.listNotes()).missing).toEqual([]);
     expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("Gone");
     expect(vault.text(`P/${NOTES_INDEX}`)).toContain("Body\n");
+  });
+
+  it("reports unresolved report-only entries as missing, once, and removes them by entry", async () => {
+    const { vault, store } = await setup();
+    await vault.seed(
+      `P/${NOTES_INDEX}`,
+      "---\nlinked:\n  - \"[[Gone]]\"\nreport:\n  - \"[[Gone|Old]]\"\n  - \"[[Deleted]]\"\n  - \"[[Deleted]]\"\n---\n",
+    );
+    const { missing } = await store.listNotes();
+    expect(missing).toEqual([
+      { entry: "[[Gone]]", linkpath: "Gone", inReport: true },
+      { entry: "[[Deleted]]", linkpath: "Deleted", inReport: true },
+    ]);
+    await store.unlinkNote("[[Deleted]]");
+    expect((await store.listNotes()).missing).toEqual([{ entry: "[[Gone]]", linkpath: "Gone", inReport: true }]);
+    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("Deleted");
   });
 
   it("toggles notes in the report, keeping order, and unlink also removes from the report", async () => {
@@ -100,6 +126,18 @@ describe("ProjectStore notes", () => {
     expect(await store.readNote("P/notes/A.md")).toBe("alpha");
     await expect(store.readNote("Elsewhere/C.md")).rejects.toThrow("That note no longer exists");
     expect(store.noteFile("Elsewhere/C.md")).toBeNull();
+  });
+
+  it("reads a linked note from its own listing, whatever another listing left behind", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Team/B.md", "beta");
+    await store.linkNote("Team/B.md");
+    const fresh = await store.listNotes();
+    // An overlapping, older listing finishes last and leaves the shared cache without the new link.
+    await store.unlinkNote("Team/B.md");
+    vi.spyOn(store, "listNotes").mockResolvedValueOnce(fresh);
+    expect(store.noteFile("Team/B.md")).toBeNull();
+    expect(await store.readNote("Team/B.md")).toBe("beta");
   });
 
   it("offers link candidates outside the project, not already linked", async () => {
