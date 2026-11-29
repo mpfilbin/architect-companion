@@ -120,9 +120,11 @@
 .ac-file-list-header { display: flex; align-items: center; gap: var(--size-4-2); }
 .ac-diagram-main { flex: 1; min-width: 0; }
 .ac-file-list-header .ac-spacer { flex: 1; }
-.ac-sketch-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.ac-sketch-host { position: relative; flex: 1; min-height: 520px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
+.ac-sketch-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ac-sketch-host { position: relative; flex: 1; min-height: 320px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
 
-.ac-sketches { align-items: stretch; min-height: 600px; }
+/* The sketch canvas fills the module panel: the module becomes a column and the split takes the free height. */
+.ac-module:has(> .ac-sketches) { display: flex; flex-direction: column; }
+.ac-sketches { align-items: stretch; flex: 1; min-height: 0; }
 .ac-sketch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
