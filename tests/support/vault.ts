@@ -5,6 +5,7 @@ type Handler = (...args: unknown[]) => void;
 /** In-memory vault implementing the subset of Vault the plugin uses. */
 export class FakeVault {
   private contents = new Map<string, string>();
+  private binaries = new Map<string, ArrayBuffer>();
   private files = new Map<string, TFile>();
   private folders = new Map<string, TFolder>([["/", new TFolder("/")]]);
   private handlers = new Map<string, Set<Handler>>();
@@ -46,9 +47,26 @@ export class FakeVault {
   }
   async modify(file: TFile, data: string): Promise<void> {
     if (!this.files.has(file.path)) throw new Error("File does not exist.");
+    this.binaries.delete(file.path);
     this.contents.set(file.path, data);
     file.stat.mtime = this.clock++;
     this.emit("modify", file);
+  }
+  async createBinary(path: string, data: ArrayBuffer): Promise<TFile> {
+    const file = await this.create(path, "");
+    this.contents.delete(file.path);
+    this.binaries.set(file.path, data.slice(0));
+    return file;
+  }
+  async modifyBinary(file: TFile, data: ArrayBuffer): Promise<void> {
+    if (!this.files.has(file.path)) throw new Error("File does not exist.");
+    this.contents.delete(file.path);
+    this.binaries.set(file.path, data.slice(0));
+    file.stat.mtime = this.clock++;
+    this.emit("modify", file);
+  }
+  async readBinary(file: TFile): Promise<ArrayBuffer> {
+    return (this.binaries.get(file.path) ?? new ArrayBuffer(0)).slice(0);
   }
   /** Test hook: runs inside process() before the current content is read (simulates a concurrent edit). */
   onBeforeProcess: ((file: TFile) => void) | null = null;
@@ -77,6 +95,7 @@ export class FakeVault {
   async delete(file: TAbstractFile): Promise<void> {
     this.files.delete(file.path);
     this.contents.delete(file.path);
+    this.binaries.delete(file.path);
     this.emit("delete", file);
   }
   on(name: string, cb: Handler): { name: string; cb: Handler } {
@@ -104,6 +123,10 @@ export class FakeVault {
       return existing;
     }
     return this.create(p, data);
+  }
+  /** Test helper: raw binary content. */
+  binary(path: string): ArrayBuffer | undefined {
+    return this.binaries.get(normalizePath(path));
   }
   /** Test helper: raw content. */
   text(path: string): string | undefined {

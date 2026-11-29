@@ -2,6 +2,16 @@ import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, 
 import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { removeById, replaceById } from "../domain/collections";
+import {
+  diagramFileName,
+  diagramTitle,
+  diagramTypeForFile,
+  isDiagramType,
+  isValidDiagramFileName,
+  withTrailingNewline,
+  type DiagramDoc,
+  type DiagramInfo,
+} from "../domain/diagrams";
 import { errorText } from "../domain/errors";
 import {
   isRecord,
@@ -46,6 +56,16 @@ export interface StoreProblem {
 
 export const NOT_A_PROJECT = "This folder is not an Architect Companion project";
 const GONE = "That decision no longer exists";
+const DIAGRAM_INVALID = "Diagram file name is not valid";
+const DIAGRAM_GONE = "That diagram no longer exists";
+const EXPORT_PATTERNS = [/^diagrams\/exports\/[^/\\]+$/, /^report-assets\/[^/\\]+$/];
+const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
+
+function isAllowedExport(relative: string): boolean {
+  const name = relative.slice(relative.lastIndexOf("/") + 1);
+  if (!name || name.startsWith(".")) return false;
+  return EXPORT_FILES.has(relative) || EXPORT_PATTERNS.some((pattern) => pattern.test(relative));
+}
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -267,6 +287,82 @@ export class ProjectStore {
     const next: ProjectMeta = { ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() };
     await this.writeJson(PROJECT_FILES.meta, next);
     return next;
+  }
+
+  listDiagrams(): DiagramInfo[] {
+    return this.list("diagrams", DIAGRAM_EXTENSIONS)
+      .filter((file) => isValidDiagramFileName(file.name))
+      .map((file) => this.diagramInfo(file))
+      .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
+  }
+
+  diagramFile(fileName: string): TFile | null {
+    if (!isValidDiagramFileName(fileName)) return null;
+    return this.file(`diagrams/${fileName}`);
+  }
+
+  async readDiagram(fileName: string): Promise<DiagramDoc> {
+    const file = this.existingDiagram(fileName);
+    return { ...this.diagramInfo(file), source: await this.app.vault.read(file) };
+  }
+
+  createDiagram(title: string, type: string, source: string): Promise<DiagramDoc> {
+    return this.serialize(async () => {
+      if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
+      const fileName = diagramFileName(title, type, (name) => this.file(`diagrams/${name}`) !== null);
+      await this.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
+      await this.touchMeta();
+      return this.readDiagram(fileName);
+    });
+  }
+
+  saveDiagramSource(fileName: string, source: string): Promise<DiagramDoc> {
+    return this.serialize(async () => {
+      const file = this.existingDiagram(fileName);
+      const text = withTrailingNewline(source);
+      await this.app.vault.process(file, () => text);
+      await this.touchMeta();
+      return { ...this.diagramInfo(file), source: text };
+    });
+  }
+
+  deleteDiagram(fileName: string): Promise<void> {
+    return this.serialize(async () => {
+      const file = this.existingDiagram(fileName);
+      await this.app.fileManager.trashFile(file);
+      await this.touchMeta();
+    });
+  }
+
+  exportExists(relative: string): boolean {
+    return isAllowedExport(relative) && this.file(relative) !== null;
+  }
+
+  /** Writes a diagram export or report file. Only the fixed export locations are allowed (C-1). */
+  writeExport(relative: string, data: ArrayBuffer | string): Promise<TFile> {
+    return this.serialize(async () => {
+      if (!isAllowedExport(relative)) throw new Error("Export path is not allowed");
+      const path = projectPath(this.root, relative);
+      const existing = this.app.vault.getFileByPath(path);
+      if (existing) {
+        if (typeof data === "string") await this.app.vault.modify(existing, data);
+        else await this.app.vault.modifyBinary(existing, data);
+        return existing;
+      }
+      await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/")));
+      return typeof data === "string" ? this.app.vault.create(path, data) : this.app.vault.createBinary(path, data);
+    });
+  }
+
+  private existingDiagram(fileName: string): TFile {
+    if (!isValidDiagramFileName(fileName)) throw new Error(DIAGRAM_INVALID);
+    const file = this.file(`diagrams/${fileName}`);
+    if (!file) throw new Error(DIAGRAM_GONE);
+    return file;
+  }
+
+  private diagramInfo(file: TFile): DiagramInfo {
+    return { fileName: file.name, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.stat.mtime };
   }
 
   adrFile(fileName: string): TFile | null {
