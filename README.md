@@ -10,8 +10,12 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Projects**: create a new project, turn an existing folder into one, or open any project found in the vault. Recent projects are remembered.
 - **Overview**: project details, a "Needs attention" list (unacceptable risks, missing style, unmeasured driving characteristics, broken decision links, vague requirements, stale proposals), counts for every module and recent decisions.
 - **Decisions (ADRs)**: list with status filter and search; a structured editor (title, status, date, supersedes, tags, Context, Decision, Consequences, Alternatives, Compliance, Notes); automatic numbering; superseding marks the older decision; "Open as note" and "Reveal in file explorer". ADRs are ordinary Markdown notes in `decisions/`. Editing them as notes is fine: extra sections and properties are kept when the form saves, and the form notices external edits.
+- **Requirements**: a register (ID, statement, type, MoSCoW priority, status), an **Elicit** tab with question prompts that capture a draft, and a **Qualify** tab that flags vague wording, missing sources and missing measures. A requirement that passes the checks is marked qualified when saved.
+- **Quality attributes**: add characteristics from the catalog, set priority, mark up to three as driving, write a measurable quality scenario, and link decisions. **Trade-offs** list the known tensions between your characteristics, with your lean and a "Record as decision" shortcut.
+- **Risks**: a TOGAF-style register with initial and residual effect and frequency, impact and classification, **heat maps** that filter the register, and a **Process** guide.
+- Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
-Architecture, Risks, Quality, Requirements, Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
+Architecture, Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
 
 ### Commands
 
@@ -19,6 +23,10 @@ Architecture, Risks, Quality, Requirements, Diagrams and Sketches are coming in 
 | --- | --- |
 | Open workspace | Shows the Architect Companion tab (or opens one on the welcome screen). |
 | Open project… | Picks a project in this vault and opens it. |
+| New requirement | Opens a blank requirement editor in the active project. |
+| New risk | Opens a blank risk editor in the active project. |
+| New decision | Opens a blank decision editor in the active project. |
+| Add quality characteristic | Opens the catalog picker for the active project. |
 
 Right-clicking a folder in the file explorer offers **Open as Architect project** or **Make Architect project…**.
 

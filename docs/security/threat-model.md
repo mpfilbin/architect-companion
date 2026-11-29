@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version reviewed** | `architect-companion` 0.2.0 (Phase 1: projects, Overview, Decisions) |
+| **Version reviewed** | `architect-companion` 0.3.0 (Phase 2: Requirements, Quality, Risks) |
 | **Status** | Phase 1 reviewed (no confirmed findings). Sections 2–7 and 11 are current; §8 Recommendations and §10 Claims register are still TODO, and §9 has no PoCs yet. |
 
 ---
@@ -91,6 +91,7 @@ As section 4; no further items in Phase 1.
 - **C-8 Deletes go to trash**: `fileManager.trashFile` honors the user's trash setting.
 - **C-9 Duplicate-id tolerance**: rendering tolerates duplicate ids in project data (keyed lists use indexes for references; recents deduped).
 - **C-10 Supersede safety**: supersede never rewrites a decision whose frontmatter could not be parsed.
+- **C-11 Item-level read-modify-write**. Module JSON saves (`ProjectStore.updateDoc`) re-read the file inside `vault.process`, change only the edited item, refuse content that doesn't parse, and run one at a time per project (`serialize`, shared through `StoreRegistry`).
 - Desktop-only; no network requests; no Node/Electron APIs. (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
@@ -106,6 +107,8 @@ As section 4; no further items in Phase 1.
 | Duplicate ids in project data or recents do not crash rendering | `DecisionEditor.test.ts` "tolerates duplicate ids in project data", `settings.test.ts` "mergeSettings dedupe" |
 | Supersede never rewrites an unparseable decision | `ProjectStore.test.ts` "does not rewrite a superseded decision whose frontmatter could not be parsed" |
 | Double-clicking Save creates one decision | `DecisionEditor.test.ts` "saves only once when Save is clicked twice" |
+| An item edited on disk by someone else survives a save of a different item | `tests/storage/ProjectStore.items.test.ts` "keeps an item someone else edited on disk in the meantime" |
+| Two overlapping saves cannot pick the same ADR number | `tests/storage/ProjectStore.items.test.ts` "gives two concurrent new decisions different numbers" |
 
 ## 8. Recommendations
 
@@ -126,3 +129,4 @@ _TODO._
 | 2026-11-28 | (initial) | — | Skeleton created with the empty plugin scaffold. |
 | 2026-11-28 | (Phase 1 PR) | — | Phase 1: vault writes, YAML frontmatter generation, note-content scans, recent-projects settings. Controls C-1…C-8 added; no confirmed findings. |
 | 2026-11-28 | (Phase 1 PR, final review) | — | Fixed duplicate-key crash, supersede rewrite of unparseable ADR, misleading open-failure notice, double-save; C-3 limits documented. |
+| 2026-11-28 | (Phase 2 PR) | — | Phase 2: item-level JSON writes (C-11), serialized saves, shared stores; no new network, DOM or regex surfaces. |
