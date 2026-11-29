@@ -3,32 +3,28 @@
   import Icon from "./components/Icon.svelte";
   import DecisionEditor from "./decisions/DecisionEditor.svelte";
   import DecisionList from "./decisions/DecisionList.svelte";
-  import type { ModuleId, WorkspaceHost } from "./host";
+  import type { ModuleId, Route, WorkspaceHost } from "./host";
   import { MODULES } from "./modules";
   import Overview from "./overview/Overview.svelte";
   import type { ProjectState } from "./state";
 
-  let {
-    host,
-    project,
-    initialModule,
-    initialAdr,
-  }: { host: WorkspaceHost; project: ProjectState; initialModule: ModuleId; initialAdr: string | null } = $props();
+  let { host, project, initialRoute }: { host: WorkspaceHost; project: ProjectState; initialRoute: Route } = $props();
 
   // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   const current = project.current;
   // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   const error = project.error;
   // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
-  let module = $state<ModuleId>(initialModule);
-  // null: decision list; "": new draft; otherwise the open ADR's file name.
-  // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
-  let adr = $state<string | null>(initialAdr);
+  let route = $state<Route>({ ...initialRoute });
 
-  function go(next: ModuleId, nextAdr: string | null = null): void {
-    module = next;
-    adr = next === "decisions" ? nextAdr : null;
-    host.persist(module, adr);
+  function go(module: ModuleId, item: string | null = null, tab: string | null = null): void {
+    route = { module, item, tab };
+    host.persist(route);
+  }
+
+  /** In-module navigation: keeps the module, changes item and/or tab. */
+  function within(item: string | null, tab: string | null = route.tab): void {
+    go(route.module, item, tab);
   }
 </script>
 
@@ -43,7 +39,7 @@
     {#each MODULES as item (item.id)}
       <button
         class="ac-nav-item"
-        class:is-active={item.id === module}
+        class:is-active={item.id === route.module}
         disabled={!item.enabled}
         title={item.enabled ? item.title : "Coming in a later version"}
         onclick={() => go(item.id as ModuleId)}
@@ -57,24 +53,27 @@
     {#if $error}
       <p class="ac-warning">{$error}</p>
     {/if}
-    {#if module === "overview"}
-      <Overview {host} {project} onnavigate={(next) => go(next)} onopenadr={(file) => go("decisions", file)} />
-    {:else if adr !== null}
-      {#key adr}
-        <DecisionEditor
-          {host}
-          {project}
-          fileName={adr}
-          onclose={() => go("decisions")}
-          onsaved={(file) => go("decisions", file)}
+    {#if route.module === "overview"}
+      <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+    {:else if route.module === "decisions"}
+      {#if route.item !== null}
+        {#key route.item}
+          <DecisionEditor
+            {host}
+            {project}
+            fileName={route.item}
+            onclose={() => within(null)}
+            onsaved={(file) => within(file)}
+            onnavigate={(module, item) => go(module, item)}
+          />
+        {/key}
+      {:else}
+        <DecisionList
+          adrs={$current?.snapshot.adrs ?? []}
+          onopen={(file) => within(file)}
+          onnew={() => within("")}
         />
-      {/key}
-    {:else}
-      <DecisionList
-        adrs={$current?.snapshot.adrs ?? []}
-        onopen={(file) => go("decisions", file)}
-        onnew={() => go("decisions", "")}
-      />
+      {/if}
     {/if}
   </main>
 </div>

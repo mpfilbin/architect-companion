@@ -26,10 +26,18 @@ function plugin(app: any) {
 
 describe("parseViewState", () => {
   it("validates whatever workspace.json held", () => {
-    expect(parseViewState(null)).toEqual({ projectPath: null, module: "overview", adr: null });
-    expect(parseViewState({ projectPath: 3, module: "risks", adr: 1 })).toEqual({ projectPath: null, module: "overview", adr: null });
+    expect(parseViewState(null)).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
+    expect(parseViewState({ projectPath: 3, module: "bogus", item: 1, tab: 2 })).toEqual({
+      projectPath: null, module: "overview", item: null, tab: null,
+    });
+    expect(parseViewState({ projectPath: "P", module: "risks", item: "RSK-001", tab: "heatmap" })).toEqual({
+      projectPath: "P", module: "risks", item: "RSK-001", tab: "heatmap",
+    });
+  });
+
+  it("maps the Phase 1 `adr` key to `item`", () => {
     expect(parseViewState({ projectPath: "P", module: "decisions", adr: "0001-x.md" })).toEqual({
-      projectPath: "P", module: "decisions", adr: "0001-x.md",
+      projectPath: "P", module: "decisions", item: "0001-x.md", tab: null,
     });
   });
 });
@@ -50,12 +58,12 @@ describe("WorkspaceView", () => {
     await seedProject(env.vault, "P", "Payments");
     const p = plugin(env.app);
     const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
-    await view.setState({ projectPath: "P", module: "decisions", adr: null }, {} as any);
+    await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
     flushSync();
     expect(view.getDisplayText()).toBe("Payments");
     expect(p.rememberProject).toHaveBeenCalledWith("P", "Payments");
     expect(view.contentEl.textContent).toContain("Decisions");
-    expect(view.getState()).toEqual({ projectPath: "P", module: "decisions", adr: null });
+    expect(view.getState()).toEqual({ projectPath: "P", module: "decisions", item: null, tab: null });
     expect(view.getViewType()).toBe(VIEW_TYPE_WORKSPACE);
     await view.onClose();
     expect(env.vault.listenerCount()).toBe(0);
@@ -78,7 +86,7 @@ describe("WorkspaceView", () => {
     await view.setState({ projectPath: "Missing" }, {} as any);
     flushSync();
     expect(notices).toEqual(["Project folder not found"]);
-    expect(view.getState()).toEqual({ projectPath: null, module: "overview", adr: null });
+    expect(view.getState()).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
     expect(view.contentEl.textContent).toContain("New project…");
   });
 

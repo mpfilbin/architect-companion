@@ -1,7 +1,16 @@
 import type { App } from "obsidian";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 
-export type ModuleId = "overview" | "decisions";
+export type ModuleId = "overview" | "requirements" | "quality" | "risks" | "decisions";
+
+export const MODULE_IDS: readonly ModuleId[] = ["overview", "requirements", "quality", "risks", "decisions"];
+
+/** Where a workspace tab is: module, open item ("" = new, null = list), and active tab within the module. */
+export interface Route {
+  module: ModuleId;
+  item: string | null;
+  tab: string | null;
+}
 
 /** What Svelte components may ask of the view that hosts them. */
 export interface WorkspaceHost {
@@ -9,6 +18,6 @@ export interface WorkspaceHost {
   plugin: ArchitectCompanionPluginLike;
   /** Switches this workspace to a project, or to the welcome screen with null. */
   setProject(path: string | null): void;
-  /** Records the module and open ADR so the tab reopens where it was. */
-  persist(module: ModuleId, adr: string | null): void;
+  /** Records the route so the tab reopens where it was. */
+  persist(route: Route): void;
 }

@@ -52,7 +52,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     await leaf.setViewState({
       type: VIEW_TYPE_WORKSPACE,
       active: true,
-      state: { projectPath: path, module: "overview", adr: null },
+      state: { projectPath: path, module: "overview", item: null, tab: null },
     });
     await this.app.workspace.revealLeaf(leaf);
   }

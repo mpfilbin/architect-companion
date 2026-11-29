@@ -4,7 +4,7 @@ import { get } from "svelte/store";
 import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
-import type { ModuleId, WorkspaceHost } from "./host";
+import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
 import { ProjectState } from "./state";
 import Workspace from "./Workspace.svelte";
 
@@ -13,16 +13,20 @@ export const VIEW_TYPE_WORKSPACE = "architect-companion-workspace";
 export interface WorkspaceViewState {
   projectPath: string | null;
   module: ModuleId;
-  adr: string | null;
+  item: string | null;
+  tab: string | null;
 }
 
-/** View state comes from workspace.json, which users can edit, so validate it. */
+/** View state comes from workspace.json, which users can edit, so validate it. Accepts Phase 1's `adr` key. */
 export function parseViewState(value: unknown): WorkspaceViewState {
   const record = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const module = MODULE_IDS.includes(record.module as ModuleId) ? (record.module as ModuleId) : "overview";
+  const item = typeof record.item === "string" ? record.item : typeof record.adr === "string" ? record.adr : null;
   return {
     projectPath: typeof record.projectPath === "string" && record.projectPath ? record.projectPath : null,
-    module: record.module === "decisions" ? "decisions" : "overview",
-    adr: typeof record.adr === "string" ? record.adr : null,
+    module,
+    item,
+    tab: typeof record.tab === "string" ? record.tab : null,
   };
 }
 
@@ -44,6 +48,14 @@ export class WorkspaceView extends ItemView {
   getDisplayText(): string {
     const view = this.project ? get(this.project.current) : null;
     return view?.summary.name ?? "Architect Companion";
+  }
+
+  get projectPath(): string | null {
+    return this.project ? this.project.store.root : null;
+  }
+
+  get projectState(): ProjectState | null {
+    return this.project;
   }
 
   getIcon(): string {
@@ -142,17 +154,21 @@ export class WorkspaceView extends ItemView {
         void this.leaf.setViewState({
           type: VIEW_TYPE_WORKSPACE,
           active: true,
-          state: { projectPath: next, module: "overview", adr: null },
+          state: { projectPath: next, module: "overview", item: null, tab: null },
         });
       },
-      persist: (module, adr) => {
-        this.viewState = { ...this.viewState, module, adr };
+      persist: (route) => {
+        this.viewState = { ...this.viewState, ...route };
         this.app.workspace.requestSaveLayout();
       },
     };
     this.component = mount(Workspace, {
       target: this.contentEl,
-      props: { host, project: this.project, initialModule: this.viewState.module, initialAdr: this.viewState.adr },
+      props: {
+        host,
+        project: this.project,
+        initialRoute: { module: this.viewState.module, item: this.viewState.item, tab: this.viewState.tab },
+      },
     });
   }
 }

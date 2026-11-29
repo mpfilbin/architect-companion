@@ -1,4 +1,4 @@
-/** The app's module nav, in its order. Only Phase 1 modules are enabled. */
+/** The app's module nav, in its order. Later phases flip `enabled` as modules land. */
 export const MODULES: { id: string; title: string; icon: string; enabled: boolean }[] = [
   { id: "overview", title: "Overview", icon: "layout-dashboard", enabled: true },
   { id: "architecture", title: "Architecture", icon: "boxes", enabled: false },
@@ -9,3 +9,7 @@ export const MODULES: { id: string; title: string; icon: string; enabled: boolea
   { id: "diagrams", title: "Diagrams", icon: "network", enabled: false },
   { id: "sketches", title: "Sketches", icon: "pen-line", enabled: false },
 ];
+
+export function isModuleEnabled(id: string): boolean {
+  return MODULES.some((module) => module.id === id && module.enabled);
+}

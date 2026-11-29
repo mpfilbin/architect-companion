@@ -5,9 +5,11 @@
   import { ADR_SECTIONS, ADR_STATUSES, blankAdr, today } from "../../domain/adr";
   import { referencesTo } from "../../domain/traceability";
   import type { Adr } from "../../domain/types";
-  import type { WorkspaceHost } from "../host";
+  import type { ModuleId, WorkspaceHost } from "../host";
   import { ConfirmModal } from "../modals/ConfirmModal";
+  import { isModuleEnabled } from "../modules";
   import { openInNewTab, revealInExplorer } from "../obsidian-actions";
+  import { referenceTarget } from "../references";
   import type { ProjectState } from "../state";
   import { cloneAdr, parseTags, sameAdr, syncFromDisk, tagsText } from "./editor-model";
 
@@ -17,12 +19,14 @@
     fileName,
     onclose,
     onsaved,
+    onnavigate = () => {},
   }: {
     host: WorkspaceHost;
     project: ProjectState;
     fileName: string;
     onclose: () => void;
     onsaved: (fileName: string) => void;
+    onnavigate?: (module: ModuleId, item: string | null) => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally -- the editor is remounted per file via {#key}
@@ -44,11 +48,11 @@
   let others = $derived(($current?.snapshot.adrs ?? []).filter((adr) => adr.fileName !== draft.fileName));
   let references = $derived.by(() => {
     const view = $current;
-    if (!view || !loaded) return [] as { key: string; kind: string; title: string }[];
+    if (!view || !loaded) return [] as { key: string; kind: string; title: string; to: string }[];
     const base = loaded;
     const superseding = view.snapshot.adrs
       .filter((adr) => adr.supersedes === base.id && adr.fileName !== base.fileName)
-      .map((adr) => ({ key: `adr-${adr.fileName}`, kind: "Decision", title: `${adr.id} ${adr.title}` }));
+      .map((adr) => ({ key: `adr-${adr.fileName}`, kind: "Decision", title: `${adr.id} ${adr.title}`, to: "/decisions" }));
     return [...superseding, ...referencesTo(base, view.snapshot)];
   });
 
@@ -216,7 +220,15 @@
       {:else}
         <ul class="ac-list">
           {#each references as ref, index (`${index}-${ref.key}`)}
-            <li class="ac-list-row"><span class="ac-muted">{ref.kind}</span><span>{ref.title}</span></li>
+            {@const target = referenceTarget(ref)}
+            <li class="ac-list-row">
+              <span class="ac-muted">{ref.kind}</span>
+              {#if target && isModuleEnabled(target.module)}
+                <button class="ac-link" onclick={() => onnavigate(target.module, target.item)}>{ref.title}</button>
+              {:else}
+                <span>{ref.title}</span>
+              {/if}
+            </li>
           {/each}
         </ul>
       {/if}

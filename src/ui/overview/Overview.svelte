@@ -3,6 +3,8 @@
   import StatusBadge from "../components/StatusBadge.svelte";
   import type { ModuleId, WorkspaceHost } from "../host";
   import { EditDetailsModal } from "../modals/EditDetailsModal";
+  import { isModuleEnabled } from "../modules";
+  import { healthTarget } from "../references";
   import type { ProjectState } from "../state";
   import { buildTiles } from "./tiles";
 
@@ -10,12 +12,10 @@
     host,
     project,
     onnavigate,
-    onopenadr,
   }: {
     host: WorkspaceHost;
     project: ProjectState;
-    onnavigate: (module: ModuleId) => void;
-    onopenadr: (fileName: string) => void;
+    onnavigate: (module: ModuleId, item?: string | null) => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
@@ -59,9 +59,10 @@
     {:else}
       <ul class="ac-issues">
         {#each issues as issue (issue.id)}
+          {@const target = healthTarget(issue.to)}
           <li class="ac-issue ac-issue-{issue.tone}">
-            {#if issue.to === "/decisions"}
-              <button class="ac-link clickable-icon" onclick={() => onnavigate("decisions")}>
+            {#if target && isModuleEnabled(target)}
+              <button class="ac-link" onclick={() => onnavigate(target)}>
                 <span class="ac-issue-title">{issue.title}</span>
               </button>
             {:else}
@@ -100,7 +101,7 @@
       <ul class="ac-list">
         {#each recent as adr (adr.fileName)}
           <li>
-            <button class="ac-list-row ac-recent-adr" onclick={() => onopenadr(adr.fileName)}>
+            <button class="ac-list-row ac-recent-adr" onclick={() => onnavigate("decisions", adr.fileName)}>
               <span class="ac-adr-id">{adr.id}</span>
               <span>{adr.title}</span>
               <StatusBadge status={adr.status} />

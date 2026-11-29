@@ -53,7 +53,7 @@ describe("ArchitectCompanionPlugin", () => {
     await plugin.openProject("P");
     expect(workspace.leaves).toHaveLength(1);
     expect(workspace.leaves[0].viewState).toEqual({
-      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "overview", adr: null },
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "overview", item: null, tab: null },
     });
     const activeLeaf = { setViewState: async (state: unknown) => ((activeLeaf as any).state = state) };
     workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf: activeLeaf });

@@ -4,6 +4,7 @@ import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { summarize } from "../../src/domain/summary";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import Overview from "../../src/ui/overview/Overview.svelte";
+import { isModuleEnabled } from "../../src/ui/modules";
 import { buildTiles } from "../../src/ui/overview/tiles";
 import { ProjectState } from "../../src/ui/state";
 import { emptySnapshot } from "../support/fixtures";
@@ -21,7 +22,7 @@ describe("buildTiles", () => {
       "Architecture", "Risks", "Decisions", "Quality", "Requirements", "Diagrams", "Sketches",
     ]);
     expect(tiles[0].detail).toBe("Layered / N-tier");
-    expect(tiles.filter((tile) => tile.enabled).map((tile) => tile.module)).toEqual(["decisions"]);
+    for (const tile of tiles) expect(tile.enabled, tile.module).toBe(isModuleEnabled(tile.module));
     expect(tiles[3].detail).toBe("No driving characteristics");
   });
 });
@@ -36,9 +37,8 @@ describe("Overview", () => {
     await project.reload();
     const host = { app: env.app, plugin: { rememberProject: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
     const onnavigate = vi.fn();
-    const onopenadr = vi.fn();
-    const target = render(Overview, { host, project, onnavigate, onopenadr });
-    return { env, project, host, target, onnavigate, onopenadr };
+    const target = render(Overview, { host, project, onnavigate });
+    return { env, project, host, target, onnavigate };
   }
 
   it("shows the name, health issues, tiles, recent decisions and problems", async () => {
@@ -52,12 +52,12 @@ describe("Overview", () => {
   });
 
   it("navigates from the Decisions tile and a recent decision", async () => {
-    const { target, onnavigate, onopenadr } = await setup();
+    const { target, onnavigate } = await setup();
     const decisionsTile = [...target.querySelectorAll<HTMLButtonElement>(".ac-tile")].find((tile) => tile.textContent?.includes("Decisions"))!;
     click(decisionsTile);
     expect(onnavigate).toHaveBeenCalledWith("decisions");
     click(target.querySelector<HTMLButtonElement>(".ac-recent-adr")!);
-    expect(onopenadr).toHaveBeenCalledWith("0001-a.md");
+    expect(onnavigate).toHaveBeenCalledWith("decisions", "0001-a.md");
   });
 
   it("edits project details", async () => {

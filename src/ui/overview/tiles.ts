@@ -1,4 +1,5 @@
 import { styleById } from "../../domain/catalog";
+import { isModuleEnabled } from "../modules";
 import type { ProjectSummary } from "../../domain/types";
 
 export interface Tile {
@@ -8,8 +9,6 @@ export interface Tile {
   module: string;
   enabled: boolean;
 }
-
-const ENABLED = new Set(["decisions"]);
 
 /** The app's Overview "Workspace" rows (overview-view.tsx), in its order. */
 export function buildTiles(summary: ProjectSummary): Tile[] {
@@ -22,5 +21,5 @@ export function buildTiles(summary: ProjectSummary): Tile[] {
     { label: "Diagrams", detail: "Mermaid, PlantUML, and other diagrams", module: "diagrams", count: summary.counts.diagrams },
     { label: "Sketches", detail: "Freeform drawings", module: "sketches", count: summary.counts.sketches },
   ];
-  return rows.map((row) => ({ ...row, enabled: ENABLED.has(row.module) }));
+  return rows.map((row) => ({ ...row, enabled: isModuleEnabled(row.module) }));
 }
