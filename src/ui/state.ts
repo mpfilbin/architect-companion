@@ -11,6 +11,8 @@ export interface ProjectView {
   problems: StoreProblem[];
 }
 
+export type RunResult<T> = { ok: true; value: T } | { ok: false };
+
 /** Reactive view of one project. reload() runs after every write and every vault change. */
 export class ProjectState {
   readonly current: Writable<ProjectView | null> = writable(null);
@@ -28,15 +30,15 @@ export class ProjectState {
     }
   }
 
-  /** Runs a store operation; reloads on success, shows a Notice and returns undefined on failure. */
-  async run<T>(work: (store: ProjectStore) => Promise<T>): Promise<T | undefined> {
+  /** Runs a store operation; reloads on success. On failure shows a Notice and returns { ok: false }. */
+  async run<T>(work: (store: ProjectStore) => Promise<T>): Promise<RunResult<T>> {
     try {
-      const result = await work(this.store);
+      const value = await work(this.store);
       await this.reload();
-      return result;
+      return { ok: true, value };
     } catch (error) {
       new Notice(errorText(error));
-      return undefined;
+      return { ok: false };
     }
   }
 }

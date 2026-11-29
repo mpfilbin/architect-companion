@@ -100,6 +100,16 @@ describe("DecisionEditor", () => {
     expect(notices).not.toContain("That decision no longer exists");
   });
 
+  it("stays open when the delete fails", async () => {
+    const { env, props, target } = await setup("0001-use-kafka.md");
+    // Remove the file behind the store's back so deleteAdr fails with "That decision no longer exists".
+    await env.vault.delete(env.vault.getFileByPath("P/decisions/0001-use-kafka.md")!);
+    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(notices).toContain("That decision no longer exists"));
+    expect(props.onclose).not.toHaveBeenCalled();
+  });
+
   it("opens the note in a new tab", async () => {
     const { env, target } = await setup("0001-use-kafka.md");
     click(target.querySelector<HTMLButtonElement>(".ac-open-note")!);

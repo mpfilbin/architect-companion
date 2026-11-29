@@ -94,11 +94,12 @@
     const wasNew = loaded === null;
     let saved: Adr | undefined;
     try {
-      saved = await project.run(async (store) => {
-        const result = await store.saveAdr(cloneAdr(draft));
-        setFromDisk(result);
-        return result;
+      const result = await project.run(async (store) => {
+        const value = await store.saveAdr(cloneAdr(draft));
+        setFromDisk(value);
+        return value;
       });
+      if (result.ok) saved = result.value;
     } finally {
       saving = false;
     }
@@ -124,7 +125,10 @@
       { title: "Delete this decision?", message: `${target.id} ${target.title} will be moved to the trash.`, confirmText: "Delete" },
       () => {
         deleting = true;
-        void project.run((store) => store.deleteAdr(target.fileName)).then(() => close());
+        void project.run((store) => store.deleteAdr(target.fileName)).then((result) => {
+          if (result.ok) close();
+          else deleting = false;
+        });
       },
     ).open();
   }

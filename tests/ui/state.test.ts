@@ -21,17 +21,19 @@ describe("ProjectState", () => {
     expect(get(state.error)).toBeNull();
   });
 
-  it("run() reloads after success and shows a notice on failure", async () => {
+  it("run() reloads after success and reports failure", async () => {
     const env = makeApp();
     await seedProject(env.vault, "P");
     const state = new ProjectState(await ProjectStore.open(env.app, "P"));
     await state.reload();
-    const meta = await state.run((store) => store.updateMeta("Renamed", ""));
-    expect(meta?.name).toBe("Renamed");
+    const result = await state.run((store) => store.updateMeta("Renamed", ""));
+    expect(result.ok && result.value.name).toBe("Renamed");
     expect(get(state.current)!.summary.name).toBe("Renamed");
-    const result = await state.run((store) => store.updateMeta("", ""));
-    expect(result).toBeUndefined();
+    const failed = await state.run((store) => store.updateMeta("", ""));
+    expect(failed).toEqual({ ok: false });
     expect(notices).toContain("Project name is required");
+    const voidOk = await state.run(async () => undefined);
+    expect(voidOk).toEqual({ ok: true, value: undefined });
   });
 
   it("records load errors", async () => {

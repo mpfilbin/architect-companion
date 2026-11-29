@@ -28,9 +28,9 @@
   function editDetails(): void {
     if (!view) return;
     new EditDetailsModal(host.app, view.snapshot.meta, async (name, description) => {
-      const meta = await project.run((store) => store.updateMeta(name, description));
-      if (!meta) return false;
-      await host.plugin.rememberProject(project.store.root, meta.name);
+      const result = await project.run((store) => store.updateMeta(name, description));
+      if (!result.ok) return false;
+      await host.plugin.rememberProject(project.store.root, result.value.name);
       return true;
     }).open();
   }
