@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ConfirmModal, confirmAction, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
+import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
 import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
@@ -98,5 +99,19 @@ describe("confirmAction", () => {
     const yes = confirmAction(env.app, { title: "Replace?", message: "It exists.", confirmText: "Replace" });
     await settingNamed("Replace").buttons[1].click();
     expect(await yes).toBe(true);
+  });
+});
+
+describe("ExportFormatModal", () => {
+  it("offers the formats and submits the chosen one", async () => {
+    const onsubmit = vi.fn(async () => true);
+    const modal = new ExportFormatModal(makeApp().app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG (vector)" }, { id: "png", label: "PNG (white background)" }], onsubmit });
+    modal.open();
+    expect(modal.titleEl.textContent).toBe("Export sketch");
+    expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (white background)"]);
+    settingNamed("Format").dropdowns[0].change("png");
+    await settingNamed("Export").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith("png");
+    expect(modal.isOpen).toBe(false);
   });
 });

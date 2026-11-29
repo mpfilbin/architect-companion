@@ -1,0 +1,96 @@
+import {
+  AssetRecordType,
+  EmbedShapeUtil,
+  Tldraw,
+  defaultHandleExternalTldrawContent,
+  getHashForString,
+  getSnapshot,
+  inlineBase64AssetStore,
+  loadSnapshot,
+  toRichText,
+  type Editor,
+  type TLAssetStore,
+  type TLBookmarkAsset,
+  type TLEditorSnapshot,
+  type TLUiOverrides,
+} from "tldraw";
+import { sanitizeSketchRecord } from "../../../domain/sketches";
+import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
+import { TLDRAW_ASSET_URLS } from "./assets";
+
+export type ColorScheme = "light" | "dark";
+
+export interface SketchCanvasProps {
+  snapshot: unknown | null;
+  colorScheme: ColorScheme;
+  onReady(editor: Editor): void;
+  onChange(snapshot: TLEditorSnapshot): void;
+  onLoadError(): void;
+}
+
+/**
+ * Network lockdown (C-15). No embed definitions: an embed shape then renders as a link-only bookmark card,
+ * never an iframe (tldraw EmbedShapeUtil.component). This is the non-deprecated form of `embeds={[]}`.
+ */
+const SHAPE_UTILS = [EmbedShapeUtil.configure({ embedDefinitions: [] })];
+
+/** Assets are stored inline, as tldraw's default store does, and only data: URLs are ever resolved. */
+const INLINE_ASSETS: TLAssetStore = {
+  upload: inlineBase64AssetStore.upload,
+  resolve: (asset) => resolveInlineAsset(asset),
+};
+
+/** No "Insert embed…" (cmd+i / ctrl+i, main menu): embeds are off. */
+const OVERRIDES: TLUiOverrides = {
+  actions(_editor, actions) {
+    const { "insert-embed": _embed, ...rest } = actions;
+    return rest;
+  },
+};
+
+/**
+ * Replaces the canvas content (or clears it for null) without it counting as a user edit. Undo history is
+ * cleared too: undoing an edit made before the reload would replay it over the file's new content.
+ */
+export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean {
+  const applied = applyToStore(editor.store, snapshot, (sanitized) => loadSnapshot(editor.store, sanitized as TLEditorSnapshot));
+  if (applied) editor.clearHistory();
+  return applied;
+}
+
+export function SketchCanvas(props: SketchCanvasProps) {
+  return (
+    <Tldraw
+      assetUrls={TLDRAW_ASSET_URLS}
+      shapeUtils={SHAPE_UTILS}
+      assets={INLINE_ASSETS}
+      overrides={OVERRIDES}
+      onMount={(editor) => {
+        props.onReady(editor);
+        if (!applySnapshot(editor, props.snapshot)) props.onLoadError();
+        editor.user.updateUserPreferences({ colorScheme: props.colorScheme });
+        // No bookmark unfurling (it fetches the page): a pasted URL becomes plain text (spec §5.3).
+        editor.registerExternalContentHandler("url", async ({ url, point }) => {
+          const at = point ?? editor.getViewportPageBounds().center;
+          editor.createShape({ type: "text", x: at.x, y: at.y, props: { richText: toRichText(url) } });
+        });
+        // A bookmark whose URL is edited gets a bare asset instead of tldraw's fetched preview.
+        editor.registerExternalAssetHandler("url", async ({ url }): Promise<TLBookmarkAsset> => ({
+          id: AssetRecordType.createId(getHashForString(url)),
+          typeName: "asset",
+          type: "bookmark",
+          props: { src: url, title: "", description: "", image: "", favicon: "" },
+          meta: {},
+        }));
+        // Pasted tldraw content (e.g. from another tldraw app) is sanitised like a loaded file.
+        editor.registerExternalContentHandler("tldraw", ({ content, point }) =>
+          defaultHandleExternalTldrawContent(editor, {
+            point,
+            content: { ...content, assets: content.assets.map(sanitizeSketchRecord), shapes: content.shapes.map(sanitizeSketchRecord) },
+          }),
+        );
+        return editor.store.listen(() => props.onChange(getSnapshot(editor.store)), { source: "user", scope: "document" });
+      }}
+    />
+  );
+}

@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetObsidianStandIn } from "obsidian";
+import { makeApp } from "../../support/vault";
+import { render, unmountAll } from "../../support/svelte";
+
+const island = { update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), unmount: vi.fn() };
+const mountSketch = vi.fn(() => island);
+vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: (...args: unknown[]) => mountSketch(...(args as [])) }));
+
+const { default: SketchHost } = await import("../../../src/ui/sketches/SketchHost.svelte");
+
+beforeEach(() => {
+  resetObsidianStandIn();
+  vi.clearAllMocks();
+  document.body.classList.remove("theme-dark");
+});
+
+describe("SketchHost", () => {
+  it("mounts the island with the snapshot and theme, follows css-change, and unmounts", () => {
+    const env = makeApp();
+    const onready = vi.fn();
+    render(SketchHost, { app: env.app, snapshot: { document: {} }, onchange: vi.fn(), onloaderror: vi.fn(), onready });
+    expect(mountSketch).toHaveBeenCalledTimes(1);
+    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ snapshot: { document: {} }, colorScheme: "light" });
+    expect(onready).toHaveBeenCalledWith(island);
+    document.body.classList.add("theme-dark");
+    env.workspace.trigger("css-change");
+    expect(island.update).toHaveBeenCalledWith({ colorScheme: "dark" });
+    unmountAll();
+    expect(island.unmount).toHaveBeenCalledTimes(1);
+    env.workspace.trigger("css-change");
+    expect(island.update).toHaveBeenCalledTimes(1);
+  });
+});

@@ -9,6 +9,8 @@ import { makeApp, seedProject } from "../support/vault";
 import { MODULE_IDS } from "../../src/ui/host";
 import { isModuleEnabled } from "../../src/ui/modules";
 
+vi.mock("../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+
 beforeEach(() => resetObsidianStandIn());
 
 function plugin(app: any) {

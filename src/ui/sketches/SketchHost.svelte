@@ -1,0 +1,44 @@
+<script lang="ts">
+  import type { App, EventRef } from "obsidian";
+  import { onDestroy, onMount } from "svelte";
+  import { mountSketch, type ColorScheme, type SketchIsland } from "./react/mountSketch";
+
+  let {
+    app,
+    snapshot,
+    onchange,
+    onloaderror,
+    onready,
+  }: {
+    app: App;
+    snapshot: unknown | null;
+    onchange: (snapshot: unknown) => void;
+    onloaderror: () => void;
+    onready: (island: SketchIsland) => void;
+  } = $props();
+
+  let el: HTMLDivElement | null = null;
+  let island: SketchIsland | null = null;
+  let themeRef: EventRef | null = null;
+
+  function scheme(): ColorScheme {
+    return document.body.classList.contains("theme-dark") ? "dark" : "light";
+  }
+
+  onMount(() => {
+    if (!el) return;
+    // svelte-ignore state_referenced_locally -- the snapshot is read once at mount; later reloads go through island.update
+    island = mountSketch(el, { snapshot, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror });
+    onready(island);
+    themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
+  });
+
+  onDestroy(() => {
+    if (themeRef) app.workspace.offref(themeRef);
+    themeRef = null;
+    island?.unmount();
+    island = null;
+  });
+</script>
+
+<div class="ac-sketch-host" bind:this={el}></div>
