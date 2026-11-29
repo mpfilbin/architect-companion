@@ -61,8 +61,27 @@ describe("diagram syntaxes and starters", () => {
       expect(starters.slice(0, -1), id).toEqual(own);
       expect(starters.at(-1), id).toMatchObject({ id: BLANK_STARTER_ID, label: "Blank", type: id });
     }
-    expect(startersFor("plantuml").map((s) => s.id)).toEqual(["logical", "deployment", BLANK_STARTER_ID]);
-    expect(startersFor("mermaid").map((s) => s.id)).toEqual(["sequence", "mermaid", BLANK_STARTER_ID]);
+  });
+
+  it("offers the UML and data diagram kinds in PlantUML and Mermaid", () => {
+    const labels = (type: string) => startersFor(type).map((s) => s.label);
+    expect(labels("plantuml")).toEqual([
+      "Logical / component", "Physical / deployment", "Class", "Object", "Entity-relationship", "Use case",
+      "Activity", "State", "Sequence", "Timing", "Blank",
+    ]);
+    expect(labels("mermaid")).toEqual(["Sequence", "Flowchart", "Class", "Entity-relationship", "State", "Blank"]);
+  });
+
+  it("gives every starter a unique id, and PlantUML starters their wrapper", () => {
+    const ids = DIAGRAM_STARTERS.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).not.toContain(BLANK_STARTER_ID);
+    for (const starter of DIAGRAM_STARTERS.filter((s) => s.type === "plantuml")) {
+      expect(starter.source, starter.id).toMatch(/^@startuml\n/);
+      expect(starter.source.trimEnd(), starter.id).toMatch(/@enduml$/);
+    }
+    const mermaid = Object.fromEntries(startersFor("mermaid").map((s) => [s.label, s.source.split("\n")[0]]));
+    expect(mermaid).toMatchObject({ Class: "classDiagram", "Entity-relationship": "erDiagram", State: "stateDiagram-v2" });
   });
 
   it("offers a starter for each C4 view, each with its view's include", () => {

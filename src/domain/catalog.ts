@@ -407,6 +407,179 @@ node "Region" {
 `,
   },
   {
+    id: "plantuml-class",
+    label: "Class",
+    type: "plantuml",
+    source: `@startuml
+title Class diagram
+class Customer {
+  +id: UUID
+  +name: String
+}
+class Order {
+  +id: UUID
+  +placedAt: DateTime
+  +total(): Money
+}
+class OrderLine {
+  +quantity: Int
+  +price: Money
+}
+Customer "1" -- "*" Order : places
+Order "1" *-- "1..*" OrderLine : contains
+@enduml
+`,
+  },
+  {
+    id: "plantuml-object",
+    label: "Object",
+    type: "plantuml",
+    source: `@startuml
+title Object diagram
+object "alice : Customer" as alice {
+  name = "Alice"
+}
+object "order42 : Order" as order42 {
+  placedAt = 2026-01-15
+}
+object "line1 : OrderLine" as line1 {
+  quantity = 2
+}
+alice -- order42 : places
+order42 *-- line1
+@enduml
+`,
+  },
+  {
+    id: "plantuml-er",
+    label: "Entity-relationship",
+    type: "plantuml",
+    source: `@startuml
+title Entity-relationship
+hide circle
+skinparam linetype ortho
+entity Customer {
+  *id : number <<PK>>
+  --
+  name : text
+}
+entity "Order" as orders {
+  *id : number <<PK>>
+  --
+  *customer_id : number <<FK>>
+  placed_at : timestamp
+}
+entity OrderLine {
+  *order_id : number <<FK>>
+  *line_no : number
+  --
+  quantity : number
+}
+Customer ||--o{ orders : places
+orders ||--|{ OrderLine : contains
+@enduml
+`,
+  },
+  {
+    id: "plantuml-usecase",
+    label: "Use case",
+    type: "plantuml",
+    source: `@startuml
+title Use case
+left to right direction
+actor Customer
+actor "Payment provider" as payments
+rectangle "Shop" {
+  usecase "Browse catalog" as browse
+  usecase "Place order" as place
+  usecase "Pay" as pay
+}
+Customer --> browse
+Customer --> place
+place ..> pay : <<include>>
+pay --> payments
+@enduml
+`,
+  },
+  {
+    id: "plantuml-activity",
+    label: "Activity",
+    type: "plantuml",
+    source: `@startuml
+title Activity
+start
+:Receive order;
+if (In stock?) then (yes)
+  :Reserve items;
+  fork
+    :Take payment;
+  fork again
+    :Prepare shipment;
+  end fork
+  :Ship order;
+else (no)
+  :Notify customer;
+endif
+stop
+@enduml
+`,
+  },
+  {
+    id: "plantuml-state",
+    label: "State",
+    type: "plantuml",
+    source: `@startuml
+title Order state
+[*] --> Placed
+Placed --> Paid : payment received
+Placed --> Cancelled : customer cancels
+Paid --> Shipped : dispatched
+Shipped --> Delivered : signed for
+Cancelled --> [*]
+Delivered --> [*]
+@enduml
+`,
+  },
+  {
+    id: "plantuml-sequence",
+    label: "Sequence",
+    type: "plantuml",
+    source: `@startuml
+title Sequence
+actor User
+participant API
+participant Domain
+database Database
+User -> API : Request
+API -> Domain : Command
+Domain -> Database : Save
+Database --> Domain : Saved
+Domain --> API : Result
+API --> User : Response
+@enduml
+`,
+  },
+  {
+    id: "plantuml-timing",
+    label: "Timing",
+    type: "plantuml",
+    source: `@startuml
+title Timing
+concise "User" as user
+robust "Web server" as web
+@0
+user is Idle
+web is Idle
+@100
+user is Waiting
+web is Processing
+@300
+web is Idle
+user is Idle
+@enduml
+`,
+  },
+  {
     id: "sequence",
     label: "Sequence",
     type: "mermaid",
@@ -506,10 +679,69 @@ Rel(api, db, "Reads and writes", "SQL")
   },
   {
     id: "mermaid",
-    label: "Mermaid flow",
+    label: "Flowchart",
     type: "mermaid",
     source: `flowchart LR
   User --> API --> Domain --> Data
+`,
+  },
+  {
+    id: "mermaid-class",
+    label: "Class",
+    type: "mermaid",
+    source: `classDiagram
+  class Customer {
+    +UUID id
+    +String name
+  }
+  class Order {
+    +UUID id
+    +DateTime placedAt
+    +total() Money
+  }
+  class OrderLine {
+    +int quantity
+    +Money price
+  }
+  Customer "1" --> "*" Order : places
+  Order "1" *-- "1..*" OrderLine : contains
+`,
+  },
+  {
+    id: "mermaid-er",
+    label: "Entity-relationship",
+    type: "mermaid",
+    source: `erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_LINE : contains
+  CUSTOMER {
+    int id PK
+    string name
+  }
+  ORDER {
+    int id PK
+    int customer_id FK
+    datetime placed_at
+  }
+  ORDER_LINE {
+    int order_id FK
+    int line_no
+    int quantity
+  }
+`,
+  },
+  {
+    id: "mermaid-state",
+    label: "State",
+    type: "mermaid",
+    source: `stateDiagram-v2
+  [*] --> Placed
+  Placed --> Paid : payment received
+  Placed --> Cancelled : customer cancels
+  Paid --> Shipped : dispatched
+  Shipped --> Delivered : signed for
+  Cancelled --> [*]
+  Delivered --> [*]
 `,
   },
   {

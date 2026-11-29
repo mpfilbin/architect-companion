@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
-import { BLANK_STARTER_ID, DIAGRAM_SYNTAXES } from "../../../src/domain/catalog";
+import { BLANK_STARTER_ID, DIAGRAM_SYNTAXES, startersFor } from "../../../src/domain/catalog";
 import { NewDiagramModal } from "../../../src/ui/diagrams/NewDiagramModal";
 import { makeApp } from "../../support/vault";
 
@@ -16,7 +16,8 @@ describe("NewDiagramModal", () => {
     const syntax = settingNamed("Syntax").dropdowns[0];
     expect([...syntax.options.keys()]).toEqual(DIAGRAM_SYNTAXES.map((t) => t.id));
     expect(syntax.getValue()).toBe("plantuml");
-    expect([...settingNamed("Starter").dropdowns[0].options.keys()]).toEqual(["logical", "deployment", BLANK_STARTER_ID]);
+    expect([...settingNamed("Starter").dropdowns[0].options.keys()]).toEqual(startersFor("plantuml").map((s) => s.id));
+    expect(settingNamed("Starter").dropdowns[0].getValue()).toBe("logical");
     settingNamed("Name").texts[0].change("Checkout flow");
     settingNamed("Starter").dropdowns[0].change("deployment");
     await settingNamed("Create").buttons[0].click();
@@ -30,7 +31,7 @@ describe("NewDiagramModal", () => {
     const starter = () => settingNamed("Starter").dropdowns[0];
     starter().change(BLANK_STARTER_ID);
     settingNamed("Syntax").dropdowns[0].change("mermaid");
-    expect([...starter().options.keys()]).toEqual(["sequence", "mermaid", BLANK_STARTER_ID]);
+    expect([...starter().options.keys()]).toEqual(startersFor("mermaid").map((s) => s.id));
     expect(starter().getValue()).toBe("sequence");
     expect(starter().selectEl.value).toBe("sequence");
     settingNamed("Syntax").dropdowns[0].change("d2");
