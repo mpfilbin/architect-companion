@@ -20,12 +20,12 @@ export function expectFieldsHelped(root: HTMLElement, count: number): void {
   for (const field of fields) {
     const label = field.querySelector(":scope > .ac-field-label");
     expect(label, field.outerHTML.slice(0, 120)).not.toBeNull();
-    expectHelpIcon(label!.querySelector(".ac-help"));
+    expectHelpIcon(label!.querySelector(".ac-help-icon"));
   }
 }
 
 /** Asserts an Obsidian Setting row is marked as a field and has a help icon in its name. */
 export function expectSettingHelped(setting: { settingEl: HTMLElement; nameEl: HTMLElement }): void {
   expect(setting.settingEl.classList.contains("ac-setting-field")).toBe(true);
-  expectHelpIcon(setting.nameEl.querySelector(".ac-help"));
+  expectHelpIcon(setting.nameEl.querySelector(".ac-help-icon"));
 }

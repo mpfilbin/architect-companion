@@ -7,7 +7,7 @@ import { FIELD_HELP, type FieldHelpKey } from "../field-help";
  */
 export function addHelpIcon(parent: HTMLElement, text: string): HTMLElement {
   const icon = parent.ownerDocument.createElement("span");
-  icon.className = "ac-help";
+  icon.className = "ac-help-icon";
   icon.tabIndex = 0;
   icon.setAttribute("role", "img");
   setIcon(icon, "help-circle");

@@ -53,11 +53,12 @@
 .ac-field > span { font-size: var(--font-ui-small); color: var(--text-muted); }
 /* Field labels: bold, followed by a (?) icon whose Obsidian tooltip says what the field collects. */
 .ac-field > .ac-field-label, .ac-field-label { display: inline-flex; align-items: center; gap: var(--size-2-2); font-weight: var(--font-semibold); color: var(--text-normal); }
-.ac-help-slot { display: inline-flex; }
-.ac-help { display: inline-flex; align-items: center; color: var(--text-faint); cursor: help; border-radius: var(--radius-s); }
-.ac-help svg { width: var(--icon-xs); height: var(--icon-xs); }
-.ac-help:hover, .ac-help:focus-visible { color: var(--text-accent); }
-.ac-help:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 1px; }
+.ac-help-slot { display: inline-flex; align-items: center; }
+/* The (?) icon: a small inline glyph on the form's own background, at the label's text height. */
+.ac-help-icon { display: inline-flex; align-items: center; color: var(--text-faint); cursor: help; border-radius: 50%; }
+.ac-help-icon svg { width: 14px; height: 14px; }
+.ac-help-icon:hover, .ac-help-icon:focus-visible { color: var(--text-accent); }
+.ac-help-icon:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 1px; }
 .ac-setting-field .setting-item-name { display: flex; align-items: center; gap: var(--size-2-2); font-weight: var(--font-semibold); }
 .ac-field textarea { min-height: 6em; resize: vertical; }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }

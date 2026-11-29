@@ -45,14 +45,14 @@ describe("help icons", () => {
     const setting = fieldHelp(new Setting(document.createElement("div")).setName("Name"), "project.name");
     expect(setting.nameEl.textContent).toBe("Name");
     expectSettingHelped(setting);
-    expect(setting.nameEl.querySelector(".ac-help")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["project.name"]);
+    expect(setting.nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["project.name"]);
   });
 });
 
 /** Every field row of the open dialog has help, and its action rows (the given names) do not. */
 function expectDialog(fields: string[], actions: string[]): void {
   for (const name of fields) expectSettingHelped(settingNamed(name));
-  for (const name of actions) expect(settingNamed(name).settingEl.querySelector(".ac-help"), name).toBeNull();
+  for (const name of actions) expect(settingNamed(name).settingEl.querySelector(".ac-help-icon"), name).toBeNull();
   expect(createdSettings.filter((s) => s.settingEl.classList.contains("ac-setting-field")).length).toBe(fields.length);
 }
 
@@ -76,7 +76,7 @@ describe("dialogs", () => {
     const modal = new BlockModal(app, { mode: "edit", block, kinds: ["Layer"], others: [other], onsubmit: vi.fn() });
     modal.open();
     expectDialog(["Name", "Kind", "Responsibility", "Technology"], ["Save", "DB"]);
-    expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help"));
+    expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help-icon"));
   });
 
   it("add characteristic, new diagram and new sketch", () => {
@@ -98,7 +98,7 @@ describe("dialogs", () => {
     resetObsidianStandIn();
     new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);
-    expect(settingNamed("Format").nameEl.querySelector(".ac-help")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["sketch.format"]);
+    expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["sketch.format"]);
     resetObsidianStandIn();
     new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);
