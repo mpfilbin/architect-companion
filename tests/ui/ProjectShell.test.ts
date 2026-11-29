@@ -42,4 +42,19 @@ describe("ProjectShell navigation", () => {
     expect(host.persist).not.toHaveBeenCalled();
     expect(navButton(target, "Overview").classList.contains("is-active")).toBe(true);
   });
+
+  it("follows a linked decision from a risk to the decision, through the guarded navigation", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", '---\nid: "0001"\ntitle: "Use Kafka"\nstatus: accepted\n---\n');
+    await env.vault.seed("P/risks/risks.json", JSON.stringify({ items: [{ id: "R-1", name: "Lag", adrIds: ["0001"] }] }));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: vi.fn(async () => true) };
+    const target = render(ProjectShell, { host, project, initialRoute: { module: "risks", item: "R-1", tab: null } });
+    await vi.waitFor(() => expect(target.querySelector(".ac-adr-link button.ac-link")).not.toBeNull());
+    click(target.querySelector<HTMLButtonElement>(".ac-adr-link button.ac-link")!);
+    await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "decisions", item: "0001-use-kafka.md", tab: null }));
+    expect(host.confirmLeave).toHaveBeenCalled();
+  });
 });

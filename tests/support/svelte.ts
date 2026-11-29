@@ -6,10 +6,11 @@ const mounted: { component: object; target: HTMLElement }[] = [];
 /** Mounts a Svelte component into a fresh element attached to the document. */
 export function render<P extends Record<string, unknown>>(
   Component: Parameters<typeof mount>[0],
-  props: P
+  props: P,
+  context?: Map<unknown, unknown>
 ): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push({ component: mount(Component, { target, props } as never), target });
+  mounted.push({ component: mount(Component, { target, props, context } as never), target });
   // mount() leaves effects (actions, bindings) queued; run them so the DOM is final.
   flushSync();
   return target;

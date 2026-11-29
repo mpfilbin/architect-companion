@@ -7,6 +7,7 @@
   import DecisionList from "./decisions/DecisionList.svelte";
   import type { ModuleId, Route, WorkspaceHost } from "./host";
   import { MODULES } from "./modules";
+  import { provideNavigation } from "./navigation";
   import Overview from "./overview/Overview.svelte";
   import RisksModule from "./risks/RisksModule.svelte";
   import QualityModule from "./quality/QualityModule.svelte";
@@ -30,6 +31,8 @@
       host.persist(route);
     });
   }
+
+  provideNavigation((module, item) => go(module, item));
 
   /** In-module navigation: keeps the module, changes item and/or tab. */
   function within(item: string | null, tab: string | null = route.tab): void {

@@ -44,6 +44,10 @@
 button.ac-link { display: inline; height: auto; padding: 0; margin: 0; background: none; box-shadow: none; border: none; color: var(--link-color); font: inherit; text-align: left; white-space: normal; cursor: var(--cursor-link, pointer); }
 button.ac-link:hover { background: none; box-shadow: none; color: var(--link-color-hover); text-decoration: underline; }
 button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 2px; border-radius: var(--radius-s); }
+/* A dropdown with an Open link beside it (linked characteristic, supersedes, trade-off decision). */
+.ac-select-row { display: flex; align-items: center; gap: var(--size-4-3); }
+.ac-select-row select { flex: 1; min-width: 0; }
+.ac-open-link { flex-shrink: 0; }
 /* Decision "Referenced by": the kind as a small column, then the linked item. */
 .ac-references .ac-list-row { grid-template-columns: 9em 1fr; align-items: baseline; padding: var(--size-4-2) var(--size-4-1); }
 .ac-references .ac-list-row:hover { background: none; }

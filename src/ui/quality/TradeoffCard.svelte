@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useNavigation } from "../navigation";
   import { onDestroy, untrack } from "svelte";
   import { today } from "../../domain/adr";
   import { characteristicById, type Tension } from "../../domain/catalog";
@@ -96,6 +97,9 @@
   }
 
   onDestroy(flush);
+
+  const navigate = useNavigation();
+  let linkedAdr = $derived(adrs.find((adr) => adr.fileName === note?.adrFileName));
 </script>
 
 <div class="ac-issue ac-tradeoff">
@@ -109,12 +113,17 @@
   <div class="ac-actions ac-tradeoff-actions">
     <label class="ac-field">
       <FieldLabel label="Linked decision" help="quality.tradeoffAdr" />
-      <select class="dropdown" aria-label="Linked decision" value={note?.adrFileName ?? ""} onchange={link}>
-        <option value="">No linked decision</option>
-        {#each adrs as adr (adr.fileName)}
-          <option value={adr.fileName}>{adr.id} {adr.title}</option>
-        {/each}
-      </select>
+      <div class="ac-select-row">
+        <select class="dropdown" aria-label="Linked decision" value={note?.adrFileName ?? ""} onchange={link}>
+          <option value="">No linked decision</option>
+          {#each adrs as adr (adr.fileName)}
+            <option value={adr.fileName}>{adr.id} {adr.title}</option>
+          {/each}
+        </select>
+        {#if navigate && linkedAdr}
+          <button class="ac-link ac-open-link" onclick={() => navigate("decisions", linkedAdr.fileName)}>Open</button>
+        {/if}
+      </div>
     </label>
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>

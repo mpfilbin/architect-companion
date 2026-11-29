@@ -9,6 +9,7 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
+import { navigationContext } from "../../../src/ui/navigation";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -186,5 +187,20 @@ describe("DecisionEditor", () => {
   it("labels every field in bold with a help icon", async () => {
     const { target } = await setup("0001-use-kafka.md");
     expectFieldsHelped(target, 11);
+  });
+
+  it("links the superseded decision to its record", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR);
+    await env.vault.seed("P/decisions/0002-use-pulsar.md", ADR.replace('id: "0001"', 'id: "0002"').replace("Use Kafka", "Use Pulsar").replace('supersedes: ""', 'supersedes: "0001"'));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const navigate = vi.fn();
+    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName: "0002-use-pulsar.md", onclose: vi.fn(), onsaved: vi.fn() };
+    const target = render(DecisionEditor, props, navigationContext(navigate));
+    await vi.waitFor(() => expect(target.querySelector(".ac-open-link")).not.toBeNull());
+    click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
+    expect(navigate).toHaveBeenCalledWith("decisions", "0001-use-kafka.md");
   });
 });

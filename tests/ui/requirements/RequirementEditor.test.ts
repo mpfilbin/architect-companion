@@ -9,6 +9,8 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
+import { navigationContext } from "../../../src/ui/navigation";
+import { newQualityItem } from "../../../src/domain/quality";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -108,5 +110,19 @@ describe("RequirementEditor", () => {
   it("labels every field in bold with a help icon", async () => {
     const { target } = await setup("");
     expectFieldsHelped(target, 9);
+  });
+
+  it("links the linked characteristic to its quality record", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, linkedCharacteristics: ["q1"] }] }, null, 2)}\n`);
+    await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const navigate = vi.fn();
+    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "REQ-001", seed: null, onclose: vi.fn(), onsaved: vi.fn() };
+    const target = render(RequirementEditor, props, navigationContext(navigate));
+    click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
+    expect(navigate).toHaveBeenCalledWith("quality", "q1");
   });
 });

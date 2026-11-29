@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
@@ -158,6 +159,9 @@
     const file = loaded ? project.store.adrFile(loaded.fileName) : null;
     if (file && !revealInExplorer(host.app, file)) new Notice("The file explorer is not available");
   }
+
+  const navigate = useNavigation();
+  let superseded = $derived(others.find((other) => other.id === draft.supersedes));
 </script>
 
 <div class="ac-module-header">
@@ -203,12 +207,17 @@
     </label>
     <label class="ac-field">
       <FieldLabel label="Supersedes" help="decision.supersedes" />
-      <select class="dropdown" name="supersedes" bind:value={draft.supersedes}>
-        <option value="">None</option>
-        {#each others as other (other.fileName)}
-          <option value={other.id}>{other.id} {other.title}</option>
-        {/each}
-      </select>
+      <div class="ac-select-row">
+        <select class="dropdown" name="supersedes" bind:value={draft.supersedes}>
+          <option value="">None</option>
+          {#each others as other (other.fileName)}
+            <option value={other.id}>{other.id} {other.title}</option>
+          {/each}
+        </select>
+        {#if navigate && superseded}
+          <button class="ac-link ac-open-link" onclick={() => navigate("decisions", superseded.fileName)}>Open</button>
+        {/if}
+      </div>
     </label>
     <label class="ac-field">
       <FieldLabel label="Tags" help="decision.tags" />

@@ -11,6 +11,8 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
+import { navigationContext } from "../../../src/ui/navigation";
+import { sampleAdr } from "../../support/fixtures";
 
 beforeEach(() => resetObsidianStandIn());
 afterEach(() => vi.useRealTimers());
@@ -155,5 +157,18 @@ describe("TradeoffCard", () => {
   it("labels the resolution and linked decision in bold with help icons", async () => {
     const { target } = await setup();
     expectFieldsHelped(target, 2);
+  });
+
+  it("links the trade-off's decision to its record", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const navigate = vi.fn();
+    const adr = sampleAdr();
+    const note = { id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: adr.fileName };
+    const target = render(TradeoffCard, { project, tension, bothPresent: true, note, adrs: [adr], onopenadr: vi.fn() }, navigationContext(navigate));
+    click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
+    expect(navigate).toHaveBeenCalledWith("decisions", adr.fileName);
   });
 });

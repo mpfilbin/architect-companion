@@ -1,5 +1,6 @@
 <!-- src/ui/requirements/RequirementEditor.svelte -->
 <script lang="ts">
+  import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
@@ -89,6 +90,9 @@
     const value = (event.currentTarget as HTMLSelectElement).value;
     $draft.linkedCharacteristics = value ? [value] : [];
   }
+
+  const navigate = useNavigation();
+  let linkedCharacteristic = $derived(characteristics.find((item) => item.id === $draft.linkedCharacteristics[0]));
 </script>
 
 <div class="ac-module-header">
@@ -131,12 +135,17 @@
   </label>
   <label class="ac-field">
     <FieldLabel label="Linked characteristic" help="requirement.linkedCharacteristic" />
-    <select class="dropdown" name="linkedCharacteristic" value={$draft.linkedCharacteristics[0] ?? ""} onchange={setLinked}>
-      <option value="">None</option>
-      {#each characteristics as item (item.id)}
-        <option value={item.id}>{item.name}</option>
-      {/each}
-    </select>
+    <div class="ac-select-row">
+      <select class="dropdown" name="linkedCharacteristic" value={$draft.linkedCharacteristics[0] ?? ""} onchange={setLinked}>
+        <option value="">None</option>
+        {#each characteristics as item (item.id)}
+          <option value={item.id}>{item.name}</option>
+        {/each}
+      </select>
+      {#if navigate && linkedCharacteristic}
+        <button class="ac-link ac-open-link" onclick={() => navigate("quality", linkedCharacteristic.id)}>Open</button>
+      {/if}
+    </div>
   </label>
   <AdrLinksField
     {adrs}
