@@ -31,6 +31,13 @@ describe("CompareTab", () => {
     expect(rows).toHaveLength(STYLES.length);
     const scores = STYLES.map((s) => scoreStyle(s, items, "") ?? 0).sort((a, b) => b - a);
     expect(rows.map((r) => r.children[3].textContent)).toEqual(scores.map((s) => (s === 0 ? "—" : s.toFixed(1))));
+    for (const row of rows) {
+      const fit = row.children[3];
+      const tone = fit.textContent === "—" ? null : ["red", "orange", "yellow", "green"][Math.min(3, Math.floor(Number(fit.textContent)) - 1)];
+      expect(fit.className.includes("ac-fit"), fit.textContent!).toBe(tone !== null);
+      if (tone) expect(fit.classList.contains(`ac-fit-${tone}`), `${fit.textContent} → ${tone}`).toBe(true);
+      expect(row.children[2].classList.contains("ac-cost")).toBe(true);
+    }
     expect(target.textContent).toContain("Layered / N-tier · primary");
     expect(target.textContent).toContain(
       "Fit is a weighted average of the style profile against your driving and high-priority characteristics. 5 is a strong fit.",

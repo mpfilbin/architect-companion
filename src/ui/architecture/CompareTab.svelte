@@ -3,6 +3,7 @@
   import { STYLES, costLabel, effectiveRatings } from "../../domain/catalog";
   import { scoreStyle } from "../../domain/scoring";
   import type { ArchitectureDoc, QualityItem } from "../../domain/types";
+  import { fitTone } from "./fit-tone";
 
   let { doc, items }: { doc: ArchitectureDoc; items: QualityItem[] } = $props();
 
@@ -31,8 +32,8 @@
       <tr>
         <td>{style.name}{doc.primaryStyleId === style.id ? " · primary" : ""}</td>
         <td>{topologyLabel(style)}</td>
-        <td class="ac-num">{costLabel(style.costTier)}</td>
-        <td class="ac-num">{score == null ? "—" : score.toFixed(1)}</td>
+        <td class="ac-num ac-cost">{costLabel(style.costTier)}</td>
+        <td class="ac-num {fitTone(score) ? `ac-fit ac-fit-${fitTone(score)}` : ''}">{score == null ? "—" : score.toFixed(1)}</td>
         {#each columns as item, index (`${index}-${item.id}`)}<td class="ac-num">{ratings[item.catalogId] ?? "—"}</td>{/each}
       </tr>
     {/each}

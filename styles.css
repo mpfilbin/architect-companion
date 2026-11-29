@@ -188,3 +188,11 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-topology-edge { stroke: var(--text-muted); stroke-width: 1.2; }
 .ac-topology-edge.is-dashed { stroke-dasharray: 4 3; }
 .ac-topology-arrowhead { fill: var(--text-muted); }
+
+/* Architecture Compare: green, bold cost signs; fit scores coloured red (1.x) to green (4.0+). */
+.ac-cost { color: var(--color-green); font-weight: var(--font-bold); }
+.ac-fit { font-weight: var(--font-bold); }
+.ac-fit-red { color: var(--color-red); }
+.ac-fit-orange { color: var(--color-orange); }
+.ac-fit-yellow { color: var(--color-yellow); }
+.ac-fit-green { color: var(--color-green); }
