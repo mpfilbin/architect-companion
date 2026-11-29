@@ -56,7 +56,7 @@ A desktop-only Obsidian plugin. It finds "projects" (vault folders containing `a
 
 Phase 5 adds `react`, `react-dom`, `tldraw` and `@tldraw/assets` (all bundled into `main.js`). An npm query found no install scripts in any of them or in their dependencies; the only packages with install scripts are the pre-existing toolchain (`esbuild`, and `fsevents` as an optional native dependency). Licences: React and react-dom are MIT. tldraw uses the tldraw licence; no licence key is configured and the watermark is kept (ships for personal use; revisit before any public release, spec §12.1). tldraw code is bundled unmodified.
 
-The diagram source editor uses Obsidian's own CodeMirror 6: `@codemirror/*` and `@lezer/*` are external in `esbuild.config.mjs`, so the copies Obsidian loads are used and none of that code is bundled. `@codemirror/language`, `@codemirror/commands` and `@lezer/highlight` are dev dependencies only (types and tests), pinned exactly. The highlighting rules (`src/ui/diagrams/syntax.ts`) only classify text; they create no DOM and no network access.
+The diagram source editor uses Obsidian's own CodeMirror 6: `@codemirror/*` and `@lezer/*` are external in `esbuild.config.mjs`, so the copies Obsidian loads are used and none of that code is bundled. `@codemirror/language` and `@codemirror/commands` are dev dependencies only (types and tests), pinned exactly. The highlighting rules (`src/ui/diagrams/syntax.ts`) only classify text, and `source-editor.ts` turns them into CodeMirror mark decorations (class names only); there is no DOM injection and no network access.
 
 ### 2.4 Trust boundaries and data flow
 

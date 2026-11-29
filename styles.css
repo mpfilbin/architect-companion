@@ -124,15 +124,15 @@
 .ac-source .cm-selectionBackground, .ac-source .cm-focused .cm-selectionBackground { background: var(--text-selection) !important; }
 .ac-source .cm-gutters { background: var(--background-secondary); color: var(--text-faint); border-right: var(--border-width) solid var(--background-modifier-border); }
 .ac-source .cm-matchingBracket { background: var(--background-modifier-hover); color: inherit; }
-.ac-tok-keyword { color: var(--code-keyword); }
-.ac-tok-string { color: var(--code-string); }
-.ac-tok-comment { color: var(--code-comment); font-style: italic; }
-.ac-tok-value { color: var(--code-value); }
-.ac-tok-operator { color: var(--code-operator); }
-.ac-tok-punctuation { color: var(--code-punctuation); }
-.ac-tok-meta { color: var(--code-important); }
-.ac-tok-tag { color: var(--code-tag); }
-.ac-tok-property { color: var(--code-property); }
+.ac-source .ac-tok-keyword { color: var(--code-keyword, var(--color-pink)); }
+.ac-source .ac-tok-string { color: var(--code-string, var(--color-green)); }
+.ac-source .ac-tok-comment { color: var(--code-comment, var(--text-faint)); font-style: italic; }
+.ac-source .ac-tok-value { color: var(--code-value, var(--color-purple)); }
+.ac-source .ac-tok-operator { color: var(--code-operator, var(--color-red)); }
+.ac-source .ac-tok-punctuation { color: var(--code-punctuation, var(--text-muted)); }
+.ac-source .ac-tok-meta { color: var(--code-important, var(--color-orange)); }
+.ac-source .ac-tok-tag { color: var(--code-tag, var(--color-red)); }
+.ac-source .ac-tok-property { color: var(--code-property, var(--color-cyan)); }
 
 .ac-file-list { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-file-list.is-collapsed { width: auto; }

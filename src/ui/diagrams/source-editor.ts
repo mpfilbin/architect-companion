@@ -1,8 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { bracketMatching, HighlightStyle, StreamLanguage, syntaxHighlighting } from "@codemirror/language";
-import { Annotation, EditorState } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
+import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
+import { Annotation, EditorState, RangeSetBuilder, type Text } from "@codemirror/state";
+import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { diagramSyntax } from "./syntax";
 
 /**
@@ -11,17 +10,59 @@ import { diagramSyntax } from "./syntax";
  * which styles.css colours with Obsidian's --code-* variables, so the editor follows the theme.
  */
 
-const HIGHLIGHT = HighlightStyle.define([
-  { tag: tags.keyword, class: "ac-tok-keyword" },
-  { tag: tags.string, class: "ac-tok-string" },
-  { tag: tags.comment, class: "ac-tok-comment" },
-  { tag: tags.number, class: "ac-tok-value" },
-  { tag: tags.operator, class: "ac-tok-operator" },
-  { tag: [tags.bracket, tags.punctuation], class: "ac-tok-punctuation" },
-  { tag: tags.meta, class: "ac-tok-meta" },
-  { tag: tags.tagName, class: "ac-tok-tag" },
-  { tag: [tags.attributeName, tags.propertyName], class: "ac-tok-property" },
-]);
+/**
+ * Token style → ac-tok-* class. The plugin runs the rules itself and adds mark decorations, rather than going
+ * through CodeMirror's tag-based highlighter: Obsidian's runtime @lezer/highlight tags need not be the same
+ * objects its @codemirror/language uses internally, and then a HighlightStyle silently matches nothing.
+ */
+const TOKEN_CLASS: Record<string, string> = {
+  keyword: "keyword",
+  string: "string",
+  comment: "comment",
+  number: "value",
+  operator: "operator",
+  bracket: "punctuation",
+  punctuation: "punctuation",
+  meta: "meta",
+  tagName: "tag",
+  attributeName: "property",
+  propertyName: "property",
+};
+const MARKS = new Map(Object.entries(TOKEN_CLASS).map(([style, name]) => [style, Decoration.mark({ class: `ac-tok-${name}` })]));
+
+/** Marks every token in the document; diagram sources are small, so the whole text is re-tokenized on change. */
+export function highlightDecorations(doc: Text, parser: StreamParser<unknown>): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  const state = parser.startState ? parser.startState(2) : null;
+  for (let n = 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    const stream = new StringStream(line.text, 2, 2);
+    if (line.text === "") parser.blankLine?.(state, 2);
+    while (!stream.eol()) {
+      const style = parser.token(stream, state);
+      if (stream.pos === stream.start) stream.next(); // never loop on a token that consumed nothing
+      const mark = style ? MARKS.get(style) : undefined;
+      if (mark) builder.add(line.from + stream.start, line.from + stream.pos, mark);
+      stream.start = stream.pos;
+    }
+  }
+  return builder.finish();
+}
+
+function highlighting(parser: StreamParser<unknown>) {
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = highlightDecorations(view.state.doc, parser);
+      }
+      update(update: ViewUpdate) {
+        if (update.docChanged) this.decorations = highlightDecorations(update.state.doc, parser);
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
+}
 
 /** Marks a change that came from outside (a reload from disk), which must not be reported as an edit. */
 const external = Annotation.define<boolean>();
@@ -50,7 +91,7 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
         keymap.of([{ key: "Tab", run: insertTwoSpaces }, ...defaultKeymap, ...historyKeymap]),
-        ...(syntax ? [StreamLanguage.define(syntax), syntaxHighlighting(HIGHLIGHT)] : []),
+        ...(syntax ? [highlighting(syntax)] : []),
         EditorView.contentAttributes.of({ "aria-label": "Diagram source", spellcheck: "false" }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((tr) => tr.annotation(external))) {
