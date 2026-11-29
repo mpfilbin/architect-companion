@@ -73,3 +73,40 @@ export function parseSketch(text: string): { snapshot: unknown | null; problem?:
   }
   return { snapshot: null, problem: "not a tldraw sketch" };
 }
+
+function isRemote(value: unknown): value is string {
+  return typeof value === "string" && value !== "" && !/^data:/i.test(value.trim());
+}
+
+/**
+ * Neutralises every record field tldraw would load from the network (threat model C-15): an image or video
+ * asset's non-data: `src` becomes null, a bookmark asset's non-data: `image` and `favicon` become "", and an
+ * embed shape's `url` becomes "" so it can never become an iframe. Anything else is returned unchanged.
+ */
+export function sanitizeSketchRecord<T>(record: T): T {
+  if (!isRecord(record) || !isRecord(record.props)) return record;
+  const { typeName, type, props } = record;
+  const changes: Record<string, unknown> = {};
+  if (typeName === "asset" && (type === "image" || type === "video") && isRemote(props.src)) changes.src = null;
+  if (typeName === "asset" && type === "bookmark") {
+    if (isRemote(props.image)) changes.image = "";
+    if (isRemote(props.favicon)) changes.favicon = "";
+  }
+  if (typeName === "shape" && type === "embed" && typeof props.url === "string" && props.url !== "") changes.url = "";
+  if (Object.keys(changes).length === 0) return record;
+  return { ...record, props: { ...props, ...changes } } as T;
+}
+
+function sanitizeStore(store: unknown): unknown {
+  if (!isRecord(store)) return store;
+  return Object.fromEntries(Object.entries(store).map(([id, record]) => [id, sanitizeSketchRecord(record)]));
+}
+
+/** sanitizeSketchRecord over a snapshot in the app's `{document, session}` format or tldraw's `{store, schema}`. */
+export function sanitizeSketchSnapshot(snapshot: unknown): unknown {
+  if (!isRecord(snapshot)) return snapshot;
+  const { document } = snapshot;
+  if (isRecord(document) && "store" in document) return { ...snapshot, document: { ...document, store: sanitizeStore(document.store) } };
+  if ("store" in snapshot) return { ...snapshot, store: sanitizeStore(snapshot.store) };
+  return snapshot;
+}

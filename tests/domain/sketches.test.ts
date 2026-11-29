@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  SKETCH_EXTENSION, isValidSketchFileName, parseSketch, serializeSketch, sketchFileName, sketchTitle,
+  SKETCH_EXTENSION, isValidSketchFileName, parseSketch, sanitizeSketchRecord, sanitizeSketchSnapshot, serializeSketch,
+  sketchFileName, sketchTitle,
 } from "../../src/domain/sketches";
 
 describe("sketch rules", () => {
@@ -39,5 +40,69 @@ describe("sketch rules", () => {
     expect(parseSketch("{nope")).toEqual({ snapshot: null, problem: "not valid JSON" });
     expect(parseSketch("[]")).toEqual({ snapshot: null, problem: "not a tldraw sketch" });
     expect(parseSketch('{"x":1}')).toEqual({ snapshot: null, problem: "not a tldraw sketch" });
+  });
+});
+
+describe("sketch snapshot sanitiser (C-15: no network)", () => {
+  const PNG = "data:image/png;base64,iVBORw0KGgo=";
+  const records = () => ({
+    "asset:remote": { id: "asset:remote", typeName: "asset", type: "image", props: { src: "https://example.invalid/a.png", w: 1, h: 1 }, meta: {} },
+    "asset:inline": { id: "asset:inline", typeName: "asset", type: "image", props: { src: PNG, w: 1, h: 1 }, meta: {} },
+    "asset:video": { id: "asset:video", typeName: "asset", type: "video", props: { src: "asset:abc", w: 1, h: 1 }, meta: {} },
+    "asset:bookmark": {
+      id: "asset:bookmark", typeName: "asset", type: "bookmark",
+      props: { src: "https://example.invalid/", title: "T", description: "D", image: "https://example.invalid/og.png", favicon: "//example.invalid/f.ico" },
+      meta: {},
+    },
+    "asset:bookmark-inline": {
+      id: "asset:bookmark-inline", typeName: "asset", type: "bookmark",
+      props: { src: null, title: "", description: "", image: PNG, favicon: "" }, meta: {},
+    },
+    "shape:embed": { id: "shape:embed", typeName: "shape", type: "embed", x: 5, props: { url: "https://www.youtube.com/watch?v=x", w: 9, h: 9 }, meta: {} },
+    "shape:geo": { id: "shape:geo", typeName: "shape", type: "geo", x: 1, props: { w: 2, h: 3, url: "https://example.invalid/" }, meta: {} },
+    "page:p": { id: "page:p", typeName: "page", name: "Page 1" },
+  });
+
+  const expected = () => {
+    const r = records();
+    r["asset:remote"].props.src = null as unknown as string;
+    r["asset:video"].props.src = null as unknown as string;
+    r["asset:bookmark"].props.image = "";
+    r["asset:bookmark"].props.favicon = "";
+    r["shape:embed"].props.url = "";
+    return r;
+  };
+
+  it("neutralises remote media, bookmark images and embeds in the app's document format", () => {
+    const input = { document: { store: records(), schema: { schemaVersion: 2 } }, session: { version: 0 } };
+    const before = JSON.stringify(input);
+    expect(sanitizeSketchSnapshot(input)).toEqual({
+      document: { store: expected(), schema: { schemaVersion: 2 } },
+      session: { version: 0 },
+    });
+    expect(JSON.stringify(input)).toBe(before); // the input is not mutated
+  });
+
+  it("does the same for tldraw's {store, schema} format", () => {
+    expect(sanitizeSketchSnapshot({ store: records(), schema: { schemaVersion: 2 } })).toEqual({
+      store: expected(),
+      schema: { schemaVersion: 2 },
+    });
+  });
+
+  it("keeps data: URLs, empty values and unrelated records intact", () => {
+    const clean = records();
+    expect(sanitizeSketchRecord(clean["asset:inline"])).toBe(clean["asset:inline"]);
+    expect(sanitizeSketchRecord(clean["asset:bookmark-inline"])).toBe(clean["asset:bookmark-inline"]);
+    expect(sanitizeSketchRecord(clean["shape:geo"])).toBe(clean["shape:geo"]);
+    expect(sanitizeSketchRecord(clean["page:p"])).toBe(clean["page:p"]);
+    const blank = { ...clean["shape:embed"], props: { ...clean["shape:embed"].props, url: "" } };
+    expect(sanitizeSketchRecord(blank)).toBe(blank);
+  });
+
+  it("passes through values that are not snapshots", () => {
+    for (const value of [null, 1, "x", [], {}, { document: {} }, { store: null }]) {
+      expect(sanitizeSketchSnapshot(value)).toEqual(value);
+    }
   });
 });
