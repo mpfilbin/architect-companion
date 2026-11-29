@@ -4,6 +4,7 @@ import { notices, resetObsidianStandIn } from "obsidian";
 import { ItemEditor, syncFromDisk } from "../../../src/ui/components/item-editor";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { ProjectState } from "../../../src/ui/state";
+import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import type { ArchitectureRisk } from "../../../src/domain/types";
 import { makeApp, seedProject } from "../../support/vault";
 
@@ -102,5 +103,58 @@ describe("ItemEditor", () => {
     const work = vi.fn((store: ProjectStore, draft: ArchitectureRisk) => store.upsertRisk(draft));
     await Promise.all([editor.save(work, "Risk saved"), editor.save(work, "Risk saved")]);
     expect(work).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ItemEditor unsaved-changes guard", () => {
+  async function guarded(initialId: string | null) {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/risks/risks.json", `${JSON.stringify({ items: [risk()] }, null, 2)}\n`);
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const guard = new NavigationGuard();
+    const onclose = vi.fn();
+    const initial = initialId ? get(project.current)!.snapshot.risks.items.find((r) => r.id === initialId) ?? null : null;
+    const editor = new ItemEditor<ArchitectureRisk>({
+      project, initial, guard, onclose,
+      blank: () => risk({ id: "RSK-002", name: "" }),
+      find: (view, loaded) => view.snapshot.risks.items.find((r) => r.id === loaded.id),
+      goneMessage: "That risk no longer exists",
+    });
+    editor.start();
+    return { project, guard, editor, onclose };
+  }
+
+  it("reports unsaved changes only after an edit, for existing and new items", async () => {
+    const existing = await guarded("RSK-001");
+    expect(existing.guard.hasUnsavedChanges()).toBe(false);
+    existing.editor.draft.update((d) => ({ ...d, name: "Changed" }));
+    expect(existing.guard.hasUnsavedChanges()).toBe(true);
+
+    const fresh = await guarded(null);
+    expect(fresh.guard.hasUnsavedChanges()).toBe(false);
+    fresh.editor.draft.update((d) => ({ ...d, name: "Typed" }));
+    expect(fresh.guard.hasUnsavedChanges()).toBe(true);
+  });
+
+  it("is clean again after a save, and unregisters on stop", async () => {
+    const { guard, editor } = await guarded("RSK-001");
+    editor.draft.update((d) => ({ ...d, name: "Changed" }));
+    await editor.save((store, value) => store.upsertRisk(value), "Risk saved");
+    expect(guard.hasUnsavedChanges()).toBe(false);
+    editor.draft.update((d) => ({ ...d, name: "Again" }));
+    editor.stop();
+    expect(guard.hasUnsavedChanges()).toBe(false);
+  });
+
+  it("close() never asks; leave() calls onclose and still reports unsaved changes", async () => {
+    const { guard, editor, onclose } = await guarded("RSK-001");
+    editor.draft.update((d) => ({ ...d, name: "Changed" }));
+    editor.leave();
+    expect(onclose).toHaveBeenCalledTimes(1);
+    expect(guard.hasUnsavedChanges()).toBe(true);
+    editor.close();
+    expect(guard.hasUnsavedChanges()).toBe(false);
   });
 });

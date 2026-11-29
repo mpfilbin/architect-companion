@@ -1,6 +1,7 @@
 import { Notice } from "obsidian";
 import { derived, get, writable, type Readable, type Writable } from "svelte/store";
 import type { ProjectStore } from "../../storage/ProjectStore";
+import type { NavigationGuard } from "../navigation-guard";
 import type { ProjectState, ProjectView } from "../state";
 
 /** Deep copy that also works on Svelte $state proxies. */
@@ -34,6 +35,7 @@ export interface ItemEditorOptions<T> {
   find: (view: ProjectView, loaded: T) => T | undefined;
   goneMessage: string;
   onclose: () => void;
+  guard?: NavigationGuard;
 }
 
 /**
@@ -50,9 +52,13 @@ export class ItemEditor<T> {
   private unsubscribe: (() => void) | null = null;
   private deleting = false;
   private closed = false;
+  private unregister: (() => void) | null = null;
+  /** What a new draft started as, so an untouched new form doesn't count as unsaved. */
+  private readonly pristine: T;
 
   constructor(private readonly options: ItemEditorOptions<T>) {
     const start = options.initial ? cloneValue(options.initial) : options.blank();
+    this.pristine = cloneValue(start);
     this.draft = writable(start);
     this.loaded = writable(options.initial ? cloneValue(options.initial) : null);
     this.dirty = derived([this.draft, this.loaded], ([draft, loaded]) => loaded === null || !sameValue(draft, loaded));
@@ -60,6 +66,7 @@ export class ItemEditor<T> {
   }
 
   start(): void {
+    this.unregister = this.options.guard?.register(() => this.hasUnsavedChanges()) ?? null;
     this.unsubscribe = this.options.project.current.subscribe((view) => {
       const loaded = get(this.loaded);
       if (!view || !loaded || this.deleting) return;
@@ -80,12 +87,24 @@ export class ItemEditor<T> {
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.unregister?.();
+    this.unregister = null;
   }
 
   close(): void {
     if (this.closed) return;
     this.closed = true;
     this.options.onclose();
+  }
+
+  /** The user asked to go back. Unlike close(), this leaves the editor open to the guard's question. */
+  leave(): void {
+    this.options.onclose();
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (this.closed || this.deleting) return false;
+    return !sameValue(get(this.draft), get(this.loaded) ?? this.pristine);
   }
 
   keepEditing(): void {

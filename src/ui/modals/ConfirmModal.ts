@@ -1,10 +1,13 @@
 import { Modal, Setting, type App } from "obsidian";
 
 export class ConfirmModal extends Modal {
+  private confirmed = false;
+
   constructor(
     app: App,
     private readonly options: { title: string; message: string; confirmText: string },
     private readonly onConfirm: () => void,
+    private readonly onCancel?: () => void,
   ) {
     super(app);
   }
@@ -20,6 +23,7 @@ export class ConfirmModal extends Modal {
           .setButtonText(this.options.confirmText)
           .setWarning()
           .onClick(() => {
+            this.confirmed = true;
             this.close();
             this.onConfirm();
           }),
@@ -28,5 +32,18 @@ export class ConfirmModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
+    if (!this.confirmed) this.onCancel?.();
   }
+}
+
+/** Asks before navigation discards an editor's unsaved changes. Resolves true to discard. */
+export function confirmDiscard(app: App): Promise<boolean> {
+  return new Promise((resolve) => {
+    new ConfirmModal(
+      app,
+      { title: "Discard unsaved changes?", message: "Your edits to this item have not been saved.", confirmText: "Discard" },
+      () => resolve(true),
+      () => resolve(false),
+    ).open();
+  });
 }

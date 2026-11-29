@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { ConfirmModal } from "../../src/ui/modals/ConfirmModal";
+import { ConfirmModal, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
 import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
@@ -73,5 +73,21 @@ describe("ConfirmModal", () => {
     await settingNamed("Delete").buttons[1].click();
     expect(onConfirm).toHaveBeenCalled();
     expect(modal.isOpen).toBe(false);
+  });
+});
+
+describe("confirmDiscard", () => {
+  it("resolves true on Discard and false on Cancel", async () => {
+    const env = makeApp();
+    const yes = confirmDiscard(env.app);
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Discard unsaved changes?");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Your edits to this item have not been saved.");
+    await settingNamed("Discard").buttons[1].click();
+    expect(await yes).toBe(true);
+
+    resetObsidianStandIn();
+    const no = confirmDiscard(env.app);
+    await settingNamed("Discard").buttons[0].click(); // Cancel
+    expect(await no).toBe(false);
   });
 });
