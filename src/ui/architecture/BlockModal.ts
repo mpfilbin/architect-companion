@@ -1,6 +1,7 @@
 import { Modal, Setting, type App } from "obsidian";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
+import { blockKindGroups } from "../../domain/architecture";
 import type { BuildingBlock } from "../../domain/types";
 
 export interface BlockModalOptions {
@@ -10,6 +11,9 @@ export interface BlockModalOptions {
   others: BuildingBlock[];
   onsubmit: (block: BuildingBlock) => Promise<boolean>;
 }
+
+/** A divider option between the style's kinds and the common kinds; disabled, so it cannot be chosen. */
+const KIND_DIVIDER = "__divider__";
 
 /** The app's "Add building block" dialog; edit mode adds technology and dependencies. */
 export class BlockModal extends Modal {
@@ -27,13 +31,22 @@ export class BlockModal extends Modal {
     fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
     // A block without a kind would show the first option while keeping ""; make them agree.
     if (!this.draft.kind && kinds.length > 0) this.draft.kind = kinds[0];
-    const options = kinds.includes(this.draft.kind) || !this.draft.kind ? kinds : [...kinds, this.draft.kind];
+    const groups = blockKindGroups(kinds, this.draft.kind);
     fieldHelp(new Setting(contentEl).setName("Kind"), "block.kind").addDropdown((dropdown) => {
-      for (const kind of options) dropdown.addOption(kind, kind);
+      for (const kind of groups.style) dropdown.addOption(kind, kind);
+      if (groups.style.length > 0 && groups.common.length > 0) {
+        dropdown.addOption(KIND_DIVIDER, "──────────");
+        dropdown.selectEl.querySelector<HTMLOptionElement>(`option[value="${KIND_DIVIDER}"]`)?.setAttribute("disabled", "");
+      }
+      for (const kind of groups.common) dropdown.addOption(kind, kind);
       dropdown.setValue(this.draft.kind).onChange((value) => (this.draft.kind = value));
     });
-    fieldHelp(new Setting(contentEl).setName("Responsibility"), "block.responsibility")
-      .addTextArea((text) => text.setValue(this.draft.responsibility).onChange((value) => (this.draft.responsibility = value)));
+    // Stacked: the label on top and a full-width, taller text box below.
+    const responsibility = fieldHelp(new Setting(contentEl).setName("Responsibility"), "block.responsibility").addTextArea((text) => {
+      text.inputEl.rows = 6;
+      text.setValue(this.draft.responsibility).onChange((value) => (this.draft.responsibility = value));
+    });
+    responsibility.settingEl.classList.add("ac-setting-stacked");
     if (mode === "edit") {
       fieldHelp(new Setting(contentEl).setName("Technology"), "block.technology")
         .addText((text) => text.setValue(this.draft.technology).onChange((value) => (this.draft.technology = value)));

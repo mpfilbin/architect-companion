@@ -50,3 +50,28 @@ export function newBlock(input: { name: string; kind: string; responsibility: st
     dependsOn: [],
   };
 }
+
+/** Building-block kinds every style offers, after the style's own kinds. */
+export const COMMON_BLOCK_KINDS = [
+  "User interface",
+  "API gateway",
+  "Database",
+  "Cache",
+  "Message queue",
+  "External system",
+  "Batch job",
+  "Library",
+  "Identity provider",
+];
+
+/**
+ * The Kind choices for a block: the style's kinds (plus the block's current kind when it is on neither list, so
+ * it is kept), then the common kinds the style does not already offer.
+ */
+export function blockKindGroups(styleKinds: string[], current: string): { style: string[]; common: string[] } {
+  const offList = current !== "" && !styleKinds.includes(current) && !COMMON_BLOCK_KINDS.includes(current);
+  return {
+    style: offList ? [...styleKinds, current] : [...styleKinds],
+    common: COMMON_BLOCK_KINDS.filter((kind) => !styleKinds.includes(kind)),
+  };
+}

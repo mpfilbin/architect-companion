@@ -278,7 +278,9 @@ export class TextComponent extends ValueComponent<string> {
   }
 }
 
-export class TextAreaComponent extends TextComponent {}
+export class TextAreaComponent extends TextComponent {
+  inputEl: HTMLTextAreaElement = typeof document === "undefined" ? ({} as any) : document.createElement("textarea");
+}
 
 export class ToggleComponent extends ValueComponent<boolean> {
   constructor() {
@@ -288,11 +290,18 @@ export class ToggleComponent extends ValueComponent<boolean> {
 
 export class DropdownComponent extends ValueComponent<string> {
   options = new Map<string, string>();
+  selectEl: HTMLSelectElement = typeof document === "undefined" ? ({ querySelector: () => null } as any) : document.createElement("select");
   constructor() {
     super("");
   }
   addOption(value: string, label: string): this {
     this.options.set(value, label);
+    if (typeof document !== "undefined") {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      this.selectEl.appendChild(option);
+    }
     return this;
   }
 }

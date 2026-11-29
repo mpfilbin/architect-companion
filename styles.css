@@ -68,6 +68,10 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-help-icon:hover, .ac-help-icon:focus-visible { color: var(--text-accent); }
 .ac-help-icon:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: 1px; }
 .ac-setting-field .setting-item-name { display: flex; align-items: center; gap: var(--size-2-2); font-weight: var(--font-semibold); }
+/* A setting row with its control below the label, full width (the building block's Responsibility). */
+.ac-setting-stacked { flex-direction: column; align-items: stretch; gap: var(--size-4-2); }
+.ac-setting-stacked .setting-item-control { width: 100%; }
+.ac-setting-stacked textarea { width: 100%; min-height: 8em; resize: vertical; }
 .ac-field textarea { min-height: 6em; resize: vertical; }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .ac-actions { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }
