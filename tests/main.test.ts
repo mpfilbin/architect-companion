@@ -1,6 +1,6 @@
 // tests/main.test.ts
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TFolder, modals, notices, resetObsidianStandIn } from "obsidian";
 import ArchitectCompanionPlugin from "../src/main";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
@@ -44,7 +44,7 @@ describe("ArchitectCompanionPlugin", () => {
     const { plugin } = await load();
     expect(plugin.views.has(VIEW_TYPE_WORKSPACE)).toBe(true);
     expect(plugin.ribbonIcons).toHaveLength(1);
-    expect(plugin.commands.map((command: any) => command.id)).toEqual(["open-workspace", "open-project"]);
+    expect(plugin.commands.map((command: any) => command.id)).toEqual(expect.arrayContaining(["open-workspace", "open-project"]));
     expect(plugin.settingTabs[0]).toBeInstanceOf(ArchitectCompanionSettingTab);
   });
 
@@ -99,5 +99,22 @@ describe("ArchitectCompanionPlugin", () => {
     expect(plugin.settings.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
     await plugin.clearRecentProjects();
     expect(plugin.data).toEqual({ recentProjects: [] });
+  });
+
+  it("adds New … commands that open an item in the active project", async () => {
+    const { plugin, workspace } = await load();
+    expect(plugin.commands.map((c: any) => c.id)).toEqual(
+      expect.arrayContaining(["new-requirement", "new-risk", "new-decision", "add-quality-characteristic"]),
+    );
+    plugin.commands.find((c: any) => c.id === "new-risk").callback();
+    await Promise.resolve();
+    expect(notices).toContain("Open an Architect Companion project first");
+
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, project: { store: { root: "P" } } });
+    await plugin.openRoute({ module: "requirements", item: "", tab: null });
+    expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "requirements", item: "", tab: null },
+    });
   });
 });

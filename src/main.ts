@@ -1,4 +1,6 @@
 import { Notice, Plugin, TFolder, normalizePath, type Menu, type TAbstractFile } from "obsidian";
+import { get } from "svelte/store";
+import { availableCharacteristics, newQualityItem } from "./domain/quality";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
@@ -6,6 +8,8 @@ import { findProjects } from "./storage/discovery";
 import { PROJECT_FILES } from "./storage/paths";
 import type { ProjectStore } from "./storage/ProjectStore";
 import { StoreRegistry } from "./storage/StoreRegistry";
+import type { Route } from "./ui/host";
+import { AddCharacteristicModal } from "./ui/quality/AddCharacteristicModal";
 import { InitProjectModal } from "./ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "./ui/modals/ProjectSuggestModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
@@ -22,6 +26,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.openWorkspace());
     this.addCommand({ id: "open-workspace", name: "Open workspace", callback: () => void this.openWorkspace() });
     this.addCommand({ id: "open-project", name: "Open project…", callback: () => void this.chooseProject() });
+    this.addCommand({ id: "new-requirement", name: "New requirement", callback: () => void this.openRoute({ module: "requirements", item: "", tab: null }) });
+    this.addCommand({ id: "new-risk", name: "New risk", callback: () => void this.openRoute({ module: "risks", item: "", tab: null }) });
+    this.addCommand({ id: "new-decision", name: "New decision", callback: () => void this.openRoute({ module: "decisions", item: "", tab: null }) });
+    this.addCommand({ id: "add-quality-characteristic", name: "Add quality characteristic", callback: () => void this.addCharacteristic() });
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addFolderMenuItem(menu, file)));
     this.addSettingTab(new ArchitectCompanionSettingTab(this.app, this));
   }
@@ -55,6 +63,37 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
       state: { projectPath: path, module: "overview", item: null, tab: null },
     });
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  private activeWorkspace(): WorkspaceView | null {
+    const view = this.app.workspace.getActiveViewOfType(WorkspaceView);
+    if (!view || !view.projectPath) {
+      new Notice("Open an Architect Companion project first");
+      return null;
+    }
+    return view;
+  }
+
+  /** Navigates the active workspace tab (re-rendering it) to a route within its project. */
+  async openRoute(route: Route): Promise<void> {
+    const view = this.activeWorkspace();
+    if (!view) return;
+    await view.leaf.setViewState({
+      type: VIEW_TYPE_WORKSPACE,
+      active: true,
+      state: { projectPath: view.projectPath, ...route },
+    });
+  }
+
+  private async addCharacteristic(): Promise<void> {
+    const view = this.activeWorkspace();
+    const project = view?.projectState;
+    if (!view || !project) return;
+    await this.openRoute({ module: "quality", item: null, tab: null });
+    const items = get(project.current)?.snapshot.quality.items ?? [];
+    new AddCharacteristicModal(this.app, availableCharacteristics(items), (catalogId) => {
+      void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
+    }).open();
   }
 
   async chooseProject(): Promise<void> {
