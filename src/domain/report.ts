@@ -22,14 +22,25 @@ export interface ReportDiagram {
   embed: string | null;
 }
 
-type Block =
-  | { kind: "h1" | "h2" | "h3"; text: string }
+export type ReportBlock =
+  | { kind: "h1" | "h2" | "h3" | "h4"; text: string }
   | { kind: "p"; text: string; muted?: boolean }
   | { kind: "labeled"; label: string; text: string }
-  | { kind: "list"; items: string[] }
+  | { kind: "list"; items: string[]; ordered?: boolean }
   | { kind: "table"; head: string[]; rows: string[][] }
   | { kind: "code"; lang: string; text: string }
-  | { kind: "image"; alt: string; url: string | null; embed: string | null; lang: string; source: string };
+  | { kind: "image"; alt: string; url: string | null; embed: string | null; lang: string; source: string }
+  | { kind: "picture"; alt: string; url: string | null; placeholder: string }
+  | { kind: "note-embed"; link: string };
+
+export interface ReportNote {
+  title: string;
+  missing: boolean;
+  /** Link text for the Markdown report's ![[…]] embed. */
+  embed: string | null;
+  /** Converted note content for the HTML/PDF report. */
+  blocks: ReportBlock[];
+}
 
 const REQUIREMENT_TYPE_LABELS: Record<string, string> = {
   functional: "Functional",
@@ -64,8 +75,9 @@ function buildBlocks(
   data: ProjectData,
   diagrams: ReportDiagram[],
   generatedAt: Date,
-): Block[] {
-  const blocks: Block[] = [];
+  notes: ReportNote[] = [],
+): ReportBlock[] {
+  const blocks: ReportBlock[] = [];
   const { architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
@@ -281,6 +293,20 @@ function buildBlocks(
     }
   }
 
+  // Notes
+  if (notes.length) {
+    blocks.push({ kind: "h2", text: "Notes" });
+    for (const note of notes) {
+      if (note.missing) {
+        blocks.push({ kind: "p", muted: true, text: `Missing note: ${note.title}` });
+        continue;
+      }
+      blocks.push({ kind: "h3", text: note.title });
+      if (note.embed !== null) blocks.push({ kind: "note-embed", link: note.embed });
+      blocks.push(...note.blocks);
+    }
+  }
+
   return blocks;
 }
 
@@ -290,7 +316,7 @@ function mdCell(value: string): string {
   return value.replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>").trim() || " ";
 }
 
-function toMarkdown(blocks: Block[]): string {
+function toMarkdown(blocks: ReportBlock[]): string {
   const out: string[] = [];
   for (const block of blocks) {
     switch (block.kind) {
@@ -303,6 +329,9 @@ function toMarkdown(blocks: Block[]): string {
       case "h3":
         out.push(`### ${block.text}`);
         break;
+      case "h4":
+        out.push(`#### ${block.text}`);
+        break;
       case "p":
         out.push(block.muted ? `_${block.text}_` : block.text);
         break;
@@ -310,7 +339,11 @@ function toMarkdown(blocks: Block[]): string {
         out.push(block.text.trim() ? `**${block.label}**\n\n${block.text.trim()}` : `**${block.label}**`);
         break;
       case "list":
-        out.push(block.items.map((item) => `- ${item.replace(/\r?\n/g, " ")}`).join("\n"));
+        out.push(
+          block.items
+            .map((item, i) => `${block.ordered ? `${i + 1}.` : "-"} ${item.replace(/\r?\n/g, " ")}`)
+            .join("\n"),
+        );
         break;
       case "table":
         out.push(
@@ -335,6 +368,12 @@ function toMarkdown(blocks: Block[]): string {
         }
         break;
       }
+      case "picture":
+        out.push(`_${block.placeholder}_`);
+        break;
+      case "note-embed":
+        out.push(`![[${block.link}]]`);
+        break;
     }
   }
   return `${out.join("\n\n")}\n`;
@@ -366,10 +405,12 @@ const STYLES = `
   h1 { font-size: 22pt; margin: 0 0 6px; }
   h2 { font-size: 15pt; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #d2d2d7; }
   h3 { font-size: 12pt; margin: 18px 0 6px; }
+  h4 { font-size: 11pt; margin: 12px 0 4px; }
   p { margin: 0 0 8px; }
   .muted { color: #6e6e73; font-size: 9.5pt; }
   .label { font-weight: 600; margin: 10px 0 2px; }
   ul { margin: 0 0 8px; padding-left: 20px; }
+  ol { margin: 0 0 8px; padding-left: 20px; }
   li { margin: 2px 0; }
   table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9pt; }
   th, td { border: 1px solid #d2d2d7; padding: 4px 6px; text-align: left; vertical-align: top; }
@@ -380,20 +421,23 @@ const STYLES = `
   figure img { max-width: 100%; max-height: 900px; }
 `;
 
-function toHtml(blocks: Block[], title: string): string {
+function toHtml(blocks: ReportBlock[], title: string): string {
   const body = blocks
     .map((block) => {
       switch (block.kind) {
         case "h1":
         case "h2":
         case "h3":
+        case "h4":
           return `<${block.kind}>${escapeHtml(block.text)}</${block.kind}>`;
         case "p":
           return block.muted ? `<p class="muted">${escapeHtml(block.text)}</p>` : paragraphs(block.text);
         case "labeled":
           return `<div class="label">${escapeHtml(block.label)}</div>${block.text.trim() ? paragraphs(block.text) : ""}`;
-        case "list":
-          return `<ul>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+        case "list": {
+          const tag = block.ordered ? "ol" : "ul";
+          return `<${tag}>${block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</${tag}>`;
+        }
         case "table":
           return `<table><thead><tr>${block.head.map((cell) => `<th>${escapeHtml(cell)}</th>`).join("")}</tr></thead><tbody>${block.rows
             .map(
@@ -407,6 +451,12 @@ function toHtml(blocks: Block[], title: string): string {
           return block.url
             ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"></figure>`
             : `<p class="muted">Diagram could not be rendered. Source:</p><pre>${escapeHtml(block.source)}</pre>`;
+        case "picture":
+          return block.url
+            ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"></figure>`
+            : `<p class="muted">${escapeHtml(block.placeholder)}</p>`;
+        case "note-embed":
+          return "";
       }
       return "";
     })
@@ -432,8 +482,9 @@ export function buildReport(
   data: ProjectData,
   diagrams: ReportDiagram[],
   generatedAt = new Date(),
+  notes: ReportNote[] = [],
 ): string {
-  const blocks = buildBlocks(summary, data, diagrams, generatedAt);
+  const blocks = buildBlocks(summary, data, diagrams, generatedAt, notes);
   return format === "md" ? toMarkdown(blocks) : toHtml(blocks, `${summary.name} architecture report`);
 }
 

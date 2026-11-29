@@ -86,3 +86,40 @@ describe("buildReport", () => {
     expect(reportNote("# Payments\n", AT)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
   });
 });
+
+describe("notes section", () => {
+  const htmlNotes = [
+    { title: "Kickoff", missing: false, embed: null, blocks: [{ kind: "h4" as const, text: "Agenda" }, { kind: "list" as const, items: ["one", "two"], ordered: true }, { kind: "picture" as const, alt: "x", url: null, placeholder: "Embedded: x (not included)" }, { kind: "p" as const, text: "<script>alert(1)</script>" }] },
+    { title: "Gone", missing: true, embed: null, blocks: [] },
+  ];
+  // The Markdown export embeds each note and converts nothing.
+  const mdNotes = [
+    { title: "Kickoff", missing: false, embed: "notes/Kickoff", blocks: [] },
+    { title: "Gone", missing: true, embed: null, blocks: [] },
+  ];
+
+  it("embeds notes in the Markdown report, after Diagrams", () => {
+    const snapshot = fixture();
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT, mdNotes);
+    expect(md).toContain("## Notes\n\n### Kickoff\n\n![[notes/Kickoff]]\n\n_Missing note: Gone_");
+    expect(md.indexOf("## Diagrams")).toBeLessThan(md.indexOf("## Notes"));
+  });
+
+  it("writes converted, escaped note blocks in the HTML report", () => {
+    const snapshot = fixture();
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, htmlNotes);
+    expect(html).toContain("<h2>Notes</h2>");
+    expect(html).toContain("<h3>Kickoff</h3>");
+    expect(html).toContain("<h4>Agenda</h4>");
+    expect(html).toContain("<ol><li>one</li><li>two</li></ol>");
+    expect(html).toContain('<p class="muted">Embedded: x (not included)</p>');
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('<p class="muted">Missing note: Gone</p>');
+  });
+
+  it("omits the section when no notes are in the report", () => {
+    const snapshot = fixture();
+    expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT)).not.toContain("## Notes");
+  });
+});

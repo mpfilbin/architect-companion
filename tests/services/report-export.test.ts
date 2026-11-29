@@ -115,4 +115,17 @@ describe("report export", () => {
     expect(html.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(2);
     expect(html).not.toMatch(/src="https?:/);
   });
+
+  it("embeds report notes in the Markdown note and converts them in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n- one\n");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    await exportReportNote({ store, kroki, snapshot, now: AT });
+    expect(env.vault.text(`P/${REPORT_NOTE}`)).toContain("## Notes\n\n### Kickoff\n\n![[Kickoff]]");
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    expect(page()).toContain("<h3>Kickoff</h3>");
+    expect(page()).toContain("<h4>Agenda</h4>");
+    expect(page()).not.toContain("![[Kickoff]]");
+  });
 });
