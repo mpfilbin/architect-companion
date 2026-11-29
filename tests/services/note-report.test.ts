@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { noteToBlocks } from "../../src/domain/note-markdown";
+import { pngHeader } from "../support/png";
 import { IMAGE_MAX_BYTES, placeholderFor, renderNoteBlocks, type NoteFile, type NoteRenderContext } from "../../src/services/note-report";
 
 describe("placeholderFor", () => {
@@ -74,6 +75,12 @@ describe("renderNoteBlocks", () => {
     const embeds = [{ kind: "embed" as const, target: "sketch.tldr", name: "sketch.tldr" }, { kind: "embed" as const, target: "draw.excalidraw.md", name: "draw.excalidraw.md" }];
     expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx())).map((b) => b.kind === "picture" && b.url)).toEqual(["data:image/png;base64,AQID", url("<svg>excalidraw</svg>")]);
     expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx({ tldrawPng: null, excalidrawSvg: null }))).map((b) => b.kind === "picture" && b.url)).toEqual([null, null]);
+  });
+
+  it("sizes a tldraw PNG at the sketch's 1x size (half its pixels)", async () => {
+    const [block] = await renderNoteBlocks([{ kind: "embed", target: "sketch.tldr", name: "sketch.tldr" }], "P/notes/N.md", ctx({ tldrawPng: async () => pngHeader(1200, 800) }));
+    expect(block).toMatchObject({ kind: "picture", width: 600, height: 400 });
+    expect((block as { url: string }).url.startsWith("data:image/png;base64,")).toBe(true);
   });
 
   it("passes the sketch's snapshot to the PNG renderer, and shows the placeholder when it gives nothing", async () => {

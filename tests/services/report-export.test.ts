@@ -7,6 +7,7 @@ import { REPORT_NOTE, REPORT_PDF, budgetStages, exportReportNote, exportReportPd
 import type { PdfWindow } from "../../src/services/pdf";
 import { EXCALIDRAW_PLUGIN_ID } from "../../src/services/excalidraw";
 import { makeApp, seedProject } from "../support/vault";
+import { pngHeader } from "../support/png";
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -200,8 +201,16 @@ describe("sketches section", () => {
     expect(section).toContain(`<img src="${pngUrl}" alt="A">`);
     expect(section.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(1);
     expect(tldrawPng).toHaveBeenCalledWith({ document: {} });
+    expect(section).not.toContain("width=");
     expect(ea.createSVG).toHaveBeenCalledWith("P/sketches/map.excalidraw.md", true, { withBackground: true, withTheme: false });
     expect(page().indexOf("<h2>Architecture decisions</h2>")).toBeLessThan(page().indexOf("<h2>Sketches</h2>"));
+  });
+
+  it("sizes a tldraw sketch's PNG at the sketch's 1x size in the PDF", async () => {
+    const { env, store, snapshot, kroki } = await withSketches();
+    const { BrowserWindow, page } = pdfWindow();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => pngHeader(1200, 800) });
+    expect(sectionOf(page(), "<h2>Sketches</h2>", "</main>")).toMatch(/<img src="data:image\/png;base64,[^"]+" alt="A" width="600" height="400">/);
   });
 
   it("shows placeholders in the PDF when a sketch can't be rendered", async () => {

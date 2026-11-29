@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, escapeHtml, reportNote, svgToDataUrl, type ReportDiagram } from "../../src/domain/report";
+import { buildReport, escapeHtml, pngDimensions, pngPicture, reportNote, svgToDataUrl, type ReportDiagram } from "../../src/domain/report";
+import { pngHeader } from "../support/png";
 import { summarize } from "../../src/domain/summary";
 import { emptySnapshot, sampleAdr } from "../support/fixtures";
 
@@ -126,6 +127,18 @@ describe("notes section", () => {
     expect(html).not.toContain("Embedded: x (not included)");
   });
 
+  it("gives a picture with dimensions width and height attributes, and ignores invalid ones", () => {
+    const snapshot = fixture();
+    const picture = (width?: number, height?: number) => ({ kind: "picture" as const, alt: "s", url: "data:image/png;base64,AA==", placeholder: "x", width, height });
+    const notes = [{ title: "Pics", missing: false, embed: null, blocks: [picture(600, 400), picture(0, 400), picture(1.5, Number.NaN), picture(Infinity, -2)] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<figure><img src="data:image/png;base64,AA==" alt="s" width="600" height="400"></figure>');
+    expect(html).toContain('<figure><img src="data:image/png;base64,AA==" alt="s" height="400"></figure>');
+    expect(html.match(/<figure><img src="data:image\/png;base64,AA==" alt="s"><\/figure>/g)).toHaveLength(2);
+    // Sized pictures keep their aspect ratio when max-width or max-height shrinks them.
+    expect(html).toMatch(/figure img \{[^}]*height: auto;[^}]*object-fit: contain;/);
+  });
+
   it("omits the section when no notes are in the report", () => {
     const snapshot = fixture();
     expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT)).not.toContain("## Notes");
@@ -169,5 +182,29 @@ describe("sketches section", () => {
     const snapshot = fixture();
     expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [])).not.toContain("## Sketches");
     expect(buildReport("html", summarize("P", snapshot), snapshot, [], AT)).not.toContain("Sketches");
+  });
+});
+
+describe("PNG pictures", () => {
+  it("reads a PNG's pixel size from its IHDR chunk", () => {
+    expect(pngDimensions(pngHeader(2400, 1600))).toEqual({ width: 2400, height: 1600 });
+  });
+
+  it("returns null for bytes that are not a PNG header", () => {
+    expect(pngDimensions(new Uint8Array([1, 2, 3]).buffer)).toBeNull();
+    expect(pngDimensions(pngHeader(10, 10).slice(0, 23))).toBeNull();
+    const notPng = new Uint8Array(pngHeader(10, 10));
+    notPng[1] = 0;
+    expect(pngDimensions(notPng.buffer)).toBeNull();
+    const notIhdr = new Uint8Array(pngHeader(10, 10));
+    notIhdr[12] = 0;
+    expect(pngDimensions(notIhdr.buffer)).toBeNull();
+    expect(pngDimensions(pngHeader(0, 10))).toBeNull();
+  });
+
+  it("makes a data URL sized at the drawing's 1x size", () => {
+    const png = pngHeader(2400, 1601);
+    expect(pngPicture(png, 2)).toEqual({ url: `data:image/png;base64,${Buffer.from(new Uint8Array(png)).toString("base64")}`, width: 1200, height: 801 });
+    expect(pngPicture(new Uint8Array([1, 2, 3]).buffer, 2)).toEqual({ url: "data:image/png;base64,AQID" });
   });
 });

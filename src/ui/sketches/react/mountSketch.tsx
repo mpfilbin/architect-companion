@@ -18,8 +18,11 @@ export interface SketchIsland {
   update(props: Partial<{ snapshot: unknown | null; colorScheme: ColorScheme }>): void;
   /** `darkMode` fixes the export's theme; by default it follows the user's tldraw preference. */
   exportSvg(options?: { darkMode?: boolean }): Promise<string | null>;
-  /** As exportSvg, `darkMode` fixes the export's theme; by default it follows the user's tldraw preference. */
-  exportPng(transparent: boolean, options?: { darkMode?: boolean }): Promise<ArrayBuffer | null>;
+  /**
+   * As exportSvg, `darkMode` fixes the export's theme; by default it follows the user's tldraw preference.
+   * `scale` defaults to EXPORT_SCALE; tldraw's toImage multiplies it by its PNG pixel ratio (2).
+   */
+  exportPng(transparent: boolean, options?: { darkMode?: boolean; scale?: number }): Promise<ArrayBuffer | null>;
   /** Resolves once the tldraw editor has mounted. */
   whenReady(): Promise<void>;
   unmount(): void;
@@ -73,7 +76,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
     async exportPng(transparent, options) {
       const ids = shapeIds();
       if (!editor || ids.length === 0) return null;
-      const image = await editor.toImage(ids, { ...options, format: "png", background: !transparent, scale: EXPORT_SCALE });
+      const image = await editor.toImage(ids, { scale: EXPORT_SCALE, ...options, format: "png", background: !transparent });
       return image.blob.arrayBuffer();
     },
     whenReady: () => ready,

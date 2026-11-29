@@ -1,7 +1,7 @@
 import type { App, TFile } from "obsidian";
 import type { DiagramDoc } from "../domain/diagrams";
 import { noteToBlocks } from "../domain/note-markdown";
-import { buildReport, pngToDataUrl, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
+import { buildReport, pngPicture, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
@@ -9,7 +9,7 @@ import type { ProjectStore } from "../storage/ProjectStore";
 import { excalidrawApi } from "./excalidraw";
 import type { KrokiClient } from "./kroki";
 import { mermaidSvg } from "./mermaid";
-import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
+import { SKETCH_PNG_PIXEL_RATIO, renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
 import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
 
 export const REPORT_NOTE = "Architecture report.md";
@@ -112,20 +112,20 @@ async function renderedSketches(store: ProjectStore, app: App, tldrawPng: Tldraw
   const excalidraw = excalidrawApi(app);
   const sketches: ReportSketch[] = [];
   for (const info of store.listSketches()) {
-    let url: string | null = null;
+    let picture: { url: string | null; width?: number; height?: number } = { url: null };
     if (info.engine === "excalidraw") {
       const file = store.sketchFile(info.fileName);
       try {
         const svg = excalidraw?.canExport && file ? await excalidraw.exportSvg(file) : null;
-        url = svg ? svgToDataUrl(svg) : null;
+        picture = { url: svg ? svgToDataUrl(svg) : null };
       } catch {
-        url = null;
+        picture = { url: null };
       }
     } else {
       const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
-      url = png ? pngToDataUrl(png) : null;
+      if (png) picture = pngPicture(png, SKETCH_PNG_PIXEL_RATIO);
     }
-    sketches.push({ title: info.title, url, embed: null });
+    sketches.push({ title: info.title, ...picture, embed: null });
   }
   return sketches;
 }

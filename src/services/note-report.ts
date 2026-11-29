@@ -1,7 +1,7 @@
 import { diagramTypeForFile } from "../domain/diagrams";
 import { base64Bytes } from "../domain/encoding";
 import type { NoteBlock } from "../domain/note-markdown";
-import { pngToDataUrl, svgToDataUrl, type ReportBlock } from "../domain/report";
+import { pngPicture, svgToDataUrl, type ReportBlock } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 
 export function placeholderFor(name: string): string {
@@ -9,6 +9,9 @@ export function placeholderFor(name: string): string {
 }
 
 export const IMAGE_MAX_BYTES = 512 * 1024;
+
+/** tldraw's default PNG pixel ratio; renderSketchPng exports at scale 1, so its PNGs are twice the drawing's size. */
+export const SKETCH_PNG_PIXEL_RATIO = 2;
 
 const IMAGE_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
@@ -48,6 +51,11 @@ function picture(name: string, url: string | null, placeholder = placeholderFor(
   return { kind: "picture", alt: name, url, placeholder };
 }
 
+function sketchPicture(name: string, png: ArrayBuffer | null): ReportBlock {
+  if (!png) return picture(name, null);
+  return { kind: "picture", alt: name, placeholder: placeholderFor(name), ...pngPicture(png, SKETCH_PNG_PIXEL_RATIO) };
+}
+
 async function embedBlock(target: string, name: string, sourcePath: string, ctx: NoteRenderContext): Promise<ReportBlock> {
   if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return picture(name, null);
   const file = ctx.resolve(target, sourcePath);
@@ -64,7 +72,7 @@ async function embedBlock(target: string, name: string, sourcePath: string, ctx:
     if (lower.endsWith(".tldr")) {
       if (!ctx.tldrawPng) return picture(name, null);
       const png = await ctx.tldrawPng(parseSketch(await ctx.readText(file)).snapshot);
-      return picture(name, png ? pngToDataUrl(png) : null);
+      return sketchPicture(name, png);
     }
     const mime = IMAGE_TYPES[lower.slice(lower.lastIndexOf(".") + 1)];
     if (mime) {

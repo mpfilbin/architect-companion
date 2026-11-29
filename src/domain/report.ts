@@ -30,7 +30,8 @@ export type ReportBlock =
   | { kind: "table"; head: string[]; rows: string[][] }
   | { kind: "code"; lang: string; text: string }
   | { kind: "image"; alt: string; url: string | null; embed: string | null; lang: string; source: string }
-  | { kind: "picture"; alt: string; url: string | null; placeholder: string }
+  /** `width`/`height`: display size in CSS pixels, when known (a rasterized sketch); otherwise the image's own. */
+  | { kind: "picture"; alt: string; url: string | null; placeholder: string; width?: number; height?: number }
   | { kind: "embed"; link: string };
 
 export interface ReportNote {
@@ -45,8 +46,11 @@ export interface ReportNote {
 /** A sketch from the project's sketches/ folder. */
 export interface ReportSketch {
   title: string;
-  /** Rendered SVG as a data URL, for the HTML/PDF report. */
+  /** Rendered picture (SVG or PNG) as a data URL, for the HTML/PDF report. */
   url: string | null;
+  /** Display size in CSS pixels, when known (see pngPicture). */
+  width?: number;
+  height?: number;
   /** Vault path for the Markdown report's ![[…]] embed. */
   embed: string | null;
 }
@@ -315,7 +319,7 @@ function buildBlocks(
       blocks.push(
         sketch.embed !== null
           ? { kind: "embed", link: sketch.embed }
-          : { kind: "picture", alt: sketch.title, url: sketch.url, placeholder: sketchPlaceholder(sketch.title) },
+          : { kind: "picture", alt: sketch.title, url: sketch.url, placeholder: sketchPlaceholder(sketch.title), width: sketch.width, height: sketch.height },
       );
     }
   }
@@ -445,7 +449,7 @@ const STYLES = `
   tr { break-inside: avoid; }
   pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 6px; padding: 8px; font: 8.5pt/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
   figure { margin: 8px 0 16px; text-align: center; }
-  figure img { max-width: 100%; max-height: 900px; }
+  figure img { max-width: 100%; max-height: 900px; height: auto; object-fit: contain; }
 `;
 
 function toHtml(blocks: ReportBlock[], title: string): string {
@@ -480,7 +484,7 @@ function toHtml(blocks: ReportBlock[], title: string): string {
             : `<p class="muted">Diagram could not be rendered. Source:</p><pre>${escapeHtml(block.source)}</pre>`;
         case "picture":
           return block.url
-            ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"></figure>`
+            ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"${sizeAttribute("width", block.width)}${sizeAttribute("height", block.height)}></figure>`
             : `<p class="muted">${escapeHtml(block.placeholder)}</p>`;
         case "embed":
           return "";
@@ -520,8 +524,37 @@ export function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;base64,${base64Utf8(svg)}`;
 }
 
-export function pngToDataUrl(png: ArrayBuffer): string {
+function pngToDataUrl(png: ArrayBuffer): string {
   return `data:image/png;base64,${base64Bytes(png)}`;
+}
+
+/** A PNG's pixel size from its IHDR chunk, or null when the bytes don't start like a PNG. */
+export function pngDimensions(png: ArrayBuffer): { width: number; height: number } | null {
+  if (png.byteLength < 24) return null;
+  const bytes = new Uint8Array(png, 0, 24);
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]; // + IHDR length and type
+  if (signature.some((byte, index) => bytes[index] !== byte)) return null;
+  const view = new DataView(png, 16, 8);
+  const width = view.getUint32(0);
+  const height = view.getUint32(4);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+/**
+ * A PNG as a data URL with its display size: its pixel size divided by `pixelRatio`, so a raster made at 2x
+ * prints at the drawing's size. Chromium lays an <img> out at its pixel size (it ignores pHYs), so without this
+ * the picture would print enlarged. Unreadable dimensions leave the size to the image.
+ */
+export function pngPicture(png: ArrayBuffer, pixelRatio: number): { url: string; width?: number; height?: number } {
+  const url = pngToDataUrl(png);
+  const size = pngDimensions(png);
+  if (!size) return { url };
+  return { url, width: Math.max(1, Math.round(size.width / pixelRatio)), height: Math.max(1, Math.round(size.height / pixelRatio)) };
+}
+
+/** ` name="n"` for a positive integer, else nothing. */
+function sizeAttribute(name: "width" | "height", value: number | undefined): string {
+  return value !== undefined && Number.isSafeInteger(value) && value > 0 ? ` ${name}="${value}"` : "";
 }
 
 /** The report as an Obsidian note: front matter, then the Markdown body. */

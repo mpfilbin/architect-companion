@@ -61,11 +61,11 @@ describe("mountSketch colour scheme", () => {
     island.unmount();
   });
 
-  it("passes darkMode through to the PNG export, and keeps the PNG export's defaults without it", async () => {
+  it("passes darkMode and scale through to the PNG export, and keeps the PNG export's defaults without them", async () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
     await island.whenReady();
-    expect(new Uint8Array((await island.exportPng(false, { darkMode: false }))!)).toEqual(new Uint8Array([137, 80]));
-    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { darkMode: false, format: "png", background: true, scale: 2 });
+    expect(new Uint8Array((await island.exportPng(false, { darkMode: false, scale: 1 }))!)).toEqual(new Uint8Array([137, 80]));
+    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { darkMode: false, format: "png", background: true, scale: 1 });
     await island.exportPng(true);
     expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { format: "png", background: false, scale: 2 });
     island.unmount();
