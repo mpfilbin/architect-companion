@@ -53,11 +53,13 @@ installObsidianDomHelpers();
 export const notices: string[] = [];
 export const modals: Modal[] = [];
 export const createdSettings: Setting[] = [];
+export const markdownRenders: { markdown: string; sourcePath: string }[] = [];
 
 export function resetObsidianStandIn(): void {
   notices.length = 0;
   modals.length = 0;
   createdSettings.length = 0;
+  markdownRenders.length = 0;
 }
 
 export function normalizePath(path: string): string {
@@ -384,4 +386,21 @@ export function settingNamed(name: string): Setting {
 /** Real network is never available in tests: code must inject a request function. */
 export async function requestUrl(_param: unknown): Promise<never> {
   throw new Error("requestUrl stand-in: inject a request function in tests");
+}
+
+export class MarkdownRenderer {
+  static async render(_app: unknown, markdown: string, el: HTMLElement, sourcePath: string, _component: unknown): Promise<void> {
+    markdownRenders.push({ markdown, sourcePath });
+    const pre = document.createElement("pre");
+    pre.textContent = markdown;
+    el.appendChild(pre);
+  }
+}
+
+export const mermaidStub = {
+  render: async (id: string, _source: string): Promise<{ svg: string }> => ({ svg: `<svg data-id="${id}"></svg>` }),
+};
+
+export async function loadMermaid(): Promise<typeof mermaidStub> {
+  return mermaidStub;
 }
