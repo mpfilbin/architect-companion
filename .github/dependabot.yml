@@ -9,6 +9,19 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    groups:
+      # tldraw and @tldraw/assets are pinned to one exact version and must move together: the bundled
+      # asset map overrides tldraw's CDN defaults (threat model C-15, tests/build/tldraw-lockstep.test.ts).
+      tldraw:
+        patterns:
+          - "tldraw"
+          - "@tldraw/*"
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
