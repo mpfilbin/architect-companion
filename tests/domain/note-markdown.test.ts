@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { inlineText, noteToBlocks } from "../../src/domain/note-markdown";
+
+describe("noteToBlocks", () => {
+  it("strips frontmatter and maps headings to h4 and paragraphs", () => {
+    expect(noteToBlocks("---\ndate: 2026-11-29\n---\n# Title\n\nFirst line\nsecond line\n\n### Sub ###\n")).toEqual([
+      { kind: "h4", text: "Title" },
+      { kind: "p", text: "First line\nsecond line" },
+      { kind: "h4", text: "Sub" },
+    ]);
+  });
+
+  it("maps bullet, numbered and task lists", () => {
+    expect(noteToBlocks("- a\n- **b**\n  - nested\n\n1. one\n2) two\n\n- [ ] todo\n- [x] done\n")).toEqual([
+      { kind: "list", items: ["a", "b", "nested"], ordered: false },
+      { kind: "list", items: ["one", "two"], ordered: true },
+      { kind: "list", items: ["☐ todo", "☑ done"], ordered: false },
+    ]);
+  });
+
+  it("maps tables", () => {
+    expect(noteToBlocks("| A | B |\n| --- | :-: |\n| 1 | [[x\\|y]] |\n| 2 | `c` |\n")).toEqual([
+      { kind: "table", head: ["A", "B"], rows: [["1", "y"], ["2", "c"]] },
+    ]);
+  });
+
+  it("maps quotes and callouts to muted paragraphs", () => {
+    expect(noteToBlocks("> [!warning] Careful\n> Mind the gap\n\n> plain quote\n")).toEqual([
+      { kind: "p", text: "Careful\nMind the gap", muted: true },
+      { kind: "p", text: "plain quote", muted: true },
+    ]);
+  });
+
+  it("maps code fences, diagram fences, and unterminated fences", () => {
+    expect(noteToBlocks("```ts\nconst a = 1;\n```\n\n~~~mermaid\nflowchart LR\n~~~\n\n```dot\ndigraph{}\n```\n\n```\nopen")).toEqual([
+      { kind: "code", lang: "ts", text: "const a = 1;" },
+      { kind: "diagram", type: "mermaid", source: "flowchart LR" },
+      { kind: "diagram", type: "graphviz", source: "digraph{}" },
+      { kind: "code", lang: "", text: "open" },
+    ]);
+  });
+
+  it("keeps a longer fence open past a shorter one", () => {
+    expect(noteToBlocks("````md\n```\ninner\n```\n````\n")).toEqual([{ kind: "code", lang: "md", text: "```\ninner\n```" }]);
+  });
+
+  it("turns standalone embeds into embed blocks, including Markdown images and remote ones", () => {
+    expect(noteToBlocks("![[context.puml]]\n![[photo.png|300]] ![[Note#Heading]]\n![Alt](images/a%20b.png)\n![x](https://example.com/x.png)\n")).toEqual([
+      { kind: "embed", target: "context.puml", name: "context.puml" },
+      { kind: "embed", target: "photo.png", name: "photo.png" },
+      { kind: "embed", target: "Note", name: "Note#Heading" },
+      { kind: "embed", target: "images/a b.png", name: "Alt" },
+      { kind: "embed", target: "https://example.com/x.png", name: "x" },
+    ]);
+  });
+
+  it("keeps raw HTML and script as text, and skips horizontal rules", () => {
+    expect(noteToBlocks("<div onclick=\"x()\">hi</div>\n\n***\n\n<script>alert(1)</script>\n")).toEqual([
+      { kind: "p", text: "<div onclick=\"x()\">hi</div>" },
+      { kind: "p", text: "<script>alert(1)</script>" },
+    ]);
+  });
+
+  it("survives empty input and very long lines", () => {
+    expect(noteToBlocks("")).toEqual([]);
+    const long = "word ".repeat(5000).trim();
+    expect(noteToBlocks(long)).toEqual([{ kind: "p", text: long }]);
+  });
+});
+
+describe("inlineText", () => {
+  it("reduces inline Markdown to display text", () => {
+    expect(inlineText("**bold** _it_ *em* ~~gone~~ ==hi== `code`")).toBe("bold it em gone hi code");
+    expect(inlineText("See [[Team/Sync|the sync]], [[Spike#Findings]] and [docs](https://x.y)")).toBe("See the sync, Spike and docs");
+    expect(inlineText("inline ![[pic.png]] here")).toBe("inline [Embedded: pic.png] here");
+    expect(inlineText("snake_case_name stays")).toBe("snake_case_name stays");
+  });
+});
