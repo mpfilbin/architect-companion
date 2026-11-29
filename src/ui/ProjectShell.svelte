@@ -6,6 +6,7 @@
   import type { ModuleId, Route, WorkspaceHost } from "./host";
   import { MODULES } from "./modules";
   import Overview from "./overview/Overview.svelte";
+  import RequirementsModule from "./requirements/RequirementsModule.svelte";
   import type { ProjectState } from "./state";
 
   let { host, project, initialRoute }: { host: WorkspaceHost; project: ProjectState; initialRoute: Route } = $props();
@@ -55,6 +56,8 @@
     {/if}
     {#if route.module === "overview"}
       <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+    {:else if route.module === "requirements"}
+      <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "decisions"}
       {#if route.item !== null}
         {#key route.item}

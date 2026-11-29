@@ -1,0 +1,83 @@
+// tests/ui/requirements/RequirementEditor.test.ts
+// @vitest-environment jsdom
+import { flushSync } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import RequirementEditor from "../../../src/ui/requirements/RequirementEditor.svelte";
+import { ProjectState } from "../../../src/ui/state";
+import { click, render } from "../../support/svelte";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+const existing = { id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured",
+  acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" };
+
+async function setup(id: string, seed: { type: string; notes: string } | null = null) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [existing] }, null, 2)}\n`);
+  await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id, seed, onclose: vi.fn(), onsaved: vi.fn() };
+  return { env, project, props, target: render(RequirementEditor, props) };
+}
+
+function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+}
+
+const fileItems = (env: ReturnType<typeof makeApp>) => JSON.parse(env.vault.text("P/requirements/requirements.json")!).items;
+
+describe("RequirementEditor", () => {
+  it("creates a requirement, qualifying it when nothing is flagged", async () => {
+    const { env, props, target } = await setup("");
+    expect(target.querySelector("h2")?.textContent).toBe("New requirement");
+    const save = target.querySelector<HTMLButtonElement>(".ac-save")!;
+    expect(save.disabled).toBe(true);
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export invoices as CSV within 2 seconds");
+    type(target.querySelector<HTMLInputElement>("input[name=source]")!, "Finance");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=acceptanceCriteria]")!, "Given an invoice…");
+    click(save);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
+    expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002")).toMatchObject({ status: "qualified", source: "Finance" });
+    expect(notices).toContain("Requirement saved");
+  });
+
+  it("pre-fills type and notes from an elicitation capture", async () => {
+    const { target } = await setup("", { type: "assumption", notes: "Who pays?" });
+    expect(target.querySelector<HTMLSelectElement>("select[name=type]")!.value).toBe("assumption");
+    expect(target.querySelector<HTMLSelectElement>("select[name=priority]")!.value).toBe("should");
+    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=notes]")!.value).toBe("Who pays?");
+  });
+
+  it("shows the first qualify issue and links decisions", async () => {
+    const { env, target } = await setup("REQ-001");
+    expect(target.querySelector(".ac-callout-orange")?.textContent).toContain("Source is missing.");
+    const link = target.querySelector<HTMLSelectElement>('select[aria-label="Link a decision"]')!;
+    link.value = "0001";
+    link.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(fileItems(env)[0].adrIds).toEqual(["0001"]));
+  });
+
+  it("deletes after confirmation", async () => {
+    const { env, props, target } = await setup("REQ-001");
+    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
+    expect(modals).toHaveLength(1);
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+    expect(fileItems(env)).toEqual([]);
+  });
+
+  it("closes when opened on a missing requirement", async () => {
+    const { props } = await setup("REQ-404");
+    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+    expect(notices).toContain("That requirement no longer exists");
+  });
+});
