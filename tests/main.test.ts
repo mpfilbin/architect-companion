@@ -2,9 +2,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TFolder, modals, notices, resetObsidianStandIn } from "obsidian";
+import { writable } from "svelte/store";
+import { CHARACTERISTICS } from "../src/domain/catalog";
+import { newQualityItem } from "../src/domain/quality";
 import ArchitectCompanionPlugin from "../src/main";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
+import { AddCharacteristicModal } from "../src/ui/quality/AddCharacteristicModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
 
@@ -116,5 +120,29 @@ describe("ArchitectCompanionPlugin", () => {
     expect(leaf.setViewState).toHaveBeenCalledWith({
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "requirements", item: "", tab: null },
     });
+  });
+
+  it("Add quality characteristic uses the project state after re-rendering, and says when nothing is left", async () => {
+    const { plugin, workspace } = await load();
+    const stale = { store: { root: "P" }, current: writable({ snapshot: { quality: { items: [] } } }), run: vi.fn() };
+    const fresh = { store: { root: "P" }, current: writable({ snapshot: { quality: { items: [newQualityItem("performance", "q1")] } } }), run: vi.fn() };
+    const view: any = Object.assign(Object.create(WorkspaceView.prototype), { project: stale });
+    view.leaf = { setViewState: vi.fn(async () => { view.project = fresh; }) };
+    workspace.activeView = view;
+
+    plugin.commands.find((c: any) => c.id === "add-quality-characteristic").callback();
+    await vi.waitFor(() => expect(modals.at(-1)).toBeInstanceOf(AddCharacteristicModal));
+    const modal: any = modals.at(-1);
+    expect(modal.available.map((def: { id: string }) => def.id)).not.toContain("performance");
+    modal.onadd("security");
+    expect(fresh.run).toHaveBeenCalledTimes(1);
+    expect(stale.run).not.toHaveBeenCalled();
+
+    const all = CHARACTERISTICS.map((def, i) => newQualityItem(def.id, `q${i}`));
+    fresh.current.set({ snapshot: { quality: { items: all } } });
+    const opened = modals.length;
+    plugin.commands.find((c: any) => c.id === "add-quality-characteristic").callback();
+    await vi.waitFor(() => expect(notices).toContain("All catalog characteristics are already in this project"));
+    expect(modals.length).toBe(opened);
   });
 });

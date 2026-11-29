@@ -87,11 +87,17 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
 
   private async addCharacteristic(): Promise<void> {
     const view = this.activeWorkspace();
-    const project = view?.projectState;
-    if (!view || !project) return;
+    if (!view) return;
     await this.openRoute({ module: "quality", item: null, tab: null });
-    const items = get(project.current)?.snapshot.quality.items ?? [];
-    new AddCharacteristicModal(this.app, availableCharacteristics(items), (catalogId) => {
+    // Re-read after navigating: re-rendering the view replaces its ProjectState.
+    const project = view.projectState;
+    if (!project) return;
+    const available = availableCharacteristics(get(project.current)?.snapshot.quality.items ?? []);
+    if (available.length === 0) {
+      new Notice("All catalog characteristics are already in this project");
+      return;
+    }
+    new AddCharacteristicModal(this.app, available, (catalogId) => {
       void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
     }).open();
   }

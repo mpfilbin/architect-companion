@@ -59,4 +59,16 @@ describe("TradeoffCard", () => {
     expect(adr).toContain('tags: ["trade-off"]');
     expect(tradeoffs(env)[0].adrFileName).toBe("0001-trade-off-performance-and-security.md");
   });
+
+  it("disables Record as decision while recording, so a double-click makes one decision", async () => {
+    const { env, target, onopenadr } = await setup();
+    const button = target.querySelector<HTMLButtonElement>(".ac-record")!;
+    click(button);
+    expect(button.disabled).toBe(true);
+    click(button);
+    await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledTimes(1));
+    flushSync();
+    expect(button.disabled).toBe(false);
+    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(1);
+  });
 });

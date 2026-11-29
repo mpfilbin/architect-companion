@@ -27,6 +27,7 @@
   // svelte-ignore state_referenced_locally -- seeded once; later external changes apply only when no save is pending
   let text = $state(note?.decision ?? "");
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let recording = $state(false);
 
   $effect(() => {
     const incoming = note?.decision ?? "";
@@ -62,17 +63,23 @@
   }
 
   async function record(): Promise<void> {
-    flush();
-    const result = await project.run(async (store) => {
-      const adr = await store.saveAdr({
-        fileName: "", id: "", title: `Trade-off: ${left} and ${right}`, status: "proposed", date: today(),
-        supersedes: "", supersededBy: "", tags: ["trade-off"], context: tension.note, decision: text,
-        consequences: "", alternatives: "", compliance: "", notes: "", preamble: "", extraSections: [], extraFrontmatter: {},
+    if (recording) return;
+    recording = true;
+    try {
+      flush();
+      const result = await project.run(async (store) => {
+        const adr = await store.saveAdr({
+          fileName: "", id: "", title: `Trade-off: ${left} and ${right}`, status: "proposed", date: today(),
+          supersedes: "", supersededBy: "", tags: ["trade-off"], context: tension.note, decision: text,
+          consequences: "", alternatives: "", compliance: "", notes: "", preamble: "", extraSections: [], extraFrontmatter: {},
+        });
+        await store.upsertTradeoff(payload({ adrFileName: adr.fileName }));
+        return adr;
       });
-      await store.upsertTradeoff(payload({ adrFileName: adr.fileName }));
-      return adr;
-    });
-    if (result.ok) onopenadr(result.value.fileName);
+      if (result.ok) onopenadr(result.value.fileName);
+    } finally {
+      recording = false;
+    }
   }
 
   onDestroy(flush);
@@ -90,6 +97,6 @@
         <option value={adr.fileName}>{adr.id} {adr.title}</option>
       {/each}
     </select>
-    <button class="ac-record" onclick={record}>Record as decision</button>
+    <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
 </div>
