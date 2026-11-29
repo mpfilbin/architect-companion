@@ -11,6 +11,9 @@ import { emptySnapshot } from "../support/fixtures";
 import { click, render } from "../support/svelte";
 import { makeApp, seedProject } from "../support/vault";
 
+// The report export reaches tldraw, which needs browser APIs (matchMedia) that jsdom lacks.
+vi.mock("../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
+
 beforeEach(() => resetObsidianStandIn());
 
 describe("buildTiles", () => {

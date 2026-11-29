@@ -1,6 +1,6 @@
 {
   "name": "architect-companion",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "private": true,
   "description": "An architecture companion for Obsidian.",
   "license": "MIT",
@@ -37,9 +37,9 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
-    "@tldraw/assets": "4.5.12",
+    "@tldraw/assets": "5.6.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tldraw": "4.5.12"
+    "tldraw": "5.6.2"
   }
 }
