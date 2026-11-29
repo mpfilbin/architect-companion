@@ -1,5 +1,6 @@
 import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
 import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
+import { styleById } from "../domain/catalog";
 import { removeById, replaceById } from "../domain/collections";
 import { errorText } from "../domain/errors";
 import {
@@ -16,7 +17,9 @@ import { slugify } from "../domain/slug";
 import {
   SCHEMA_VERSION,
   type Adr,
+  type ArchitectureDoc,
   type ArchitectureRisk,
+  type BuildingBlock,
   type ProjectMeta,
   type ProjectSnapshot,
   type QualityDoc,
@@ -54,6 +57,7 @@ function cannotSave(relative: string): string {
 
 /** The list-valued keys of each item file. Saving rewrites them, so they must load without losing entries. */
 const COLLECTIONS: Record<string, string[]> = {
+  [PROJECT_FILES.architecture]: ["blocks"],
   [PROJECT_FILES.quality]: ["items", "tradeoffs"],
   [PROJECT_FILES.requirements]: ["items"],
   [PROJECT_FILES.risks]: ["items"],
@@ -448,6 +452,49 @@ export class ProjectStore {
     return this.serialize(async () => {
       await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
     });
+  }
+
+  setPrimaryStyle(styleId: string): Promise<ArchitectureDoc> {
+    return this.serialize(async () => {
+      if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
+      return this.updateArchitecture((d) => ({ ...d, primaryStyleId: styleId }));
+    });
+  }
+
+  setIntegrationPattern(value: string): Promise<ArchitectureDoc> {
+    return this.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
+  }
+
+  setRationale(text: string): Promise<ArchitectureDoc> {
+    return this.serialize(() => this.updateArchitecture((d) => ({ ...d, rationale: text })));
+  }
+
+  upsertBlock(block: BuildingBlock): Promise<BuildingBlock> {
+    return this.serialize(async () => {
+      const saved: BuildingBlock = {
+        ...block,
+        name: block.name.trim(),
+        responsibility: block.responsibility.trim(),
+        technology: block.technology.trim(),
+        dependsOn: block.dependsOn.filter((id) => id !== block.id),
+      };
+      if (!saved.name) throw new Error("Block name is required");
+      const doc = await this.updateArchitecture((d) => ({ ...d, blocks: replaceById(d.blocks, saved) }));
+      return doc.blocks.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  removeBlock(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateArchitecture((d) => ({
+        ...d,
+        blocks: removeById(d.blocks, id).map((b) => ({ ...b, dependsOn: b.dependsOn.filter((dep) => dep !== id) })),
+      }));
+    });
+  }
+
+  private updateArchitecture(mutate: (doc: ArchitectureDoc) => ArchitectureDoc): Promise<ArchitectureDoc> {
+    return this.updateDoc<ArchitectureDoc>(PROJECT_FILES.architecture, normalizeArchitecture, mutate);
   }
 
   private async writeJson(relative: string, value: unknown): Promise<void> {
