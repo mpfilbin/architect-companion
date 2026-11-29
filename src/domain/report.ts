@@ -31,7 +31,7 @@ export type ReportBlock =
   | { kind: "code"; lang: string; text: string }
   | { kind: "image"; alt: string; url: string | null; embed: string | null; lang: string; source: string }
   | { kind: "picture"; alt: string; url: string | null; placeholder: string }
-  | { kind: "note-embed"; link: string };
+  | { kind: "embed"; link: string };
 
 export interface ReportNote {
   title: string;
@@ -40,6 +40,19 @@ export interface ReportNote {
   embed: string | null;
   /** Converted note content for the HTML/PDF report. */
   blocks: ReportBlock[];
+}
+
+/** A sketch from the project's sketches/ folder. */
+export interface ReportSketch {
+  title: string;
+  /** Rendered SVG as a data URL, for the HTML/PDF report. */
+  url: string | null;
+  /** Vault path for the Markdown report's ![[…]] embed. */
+  embed: string | null;
+}
+
+export function sketchPlaceholder(title: string): string {
+  return `Sketch could not be rendered: ${title}`;
 }
 
 const REQUIREMENT_TYPE_LABELS: Record<string, string> = {
@@ -76,6 +89,7 @@ function buildBlocks(
   diagrams: ReportDiagram[],
   generatedAt: Date,
   notes: ReportNote[] = [],
+  sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
   const { architecture, adrs, quality, requirements, risks } = data;
@@ -293,6 +307,19 @@ function buildBlocks(
     }
   }
 
+  // Sketches
+  if (sketches.length) {
+    blocks.push({ kind: "h2", text: "Sketches" });
+    for (const sketch of sketches) {
+      blocks.push({ kind: "h3", text: sketch.title });
+      blocks.push(
+        sketch.embed !== null
+          ? { kind: "embed", link: sketch.embed }
+          : { kind: "picture", alt: sketch.title, url: sketch.url, placeholder: sketchPlaceholder(sketch.title) },
+      );
+    }
+  }
+
   // Notes
   if (notes.length) {
     blocks.push({ kind: "h2", text: "Notes" });
@@ -302,7 +329,7 @@ function buildBlocks(
         continue;
       }
       blocks.push({ kind: "h3", text: note.title });
-      if (note.embed !== null) blocks.push({ kind: "note-embed", link: note.embed });
+      if (note.embed !== null) blocks.push({ kind: "embed", link: note.embed });
       blocks.push(...note.blocks);
     }
   }
@@ -371,7 +398,7 @@ function toMarkdown(blocks: ReportBlock[]): string {
       case "picture":
         out.push(`_${block.placeholder}_`);
         break;
-      case "note-embed":
+      case "embed":
         out.push(`![[${block.link}]]`);
         break;
     }
@@ -455,7 +482,7 @@ function toHtml(blocks: ReportBlock[], title: string): string {
           return block.url
             ? `<figure><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt)}"></figure>`
             : `<p class="muted">${escapeHtml(block.placeholder)}</p>`;
-        case "note-embed":
+        case "embed":
           return "";
       }
       return "";
@@ -483,8 +510,9 @@ export function buildReport(
   diagrams: ReportDiagram[],
   generatedAt = new Date(),
   notes: ReportNote[] = [],
+  sketches: ReportSketch[] = [],
 ): string {
-  const blocks = buildBlocks(summary, data, diagrams, generatedAt, notes);
+  const blocks = buildBlocks(summary, data, diagrams, generatedAt, notes, sketches);
   return format === "md" ? toMarkdown(blocks) : toHtml(blocks, `${summary.name} architecture report`);
 }
 

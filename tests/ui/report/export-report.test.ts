@@ -8,10 +8,12 @@ import { ProjectState } from "../../../src/ui/state";
 import { makeApp, seedProject } from "../../support/vault";
 
 const exportPdf = vi.hoisted(() => vi.fn());
+const exportNote = vi.hoisted(() => vi.fn());
 vi.mock("../../../src/services/report-export", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/services/report-export")>();
   exportPdf.mockImplementation(actual.exportReportPdf);
-  return { ...actual, exportReportPdf: exportPdf };
+  exportNote.mockImplementation(actual.exportReportNote);
+  return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote };
 });
 vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn() }));
 
@@ -70,5 +72,15 @@ describe("openExportReport", () => {
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
     expect(exportPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow, tldrawSvg: renderSketchSvg });
+  });
+
+  it("exports the Markdown note with the hidden sketch renderer", async () => {
+    const { env, project, plugin } = await setup();
+    exportNote.mockClear();
+    exportNote.mockResolvedValueOnce({ path: "P/Architecture report.md" });
+    openExportReport(env.app, plugin, project, () => null);
+    await settingNamed("Export").buttons[0].click();
+    await vi.waitFor(() => expect(exportNote).toHaveBeenCalledTimes(1));
+    expect(exportNote.mock.calls[0][0]).toMatchObject({ tldrawSvg: renderSketchSvg });
   });
 });

@@ -131,3 +131,43 @@ describe("notes section", () => {
     expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT)).not.toContain("## Notes");
   });
 });
+
+describe("sketches section", () => {
+  const notes = [{ title: "Kickoff", missing: false, embed: "notes/Kickoff", blocks: [] }];
+
+  it("sits after Diagrams and before Notes, one heading per sketch", () => {
+    const snapshot = fixture();
+    const sketches = [
+      { title: "Context", url: null, embed: "P/report-assets/context.tldr.svg" },
+      { title: "Map", url: null, embed: "P/sketches/map.excalidraw.md" },
+    ];
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT, notes, sketches);
+    expect(md).toContain("## Sketches\n\n### Context\n\n![[P/report-assets/context.tldr.svg]]\n\n### Map\n\n![[P/sketches/map.excalidraw.md]]");
+    expect(md.indexOf("## Diagrams")).toBeLessThan(md.indexOf("## Sketches"));
+    expect(md.indexOf("## Sketches")).toBeLessThan(md.indexOf("## Notes"));
+  });
+
+  it("writes a placeholder line in Markdown when a sketch has no embed", () => {
+    const snapshot = fixture();
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [{ title: "Context", url: null, embed: null }]);
+    expect(md).toContain("### Context\n\n_Sketch could not be rendered: Context_");
+  });
+
+  it("writes escaped figures and placeholders in the HTML report", () => {
+    const snapshot = fixture();
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes, [
+      { title: 'A "b" <c>', url: "data:image/svg+xml;base64,PHN2Zy8+", embed: null },
+      { title: "<script>x</script>", url: null, embed: null },
+    ]);
+    expect(html).toContain("<h2>Sketches</h2>\n<h3>A &quot;b&quot; &lt;c&gt;</h3>\n<figure><img src=\"data:image/svg+xml;base64,PHN2Zy8+\" alt=\"A &quot;b&quot; &lt;c&gt;\"></figure>");
+    expect(html).toContain('<p class="muted">Sketch could not be rendered: &lt;script&gt;x&lt;/script&gt;</p>');
+    expect(html).not.toContain("<script>");
+    expect(html.indexOf("<h2>Sketches</h2>")).toBeLessThan(html.indexOf("<h2>Notes</h2>"));
+  });
+
+  it("omits the section when the project has no sketches", () => {
+    const snapshot = fixture();
+    expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [])).not.toContain("## Sketches");
+    expect(buildReport("html", summarize("P", snapshot), snapshot, [], AT)).not.toContain("Sketches");
+  });
+});

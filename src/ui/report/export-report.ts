@@ -27,9 +27,9 @@ export function openExportReport(
       }
       const view = get(project.current);
       if (!view) return false;
-      const input = { store: project.store, kroki: plugin.kroki, snapshot: view.snapshot };
+      const input = { store: project.store, kroki: plugin.kroki, snapshot: view.snapshot, tldrawSvg: renderSketchSvg };
       const result = await project.run((store) =>
-        format === "pdf" && BrowserWindow ? exportReportPdf({ ...input, store, BrowserWindow, app, tldrawSvg: renderSketchSvg }) : exportReportNote({ ...input, store }),
+        format === "pdf" && BrowserWindow ? exportReportPdf({ ...input, store, BrowserWindow, app }) : exportReportNote({ ...input, store }),
       );
       if (!result.ok) return false;
       if (format === "md") await openInNewTab(app, result.value);
