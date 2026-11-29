@@ -81,4 +81,11 @@ describe("Overview", () => {
     expect(host.plugin.rememberProject).toHaveBeenCalledWith("P", "Ledger");
     await vi.waitFor(() => expect(target.querySelector("h2")?.textContent).toBe("Ledger"));
   });
+
+  it("opens the Export report modal", async () => {
+    const { target, host } = await setup();
+    (host.plugin as any).kroki = { enabled: false };
+    click(target.querySelector<HTMLButtonElement>(".ac-export-report")!);
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Export report");
+  });
 });

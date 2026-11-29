@@ -170,4 +170,11 @@ describe("ArchitectCompanionPlugin", () => {
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "diagrams", item: "", tab: null },
     }));
   });
+
+  it("adds an Export architecture report command that needs a project", async () => {
+    const { plugin } = await load();
+    expect(plugin.commands.map((c: any) => c.id)).toContain("export-architecture-report");
+    plugin.commands.find((c: any) => c.id === "export-architecture-report").callback();
+    await vi.waitFor(() => expect(notices).toContain("Open an Architect Companion project first"));
+  });
 });

@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetObsidianStandIn } from "obsidian";
+import { ProjectStore } from "../../src/storage/ProjectStore";
+import { KrokiClient } from "../../src/services/kroki";
+import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../src/services/report-export";
+import type { PdfWindow } from "../../src/services/pdf";
+import { makeApp, seedProject } from "../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
+const AT = new Date("2026-11-29T12:00:00.000Z");
+
+async function setup(enabled: boolean, status = 200) {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  await env.vault.seed("P/diagrams/flow.mmd", "graph TD\nA-->B\n");
+  await env.vault.seed("P/diagrams/context.puml", "@startuml\nA->B\n@enduml\n");
+  const store = await ProjectStore.open(env.app, "P");
+  const snapshot = await store.loadAll();
+  const request = vi.fn(async () => ({ status, text: status === 200 ? "<svg k/>" : "bad", arrayBuffer: enc(status === 200 ? "<svg k/>" : "bad") }));
+  const kroki = new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), request);
+  return { env, store, snapshot, kroki, request };
+}
+
+describe("report export", () => {
+  it("writes the note with front matter, a Mermaid fence and a Kroki SVG embed", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    const file = await exportReportNote({ store, kroki, snapshot, now: AT });
+    expect(file.path).toBe(`P/${REPORT_NOTE}`);
+    const note = env.vault.text(`P/${REPORT_NOTE}`)!;
+    expect(note.startsWith("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n")).toBe(true);
+    expect(note).toContain("```mermaid\ngraph TD\nA-->B\n```");
+    expect(note).toContain("![[P/report-assets/context.svg]]");
+    expect(env.vault.text("P/report-assets/context.svg")).toBe("<svg k/>");
+  });
+
+  it("falls back to fenced source when Kroki is off or fails, sending nothing while off", async () => {
+    const off = await setup(false);
+    await exportReportNote({ store: off.store, kroki: off.kroki, snapshot: off.snapshot, now: AT });
+    expect(off.env.vault.text(`P/${REPORT_NOTE}`)).toContain("```plantuml\n@startuml\nA->B\n@enduml\n```");
+    expect(off.request).not.toHaveBeenCalled();
+    const failing = await setup(true, 500);
+    await exportReportNote({ store: failing.store, kroki: failing.kroki, snapshot: failing.snapshot, now: AT });
+    expect(failing.env.vault.text(`P/${REPORT_NOTE}`)).toContain("```plantuml");
+    expect(failing.env.vault.text("P/report-assets/context.svg")).toBeUndefined();
+  });
+
+  it("prints the PDF from self-contained HTML with data-URL images", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    let html = "";
+    const win: PdfWindow = {
+      webContents: { printToPDF: vi.fn(async () => new Uint8Array([37, 80, 68, 70])), setWindowOpenHandler: vi.fn(), on: vi.fn() },
+      loadURL: vi.fn(async (url: string) => { html = Buffer.from(url.split(",")[1], "base64").toString("utf8"); }),
+      isDestroyed: () => false,
+      destroy: vi.fn(),
+    };
+    const BrowserWindow = vi.fn(function () { return win; }) as never;
+    const file = await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow });
+    expect(file.path).toBe(`P/${REPORT_PDF}`);
+    expect(new Uint8Array(env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array([37, 80, 68, 70]));
+    expect(html).toContain("<!doctype html>");
+    expect(html.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(2);
+    expect(html).not.toMatch(/src="https?:/);
+  });
+});

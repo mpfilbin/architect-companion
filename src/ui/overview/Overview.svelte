@@ -5,6 +5,7 @@
   import { EditDetailsModal } from "../modals/EditDetailsModal";
   import { isModuleEnabled } from "../modules";
   import { healthTarget } from "../references";
+  import { openExportReport } from "../report/export-report";
   import type { ProjectState } from "../state";
   import { buildTiles } from "./tiles";
 
@@ -41,6 +42,7 @@
     <h2>{view.summary.name}</h2>
     <span class="ac-muted">{view.summary.description || "Project overview"}</span>
     <span class="ac-spacer"></span>
+    <button class="ac-export-report" onclick={() => openExportReport(host.app, host.plugin, project)}>Export report</button>
     <button class="ac-edit-details" onclick={editDetails}>Edit details</button>
   </div>
 

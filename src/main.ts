@@ -11,6 +11,7 @@ import type { ProjectStore } from "./storage/ProjectStore";
 import { StoreRegistry } from "./storage/StoreRegistry";
 import type { Route } from "./ui/host";
 import { AddCharacteristicModal } from "./ui/quality/AddCharacteristicModal";
+import { openExportReport } from "./ui/report/export-report";
 import { InitProjectModal } from "./ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "./ui/modals/ProjectSuggestModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
@@ -33,6 +34,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addCommand({ id: "new-risk", name: "New risk", callback: () => void this.openRoute({ module: "risks", item: "", tab: null }) });
     this.addCommand({ id: "new-decision", name: "New decision", callback: () => void this.openRoute({ module: "decisions", item: "", tab: null }) });
     this.addCommand({ id: "new-diagram", name: "New diagram", callback: () => void this.openRoute({ module: "diagrams", item: "", tab: null }) });
+    this.addCommand({ id: "export-architecture-report", name: "Export architecture report", callback: () => void this.exportReport() });
     this.addCommand({ id: "add-quality-characteristic", name: "Add quality characteristic", callback: () => void this.addCharacteristic() });
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addFolderMenuItem(menu, file)));
     this.addSettingTab(new ArchitectCompanionSettingTab(this.app, this));
@@ -89,6 +91,13 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
       state: { projectPath: view.projectPath, ...route },
     });
     return true;
+  }
+
+  private async exportReport(): Promise<void> {
+    const view = this.activeWorkspace();
+    const project = view?.projectState;
+    if (!view || !project) return;
+    openExportReport(this.app, this, project);
   }
 
   private async addCharacteristic(): Promise<void> {

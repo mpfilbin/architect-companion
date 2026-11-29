@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
+import { KrokiClient } from "../../../src/services/kroki";
+import { openExportReport } from "../../../src/ui/report/export-report";
+import { ProjectState } from "../../../src/ui/state";
+import { makeApp, seedProject } from "../../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+async function setup() {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await project.reload();
+  const plugin: any = { kroki: new KrokiClient(() => ({ enabled: false, url: "https://kroki.io" }), vi.fn()) };
+  return { env, project, plugin };
+}
+
+describe("openExportReport", () => {
+  it("hides PDF and explains why when Electron is unavailable", async () => {
+    const { env, project, plugin } = await setup();
+    openExportReport(env.app, plugin, project, () => null);
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Export report");
+    expect([...settingNamed("Format").dropdowns[0].options.keys()]).toEqual(["md"]);
+    expect(modals.at(-1)!.contentEl.textContent).toContain(
+      "PDF export isn't available in this Obsidian version. Export the Markdown note and use Obsidian's Export to PDF.",
+    );
+  });
+
+  it("offers PDF when Electron is available", async () => {
+    const { env, project, plugin } = await setup();
+    openExportReport(env.app, plugin, project, () => (function () {}) as never);
+    expect([...settingNamed("Format").dropdowns[0].options.entries()]).toEqual([["md", "Markdown note"], ["pdf", "PDF"]]);
+  });
+
+  it("writes the note and opens it, confirming before replacing it", async () => {
+    const { env, project, plugin } = await setup();
+    openExportReport(env.app, plugin, project, () => null);
+    await settingNamed("Export").buttons[0].click();
+    await vi.waitFor(() => expect(env.vault.text("P/Architecture report.md")).toContain("# Payments"));
+    expect(env.workspace.leaves.at(-1)?.viewState).toEqual({ file: "P/Architecture report.md" });
+
+    resetObsidianStandIn();
+    openExportReport(env.app, plugin, project, () => null);
+    const exporting = settingNamed("Export").buttons[0].click();
+    await vi.waitFor(() => expect(modals.at(-1)!.titleEl.textContent).toBe("Replace the existing report?"));
+    await settingNamed("Replace").buttons[0].click(); // Cancel
+    await exporting;
+    expect(modals.find((m) => m.titleEl.textContent === "Export report")!.isOpen).toBe(true);
+  });
+});

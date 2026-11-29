@@ -1,0 +1,39 @@
+import { Notice, type App } from "obsidian";
+import { get } from "svelte/store";
+import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
+import { resolveBrowserWindow, type BrowserWindowCtor } from "../../services/pdf";
+import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../services/report-export";
+import { confirmAction } from "../modals/ConfirmModal";
+import { openInNewTab } from "../obsidian-actions";
+import type { ProjectState } from "../state";
+import { ExportReportModal } from "./ExportReportModal";
+
+/** "Export report": format modal → replace confirmation → write → open the note (or report where the PDF went). */
+export function openExportReport(
+  app: App,
+  plugin: ArchitectCompanionPluginLike,
+  project: ProjectState,
+  resolve: () => BrowserWindowCtor | null = () => resolveBrowserWindow(),
+): void {
+  const BrowserWindow = resolve();
+  new ExportReportModal(app, {
+    pdfAvailable: BrowserWindow !== null,
+    onsubmit: async (format) => {
+      const relative = format === "pdf" ? REPORT_PDF : REPORT_NOTE;
+      if (project.store.exportExists(relative)) {
+        const replace = await confirmAction(app, { title: "Replace the existing report?", message: `${relative} will be replaced.`, confirmText: "Replace" });
+        if (!replace) return false;
+      }
+      const view = get(project.current);
+      if (!view) return false;
+      const input = { store: project.store, kroki: plugin.kroki, snapshot: view.snapshot };
+      const result = await project.run((store) =>
+        format === "pdf" && BrowserWindow ? exportReportPdf({ ...input, store, BrowserWindow }) : exportReportNote({ ...input, store }),
+      );
+      if (!result.ok) return false;
+      if (format === "md") await openInNewTab(app, result.value);
+      else new Notice(`Report saved to ${result.value.path}`);
+      return true;
+    },
+  }).open();
+}
