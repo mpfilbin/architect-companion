@@ -13,6 +13,7 @@ import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
+import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
 import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
@@ -85,10 +86,13 @@ describe("dialogs", () => {
     expectDialog(["Characteristic"], ["Add"]);
     resetObsidianStandIn();
     new NewDiagramModal(app, vi.fn()).open();
-    expectDialog(["Name", "Starter"], ["Create"]);
+    expectDialog(["Name", "Syntax", "Starter"], ["Create"]);
     resetObsidianStandIn();
     new NewSketchModal(app, vi.fn()).open();
     expectDialog(["Name"], ["Create"]);
+    resetObsidianStandIn();
+    new NewNoteModal(app, vi.fn()).open();
+    expectDialog(["Name", "Template"], ["Create"]);
   });
 
   it("export formats for diagrams, sketches and the report", () => {

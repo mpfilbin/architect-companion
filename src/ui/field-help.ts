@@ -72,12 +72,15 @@ export const FIELD_HELP = {
 
   // Diagrams, sketches and the report
   "diagram.name": "The diagram's name. It becomes the source file name in the project's diagrams folder.",
-  "diagram.starter": "A starting template: the diagram type and some example source to edit.",
+  "diagram.syntax": "The diagram language the source is written in. It sets the file type and how the diagram renders.",
+  "diagram.starter": "Example source to start from in the chosen syntax, or Blank for an empty diagram.",
   "diagram.format": "SVG keeps the diagram as sharp vector graphics; PNG makes an image that works anywhere.",
   "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
   "sketch.editor": "Which drawing tool to use. tldraw sketches open here in the Sketches panel; Excalidraw sketches open in the Excalidraw plugin's own tab.",
   "sketch.format": "SVG keeps the sketch as vector graphics. PNG makes an image, with a white or a transparent background.",
-  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the style, quality attributes, trade-offs, requirements, risks, decisions and diagrams.",
+  "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
+  "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 
 export type FieldHelpKey = keyof typeof FIELD_HELP;

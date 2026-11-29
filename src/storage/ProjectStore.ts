@@ -14,6 +14,21 @@ import {
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
 import {
+  NOTES_FOLDER,
+  NOTES_INDEX,
+  NOTES_INDEX_BODY,
+  linkpathOf,
+  noteContent,
+  noteFileName,
+  parseNotesIndex,
+  sortNotes,
+  splitFrontmatter,
+  wikilink,
+  type MissingNote,
+  type NoteInfo,
+  type NotesIndex,
+} from "../domain/notes";
+import {
   EXCALIDRAW_EXTENSIONS,
   isAnySketchName,
   isValidSketchFileName,
@@ -71,6 +86,7 @@ const DIAGRAM_INVALID = "Diagram file name is not valid";
 const DIAGRAM_GONE = "That diagram no longer exists";
 const SKETCH_INVALID = "Sketch file name is not valid";
 const SKETCH_GONE = "That sketch no longer exists";
+const NOTE_GONE = "That note no longer exists";
 const EXPORT_PATTERNS = [/^diagrams\/exports\/[^/\\]+$/, /^report-assets\/[^/\\]+$/, /^sketches\/exports\/[^/\\]+$/];
 const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
 
@@ -200,6 +216,7 @@ export class ProjectStore {
       this.readJson(PROJECT_FILES.risks, normalizeRisks),
       this.listAdrs(),
     ]);
+    const noteCount = await this.countNotes();
     return {
       meta,
       architecture,
@@ -209,6 +226,7 @@ export class ProjectStore {
       adrs,
       diagramCount: this.list("diagrams", DIAGRAM_EXTENSIONS).length,
       sketchCount: this.listSketches().length,
+      noteCount,
     };
   }
 
@@ -419,6 +437,251 @@ export class ProjectStore {
 
   private sketchInfo(file: TFile): SketchInfo {
     return { fileName: file.name, title: sketchTitle(file.name), engine: sketchEngine(file.name), updatedAt: file.stat.mtime };
+  }
+
+  /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */
+  /** A Markdown note: `.md`, but not an Excalidraw drawing (`*.excalidraw.md`), whose text is compressed scene data. */
+  private isNoteFile(file: TFile): boolean {
+    return file.extension === "md" && !file.name.toLowerCase().endsWith(".excalidraw.md");
+  }
+
+  /**
+   * The index entry for a note: its full vault path, not the shortest link text, so a note created later with the
+   * same name (for example in notes/, next to the index) can't take the link over.
+   */
+  private indexEntry(file: TFile): string {
+    return wikilink(file.path.replace(/\.md$/i, ""));
+  }
+
+  private projectNoteFiles(): TFile[] {
+    const prefix = `${projectPath(this.root, NOTES_FOLDER)}/`;
+    const index = projectPath(this.root, NOTES_INDEX);
+    return this.app.vault.getFiles().filter((file) => {
+      if (!file.path.startsWith(prefix) || file.path === index || !this.isNoteFile(file)) return false;
+      return !file.path.slice(prefix.length).split("/").some((segment) => segment.startsWith("."));
+    });
+  }
+
+  private isProjectNote(file: TFile): boolean {
+    return this.projectNoteFiles().some((candidate) => candidate.path === file.path);
+  }
+
+  private indexPath(): string {
+    return projectPath(this.root, NOTES_INDEX);
+  }
+
+  private resolveEntry(entry: string): TFile | null {
+    const linkpath = linkpathOf(entry);
+    if (!linkpath) return null;
+    const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, this.indexPath());
+    return file && this.isNoteFile(file) ? file : null;
+  }
+
+  /**
+   * Reads the index. `unreadable` is this read's own verdict, so a caller about to write need not consult the
+   * shared `unreadable` set, which an overlapping read may have changed in the meantime.
+   */
+  private async readNotesIndex(): Promise<{ index: NotesIndex; unreadable: boolean }> {
+    this.problemMap.delete(NOTES_INDEX);
+    this.unreadable.delete(NOTES_INDEX);
+    const file = this.file(NOTES_INDEX);
+    if (!file) return { index: { linked: [], report: [] }, unreadable: false };
+    try {
+      const { yaml } = splitFrontmatter(await this.app.vault.cachedRead(file));
+      return { index: parseNotesIndex(yaml === null ? null : parseYaml(yaml)), unreadable: false };
+    } catch (error) {
+      this.problemMap.set(NOTES_INDEX, `${NOTES_INDEX} could not be read: ${errorText(error)}`);
+      this.unreadable.add(NOTES_INDEX);
+      return { index: { linked: [], report: [] }, unreadable: true };
+    }
+  }
+
+  /** Applies `mutate` to the index's lists through processFrontMatter, creating the index first if needed. */
+  private async updateNotesIndex(mutate: (index: NotesIndex) => NotesIndex): Promise<void> {
+    if ((await this.readNotesIndex()).unreadable) throw new Error(cannotSave(NOTES_INDEX));
+    let file = this.file(NOTES_INDEX);
+    if (!file) {
+      await this.writeText(NOTES_INDEX, `---\nlinked: []\nreport: []\n---\n${NOTES_INDEX_BODY}`);
+      file = this.file(NOTES_INDEX);
+      if (!file) throw new Error(cannotSave(NOTES_INDEX));
+    }
+    await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+      const next = mutate(parseNotesIndex(frontmatter));
+      // Keep entries the index doesn't manage (hand-written paths, other values) instead of silently dropping them.
+      const unmanaged = (value: unknown): unknown[] =>
+        (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]).filter(
+          (entry) => typeof entry !== "string" || !linkpathOf(entry),
+        );
+      frontmatter.linked = [...next.linked, ...unmanaged(frontmatter.linked)];
+      frontmatter.report = [...next.report, ...unmanaged(frontmatter.report)];
+    });
+    await this.touchMeta();
+  }
+
+  /** True when `entry` points at `key`: the same raw entry, or the same resolved vault path. */
+  private entryMatches(entry: string, key: string): boolean {
+    return entry === key || this.resolveEntry(entry)?.path === key;
+  }
+
+  private info(file: TFile, source: NoteInfo["source"], reportPaths: Set<string>): NoteInfo {
+    const notesPrefix = `${projectPath(this.root, NOTES_FOLDER)}/`;
+    const parent = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
+    const folder = source === "project" ? (parent + "/").slice(notesPrefix.length).replace(/\/$/, "") : parent;
+    return { path: file.path, title: file.basename, folder, updatedAt: file.stat.mtime, source, inReport: reportPaths.has(file.path) };
+  }
+
+  /** Resolved linked notes as of the last listNotes() call. noteFile() and linkCandidates() read it synchronously. */
+  private lastLinked: TFile[] = [];
+
+  async listNotes(): Promise<{ notes: NoteInfo[]; missing: MissingNote[] }> {
+    const { index } = await this.readNotesIndex();
+    const reportPaths = new Set(index.report.map((entry) => this.resolveEntry(entry)?.path).filter((p): p is string => !!p));
+    const project = this.projectNoteFiles().map((file) => this.info(file, "project", reportPaths));
+    const seen = new Set(project.map((note) => note.path));
+    const linked: NoteInfo[] = [];
+    const linkedFiles: TFile[] = [];
+    const missing: MissingNote[] = [];
+    const unresolvedReport = index.report.filter((entry) => !this.resolveEntry(entry));
+    const isMissing = (entry: string) => missing.some((note) => note.entry === entry || note.linkpath === linkpathOf(entry));
+    for (const entry of index.linked) {
+      const file = this.resolveEntry(entry);
+      if (!file) {
+        if (isMissing(entry)) continue;
+        const linkpath = linkpathOf(entry);
+        const inReport = unresolvedReport.some((other) => other === entry || linkpathOf(other) === linkpath);
+        missing.push({ entry, linkpath, inReport });
+      } else if (!seen.has(file.path)) {
+        seen.add(file.path);
+        linked.push(this.info(file, "linked", reportPaths));
+        linkedFiles.push(file);
+      }
+    }
+    // A report entry whose note was deleted or renamed outside the plugin still prints "Missing note" in every
+    // report, so it is listed too, to be removed (unlinkNote filters both lists).
+    for (const entry of unresolvedReport) {
+      if (!isMissing(entry)) missing.push({ entry, linkpath: linkpathOf(entry), inReport: true });
+    }
+    this.lastLinked = linkedFiles;
+    return { notes: [...sortNotes(project), ...sortNotes(linked)], missing };
+  }
+
+  /** The note's file, only if it is a project note or a linked note (as of the last listNotes()). */
+  noteFile(path: string): TFile | null {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file || !this.isNoteFile(file)) return null;
+    if (this.isProjectNote(file)) return file;
+    return this.lastLinked.some((linked) => linked.path === path) ? file : null;
+  }
+
+  async readNote(path: string): Promise<string> {
+    // Checked against this call's own listing, not the shared lastLinked cache an overlapping listing may replace.
+    const { notes } = await this.listNotes();
+    const file = notes.some((note) => note.path === path) ? this.app.vault.getFileByPath(path) : null;
+    if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
+    return this.app.vault.cachedRead(file);
+  }
+
+  createNote(title: string, templateId: string): Promise<NoteInfo> {
+    return this.serialize(async () => {
+      // The index's own name counts as taken even before the index exists (case-insensitively, as on macOS/Windows).
+      const taken = (candidate: string) =>
+        `${NOTES_FOLDER}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || this.file(`${NOTES_FOLDER}/${candidate}`) !== null;
+      const name = noteFileName(title, taken);
+      await this.writeText(`${NOTES_FOLDER}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
+      await this.touchMeta();
+      const file = this.file(`${NOTES_FOLDER}/${name}`);
+      if (!file) throw new Error(NOTE_GONE);
+      return this.info(file, "project", new Set());
+    });
+  }
+
+  deleteNote(path: string): Promise<void> {
+    return this.serialize(async () => {
+      const file = this.app.vault.getFileByPath(path);
+      if (!file || !this.isProjectNote(file)) throw new Error(NOTE_GONE);
+      // Read the report entries before trashing: once the file is gone, its wikilink no longer resolves to `path`.
+      const index = this.file(NOTES_INDEX) ? (await this.readNotesIndex()).index : null;
+      const stale = index ? index.report.filter((entry) => this.entryMatches(entry, path)) : [];
+      await this.app.fileManager.trashFile(file);
+      if (stale.length) {
+        await this.updateNotesIndex((current) => ({ ...current, report: current.report.filter((entry) => !stale.includes(entry)) }));
+      } else {
+        await this.touchMeta();
+      }
+    });
+  }
+
+  linkNote(path: string): Promise<void> {
+    return this.serialize(async () => {
+      // Refuse paths inside the project before looking the file up, so the reason is the same whether or not it exists.
+      if (normalizePath(path).startsWith(`${this.root}/`)) throw new Error("Choose a note outside this project");
+      const file = this.app.vault.getFileByPath(path);
+      if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
+      const entry = this.indexEntry(file);
+      await this.updateNotesIndex((index) =>
+        index.linked.some((existing) => this.entryMatches(existing, file.path)) ? index : { ...index, linked: [...index.linked, entry] },
+      );
+      await this.listNotes();
+    });
+  }
+
+  unlinkNote(key: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateNotesIndex((index) => ({
+        linked: index.linked.filter((entry) => !this.entryMatches(entry, key)),
+        report: index.report.filter((entry) => !this.entryMatches(entry, key)),
+      }));
+      await this.listNotes();
+    });
+  }
+
+  setInReport(key: string, include: boolean): Promise<void> {
+    return this.serialize(async () => {
+      const file = this.app.vault.getFileByPath(key);
+      await this.updateNotesIndex((index) => {
+        const without = index.report.filter((entry) => !this.entryMatches(entry, key));
+        if (!include) return { ...index, report: without };
+        if (!file) throw new Error(NOTE_GONE);
+        const entry = this.indexEntry(file);
+        return { ...index, report: [...without, entry] };
+      });
+    });
+  }
+
+  linkCandidates(): TFile[] {
+    const linked = new Set(this.lastLinked.map((file) => file.path));
+    return this.app.vault
+      .getFiles()
+      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /** The report list, resolved, with link text relative to `fromRelative` (a project-relative path). */
+  async reportNotes(fromRelative: string): Promise<{ title: string; missing: boolean; linktext: string; path: string | null; markdown: string }[]> {
+    const { index } = await this.readNotesIndex();
+    const from = projectPath(this.root, fromRelative);
+    const out = [];
+    for (const entry of index.report) {
+      const file = this.resolveEntry(entry);
+      if (!file) {
+        const linkpath = linkpathOf(entry);
+        out.push({ title: linkpath.split("/").pop() ?? linkpath, missing: true, linktext: linkpath, path: null, markdown: "" });
+      } else {
+        out.push({
+          title: file.basename,
+          missing: false,
+          linktext: this.app.metadataCache.fileToLinktext(file, from, true),
+          path: file.path,
+          markdown: await this.app.vault.cachedRead(file),
+        });
+      }
+    }
+    return out;
+  }
+
+  private async countNotes(): Promise<number> {
+    const { notes } = await this.listNotes();
+    return notes.length;
   }
 
   exportExists(relative: string): boolean {

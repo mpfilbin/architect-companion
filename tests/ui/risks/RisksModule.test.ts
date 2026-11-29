@@ -48,7 +48,7 @@ describe("RisksModule", () => {
 
   it("filters the register from a heat-map cell and clears the filter", async () => {
     const { target, onroute } = await setup([risk("RSK-001"), risk("RSK-002", { initialEffect: "negligible" })], "heatmap");
-    const cell = target.querySelector<HTMLButtonElement>('[aria-label="Initial, Critical, Likely, 1"]')!;
+    const cell = target.querySelector<HTMLButtonElement>('[aria-label="Initial: Critical effect, Likely frequency, High impact, 1 risk"]')!;
     click(cell);
     expect(onroute).toHaveBeenCalledWith(null, "register");
   });
@@ -58,6 +58,9 @@ describe("RisksModule", () => {
     expect(target.textContent).toContain("No architecture risks yet");
     const process = await setup([], "process");
     expect(process.target.textContent).toContain("TOGAF is a registered trademark of The Open Group.");
+    const classes = process.target.querySelector(".ac-class-list")!;
+    expect([...classes.querySelectorAll(".ac-badge")].map((b) => b.textContent)).toEqual(["Unacceptable", "Tolerable", "Acceptable"]);
+    expect(process.target.querySelector(".ac-section .ac-adr-link")).toBeNull();
   });
 
   it("renders a filtered register with a Clear bar", async () => {

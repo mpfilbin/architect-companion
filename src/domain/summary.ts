@@ -14,6 +14,7 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
       risks: snapshot.risks.items.length,
       diagrams: snapshot.diagramCount,
       sketches: snapshot.sketchCount,
+      notes: snapshot.noteCount,
       blocks: snapshot.architecture.blocks.length,
     },
     primaryStyleId: snapshot.architecture.primaryStyleId,

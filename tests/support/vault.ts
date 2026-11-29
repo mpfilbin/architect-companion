@@ -1,4 +1,4 @@
-import { App, TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
+import { App, TAbstractFile, TFile, TFolder, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 
 type Handler = (...args: unknown[]) => void;
 
@@ -138,7 +138,34 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   const vault = new FakeVault();
   const app = new App() as App & { vault: FakeVault };
   app.vault = vault;
-  app.fileManager = { trashFile: async (file: TAbstractFile) => vault.delete(file) };
+  app.fileManager = {
+    trashFile: async (file: TAbstractFile) => vault.delete(file),
+    /** Like Obsidian's: parse the frontmatter, let fn mutate it, write it back above the unchanged body. */
+    processFrontMatter: async (file: TFile, fn: (frontmatter: Record<string, unknown>) => void) => {
+      await vault.process(file, (text) => {
+        const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+        const data = (match ? (parseYaml(match[1]) as Record<string, unknown> | null) : null) ?? {};
+        fn(data);
+        const body = match ? text.slice(match[0].length) : text;
+        return `---\n${stringifyYaml(data)}---\n${body}`;
+      });
+    },
+  };
+  /** Link resolution like Obsidian's for the cases the plugin uses: exact path (with or without .md), then unique basename. */
+  app.metadataCache = {
+    getFirstLinkpathDest(linkpath: string, _sourcePath: string): TFile | null {
+      const exact = vault.getFileByPath(linkpath) ?? vault.getFileByPath(`${linkpath}.md`);
+      if (exact) return exact;
+      const name = linkpath.split("/").pop() ?? linkpath;
+      return vault.getFiles().find((file) => file.basename === name || file.name === name) ?? null;
+    },
+    fileToLinktext(file: TFile, _sourcePath: string, omitMdExtension = true): string {
+      const strip = omitMdExtension && file.extension === "md";
+      const unique = vault.getFiles().filter((other) => other.basename === file.basename).length === 1;
+      if (unique) return strip ? file.basename : file.name;
+      return strip ? file.path.slice(0, -3) : file.path;
+    },
+  };
   const workspace: any = {
     leaves: [] as unknown[],
     activeView: null as unknown,

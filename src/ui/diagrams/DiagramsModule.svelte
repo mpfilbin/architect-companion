@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { DIAGRAM_STARTERS } from "../../domain/catalog";
+  import { startersFor } from "../../domain/catalog";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
@@ -23,8 +23,10 @@
   }
 
   function openNew(): void {
-    new NewDiagramModal(host.app, async (title, starterId) => {
-      const starter = DIAGRAM_STARTERS.find((entry) => entry.id === starterId) ?? DIAGRAM_STARTERS[0];
+    new NewDiagramModal(host.app, async (title, type, starterId) => {
+      const starters = startersFor(type);
+      const starter = starters.find((entry) => entry.id === starterId) ?? starters[0];
+      if (!starter) return false;
       const result = await project.run((store) => store.createDiagram(title, starter.type, starter.source));
       if (result.ok) onroute(result.value.fileName);
       return result.ok;

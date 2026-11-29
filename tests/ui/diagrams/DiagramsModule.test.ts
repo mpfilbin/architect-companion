@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
-import { DIAGRAM_STARTERS } from "../../../src/domain/catalog";
+import { BLANK_STARTER_ID, DIAGRAM_STARTERS } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramsModule from "../../../src/ui/diagrams/DiagramsModule.svelte";
@@ -73,6 +73,17 @@ describe("DiagramsModule", () => {
     await vi.waitFor(() => expect(onroute).toHaveBeenCalled());
     const fileName = onroute.mock.calls.at(-1)![0] as string;
     expect(env.vault.text(`P/diagrams/${fileName}`)).toBe(starter.source.endsWith("\n") ? starter.source : `${starter.source}\n`);
+  });
+
+  it("creates a blank diagram in the chosen syntax", async () => {
+    const { env, target, onroute } = await setup(null);
+    click(target.querySelector<HTMLButtonElement>(".ac-new-diagram")!);
+    settingNamed("Name").texts[0].change("Payment flow");
+    settingNamed("Syntax").dropdowns[0].change("mermaid");
+    settingNamed("Starter").dropdowns[0].change(BLANK_STARTER_ID);
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("payment-flow.mmd"));
+    expect(env.vault.text("P/diagrams/payment-flow.mmd")).toBe("flowchart LR\n");
   });
 
   it("opens an item in the editor, and reports a missing one", async () => {

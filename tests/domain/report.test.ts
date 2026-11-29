@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, escapeHtml, reportNote, svgToDataUrl, type ReportDiagram } from "../../src/domain/report";
+import { buildReport, escapeHtml, pngDimensions, pngPicture, reportNote, svgToDataUrl, type ReportDiagram } from "../../src/domain/report";
+import { pngHeader } from "../support/png";
 import { summarize } from "../../src/domain/summary";
 import { emptySnapshot, sampleAdr } from "../support/fixtures";
 
@@ -84,5 +85,144 @@ describe("buildReport", () => {
 
   it("wraps the note with front matter", () => {
     expect(reportNote("# Payments\n", AT)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
+  });
+});
+
+describe("notes section", () => {
+  const htmlNotes = [
+    { title: "Kickoff", missing: false, embed: null, blocks: [{ kind: "h4" as const, text: "Agenda" }, { kind: "list" as const, items: ["one", "two"], ordered: true }, { kind: "picture" as const, alt: "x", url: null, placeholder: "Embedded: x (not included)" }, { kind: "p" as const, text: "<script>alert(1)</script>" }] },
+    { title: "Gone", missing: true, embed: null, blocks: [] },
+  ];
+  // The Markdown export embeds each note and converts nothing.
+  const mdNotes = [
+    { title: "Kickoff", missing: false, embed: "notes/Kickoff", blocks: [] },
+    { title: "Gone", missing: true, embed: null, blocks: [] },
+  ];
+
+  it("embeds notes in the Markdown report, after Diagrams", () => {
+    const snapshot = fixture();
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT, mdNotes);
+    expect(md).toContain("## Notes\n\n### Kickoff\n\n![[notes/Kickoff]]\n\n_Missing note: Gone_");
+    expect(md.indexOf("## Diagrams")).toBeLessThan(md.indexOf("## Notes"));
+  });
+
+  it("writes converted, escaped note blocks in the HTML report", () => {
+    const snapshot = fixture();
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, htmlNotes);
+    expect(html).toContain("<h2>Notes</h2>");
+    expect(html).toContain("<h3>Kickoff</h3>");
+    expect(html).toContain("<h4>Agenda</h4>");
+    expect(html).toContain("<ol><li>one</li><li>two</li></ol>");
+    expect(html).toContain('<p class="muted">Embedded: x (not included)</p>');
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('<p class="muted">Missing note: Gone</p>');
+  });
+
+  it("writes a rendered picture as an escaped figure in the HTML report", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "Pics", missing: false, embed: null, blocks: [{ kind: "picture" as const, alt: 'say "hi" <b>', url: "data:image/png;base64,iVBORw==", placeholder: "Embedded: x (not included)" }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<figure><img src="data:image/png;base64,iVBORw==" alt="say &quot;hi&quot; &lt;b&gt;"></figure>');
+    expect(html).not.toContain("Embedded: x (not included)");
+  });
+
+  it("gives a picture with dimensions width and height attributes, and ignores invalid ones", () => {
+    const snapshot = fixture();
+    const picture = (width?: number, height?: number) => ({ kind: "picture" as const, alt: "s", url: "data:image/png;base64,AA==", placeholder: "x", width, height });
+    const notes = [{ title: "Pics", missing: false, embed: null, blocks: [picture(600, 400), picture(0, 400), picture(1.5, Number.NaN), picture(Infinity, -2)] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<figure><img src="data:image/png;base64,AA==" alt="s" width="600" height="400"></figure>');
+    expect(html).toContain('<figure><img src="data:image/png;base64,AA==" alt="s" height="400"></figure>');
+    expect(html.match(/<figure><img src="data:image\/png;base64,AA==" alt="s"><\/figure>/g)).toHaveLength(2);
+    // Sized pictures keep their aspect ratio when max-width or max-height shrinks them.
+    expect(html).toMatch(/figure img \{[^}]*height: auto;[^}]*object-fit: contain;/);
+  });
+
+  it("omits the section when no notes are in the report", () => {
+    const snapshot = fixture();
+    expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT)).not.toContain("## Notes");
+  });
+});
+
+describe("note content in the HTML report", () => {
+  it("drops a note's own title heading, which would repeat the note's h3", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "Platform sync", missing: false, embed: null, blocks: [{ kind: "h4" as const, text: "platform sync" }, { kind: "h4" as const, text: "Agenda" }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain("<h3>Platform sync</h3>");
+    expect(html).not.toContain("<h4>platform sync</h4>");
+    expect(html).toContain("<h4>Agenda</h4>");
+  });
+
+  it("keeps line breaks in quotes and callouts", () => {
+    const snapshot = fixture();
+    const notes = [{ title: "N", missing: false, embed: null, blocks: [{ kind: "p" as const, text: "first <b>\nsecond", muted: true }] }];
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes);
+    expect(html).toContain('<p class="muted">first &lt;b&gt;<br>second</p>');
+  });
+});
+
+describe("sketches section", () => {
+  const notes = [{ title: "Kickoff", missing: false, embed: "notes/Kickoff", blocks: [] }];
+
+  it("sits after Diagrams and before Notes, one heading per sketch", () => {
+    const snapshot = fixture();
+    const sketches = [
+      { title: "Context", url: null, embed: "P/report-assets/context.tldr.svg" },
+      { title: "Map", url: null, embed: "P/sketches/map.excalidraw.md" },
+    ];
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT, notes, sketches);
+    expect(md).toContain("## Sketches\n\n### Context\n\n![[P/report-assets/context.tldr.svg]]\n\n### Map\n\n![[P/sketches/map.excalidraw.md]]");
+    expect(md.indexOf("## Diagrams")).toBeLessThan(md.indexOf("## Sketches"));
+    expect(md.indexOf("## Sketches")).toBeLessThan(md.indexOf("## Notes"));
+  });
+
+  it("writes a placeholder line in Markdown when a sketch has no embed", () => {
+    const snapshot = fixture();
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [{ title: "Context", url: null, embed: null }]);
+    expect(md).toContain("### Context\n\n_Sketch could not be rendered: Context_");
+  });
+
+  it("writes escaped figures and placeholders in the HTML report", () => {
+    const snapshot = fixture();
+    const html = buildReport("html", summarize("P", snapshot), snapshot, [], AT, notes, [
+      { title: 'A "b" <c>', url: "data:image/svg+xml;base64,PHN2Zy8+", embed: null },
+      { title: "<script>x</script>", url: null, embed: null },
+    ]);
+    expect(html).toContain("<h2>Sketches</h2>\n<h3>A &quot;b&quot; &lt;c&gt;</h3>\n<figure><img src=\"data:image/svg+xml;base64,PHN2Zy8+\" alt=\"A &quot;b&quot; &lt;c&gt;\"></figure>");
+    expect(html).toContain('<p class="muted">Sketch could not be rendered: &lt;script&gt;x&lt;/script&gt;</p>');
+    expect(html).not.toContain("<script>");
+    expect(html.indexOf("<h2>Sketches</h2>")).toBeLessThan(html.indexOf("<h2>Notes</h2>"));
+  });
+
+  it("omits the section when the project has no sketches", () => {
+    const snapshot = fixture();
+    expect(buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [])).not.toContain("## Sketches");
+    expect(buildReport("html", summarize("P", snapshot), snapshot, [], AT)).not.toContain("Sketches");
+  });
+});
+
+describe("PNG pictures", () => {
+  it("reads a PNG's pixel size from its IHDR chunk", () => {
+    expect(pngDimensions(pngHeader(2400, 1600))).toEqual({ width: 2400, height: 1600 });
+  });
+
+  it("returns null for bytes that are not a PNG header", () => {
+    expect(pngDimensions(new Uint8Array([1, 2, 3]).buffer)).toBeNull();
+    expect(pngDimensions(pngHeader(10, 10).slice(0, 23))).toBeNull();
+    const notPng = new Uint8Array(pngHeader(10, 10));
+    notPng[1] = 0;
+    expect(pngDimensions(notPng.buffer)).toBeNull();
+    const notIhdr = new Uint8Array(pngHeader(10, 10));
+    notIhdr[12] = 0;
+    expect(pngDimensions(notIhdr.buffer)).toBeNull();
+    expect(pngDimensions(pngHeader(0, 10))).toBeNull();
+  });
+
+  it("makes a data URL sized at the drawing's 1x size", () => {
+    const png = pngHeader(2400, 1601);
+    expect(pngPicture(png, 2)).toEqual({ url: `data:image/png;base64,${Buffer.from(new Uint8Array(png)).toString("base64")}`, width: 1200, height: 801 });
+    expect(pngPicture(new Uint8Array([1, 2, 3]).buffer, 2)).toEqual({ url: "data:image/png;base64,AQID" });
   });
 });

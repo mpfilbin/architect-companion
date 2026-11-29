@@ -22,6 +22,7 @@ export function emptySnapshot(): ProjectSnapshot {
     },
     diagramCount: 0,
     sketchCount: 0,
+    noteCount: 0,
   };
 }
 

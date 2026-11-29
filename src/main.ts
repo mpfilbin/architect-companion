@@ -36,6 +36,8 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addCommand({ id: "new-decision", name: "New decision", callback: () => void this.openRoute({ module: "decisions", item: "", tab: null }) });
     this.addCommand({ id: "new-diagram", name: "New diagram", callback: () => void this.openRoute({ module: "diagrams", item: "", tab: null }) });
     this.addCommand({ id: "new-sketch", name: "New sketch", callback: () => void this.openRoute({ module: "sketches", item: "", tab: null }) });
+    this.addCommand({ id: "new-note", name: "New note", callback: () => void this.openRoute({ module: "notes", item: "", tab: null }) });
+    this.addCommand({ id: "link-note", name: "Link existing note", callback: () => void this.openRoute({ module: "notes", item: null, tab: "link" }) });
     this.addCommand({ id: "export-architecture-report", name: "Export architecture report", callback: () => void this.exportReport() });
     this.addCommand({ id: "add-quality-characteristic", name: "Add quality characteristic", callback: () => void this.addCharacteristic() });
     this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => this.addFolderMenuItem(menu, file)));

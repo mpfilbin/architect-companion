@@ -156,6 +156,23 @@ export const STYLES: StyleProfile[] = [
     ratings: fit(1, sheet(2, 2, 2, 5, 1, 1, 3, 1, 1, 1, 1), { agility: 4, security: 3, availability: 3 }),
   },
   {
+    id: "hexagonal",
+    name: "Hexagonal / Ports and adapters",
+    summary: "A domain core that depends on nothing. Ports define what it needs, and adapters plug in the UI, database, and other systems.",
+    when: "Business rules should outlive frameworks and infrastructure, and you want to test them without a database or UI.",
+    pitfalls: [
+      "Ports and mappings add indirection that a simple CRUD app does not need.",
+      "Domain types leak into adapters, or framework types leak into the core.",
+      "It shapes the code, not the deployment. Scale and failure stay those of a monolith.",
+    ],
+    blockKinds: ["Domain core", "Port", "Adapter"],
+    topology: "monolithic",
+    partitioning: "domain",
+    costTier: 1,
+    fromWorksheet: false,
+    ratings: fit(1, sheet(3, 5, 2, 3, 1, 1, 3, 1, 3, 4, 3), { agility: 4, security: 3, availability: 3 }),
+  },
+  {
     id: "microkernel",
     name: "Microkernel / plugin",
     summary: "A small core owns the lifecycle. Features arrive as plugins through a stable extension API.",
@@ -258,6 +275,40 @@ export const STYLES: StyleProfile[] = [
     ratings: fit(4, sheet(3, 1, 3, 1, 5, 5, 5, 3, 3, 1, 2), { agility: 2, security: 2, availability: 5 }),
   },
   {
+    id: "serverless",
+    name: "Serverless",
+    summary: "Short-lived functions run by the platform on demand, with state kept in managed databases, queues, and storage.",
+    when: "Load is spiky or unpredictable, work splits into small event-triggered tasks, and you would rather not run servers.",
+    pitfalls: [
+      "Cold starts and execution time limits rule out some latency-sensitive or long-running work.",
+      "Logic spreads across many functions and platform triggers, so the flow is hard to see and test locally.",
+      "Pay-per-use is cheap at low volume but can cost more than servers under steady high load, and it ties you to one provider.",
+    ],
+    blockKinds: ["Function", "Event source", "Managed service"],
+    topology: "distributed",
+    partitioning: "domain",
+    costTier: 2,
+    fromWorksheet: false,
+    ratings: fit(2, sheet(4, 2, 5, 2, 5, 5, 2, 4, 4, 2, 3), { agility: 4, security: 3, availability: 4 }),
+  },
+  {
+    id: "cell-based",
+    name: "Cell-based",
+    summary: "Identical, isolated copies of the whole stack, called cells, each serving a slice of customers or data behind a thin router.",
+    when: "At large scale, one failure or bad deploy must not reach every customer, and you can afford to run many copies.",
+    pitfalls: [
+      "Every cell is a full stack, so cost and operational load multiply with the cell count.",
+      "Work that spans cells, such as global search or moving a customer, needs its own design.",
+      "The router and control plane are shared, so they must stay small and very reliable.",
+    ],
+    blockKinds: ["Cell", "Cell router", "Control plane"],
+    topology: "distributed",
+    partitioning: "domain",
+    costTier: 5,
+    fromWorksheet: false,
+    ratings: fit(5, sheet(4, 4, 5, 1, 5, 3, 3, 5, 4, 2, 2), { agility: 3, security: 4, availability: 5 }),
+  },
+  {
     id: "pipeline",
     name: "Pipeline",
     summary: "A series of stages. Each stage transforms the work item and hands it to the next.",
@@ -356,6 +407,179 @@ node "Region" {
 `,
   },
   {
+    id: "plantuml-class",
+    label: "Class",
+    type: "plantuml",
+    source: `@startuml
+title Class diagram
+class Customer {
+  +id: UUID
+  +name: String
+}
+class Order {
+  +id: UUID
+  +placedAt: DateTime
+  +total(): Money
+}
+class OrderLine {
+  +quantity: Int
+  +price: Money
+}
+Customer "1" -- "*" Order : places
+Order "1" *-- "1..*" OrderLine : contains
+@enduml
+`,
+  },
+  {
+    id: "plantuml-object",
+    label: "Object",
+    type: "plantuml",
+    source: `@startuml
+title Object diagram
+object "alice : Customer" as alice {
+  name = "Alice"
+}
+object "order42 : Order" as order42 {
+  placedAt = 2026-01-15
+}
+object "line1 : OrderLine" as line1 {
+  quantity = 2
+}
+alice -- order42 : places
+order42 *-- line1
+@enduml
+`,
+  },
+  {
+    id: "plantuml-er",
+    label: "Entity-relationship",
+    type: "plantuml",
+    source: `@startuml
+title Entity-relationship
+hide circle
+skinparam linetype ortho
+entity Customer {
+  *id : number <<PK>>
+  --
+  name : text
+}
+entity "Order" as orders {
+  *id : number <<PK>>
+  --
+  *customer_id : number <<FK>>
+  placed_at : timestamp
+}
+entity OrderLine {
+  *order_id : number <<FK>>
+  *line_no : number
+  --
+  quantity : number
+}
+Customer ||--o{ orders : places
+orders ||--|{ OrderLine : contains
+@enduml
+`,
+  },
+  {
+    id: "plantuml-usecase",
+    label: "Use case",
+    type: "plantuml",
+    source: `@startuml
+title Use case
+left to right direction
+actor Customer
+actor "Payment provider" as payments
+rectangle "Shop" {
+  usecase "Browse catalog" as browse
+  usecase "Place order" as place
+  usecase "Pay" as pay
+}
+Customer --> browse
+Customer --> place
+place ..> pay : <<include>>
+pay --> payments
+@enduml
+`,
+  },
+  {
+    id: "plantuml-activity",
+    label: "Activity",
+    type: "plantuml",
+    source: `@startuml
+title Activity
+start
+:Receive order;
+if (In stock?) then (yes)
+  :Reserve items;
+  fork
+    :Take payment;
+  fork again
+    :Prepare shipment;
+  end fork
+  :Ship order;
+else (no)
+  :Notify customer;
+endif
+stop
+@enduml
+`,
+  },
+  {
+    id: "plantuml-state",
+    label: "State",
+    type: "plantuml",
+    source: `@startuml
+title Order state
+[*] --> Placed
+Placed --> Paid : payment received
+Placed --> Cancelled : customer cancels
+Paid --> Shipped : dispatched
+Shipped --> Delivered : signed for
+Cancelled --> [*]
+Delivered --> [*]
+@enduml
+`,
+  },
+  {
+    id: "plantuml-sequence",
+    label: "Sequence",
+    type: "plantuml",
+    source: `@startuml
+title Sequence
+actor User
+participant API
+participant Domain
+database Database
+User -> API : Request
+API -> Domain : Command
+Domain -> Database : Save
+Database --> Domain : Saved
+Domain --> API : Result
+API --> User : Response
+@enduml
+`,
+  },
+  {
+    id: "plantuml-timing",
+    label: "Timing",
+    type: "plantuml",
+    source: `@startuml
+title Timing
+concise "User" as user
+robust "Web server" as web
+@0
+user is Idle
+web is Idle
+@100
+user is Waiting
+web is Processing
+@300
+web is Idle
+user is Idle
+@enduml
+`,
+  },
+  {
     id: "sequence",
     label: "Sequence",
     type: "mermaid",
@@ -371,7 +595,7 @@ node "Region" {
   },
   {
     id: "c4",
-    label: "C4 context",
+    label: "System context",
     type: "c4plantuml",
     source: `@startuml
 !include <C4/C4_Context>
@@ -382,11 +606,142 @@ Rel(user, sys, "Uses")
 `,
   },
   {
+    id: "c4-container",
+    label: "Container",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Container>
+Person(user, "User", "A person using the system")
+System_Boundary(sys, "System") {
+  Container(web, "Web app", "Browser", "The user interface")
+  Container(api, "API", "Service", "Handles requests and business rules")
+  ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+}
+Rel(user, web, "Uses", "HTTPS")
+Rel(web, api, "Calls", "JSON/HTTPS")
+Rel(api, db, "Reads and writes", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-component",
+    label: "Component",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Component>
+Container(web, "Web app", "Browser", "The user interface")
+ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+Container_Boundary(api, "API") {
+  Component(controller, "Controller", "HTTP handler", "Accepts requests")
+  Component(service, "Domain service", "Module", "Applies the business rules")
+  Component(repository, "Repository", "Data access", "Loads and saves data")
+}
+Rel(web, controller, "Calls", "JSON/HTTPS")
+Rel(controller, service, "Uses")
+Rel(service, repository, "Uses")
+Rel(repository, db, "Reads and writes", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-dynamic",
+    label: "Dynamic",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Dynamic>
+Person(user, "User", "A person using the system")
+Container(web, "Web app", "Browser", "The user interface")
+Container(api, "API", "Service", "Handles requests and business rules")
+ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+Rel(user, web, "Submits an order")
+Rel(web, api, "Sends the order", "JSON/HTTPS")
+Rel(api, db, "Saves the order", "SQL")
+@enduml
+`,
+  },
+  {
+    id: "c4-deployment",
+    label: "Deployment",
+    type: "c4plantuml",
+    source: `@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(region, "Cloud region", "Cloud provider") {
+  Deployment_Node(host, "App host", "Container runtime") {
+    Container(api, "API", "Service", "Handles requests and business rules")
+  }
+  Deployment_Node(dbhost, "Managed database", "Database service") {
+    ContainerDb(db, "Database", "Relational database", "Stores the system's data")
+  }
+}
+Rel(api, db, "Reads and writes", "SQL")
+@enduml
+`,
+  },
+  {
     id: "mermaid",
-    label: "Mermaid flow",
+    label: "Flowchart",
     type: "mermaid",
     source: `flowchart LR
   User --> API --> Domain --> Data
+`,
+  },
+  {
+    id: "mermaid-class",
+    label: "Class",
+    type: "mermaid",
+    source: `classDiagram
+  class Customer {
+    +UUID id
+    +String name
+  }
+  class Order {
+    +UUID id
+    +DateTime placedAt
+    +total() Money
+  }
+  class OrderLine {
+    +int quantity
+    +Money price
+  }
+  Customer "1" --> "*" Order : places
+  Order "1" *-- "1..*" OrderLine : contains
+`,
+  },
+  {
+    id: "mermaid-er",
+    label: "Entity-relationship",
+    type: "mermaid",
+    source: `erDiagram
+  CUSTOMER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_LINE : contains
+  CUSTOMER {
+    int id PK
+    string name
+  }
+  ORDER {
+    int id PK
+    int customer_id FK
+    datetime placed_at
+  }
+  ORDER_LINE {
+    int order_id FK
+    int line_no
+    int quantity
+  }
+`,
+  },
+  {
+    id: "mermaid-state",
+    label: "State",
+    type: "mermaid",
+    source: `stateDiagram-v2
+  [*] --> Placed
+  Placed --> Paid : payment received
+  Placed --> Cancelled : customer cancels
+  Paid --> Shipped : dispatched
+  Shipped --> Delivered : signed for
+  Cancelled --> [*]
+  Delivered --> [*]
 `,
   },
   {
@@ -430,7 +785,7 @@ Rel(user, sys, "Uses")
     label: "BPMN",
     type: "bpmn",
     source: `<?xml version="1.0" encoding="UTF-8"?>
-<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="http://architect.local/bpmn">
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" targetNamespace="http://architect.local/bpmn">
   <process id="Process_1" isExecutable="false">
     <startEvent id="start" name="Start"/>
     <task id="task" name="Do the work"/>
@@ -438,6 +793,27 @@ Rel(user, sys, "Uses")
     <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
     <sequenceFlow id="f2" sourceRef="task" targetRef="end"/>
   </process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="100" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_di" bpmnElement="task">
+        <dc:Bounds x="190" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end">
+        <dc:Bounds x="344" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="136" y="118"/>
+        <di:waypoint x="190" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="290" y="118"/>
+        <di:waypoint x="344" y="118"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
 </definitions>
 `,
   },
@@ -470,6 +846,57 @@ email
 `,
   },
 ];
+
+/** The id the New diagram dialog uses for an empty diagram in the chosen syntax. */
+export const BLANK_STARTER_ID = "blank";
+
+/** The syntaxes the New diagram dialog offers. Excalidraw drawings are made from the Sketches panel. */
+export const DIAGRAM_SYNTAXES = DIAGRAM_TYPES.filter((type) => type.id !== "excalidraw");
+
+/** The smallest source each syntax renders through Kroki, which rejects an empty diagram. */
+const BLANK_SOURCES: Record<string, string> = {
+  plantuml: "@startuml\ntitle Diagram\n@enduml\n",
+  c4plantuml: "@startuml\n!include <C4/C4_Context>\n\n@enduml\n",
+  mermaid: "flowchart LR\n",
+  graphviz: "digraph G {\n}\n",
+  d2: "Start here\n",
+  structurizr: `workspace {
+  model {
+    system = softwareSystem "System"
+  }
+  views {
+    systemContext system "Context" {
+      include *
+      autolayout lr
+    }
+  }
+}
+`,
+  bpmn: `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" targetNamespace="http://architect.local/bpmn">
+  <process id="Process_1" isExecutable="false">
+    <startEvent id="start" name="Start"/>
+  </process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="100" y="100" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
+`,
+  ditaa: "+------------+\n| Start here |\n+------------+\n",
+  blockdiag: "blockdiag {\n}\n",
+  erd: "# Start here\n",
+};
+
+/** The starters for one syntax: its own examples, then Blank. Empty for a syntax the dialog does not offer. */
+export function startersFor(type: string): DiagramStarter[] {
+  if (!DIAGRAM_SYNTAXES.some((syntax) => syntax.id === type)) return [];
+  const blank: DiagramStarter = { id: BLANK_STARTER_ID, label: "Blank", type, source: BLANK_SOURCES[type] ?? "" };
+  return [...DIAGRAM_STARTERS.filter((starter) => starter.type === type), blank];
+}
 
 export const ELICITATION: { category: string; type: RequirementType; questions: string[] }[] = [
   {
