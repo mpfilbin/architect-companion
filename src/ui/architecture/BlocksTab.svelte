@@ -42,8 +42,11 @@
     {#each blocks as block, index (`${index}-${block.id}`)}
       <li class="ac-block-row">
         <span class="ac-style-text">
-          <strong>{block.name}</strong>
-          <span class="ac-muted">{block.kind}{block.responsibility ? ` · ${block.responsibility}` : ""}</span>
+          <span class="ac-block-title">
+            <strong>{block.name}</strong>
+            {#if block.kind}<span class="ac-badge ac-badge-blue ac-badge-plain ac-block-kind">{block.kind}</span>{/if}
+          </span>
+          {#if block.responsibility}<span class="ac-muted">{block.responsibility}</span>{/if}
         </span>
         <button class="ac-edit-block" onclick={() => edit(block)}>Edit</button>
         <button class="ac-remove-block" onclick={() => remove(block)}>Remove</button>

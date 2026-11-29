@@ -54,12 +54,19 @@ describe("BlocksTab", () => {
       { id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: ["b1"] },
     ]);
     const rows = [...target.querySelectorAll(".ac-block-row")];
-    expect(rows.map((r) => r.querySelector(".ac-muted")?.textContent)).toEqual(["Layer · Requests", "Tier"]);
+    expect(rows.map((r) => r.querySelector(".ac-block-kind")?.textContent)).toEqual(["Layer", "Tier"]);
+    expect(rows.map((r) => r.querySelector(".ac-muted")?.textContent ?? null)).toEqual(["Requests", null]);
     click(rows[0].querySelector<HTMLButtonElement>(".ac-edit-block")!);
     settingNamed("Technology").texts[0].change("Node");
     await settingNamed("Save").buttons[0].click();
     await vi.waitFor(() => expect(read()[0].technology).toBe("Node"));
     click(target.querySelectorAll<HTMLButtonElement>(".ac-remove-block")[0]);
     await vi.waitFor(() => expect(read()).toEqual([{ id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: [] }]));
+  });
+
+  it("shows no kind pill for a block without a kind", async () => {
+    const { target } = await setup([{ id: "b1", name: "API", kind: "", responsibility: "Requests", technology: "", dependsOn: [] }]);
+    expect(target.querySelector(".ac-block-kind")).toBeNull();
+    expect(target.querySelector(".ac-block-row .ac-muted")?.textContent).toBe("Requests");
   });
 });

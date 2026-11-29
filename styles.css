@@ -111,6 +111,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-impact-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-2); }
 .ac-badge-purple { background: rgba(var(--color-purple-rgb), 0.2); color: var(--color-purple); }
 .ac-badge-plain { text-transform: none; }
+.ac-block-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--size-4-2); }
 .ac-split { display: flex; gap: var(--size-4-4); align-items: flex-start; }
 .ac-style-list { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-style-list h4 { margin: var(--size-4-2) 0 var(--size-2-2); color: var(--text-muted); font-size: var(--font-ui-small); }
