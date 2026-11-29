@@ -141,3 +141,101 @@ describe("serialized writes", () => {
     expect(read("P/architect.json").updated).not.toBe(before);
   });
 });
+
+describe("new items saved from the same snapshot", () => {
+  it("gives the second new requirement the next free number, keeping its prefix", async () => {
+    await store.upsertRequirement({ ...blankRequirement("functional", []), id: "REQ-004", statement: "Existing" });
+    const snapshot = read("P/requirements/requirements.json").items;
+    const first = { ...blankRequirement("business-constraint", snapshot), statement: "A" };
+    const second = { ...blankRequirement("business-constraint", snapshot), statement: "B" };
+    expect([first.id, second.id]).toEqual(["CON-005", "CON-005"]);
+    const savedFirst = await store.upsertRequirement(first, { isNew: true });
+    const savedSecond = await store.upsertRequirement(second, { isNew: true });
+    expect(savedFirst.id).toBe("CON-005");
+    expect(savedSecond).toMatchObject({ id: "CON-006", statement: "B" });
+    expect(read("P/requirements/requirements.json").items.map((i: { id: string; statement: string }) => [i.id, i.statement])).toEqual([
+      ["REQ-004", "Existing"],
+      ["CON-005", "A"],
+      ["CON-006", "B"],
+    ]);
+  });
+
+  it("renumbers when the id appeared on disk after the editor opened", async () => {
+    const mine = { ...blankRequirement("functional", []), statement: "Mine" };
+    await env.vault.seed("P/requirements/requirements.json", json({ items: [{ ...mine, statement: "Synced" }] }));
+    const saved = await store.upsertRequirement(mine, { isNew: true });
+    expect(saved.id).toBe("REQ-002");
+    expect(read("P/requirements/requirements.json").items.map((i: { statement: string }) => i.statement)).toEqual(["Synced", "Mine"]);
+  });
+
+  it("still replaces by id when the item is not new", async () => {
+    const a = { ...blankRequirement("functional", []), statement: "A" };
+    await store.upsertRequirement(a, { isNew: true });
+    await store.upsertRequirement({ ...a, statement: "A edited" });
+    expect(read("P/requirements/requirements.json").items).toHaveLength(1);
+  });
+
+  it("gives the second new risk the next free number", async () => {
+    const savedFirst = await store.upsertRisk(risk("RSK-001", "First"), { isNew: true });
+    const savedSecond = await store.upsertRisk(risk("RSK-001", "Second"), { isNew: true });
+    expect(savedFirst.id).toBe("RSK-001");
+    expect(savedSecond).toMatchObject({ id: "RSK-002", name: "Second" });
+    expect(read("P/risks/risks.json").items.map((r: { id: string; name: string }) => [r.id, r.name])).toEqual([
+      ["RSK-001", "First"],
+      ["RSK-002", "Second"],
+    ]);
+  });
+});
+
+describe("architect.json touch is best-effort", () => {
+  it("resolves the save when updating architect.json fails, so a retry can't duplicate the item", async () => {
+    env.vault.poke("P/architect.json", "{ broken");
+    await expect(store.upsertRisk(risk("RSK-001"), { isNew: true })).resolves.toMatchObject({ id: "RSK-001" });
+    expect(read("P/risks/risks.json").items).toHaveLength(1);
+    await expect(store.saveAdr({ ...blankAdr("2026-01-01"), title: "Use Kafka" })).resolves.toMatchObject({ id: "0001" });
+  });
+});
+
+describe("files the normalizer would drop entries from", () => {
+  const cases: [string, string, string][] = [
+    ["a root that is not an object", "P/requirements/requirements.json", json([{ id: "REQ-001", statement: "A" }])],
+    ["items that is not a list", "P/requirements/requirements.json", json({ items: { id: "REQ-001" } })],
+    ["an entry without an id", "P/requirements/requirements.json", json({ items: [{ id: "REQ-001", statement: "A" }, { statement: "no id" }] })],
+  ];
+
+  for (const [label, path, content] of cases) {
+    it(`refuses to save over ${label}, leaves it untouched and reports it`, async () => {
+      await env.vault.seed(path, content);
+      await store.loadAll();
+      expect(store.problems().map((p) => p.file)).toContain("requirements/requirements.json");
+      await expect(store.upsertRequirement({ ...blankRequirement("functional", []), id: "REQ-009", statement: "B" }, { isNew: true })).rejects.toThrow(
+        "requirements/requirements.json could not be read; fix or remove it before saving",
+      );
+      expect(env.vault.text(path)).toBe(content);
+    });
+  }
+
+  it("refuses when an id-less entry appears after the last load", async () => {
+    await store.upsertRisk(risk("RSK-001"));
+    const content = json({ items: [risk("RSK-001"), { name: "no id" }] });
+    env.vault.poke("P/risks/risks.json", content);
+    await expect(store.upsertRisk(risk("RSK-001", "Edited"))).rejects.toThrow("risks/risks.json could not be read");
+    expect(env.vault.text("P/risks/risks.json")).toBe(content);
+  });
+
+  it("checks both collections in the quality file", async () => {
+    const content = json({ items: [], tradeoffs: [{ leftId: "cost", rightId: "availability" }] });
+    await env.vault.seed("P/quality/characteristics.json", content);
+    await store.loadAll();
+    expect(store.problems().map((p) => p.file)).toContain("quality/characteristics.json");
+    await expect(store.upsertQualityItem(newQualityItem("performance", "q1"))).rejects.toThrow("could not be read");
+    expect(env.vault.text("P/quality/characteristics.json")).toBe(content);
+  });
+
+  it("accepts a file with no collection key", async () => {
+    await env.vault.seed("P/risks/risks.json", json({}));
+    await store.loadAll();
+    expect(store.problems()).toEqual([]);
+    await expect(store.upsertRisk(risk("RSK-001"))).resolves.toMatchObject({ id: "RSK-001" });
+  });
+});

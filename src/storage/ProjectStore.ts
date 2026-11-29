@@ -3,12 +3,15 @@ import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, seriali
 import { removeById, replaceById } from "../domain/collections";
 import { errorText } from "../domain/errors";
 import {
+  isRecord,
   normalizeArchitecture,
   normalizeMeta,
   normalizeQuality,
   normalizeRequirements,
   normalizeRisks,
 } from "../domain/normalize";
+import { blankRequirement } from "../domain/requirements";
+import { blankRisk } from "../domain/risks";
 import { slugify } from "../domain/slug";
 import {
   SCHEMA_VERSION,
@@ -47,6 +50,39 @@ function json(value: unknown): string {
 
 function cannotSave(relative: string): string {
   return `${relative} could not be read; fix or remove it before saving`;
+}
+
+/** The list-valued keys of each item file. Saving rewrites them, so they must load without losing entries. */
+const COLLECTIONS: Record<string, string[]> = {
+  [PROJECT_FILES.quality]: ["items", "tradeoffs"],
+  [PROJECT_FILES.requirements]: ["items"],
+  [PROJECT_FILES.risks]: ["items"],
+};
+
+/**
+ * Why saving `normalized` back over `parsed` would lose data, or null when it wouldn't:
+ * the root isn't an object, a collection isn't a list, or the normalizer dropped entries (e.g. ones with no id).
+ */
+function shapeProblem(relative: string, parsed: unknown, normalized: unknown): string | null {
+  const keys = COLLECTIONS[relative];
+  if (!keys) return null;
+  if (!isRecord(parsed)) return "expected a JSON object";
+  const doc = normalized as Record<string, unknown[]>;
+  for (const key of keys) {
+    const raw = parsed[key];
+    if (raw === undefined) continue;
+    if (!Array.isArray(raw)) return `"${key}" is not a list`;
+    const dropped = raw.length - doc[key].length;
+    if (dropped > 0) return `${dropped} ${dropped === 1 ? "entry" : "entries"} in "${key}" could not be loaded (missing an id?)`;
+  }
+  return null;
+}
+
+/** `id` if no item in `items` has it, otherwise the same prefix with the next free number (blankRequirement/blankRisk rule). */
+function freeId<T extends { id: string }>(id: string, items: T[], next: (items: T[]) => string): string {
+  if (!items.some((existing) => existing.id === id)) return id;
+  const number = next(items).split("-")[1];
+  return `${id.split("-")[0]}-${number}`;
 }
 
 async function ensureFolder(app: App, path: string): Promise<void> {
@@ -285,7 +321,14 @@ export class ProjectStore {
     const file = this.file(relative);
     if (!file) return normalize(null);
     try {
-      return normalize(JSON.parse(await this.app.vault.cachedRead(file)));
+      const parsed: unknown = JSON.parse(await this.app.vault.cachedRead(file));
+      const normalized = normalize(parsed);
+      const problem = shapeProblem(relative, parsed, normalized);
+      if (problem) {
+        this.problemMap.set(relative, `${relative} could not be read: ${problem}`);
+        this.unreadable.add(relative);
+      }
+      return normalized;
     } catch (error) {
       this.problemMap.set(relative, `${relative} could not be read: ${errorText(error)}`);
       this.unreadable.add(relative);
@@ -295,7 +338,8 @@ export class ProjectStore {
 
   /**
    * Re-reads `relative` inside vault.process, applies `mutate` to the normalized document and writes it back,
-   * so items edited on disk since the last load are preserved. Refuses files that don't parse.
+   * so items edited on disk since the last load are preserved. Refuses files that don't parse, and files
+   * whose entries the normalizer would drop (saving would delete them).
    */
   private async updateDoc<T>(relative: string, normalize: (value: unknown) => T, mutate: (doc: T) => T): Promise<T> {
     if (this.unreadable.has(relative)) throw new Error(cannotSave(relative));
@@ -313,7 +357,14 @@ export class ProjectStore {
           this.unreadable.add(relative);
           throw new Error(cannotSave(relative));
         }
-        result = mutate(normalize(parsed));
+        const normalized = normalize(parsed);
+        const problem = shapeProblem(relative, parsed, normalized);
+        if (problem) {
+          this.unreadable.add(relative);
+          this.problemMap.set(relative, `${relative} could not be read: ${problem}`);
+          throw new Error(cannotSave(relative));
+        }
+        result = mutate(normalized);
         return json(result);
       });
     }
@@ -321,13 +372,21 @@ export class ProjectStore {
     return result as T;
   }
 
-  upsertRequirement(item: Requirement): Promise<Requirement> {
+  /**
+   * Saves a requirement by id. With `isNew`, an id already taken on disk (another tab or a sync got there first)
+   * is renumbered instead of overwriting that item; the returned item carries the id actually stored.
+   */
+  upsertRequirement(item: Requirement, options: { isNew?: boolean } = {}): Promise<Requirement> {
     return this.serialize(async () => {
       if (!item.statement.trim()) throw new Error("Requirement statement is required");
-      const doc = await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
-        items: replaceById(d.items, item),
-      }));
-      return doc.items.find((existing) => existing.id === item.id) ?? item;
+      let saved = item;
+      await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
+        if (options.isNew) {
+          saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id) };
+        }
+        return { items: replaceById(d.items, saved) };
+      });
+      return saved;
     });
   }
 
@@ -372,13 +431,16 @@ export class ProjectStore {
     });
   }
 
-  upsertRisk(risk: ArchitectureRisk): Promise<ArchitectureRisk> {
+  /** Saves a risk by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertRisk(risk: ArchitectureRisk, options: { isNew?: boolean } = {}): Promise<ArchitectureRisk> {
     return this.serialize(async () => {
       if (!risk.name.trim()) throw new Error("Risk name is required");
-      const doc = await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({
-        items: replaceById(d.items, risk),
-      }));
-      return doc.items.find((existing) => existing.id === risk.id) ?? risk;
+      let saved = risk;
+      await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
+        if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id) };
+        return { items: replaceById(d.items, saved) };
+      });
+      return saved;
     });
   }
 
@@ -407,9 +469,17 @@ export class ProjectStore {
     await this.app.vault.create(path, text);
   }
 
+  /**
+   * Best-effort: bumps architect.json's `updated` after a data write. A failure here must not fail the save,
+   * since the data is already on disk and a retry would write it again (e.g. a duplicate new item).
+   */
   private async touchMeta(): Promise<void> {
-    const meta = await this.readMeta();
-    await this.writeJson(PROJECT_FILES.meta, { ...meta, updated: new Date().toISOString() });
+    try {
+      const meta = await this.readMeta();
+      await this.writeJson(PROJECT_FILES.meta, { ...meta, updated: new Date().toISOString() });
+    } catch {
+      // architect.json is unreadable or couldn't be written; the next load reports it.
+    }
   }
 
   private async writeScaffold(name: string, description: string): Promise<void> {
