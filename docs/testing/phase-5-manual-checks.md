@@ -19,3 +19,5 @@ Obsidian version: ____________
 - [ ] **11. Load time.** Note the plugin's startup feel with the larger bundle: ____________
 - [ ] **12. Unload cleanup.** Disable the plugin while a sketch is open. No `<style id="ac-tldraw-css">` remains (DevTools, Elements).
 - [ ] **13. Watermark.** The tldraw watermark is visible. Record this for the licence decision (spec §12.1): ____________
+- [ ] **14. Crafted file.** Open a crafted `.tldr` containing an embed shape (for example a YouTube URL), an image asset whose `src` is a remote `https://` URL, and a bookmark whose asset has remote `image` and `favicon` URLs. With DevTools, Network tab, cleared first: nothing loads (the embed shows as a link-only card, the image as a placeholder, the bookmark without picture or favicon) and there are **no requests**. Notes: ____________
+- [ ] **15. No embed dialog.** With the canvas focused, press cmd+i (macOS) or ctrl+i (Windows/Linux), and look in the tldraw main menu: no "Insert embed…" dialog or item.
