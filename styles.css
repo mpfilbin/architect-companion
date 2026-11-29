@@ -210,3 +210,6 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-elicit-header .ac-spacer { flex: 1; }
 .ac-elicit-question { padding: var(--size-2-2) 0; flex-wrap: wrap; }
 .ac-captured-mark { color: var(--color-green); font-weight: var(--font-bold); }
+
+/* A list entry's title with an optional badge (an Excalidraw sketch). */
+.ac-file-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--size-4-2); }

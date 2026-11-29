@@ -27,4 +27,14 @@ describe("FileList", () => {
     const target = render(FileList, { heading: "Sketches", noun: "sketch", kind: "sketch", items: [], active: null, empty: "No sketches", onopen: vi.fn(), onnew: vi.fn() });
     expect(target.textContent).toContain("No sketches");
   });
+
+  it("shows an item's badge next to its title", () => {
+    const target = render(FileList, {
+      heading: "Sketches", noun: "sketch", kind: "sketch", active: null, onopen: () => {}, onnew: () => {},
+      items: [{ fileName: "a.tldr", title: "A" }, { fileName: "m.excalidraw.md", title: "M", badge: "Excalidraw" }],
+    });
+    const rows = [...target.querySelectorAll(".ac-sketch-row")];
+    expect(rows[0].querySelector(".ac-file-badge")).toBeNull();
+    expect(rows[1].querySelector(".ac-file-badge")?.textContent).toBe("Excalidraw");
+  });
 });

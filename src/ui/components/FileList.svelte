@@ -12,7 +12,7 @@
     heading: string;
     noun: string;
     kind: string;
-    items: { fileName: string; title: string; detail?: string }[];
+    items: { fileName: string; title: string; detail?: string; badge?: string }[];
     active: string | null;
     empty?: string;
     onopen: (fileName: string) => void;
@@ -35,7 +35,7 @@
     {#each items as item, index (`${index}-${item.fileName}`)}
       <button class="ac-style-row ac-{kind}-row" class:is-active={item.fileName === active} onclick={() => onopen(item.fileName)}>
         <span class="ac-style-text">
-          <strong>{item.title}</strong>
+          <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-purple ac-badge-plain ac-file-badge">{item.badge}</span>{/if}</span>
           {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}
         </span>
       </button>
