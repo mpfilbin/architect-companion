@@ -80,4 +80,27 @@ describe("RequirementEditor", () => {
     await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
     expect(notices).toContain("That requirement no longer exists");
   });
+
+  it("shows the required-statement message while the statement is blank", async () => {
+    const { target } = await setup("");
+    expect(target.querySelector(".ac-required")?.textContent).toBe("Requirement statement is required");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export CSV");
+    expect(target.textContent).not.toContain("Requirement statement is required");
+  });
+
+  it("gives two new requirements opened from the same snapshot different ids", async () => {
+    const { env, props, target: first } = await setup("");
+    const second = render(RequirementEditor, { ...props, onsaved: vi.fn() });
+    type(first.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "First");
+    type(second.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Second");
+    click(first.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
+    click(second.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(fileItems(env)).toHaveLength(3));
+    expect(fileItems(env).map((i: { id: string; statement: string }) => [i.id, i.statement])).toEqual([
+      ["REQ-001", "Export CSV"],
+      ["REQ-002", "First"],
+      ["REQ-003", "Second"],
+    ]);
+  });
 });

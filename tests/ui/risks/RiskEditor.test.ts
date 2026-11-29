@@ -61,4 +61,34 @@ describe("RiskEditor", () => {
     choose(target, "residualFrequency", "frequent");
     expect(target.querySelector(".ac-residual-class")?.textContent).toBe("Unacceptable");
   });
+
+  it("shows the required-name message while the name is blank", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-required")?.textContent).toBe("Risk name is required");
+    const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
+    name.value = "Vendor lock-in";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(target.textContent).not.toContain("Risk name is required");
+  });
+
+  it("gives two new risks opened from the same snapshot different ids", async () => {
+    const { env, props } = await setup();
+    const second = render(RiskEditor, { ...props, onsaved: vi.fn() });
+    const first = document.body.firstElementChild as HTMLElement;
+    for (const [target, value] of [[first, "First"], [second, "Second"]] as const) {
+      const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
+      name.value = value;
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+    }
+    click(first.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("RSK-001"));
+    click(second.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items).toHaveLength(2));
+    expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items.map((r: { id: string; name: string }) => [r.id, r.name])).toEqual([
+      ["RSK-001", "First"],
+      ["RSK-002", "Second"],
+    ]);
+  });
 });

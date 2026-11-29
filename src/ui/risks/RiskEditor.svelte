@@ -57,7 +57,7 @@
 
   async function save(): Promise<void> {
     const wasNew = get(isNew);
-    const saved = await editor.save((store, value) => store.upsertRisk(value), "Risk saved");
+    const saved = await editor.save((store, value) => store.upsertRisk(value, { isNew: wasNew }), "Risk saved");
     if (saved && wasNew) onsaved(saved.id);
   }
 
@@ -104,6 +104,7 @@
     <p class="ac-muted"><strong>Status:</strong> use Closed only when the risk no longer exists, not when the mitigation is planned.</p>
   </div>
   <label class="ac-field"><span>Name</span><input name="name" type="text" placeholder="What could go wrong" bind:value={$draft.name} /></label>
+  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Risk name is required</div>{/if}
   <div class="ac-form-row">
     <ChoiceField label="Category" name="category" bind:value={$draft.category} options={opts(CATEGORIES)} />
     <ChoiceField label="ADM phase" name="admPhase" bind:value={$draft.admPhase} options={opts(ADM_PHASES)} />
