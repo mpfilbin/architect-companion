@@ -16,7 +16,7 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
 
-Leaving an editor with unsaved changes asks before discarding them.
+Moving to another screen within the workspace while an editor has unsaved changes asks before discarding them. Closing the Obsidian tab or using Obsidian's back and forward navigation does not ask.
 
 Diagrams and Sketches are coming in later versions; their navigation entries are shown but disabled.
 
