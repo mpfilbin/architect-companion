@@ -15,7 +15,7 @@ Architect Companion is a workspace for software architects. A **project** is any
 - **Risks**: a TOGAF-style register with initial and residual effect and frequency, impact and classification, **heat maps** that filter the register, and a **Process** guide.
 - **Architecture**: choose a primary style from the catalog, record why, map building blocks, and compare styles against your driving quality characteristics.
 - **Diagrams**: Mermaid renders locally; other types (PlantUML, C4, Graphviz, D2, …) render through Kroki only after you enable it in settings. Export SVG or PNG into `diagrams/exports/`. The source editor uses Obsidian's CodeMirror with syntax highlighting that follows your theme.
-- **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`.
+- **Sketches**: freeform drawings with tldraw, saved as `.tldr` files in the project folder; export SVG or PNG into `sketches/exports/`. With the Excalidraw plugin installed, New sketch can also create Excalidraw drawings in `sketches/`. They open in Excalidraw, and export and delete from the Sketches panel.
 - **Report**: export the architecture report as a note in the project folder, or as a PDF.
 - **Field help**: every form field and dialog field has a bold label and a (?) icon; hover it, or focus it with Tab, to see what the field collects. The wording lives in `src/ui/field-help.ts`.
 - Decisions show where they are referenced, and each reference opens the requirement, characteristic or risk.
