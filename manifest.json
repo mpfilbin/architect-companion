@@ -1,9 +1,9 @@
 {
 	"id": "architect-companion",
 	"name": "Architect Companion",
-	"version": "0.18.1",
+	"version": "0.18.2",
 	"minAppVersion": "1.14.0",
-	"description": "An architecture companion for Obsidian.",
+	"description": "Manage software architecture projects: weigh quality trade-offs, track risks, record architecture decisions and requirements, and export an architecture report.",
 	"author": "Michael Filbin",
 	"isDesktopOnly": true
 }

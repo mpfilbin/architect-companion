@@ -1,10 +1,21 @@
 # Architect Companion
 
-An Obsidian plugin. Desktop-only; the plugin's own code makes no network requests unless you turn on Kroki rendering. The Notes preview loads remote images or embeds that a note itself contains, as reading view does (see [Network use](#network-use)).
+Architect Companion is an Obsidian plugin for software architects. It gives each architecture project a workspace in your vault for the work that is hard to keep straight in scattered documents: choosing an architecture, weighing competing qualities against each other, recording why you decided what you did, and keeping track of what could go wrong.
+
+Everything is stored as ordinary Markdown and JSON files in your vault. You can search it, link to it, version it and keep working with it outside the plugin.
+
+- **Make trade-off decisions.** Pick the quality characteristics that drive your system, such as scalability, availability or testability, and write a measurable scenario for each. The plugin lists the known tensions between the characteristics you chose, like scalability against simplicity, and asks how you will lean and what you are giving up. You can compare architecture styles against your driving characteristics, then turn a trade-off into a recorded decision in one step.
+- **Identify key risks.** Keep a TOGAF-style risk register. Rate each risk before and after mitigation by effect and frequency, see both on heat maps, and filter the register from them. A guided process helps you write risks that are specific and owned.
+- **Manage architecture decisions.** Record decisions as ADRs (Context, Decision, Consequences, Alternatives), with automatic numbering, statuses, and superseding. They are ordinary Markdown notes, and each one shows the requirements, characteristics and risks that refer to it.
+- **Capture and qualify requirements.** Elicit requirements with question prompts, and check them for vague wording, missing sources and missing measures. Link each one to the characteristic it serves and the decisions that satisfy it.
+- **See what needs attention.** The overview flags unacceptable risks, driving characteristics with no measure or decision, broken decision links, vague requirements and stale proposals.
+- **Show your thinking.** Draw diagrams (Mermaid, PlantUML, C4 and more) and freeform sketches, keep project notes, and export the whole project as an architecture report, as a note or a PDF.
+
+Desktop-only. The plugin's own code makes no network requests unless you turn on Kroki rendering. The Notes preview loads remote images or embeds that a note itself contains, as reading view does (see [Network use](#network-use)).
 
 ## Features
 
-Architect Companion is a workspace for software architects. A **project** is any vault folder containing an `architect.json` file, in the same format as the standalone Architect Companion app, so existing project folders can be copied into a vault and opened directly.
+A **project** is any vault folder containing an `architect.json` file, in the same format as the standalone Architect Companion app, so existing project folders can be copied into a vault and opened directly.
 
 - **Workspace view**: one tab per project, with the module navigation on the left. It reopens on the same project and module after a restart.
 - **Projects**: create a new project, turn an existing folder into one, or open any project found in the vault. Recent projects are remembered.
