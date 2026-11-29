@@ -68,6 +68,33 @@ describe("noteToBlocks", () => {
   });
 });
 
+describe("noteToBlocks hardening", () => {
+  it("keeps a # that is part of the heading text and strips a closing sequence", () => {
+    expect(noteToBlocks("# Using C#\n# Title ##\n#\n## # \n")).toEqual([
+      { kind: "h4", text: "Using C#" },
+      { kind: "h4", text: "Title" },
+      { kind: "h4", text: "" },
+      { kind: "h4", text: "" },
+    ]);
+  });
+
+  it("reads headings with long space or hash runs in linear time", () => {
+    const spaces = `# a${" ".repeat(20000)}b`;
+    const hashes = `# a ${"#".repeat(20000)}b`;
+    const start = performance.now();
+    expect(noteToBlocks(spaces)).toEqual([{ kind: "h4", text: `a${" ".repeat(20000)}b` }]);
+    expect(noteToBlocks(hashes)).toEqual([{ kind: "h4", text: `a ${"#".repeat(20000)}b` }]);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+
+  it("treats fence languages that are Object prototype keys as code", () => {
+    expect(noteToBlocks("```constructor\nx\n```\n\n```__proto__\ny\n```\n")).toEqual([
+      { kind: "code", lang: "constructor", text: "x" },
+      { kind: "code", lang: "__proto__", text: "y" },
+    ]);
+  });
+});
+
 describe("inlineText", () => {
   it("reduces inline Markdown to display text", () => {
     expect(inlineText("**bold** _it_ *em* ~~gone~~ ==hi== `code`")).toBe("bold it em gone hi code");

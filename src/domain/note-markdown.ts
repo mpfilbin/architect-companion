@@ -17,7 +17,9 @@ export const DIAGRAM_FENCES: Record<string, string> = {
 };
 
 const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+/** Opening marker only; the closing `#` sequence is stripped in code (a lazy regex for it backtracks cubically). */
+const HEADING = /^\s{0,3}#{1,6}(?:\s+(.*))?$/;
+const CLOSING_HASHES = /(?:^|\s)#+$/;
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
@@ -87,7 +89,8 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
       i += 1;
       while (i < lines.length && !close.test(lines[i])) body.push(lines[i++]);
       const text = body.join("\n");
-      blocks.push(DIAGRAM_FENCES[lang] ? { kind: "diagram", type: DIAGRAM_FENCES[lang], source: text } : { kind: "code", lang, text });
+      const isDiagram = Object.prototype.hasOwnProperty.call(DIAGRAM_FENCES, lang);
+      blocks.push(isDiagram ? { kind: "diagram", type: DIAGRAM_FENCES[lang], source: text } : { kind: "code", lang, text });
       continue;
     }
     if (!line.trim()) {
@@ -101,7 +104,8 @@ export function noteToBlocks(markdown: string): NoteBlock[] {
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      blocks.push({ kind: "h4", text: inlineText(heading[1]) });
+      const text = (heading[1] ?? "").trimEnd().replace(CLOSING_HASHES, "").trimEnd();
+      blocks.push({ kind: "h4", text: inlineText(text) });
       continue;
     }
     if (EMBED_LINE.test(line)) {
