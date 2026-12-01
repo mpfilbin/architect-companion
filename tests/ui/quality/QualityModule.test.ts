@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { characteristicById } from "../../../src/domain/catalog";
 import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
@@ -53,6 +54,18 @@ describe("QualityModule", () => {
     expect(target.textContent).toContain(
       "4 characteristics are marked driving. An architecture can only optimize a few. Keep the top three.",
     );
+  });
+
+  it("lists the catalog alphabetically in the picker, with the first entry selected", async () => {
+    const { target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+    const dropdown = settingNamed("Characteristic").dropdowns[0];
+    const ids = [...dropdown.options.keys()];
+    const names = ids.map((id) => characteristicById(id)!.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(names[0]).toBe("Abstraction");
+    expect(ids).toContain("extensibility");
+    expect(ids).not.toContain("performance");
   });
 
   it("adds a characteristic from the catalog", async () => {

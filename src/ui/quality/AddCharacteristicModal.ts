@@ -5,9 +5,13 @@ import type { CharacteristicDef } from "../../domain/catalog";
 export class AddCharacteristicModal extends Modal {
   private catalogId: string;
 
-  constructor(app: App, private readonly available: CharacteristicDef[], private readonly onadd: (catalogId: string) => void) {
+  private readonly available: CharacteristicDef[];
+
+  /** `available` is shown alphabetically so a long catalog is easy to scan. */
+  constructor(app: App, available: CharacteristicDef[], private readonly onadd: (catalogId: string) => void) {
     super(app);
-    this.catalogId = available[0]?.id ?? "";
+    this.available = [...available].sort((a, b) => a.name.localeCompare(b.name));
+    this.catalogId = this.available[0]?.id ?? "";
   }
 
   onOpen(): void {
