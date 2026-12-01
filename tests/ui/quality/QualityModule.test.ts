@@ -27,9 +27,22 @@ describe("QualityModule", () => {
     const { target, onroute } = await setup();
     expect(target.querySelector("h2")?.textContent).toBe("Quality attributes");
     expect(target.textContent).toContain("Choose up to three drivers");
-    expect(target.textContent).toContain("Operational · medium");
+    const row = target.querySelector(".ac-quality-row")!;
+    expect(row.querySelector(".ac-quality-name")?.textContent).toBe("Performance");
+    expect(row.querySelector(".ac-quality-category")?.textContent).toBe("Operational");
+    expect(row.querySelector(".ac-quality-priority")?.textContent).toBe("medium");
+    expect(row.querySelector(".ac-quality-driving .ac-badge")).toBeNull();
     click(target.querySelector<HTMLButtonElement>(".ac-quality-row")!);
     expect(onroute).toHaveBeenCalledWith("q1", null);
+  });
+
+  it("shows the measure in the middle and the Driving badge beside the category and priority", async () => {
+    const item = { ...newQualityItem("performance", "q1"), driving: true };
+    item.scenario = { ...item.scenario, measure: "p95 under 100ms" };
+    const { target } = await setup([item]);
+    const row = target.querySelector(".ac-quality-row")!;
+    expect(row.querySelector(".ac-quality-measure")?.textContent).toBe("p95 under 100ms");
+    expect(row.querySelector(".ac-quality-badges .ac-quality-driving .ac-badge-blue")?.textContent).toBe("Driving");
   });
 
   it("warns when more than three characteristics are driving", async () => {

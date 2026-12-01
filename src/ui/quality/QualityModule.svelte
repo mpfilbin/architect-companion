@@ -63,10 +63,15 @@
       {#each doc.items as entry, index (`${index}-${entry.id}`)}
         <li>
           <button class="ac-list-row ac-quality-row" onclick={() => onroute(entry.id, tab)}>
-            <span>{entry.name}</span>
-            <span class="ac-muted">{entry.category} · {entry.priority}{entry.scenario.measure ? ` · ${entry.scenario.measure}` : ""}</span>
-            <span class="ac-badge {entry.driving ? 'ac-badge-blue' : ''}">{entry.driving ? "Driving" : entry.priority}</span>
-            <span></span>
+            <span class="ac-quality-name">{entry.name}</span>
+            <span class="ac-muted ac-quality-measure">{entry.scenario.measure}</span>
+            <span class="ac-quality-badges">
+              <span class="ac-badge ac-quality-category">{entry.category}</span>
+              <span class="ac-badge ac-quality-priority">{entry.priority}</span>
+              <span class="ac-quality-driving">
+                {#if entry.driving}<span class="ac-badge ac-badge-blue">Driving</span>{/if}
+              </span>
+            </span>
           </button>
         </li>
       {/each}
