@@ -15,7 +15,7 @@ async function setup(tab: string | null, primary = "") {
   await seedProject(env.vault, "P");
   await env.vault.seed(
     "P/architecture/system.json",
-    `${JSON.stringify({ primaryStyleId: primary, rationale: "", integrationPattern: "", blocks: [] }, null, 2)}\n`,
+    `${JSON.stringify({ primaryStyleId: primary, integrationPattern: "", blocks: [] }, null, 2)}\n`,
   );
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();

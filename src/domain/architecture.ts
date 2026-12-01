@@ -19,14 +19,14 @@ export function ratingTone(value: number): "green" | "yellow" | "red" {
 }
 
 /** The app's "Record as decision" ADR for a style; saveAdr assigns the number and file name. */
-export function styleDecision(style: StyleProfile, rationale: string, date: string): Adr {
+export function styleDecision(style: StyleProfile, date: string): Adr {
   return {
     ...blankAdr(date),
     title: `Adopt ${style.name}`,
     status: "proposed",
     tags: ["style"],
     context: `${style.summary}\n\nUse it when: ${style.when}`,
-    decision: rationale.trim() || `Use ${style.name} as the primary architectural style.`,
+    decision: `Use ${style.name} as the primary architectural style.`,
     consequences: style.pitfalls.map((pitfall) => `- ${pitfall}`).join("\n"),
     alternatives: STYLES.filter((other) => other.id !== style.id)
       .map((other) => `- ${other.name}: ${other.summary}`)

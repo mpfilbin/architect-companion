@@ -17,7 +17,7 @@ describe("ProjectStore.create", () => {
     const meta = JSON.parse(env.vault.text("Work/payments-platform/architect.json")!);
     expect(meta).toMatchObject({ schemaVersion: 1, name: "Payments Platform", description: "Money" });
     expect(env.vault.text("Work/payments-platform/architecture/system.json")).toBe(
-      `${JSON.stringify({ primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [] }, null, 2)}\n`,
+      `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [] }, null, 2)}\n`,
     );
     expect(env.vault.text("Work/payments-platform/quality/characteristics.json")).toBe(`${JSON.stringify({ items: [], tradeoffs: [] }, null, 2)}\n`);
     expect(env.vault.text("Work/payments-platform/requirements/requirements.json")).toBe(`${JSON.stringify({ items: [] }, null, 2)}\n`);

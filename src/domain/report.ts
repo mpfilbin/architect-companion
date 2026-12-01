@@ -136,9 +136,6 @@ function buildBlocks(
   } else {
     blocks.push({ kind: "p", text: "No architecture style chosen." });
   }
-  if (architecture.rationale.trim()) {
-    blocks.push({ kind: "labeled", label: "Rationale", text: architecture.rationale });
-  }
   if (architecture.blocks.length) {
     blocks.push({ kind: "h3", text: "Building blocks" });
     blocks.push({

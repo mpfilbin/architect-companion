@@ -21,31 +21,18 @@
 
   const SAVE_DELAY = 600;
   // svelte-ignore state_referenced_locally -- seeded once; later disk changes apply only when no save is pending
-  let rationale = $state(doc.rationale);
-  // svelte-ignore state_referenced_locally -- seeded once; later disk changes apply only when no save is pending
   let pattern = $state(doc.integrationPattern);
   let recording = $state(false);
 
-  // Saves that have left the debounce but not finished writing. A reload that lands meanwhile
-  // still carries the old text, so adoption waits for them too.
-  let rationaleWriting = 0;
+  // A save that has left the debounce but not finished writing. A reload that lands meanwhile
+  // still carries the old value, so adoption waits for it too.
   let patternWriting = 0;
-  const rationaleSave = new Debounced(SAVE_DELAY, () => {
-    rationaleWriting++;
-    void project.run((store) => store.setRationale(rationale)).finally(() => rationaleWriting--);
-  });
   const patternSave = new Debounced(SAVE_DELAY, () => {
     patternWriting++;
     void project.run((store) => store.setIntegrationPattern(pattern)).finally(() => patternWriting--);
   });
 
-  // Adopt disk changes only when the document changes; typing must not re-run these.
-  $effect(() => {
-    const incoming = doc.rationale;
-    untrack(() => {
-      if (!rationaleSave.pending && rationaleWriting === 0 && incoming !== rationale) rationale = incoming;
-    });
-  });
+  // Adopt disk changes only when the document changes; typing must not re-run this.
   $effect(() => {
     const incoming = doc.integrationPattern;
     untrack(() => {
@@ -64,11 +51,6 @@
     patternSave.schedule();
   }
 
-  function onRationale(event: Event): void {
-    rationale = (event.currentTarget as HTMLTextAreaElement).value;
-    rationaleSave.schedule();
-  }
-
   function usePrimary(): void {
     void project.run((store) => store.setPrimaryStyle(style.id));
   }
@@ -77,8 +59,7 @@
     if (recording) return;
     recording = true;
     try {
-      rationaleSave.flush();
-      const result = await project.run((store) => store.saveAdr(styleDecision(style, rationale, today())));
+      const result = await project.run((store) => store.saveAdr(styleDecision(style, today())));
       if (result.ok) onopenadr(result.value.fileName);
     } finally {
       recording = false;
@@ -86,7 +67,6 @@
   }
 
   onDestroy(() => {
-    rationaleSave.flush();
     patternSave.flush();
   });
 </script>
@@ -126,7 +106,7 @@
       {#each style.pitfalls as pitfall (pitfall)}<li>{pitfall}</li>{/each}
     </ul>
   </div>
-  <div class="ac-field">
+  <div class="ac-field ac-fit-profile">
     <strong>Fit profile</strong>
     {#each rated as item (item.id)}
       <div class="ac-rating-row">
@@ -135,13 +115,4 @@
       </div>
     {/each}
   </div>
-  <label class="ac-field">
-    <FieldLabel label="Why this style" help="style.rationale" />
-    <textarea
-      name="rationale"
-      placeholder="What in the domain or constraints makes this style the right bet?"
-      value={rationale}
-      oninput={onRationale}
-    ></textarea>
-  </label>
 </div>

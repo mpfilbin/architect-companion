@@ -31,13 +31,10 @@ describe("ProjectStore architecture", () => {
   });
 
   it("changes only its own field, keeping other fields edited on disk", async () => {
-    const { env, store, read } = await setup({ primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [] });
-    env.vault.poke(FILE, `${JSON.stringify({ primaryStyleId: "layered", rationale: "", integrationPattern: "", blocks: [block()] }, null, 2)}\n`);
-    await store.setRationale("Small team");
+    const { env, store, read } = await setup({ primaryStyleId: "", integrationPattern: "", blocks: [] });
+    env.vault.poke(FILE, `${JSON.stringify({ primaryStyleId: "layered", integrationPattern: "", blocks: [block()] }, null, 2)}\n`);
     await store.setIntegrationPattern("choreography");
-    expect(read()).toEqual({
-      primaryStyleId: "layered", rationale: "Small team", integrationPattern: "choreography", blocks: [block()],
-    });
+    expect(read()).toEqual({ primaryStyleId: "layered", integrationPattern: "choreography", blocks: [block()] });
     await store.setIntegrationPattern("");
     expect(read().integrationPattern).toBe("");
   });
@@ -54,7 +51,7 @@ describe("ProjectStore architecture", () => {
 
   it("removes a block and its id from other blocks' dependsOn", async () => {
     const { store, read } = await setup({
-      primaryStyleId: "", rationale: "", integrationPattern: "",
+      primaryStyleId: "", integrationPattern: "",
       blocks: [block(), block({ id: "b2", name: "Worker", dependsOn: ["b1"] })],
     });
     await store.removeBlock("b1");
@@ -62,17 +59,23 @@ describe("ProjectStore architecture", () => {
   });
 
   it("refuses to save when a block would be dropped, leaving the file unchanged", async () => {
-    const raw = { primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [{ name: "no id" }] };
+    const raw = { primaryStyleId: "", integrationPattern: "", blocks: [{ name: "no id" }] };
     const { env, store } = await setup(raw);
     const before = env.vault.text(FILE);
-    await expect(store.setRationale("x")).rejects.toThrow("architecture/system.json could not be read; fix or remove it before saving");
+    await expect(store.setIntegrationPattern("choreography")).rejects.toThrow("architecture/system.json could not be read; fix or remove it before saving");
     expect(env.vault.text(FILE)).toBe(before);
     expect(store.problems().map((p) => p.file)).toContain("architecture/system.json");
   });
 
   it("writes the legacy orchestration style back as microservices + orchestration on the next save", async () => {
-    const { store, read } = await setup({ primaryStyleId: "orchestration", rationale: "", integrationPattern: "", blocks: [] });
-    await store.setRationale("Why");
-    expect(read()).toMatchObject({ primaryStyleId: "microservices", integrationPattern: "orchestration", rationale: "Why" });
+    const { store, read } = await setup({ primaryStyleId: "orchestration", integrationPattern: "", blocks: [] });
+    await store.setPrimaryStyle("microservices");
+    expect(read()).toMatchObject({ primaryStyleId: "microservices", integrationPattern: "orchestration" });
+  });
+
+  it("drops a rationale left in an older architecture file on the next save", async () => {
+    const { store, read } = await setup({ primaryStyleId: "layered", rationale: "Small team", integrationPattern: "", blocks: [] });
+    await store.setPrimaryStyle("microservices");
+    expect(read()).toEqual({ primaryStyleId: "microservices", integrationPattern: "", blocks: [] });
   });
 });
