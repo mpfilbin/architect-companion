@@ -68,6 +68,19 @@ describe("QualityModule", () => {
     expect(ids).not.toContain("performance");
   });
 
+  it("describes the selected characteristic in the dialog, and updates it when the selection changes", async () => {
+    const { target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+    const description = () => modals.at(-1)!.contentEl.querySelector(".ac-characteristic-description")!;
+    const abstraction = characteristicById("abstraction")!;
+    expect(description().textContent).toBe(`${abstraction.category}. ${abstraction.definition}`);
+    expect(description().getAttribute("aria-live")).toBe("polite");
+    settingNamed("Characteristic").dropdowns[0].change("extensibility");
+    const extensibility = characteristicById("extensibility")!;
+    expect(description().textContent).toBe(`${extensibility.category}. ${extensibility.definition}`);
+    expect(description().textContent).toContain("Structural.");
+  });
+
   it("adds a characteristic from the catalog", async () => {
     const { env, target } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-add")!);

@@ -16,10 +16,20 @@ export class AddCharacteristicModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("Add characteristic");
+    let description: HTMLElement | null = null;
+    const describe = (): void => {
+      const def = this.available.find((item) => item.id === this.catalogId);
+      description?.setText(def ? `${def.category}. ${def.definition}` : "");
+    };
     fieldHelp(new Setting(this.contentEl).setName("Characteristic"), "quality.characteristic").addDropdown((dropdown) => {
       for (const def of this.available) dropdown.addOption(def.id, `${def.name} (${def.category})`);
-      dropdown.setValue(this.catalogId).onChange((value) => (this.catalogId = value));
+      dropdown.setValue(this.catalogId).onChange((value) => {
+        this.catalogId = value;
+        describe();
+      });
     });
+    description = this.contentEl.createDiv({ cls: "ac-muted ac-characteristic-description", attr: { "aria-live": "polite" } });
+    describe();
     new Setting(this.contentEl).setName("Add").addButton((button) =>
       button
         .setButtonText("Add")
