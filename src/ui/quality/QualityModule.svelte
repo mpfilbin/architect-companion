@@ -2,6 +2,7 @@
   import { availableCharacteristics, drivingCount, newQualityItem, relevantTensions } from "../../domain/quality";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
+  import Tabs from "../components/Tabs.svelte";
   import { AddCharacteristicModal } from "./AddCharacteristicModal";
   import QualityEditor from "./QualityEditor.svelte";
   import TradeoffCard from "./TradeoffCard.svelte";
@@ -22,8 +23,14 @@
     onopenadr: (fileName: string) => void;
   } = $props();
 
+  const TABS = [
+    { id: "attributes", label: "Attributes" },
+    { id: "tradeoffs", label: "Trade-offs" },
+  ];
+
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
+  let active = $derived(tab && TABS.some((t) => t.id === tab) ? tab : "attributes");
   let doc = $derived($current?.snapshot.quality ?? { items: [], tradeoffs: [] });
   let driving = $derived(drivingCount(doc.items));
   let available = $derived(availableCharacteristics(doc.items));
@@ -48,37 +55,38 @@
     <span class="ac-spacer"></span>
     <button class="mod-cta ac-add" disabled={available.length === 0} onclick={openAdd}>Add characteristic</button>
   </div>
-  {#if driving > 3}
-    <div class="ac-callout ac-callout-orange">
-      {driving} characteristics are marked driving. An architecture can only optimize a few. Keep the top three.
-    </div>
-  {/if}
-  {#if doc.items.length === 0}
-    <div class="ac-empty">
-      <p><strong>No characteristics yet</strong></p>
-      <p>Add the qualities this system must exhibit, then mark the few that should drive the style.</p>
-    </div>
-  {:else}
-    <ul class="ac-list">
-      {#each doc.items as entry, index (`${index}-${entry.id}`)}
-        <li>
-          <button class="ac-list-row ac-quality-row" onclick={() => onroute(entry.id, tab)}>
-            <span class="ac-quality-name">{entry.name}</span>
-            <span class="ac-muted ac-quality-measure">{entry.scenario.measure}</span>
-            <span class="ac-quality-badges">
-              <span class="ac-badge ac-quality-category">{entry.category}</span>
-              <span class="ac-badge ac-quality-priority">{entry.priority}</span>
-              <span class="ac-quality-driving">
-                {#if entry.driving}<span class="ac-badge ac-badge-blue">Driving</span>{/if}
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  {#if active === "attributes"}
+    {#if driving > 3}
+      <div class="ac-callout ac-callout-orange">
+        {driving} characteristics are marked driving. An architecture can only optimize a few. Keep the top three.
+      </div>
+    {/if}
+    {#if doc.items.length === 0}
+      <div class="ac-empty">
+        <p><strong>No characteristics yet</strong></p>
+        <p>Add the qualities this system must exhibit, then mark the few that should drive the style.</p>
+      </div>
+    {:else}
+      <ul class="ac-list">
+        {#each doc.items as entry, index (`${index}-${entry.id}`)}
+          <li>
+            <button class="ac-list-row ac-quality-row" onclick={() => onroute(entry.id, tab)}>
+              <span class="ac-quality-name">{entry.name}</span>
+              <span class="ac-muted ac-quality-measure">{entry.scenario.measure}</span>
+              <span class="ac-quality-badges">
+                <span class="ac-badge ac-quality-category">{entry.category}</span>
+                <span class="ac-badge ac-quality-priority">{entry.priority}</span>
+                <span class="ac-quality-driving">
+                  {#if entry.driving}<span class="ac-badge ac-badge-blue">Driving</span>{/if}
+                </span>
               </span>
-            </span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-  {/if}
-  <section class="ac-section">
-    <h3>Trade-offs</h3>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
     <p class="ac-muted">Tensions appear when a related characteristic is in this project. Record how you will lean, and link the decision.</p>
     {#if tensions.length === 0}
       <p class="ac-empty">Add characteristics to see known tensions.</p>
@@ -94,5 +102,5 @@
         />
       {/each}
     {/if}
-  </section>
+  {/if}
 {/if}

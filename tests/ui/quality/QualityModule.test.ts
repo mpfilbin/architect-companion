@@ -10,7 +10,7 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(items = [newQualityItem("performance", "q1")]) {
+async function setup(items = [newQualityItem("performance", "q1")], tab: string | null = null) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs: [] }, null, 2)}\n`);
@@ -18,7 +18,7 @@ async function setup(items = [newQualityItem("performance", "q1")]) {
   await project.reload();
   const onroute = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  const target = render(QualityModule, { host, project, item: null, tab: null, onroute, onopenadr: vi.fn() });
+  const target = render(QualityModule, { host, project, item: null, tab, onroute, onopenadr: vi.fn() });
   return { env, target, onroute };
 }
 
@@ -70,15 +70,44 @@ describe("QualityModule", () => {
     );
   });
 
-  it("shows relevant tensions", async () => {
+  it("opens on the Attributes tab, without the trade-offs", async () => {
     const { target } = await setup();
-    expect(target.textContent).toContain("Performance vs Security");
-    expect(target.textContent).toContain("One side is not in this project yet.");
+    const tabs = [...target.querySelectorAll<HTMLButtonElement>(".ac-tab")];
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Attributes", "Trade-offs"]);
+    expect(tabs[0].classList.contains("is-active")).toBe(true);
+    expect(target.querySelector(".ac-quality-row")).not.toBeNull();
+    expect(target.textContent).not.toContain("Performance vs Security");
   });
 
-  it("shows the empty state", async () => {
+  it("falls back to the Attributes tab for an unknown tab", async () => {
+    const { target } = await setup(undefined, "nonsense");
+    expect(target.querySelector(".ac-quality-row")).not.toBeNull();
+  });
+
+  it("switches tabs through the route", async () => {
+    const { target, onroute } = await setup();
+    click([...target.querySelectorAll<HTMLButtonElement>(".ac-tab")][1]);
+    expect(onroute).toHaveBeenCalledWith(null, "tradeoffs");
+  });
+
+  it("shows relevant tensions on the Trade-offs tab, without the list", async () => {
+    const { target } = await setup(undefined, "tradeoffs");
+    expect(target.querySelector(".ac-tab.is-active")?.textContent?.trim()).toBe("Trade-offs");
+    expect(target.textContent).toContain("Performance vs Security");
+    expect(target.textContent).toContain("One side is not in this project yet.");
+    expect(target.querySelector(".ac-quality-row")).toBeNull();
+  });
+
+  it("shows the empty states", async () => {
     const { target } = await setup([]);
     expect(target.textContent).toContain("No characteristics yet");
-    expect(target.textContent).toContain("Add characteristics to see known tensions.");
+    const trade = await setup([], "tradeoffs");
+    expect(trade.target.textContent).toContain("Add characteristics to see known tensions.");
+  });
+
+  it("keeps the tab when opening a characteristic", async () => {
+    const { target, onroute } = await setup(undefined, "attributes");
+    click(target.querySelector<HTMLButtonElement>(".ac-quality-row")!);
+    expect(onroute).toHaveBeenCalledWith("q1", "attributes");
   });
 });

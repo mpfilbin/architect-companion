@@ -40,7 +40,7 @@ async function setupInModule(tradeoffs: object[] = []) {
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  const target = render(QualityModule, { host, project, item: null, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
+  const target = render(QualityModule, { host, project, item: null, tab: "tradeoffs", onroute: vi.fn(), onopenadr: vi.fn() });
   const card = [...target.querySelectorAll(".ac-tradeoff")].find((c) => c.textContent?.includes("Performance vs Security"))!;
   return { env, project, text: card.querySelector<HTMLTextAreaElement>("textarea")! };
 }
