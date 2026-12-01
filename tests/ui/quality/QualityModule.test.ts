@@ -10,16 +10,17 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(items = [newQualityItem("performance", "q1")]) {
+async function setup(items = [newQualityItem("performance", "q1")], tab: string | null = null, collapsedTradeoffs: string[] = []) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs: [] }, null, 2)}\n`);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const onroute = vi.fn();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  const target = render(QualityModule, { host, project, item: null, tab: null, onroute, onopenadr: vi.fn() });
-  return { env, target, onroute };
+  const plugin = { settings: { collapsedTradeoffs }, saveSettings: vi.fn(async () => {}) };
+  const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
+  const target = render(QualityModule, { host, project, item: null, tab, onroute, onopenadr: vi.fn() });
+  return { env, target, onroute, plugin };
 }
 
 describe("QualityModule", () => {
@@ -70,15 +71,89 @@ describe("QualityModule", () => {
     );
   });
 
-  it("shows relevant tensions", async () => {
+  it("opens on the Attributes tab, without the trade-offs", async () => {
     const { target } = await setup();
-    expect(target.textContent).toContain("Performance vs Security");
-    expect(target.textContent).toContain("One side is not in this project yet.");
+    const tabs = [...target.querySelectorAll<HTMLButtonElement>(".ac-tab")];
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Attributes", "Trade-offs"]);
+    expect(tabs[0].classList.contains("is-active")).toBe(true);
+    expect(target.querySelector(".ac-quality-row")).not.toBeNull();
+    expect(target.textContent).not.toContain("Performance vs Security");
   });
 
-  it("shows the empty state", async () => {
+  it("falls back to the Attributes tab for an unknown tab", async () => {
+    const { target } = await setup(undefined, "nonsense");
+    expect(target.querySelector(".ac-quality-row")).not.toBeNull();
+  });
+
+  it("switches tabs through the route", async () => {
+    const { target, onroute } = await setup();
+    click([...target.querySelectorAll<HTMLButtonElement>(".ac-tab")][1]);
+    expect(onroute).toHaveBeenCalledWith(null, "tradeoffs");
+  });
+
+  it("shows relevant tensions on the Trade-offs tab, without the list", async () => {
+    const { target } = await setup(undefined, "tradeoffs");
+    expect(target.querySelector(".ac-tab.is-active")?.textContent?.trim()).toBe("Trade-offs");
+    expect(target.textContent).toContain("Performance vs Security");
+    expect(target.textContent).toContain("One side is not in this project yet.");
+    expect(target.querySelector(".ac-quality-row")).toBeNull();
+  });
+
+  it("shows the empty states", async () => {
     const { target } = await setup([]);
     expect(target.textContent).toContain("No characteristics yet");
-    expect(target.textContent).toContain("Add characteristics to see known tensions.");
+    const trade = await setup([], "tradeoffs");
+    expect(trade.target.textContent).toContain("Add characteristics to see known tensions.");
+  });
+
+  it("keeps the tab when opening a characteristic", async () => {
+    const { target, onroute } = await setup(undefined, "attributes");
+    click(target.querySelector<HTMLButtonElement>(".ac-quality-row")!);
+    expect(onroute).toHaveBeenCalledWith("q1", "attributes");
+  });
+
+  describe("collapsing trade-offs", () => {
+    const KEY = "P::performance::security";
+    const card = (target: HTMLElement) => target.querySelector<HTMLDetailsElement>("details.ac-tradeoff")!;
+    const toggle = (details: HTMLDetailsElement, open: boolean) => {
+      details.open = open;
+      details.dispatchEvent(new Event("toggle"));
+    };
+
+    it("starts expanded, with only the pair as the summary text", async () => {
+      const { target } = await setup(undefined, "tradeoffs");
+      expect(card(target).open).toBe(true);
+      expect(card(target).querySelector("summary")?.textContent).toBe("Performance vs Security");
+    });
+
+    it("remembers a collapsed card in the settings and saves them", async () => {
+      const { target, plugin } = await setup(undefined, "tradeoffs");
+      toggle(card(target), false);
+      expect(plugin.settings.collapsedTradeoffs).toEqual([KEY]);
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("forgets the card again when it is expanded", async () => {
+      const { target, plugin } = await setup(undefined, "tradeoffs", [KEY]);
+      toggle(card(target), true);
+      expect(plugin.settings.collapsedTradeoffs).toEqual([]);
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens a remembered card collapsed", async () => {
+      const { target } = await setup(undefined, "tradeoffs", [KEY]);
+      expect(card(target).open).toBe(false);
+    });
+
+    it("does not save when the toggle matches what is remembered", async () => {
+      const { target, plugin } = await setup(undefined, "tradeoffs");
+      toggle(card(target), true);
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("keeps the fields in the page while collapsed", async () => {
+      const { target } = await setup(undefined, "tradeoffs", [KEY]);
+      expect(card(target).querySelector("textarea")).not.toBeNull();
+    });
   });
 });

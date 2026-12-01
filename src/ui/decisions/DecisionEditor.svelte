@@ -28,7 +28,7 @@
     fileName: string;
     onclose: () => void;
     onsaved: (fileName: string) => void;
-    onnavigate?: (module: ModuleId, item: string | null) => void;
+    onnavigate?: (module: ModuleId, item: string | null, tab?: string | null) => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally -- the editor is remounted per file via {#key}
@@ -245,7 +245,7 @@
             <li class="ac-list-row">
               <span class="ac-muted">{ref.kind}</span>
               {#if target && isModuleEnabled(target.module)}
-                <button class="ac-link" onclick={() => onnavigate(target.module, target.item)}>{ref.title}</button>
+                <button class="ac-link" onclick={() => onnavigate(target.module, target.item, target.tab)}>{ref.title}</button>
               {:else}
                 <span>{ref.title}</span>
               {/if}

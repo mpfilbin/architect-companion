@@ -85,7 +85,7 @@
             fileName={route.item}
             onclose={() => within(null)}
             onsaved={(file) => within(file)}
-            onnavigate={(module, item) => go(module, item)}
+            onnavigate={(module, item, tab = null) => go(module, item, tab)}
           />
         {/key}
       {:else}

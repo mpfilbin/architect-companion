@@ -16,6 +16,8 @@ export interface ArchitectCompanionSettings {
   kroki: KrokiSettings;
   /** The user's tldraw license key; empty means none. Passed to every tldraw editor the plugin mounts. */
   tldrawLicenseKey: string;
+  /** Trade-off cards the user collapsed, as `tradeoffKey`s. Only collapsed cards are listed; expanded is the default. */
+  collapsedTradeoffs: string[];
 }
 
 export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
@@ -43,9 +45,31 @@ export function mergeLicenseKey(value: unknown): string {
   return key.length <= MAX_LICENSE_KEY_LENGTH ? key : "";
 }
 
+export const MAX_COLLAPSED_TRADEOFFS = 500;
+const MAX_TRADEOFF_KEY_LENGTH = 1024;
+
+/** Identifies one trade-off card: the project folder plus the pair of characteristics. */
+export function tradeoffKey(projectRoot: string, leftId: string, rightId: string): string {
+  return `${projectRoot}::${leftId}::${rightId}`;
+}
+
+/** data.json is user-editable: keep only distinct, reasonably sized strings, and cap the list. */
+export function mergeCollapsedTradeoffs(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const keys = value.filter((key): key is string => typeof key === "string" && key.length > 0 && key.length <= MAX_TRADEOFF_KEY_LENGTH);
+  return [...new Set(keys)].slice(-MAX_COLLAPSED_TRADEOFFS);
+}
+
+/** The list with `key` collapsed or expanded. Returns the same array when nothing changes. */
+export function withTradeoffCollapsed(list: string[], key: string, collapsed: boolean): string[] {
+  const has = list.includes(key);
+  if (collapsed === has) return list;
+  return collapsed ? [...list, key].slice(-MAX_COLLAPSED_TRADEOFFS) : list.filter((item) => item !== key);
+}
+
 export const MAX_RECENT_PROJECTS = 10;
 
-export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI }, tldrawLicenseKey: "" };
+export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI }, tldrawLicenseKey: "", collapsedTradeoffs: [] };
 
 function isRecent(value: unknown): value is RecentProject {
   if (!value || typeof value !== "object") return false;
@@ -73,6 +97,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
       .map((item) => ({ path: item.path, name: item.name, openedAt: item.openedAt })),
     kroki: mergeKroki(record.kroki),
     tldrawLicenseKey: mergeLicenseKey(record.tldrawLicenseKey),
+    collapsedTradeoffs: mergeCollapsedTradeoffs(record.collapsedTradeoffs),
   };
 }
 

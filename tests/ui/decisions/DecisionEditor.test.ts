@@ -154,6 +154,22 @@ describe("DecisionEditor", () => {
     expect(target.querySelector(".ac-references")!.textContent).toContain("0002 Replace Kafka");
   });
 
+  it("opens the Trade-offs tab from a trade-off reference", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/decisions/0001-use-kafka.md", ADR);
+    const note = { id: "t1", leftId: "performance", rightId: "security", decision: "", adrFileName: "0001-use-kafka.md" };
+    await env.vault.seed("P/quality/characteristics.json", JSON.stringify({ items: [], tradeoffs: [note] }));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const onnavigate = vi.fn();
+    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName: "0001-use-kafka.md", onclose: vi.fn(), onsaved: vi.fn(), onnavigate };
+    const target = render(DecisionEditor, props);
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-references .ac-link")!);
+    expect(onnavigate).toHaveBeenCalledWith("quality", null, "tradeoffs");
+  });
+
   it("closes when opened on a missing file", async () => {
     const { props } = await setup("0099-missing.md");
     await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());

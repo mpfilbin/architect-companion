@@ -45,7 +45,7 @@ function fakeMenu() {
 describe("ArchitectCompanionPlugin", () => {
   it("validates stored settings", async () => {
     const { plugin } = await load({ recentProjects: [{ path: 1 }] });
-    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "" });
+    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [] });
   });
 
   it("loads a stored tldraw license key and keeps it when settings are saved", async () => {
@@ -53,6 +53,13 @@ describe("ArchitectCompanionPlugin", () => {
     expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
     await plugin.rememberProject("A", "Alpha");
     expect(plugin.data.tldrawLicenseKey).toBe("tldraw-key");
+  });
+
+  it("loads the collapsed trade-offs and keeps them when settings are saved", async () => {
+    const { plugin } = await load({ collapsedTradeoffs: ["P::a::b", 3, "P::a::b"] });
+    expect(plugin.settings.collapsedTradeoffs).toEqual(["P::a::b"]);
+    await plugin.rememberProject("A", "Alpha");
+    expect(plugin.data.collapsedTradeoffs).toEqual(["P::a::b"]);
   });
 
   it("registers the workspace view, ribbon icon, commands and settings tab", async () => {
@@ -113,7 +120,7 @@ describe("ArchitectCompanionPlugin", () => {
     await plugin.forgetProject("B");
     expect(plugin.settings.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
     await plugin.clearRecentProjects();
-    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "" });
+    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [] });
   });
 
   it("adds New … commands that open an item in the active project", async () => {

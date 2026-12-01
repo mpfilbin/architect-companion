@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, MAX_LICENSE_KEY_LENGTH, MAX_RECENT_PROJECTS, addRecent, mergeKroki, mergeLicenseKey, mergeSettings, removeRecent } from "../src/settings";
+import {
+  DEFAULT_SETTINGS, MAX_COLLAPSED_TRADEOFFS, MAX_LICENSE_KEY_LENGTH, MAX_RECENT_PROJECTS, addRecent, mergeCollapsedTradeoffs, mergeKroki, mergeLicenseKey,
+  mergeSettings, removeRecent, tradeoffKey, withTradeoffCollapsed,
+} from "../src/settings";
 
 const entry = (path: string, openedAt = "2026-01-01T00:00:00.000Z") => ({ path, name: path, openedAt });
 
@@ -95,5 +98,35 @@ describe("tldraw license key", () => {
     const result = mergeSettings({ tldrawLicenseKey: "k", recentProjects: [entry("A")], kroki: { enabled: true, url: "https://kroki.io" } });
     expect(result.recentProjects).toEqual([entry("A")]);
     expect(result.kroki.enabled).toBe(true);
+  });
+});
+
+describe("collapsed trade-offs", () => {
+  it("defaults to none and drops anything that is not a list of strings", () => {
+    expect(DEFAULT_SETTINGS.collapsedTradeoffs).toEqual([]);
+    expect(mergeSettings(null).collapsedTradeoffs).toEqual([]);
+    expect(mergeSettings({ collapsedTradeoffs: "P::a::b" }).collapsedTradeoffs).toEqual([]);
+    expect(mergeSettings({ collapsedTradeoffs: ["k1", 2, "", null, "k1", "k2"] }).collapsedTradeoffs).toEqual(["k1", "k2"]);
+  });
+
+  it("drops over-long keys and caps the list, keeping the newest", () => {
+    expect(mergeCollapsedTradeoffs(["x".repeat(2000), "ok"])).toEqual(["ok"]);
+    const many = Array.from({ length: MAX_COLLAPSED_TRADEOFFS + 5 }, (_, i) => `k${i}`);
+    const kept = mergeCollapsedTradeoffs(many);
+    expect(kept).toHaveLength(MAX_COLLAPSED_TRADEOFFS);
+    expect(kept.at(-1)).toBe(`k${MAX_COLLAPSED_TRADEOFFS + 4}`);
+  });
+
+  it("builds a key from the project and the pair", () => {
+    expect(tradeoffKey("P", "a", "b")).toBe("P::a::b");
+  });
+
+  it("collapses and expands one trade-off, returning the same list when nothing changes", () => {
+    const list = ["k1"];
+    expect(withTradeoffCollapsed(list, "k1", true)).toBe(list);
+    expect(withTradeoffCollapsed(list, "k2", false)).toBe(list);
+    expect(withTradeoffCollapsed(list, "k2", true)).toEqual(["k1", "k2"]);
+    expect(withTradeoffCollapsed(list, "k1", false)).toEqual([]);
+    expect(list).toEqual(["k1"]);
   });
 });
