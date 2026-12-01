@@ -85,6 +85,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-setting-stacked textarea { width: 100%; min-height: 8em; resize: vertical; }
 .ac-field textarea { min-height: 6em; resize: vertical; }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
+.ac-characteristic-description { margin-bottom: var(--size-4-3); }
 .ac-actions { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }
 .ac-banner { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); display: flex; align-items: center; gap: var(--size-4-3); flex-wrap: wrap; }
 .ac-warning { color: var(--text-warning); }

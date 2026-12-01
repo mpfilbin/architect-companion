@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { characteristicById } from "../../../src/domain/catalog";
 import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
@@ -53,6 +54,33 @@ describe("QualityModule", () => {
     expect(target.textContent).toContain(
       "4 characteristics are marked driving. An architecture can only optimize a few. Keep the top three.",
     );
+  });
+
+  it("lists the catalog alphabetically in the picker, with the first entry selected", async () => {
+    const { target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+    const dropdown = settingNamed("Characteristic").dropdowns[0];
+    const ids = [...dropdown.options.keys()];
+    const names = ids.map((id) => characteristicById(id)!.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(names[0]).toBe("Abstraction");
+    expect(dropdown.getValue()).toBe(ids[0]);
+    expect(ids[0]).toBe("abstraction");
+    expect(ids).toContain("extensibility");
+    expect(ids).not.toContain("performance");
+  });
+
+  it("describes the selected characteristic in the dialog, and updates it when the selection changes", async () => {
+    const { target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+    const description = () => modals.at(-1)!.contentEl.querySelector(".ac-characteristic-description")!;
+    const abstraction = characteristicById("abstraction")!;
+    expect(description().textContent).toBe(`${abstraction.category}. ${abstraction.definition}`);
+    expect(description().getAttribute("aria-live")).toBe("polite");
+    settingNamed("Characteristic").dropdowns[0].change("extensibility");
+    const extensibility = characteristicById("extensibility")!;
+    expect(description().textContent).toBe(`${extensibility.category}. ${extensibility.definition}`);
+    expect(description().textContent).toContain("Structural.");
   });
 
   it("adds a characteristic from the catalog", async () => {
