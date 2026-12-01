@@ -21,7 +21,7 @@ async function setup(styleId: string) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.createFolder("P/architecture");
-  await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [] }, null, 2)}\n`);
+  await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [] }, null, 2)}\n`);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const onopenadr = vi.fn();
@@ -43,9 +43,8 @@ describe("StyleDetail", () => {
     expect(text).not.toContain("Architecture Styles Worksheet");
     expect([...target.querySelectorAll(".ac-pitfalls > li")].map((li) => li.textContent)).toEqual(styleById("layered")!.pitfalls);
     expect(target.querySelectorAll(".ac-dots").length).toBeGreaterThan(0);
-    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!.placeholder).toBe(
-      "What in the domain or constraints makes this style the right bet?",
-    );
+    expect(target.querySelector("textarea")).toBeNull();
+    expect(text).not.toContain("Why this style");
     expect(target.querySelector("select[name=integrationPattern]")).toBeNull();
   });
 
@@ -78,88 +77,55 @@ describe("StyleDetail", () => {
     await vi.waitFor(() => expect(read().integrationPattern).toBe("choreography"));
   });
 
-  it("debounces the rationale and flushes it on unmount", async () => {
+  it("flushes a pending integration pattern when the detail closes", async () => {
     vi.useFakeTimers();
-    const { target, read } = await setup("layered");
-    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
-    text.value = "Small team";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    const { target, read } = await setup("microservices");
+    const select = target.querySelector<HTMLSelectElement>("select[name=integrationPattern]")!;
+    select.value = "orchestration";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     await vi.advanceTimersByTimeAsync(300);
-    expect(read().rationale).toBe("");
+    expect(read().integrationPattern).toBe("");
     unmountAll();
-    await vi.waitFor(() => expect(read().rationale).toBe("Small team"));
+    await vi.waitFor(() => expect(read().integrationPattern).toBe("orchestration"));
   });
 
-  // A native input event runs listeners on the textarea, then reaches the root's delegated handlers;
-  // the browser drains microtasks in between. Dispatching once without bubbling and awaiting a tick
-  // reproduces that checkpoint, then the bubbling dispatch reaches the delegated handler.
-  async function type(text: HTMLTextAreaElement, value: string): Promise<void> {
-    text.value = value;
-    text.dispatchEvent(new Event("input", { bubbles: false }));
-    await tick();
-    expect(text.value).toBe(value);
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    await tick();
-  }
-
-  it("keeps the first keystroke across a microtask checkpoint and saves it", async () => {
+  it("does not revert the integration pattern when a reload lands while a save is still writing", async () => {
     vi.useFakeTimers();
-    const { target, read } = await setup("layered");
-    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
-    await type(text, "S");
-    expect(text.value).toBe("S");
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(read().rationale).toBe("S"));
-    expect(text.value).toBe("S");
-  });
-
-  it("keeps the next keystroke after a completed save reloads the document", async () => {
-    vi.useFakeTimers();
-    // Rendered through the module so the reload after the save reaches StyleDetail as a new doc.
-    const { env, project } = await setup("layered");
+    const { env, project } = await setup("microservices");
     unmountAll();
+    env.vault.poke(FILE, `${JSON.stringify({ primaryStyleId: "microservices", integrationPattern: "", blocks: [] }, null, 2)}\n`);
+    await project.reload();
     const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
     const target = render(ArchitectureModule, { host, project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
-    const read = () => JSON.parse(env.vault.text(FILE)!);
-    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
-    text.value = "S";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(read().rationale).toBe("S"));
-    await type(text, "St");
-    expect(text.value).toBe("St");
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(read().rationale).toBe("St"));
-  });
-
-  it("does not revert to the old text when a reload lands while a save is still writing", async () => {
-    vi.useFakeTimers();
-    const { env, project } = await setup("layered");
-    unmountAll();
-    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-    const target = render(ArchitectureModule, { host, project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
-    const original = project.store.setRationale.bind(project.store);
+    const original = project.store.setIntegrationPattern.bind(project.store);
     let release = () => {};
     const gate = new Promise<void>((resolve) => (release = resolve));
-    vi.spyOn(project.store, "setRationale").mockImplementation(async (value) => {
+    vi.spyOn(project.store, "setIntegrationPattern").mockImplementation(async (value) => {
       await gate;
       return original(value);
     });
-    const text = target.querySelector<HTMLTextAreaElement>("textarea[name=rationale]")!;
-    text.value = "A";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
+    const select = target.querySelector<HTMLSelectElement>("select[name=integrationPattern]")!;
+    select.value = "choreography";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     await vi.advanceTimersByTimeAsync(600);
-    expect(project.store.setRationale).toHaveBeenCalledWith("A");
+    expect(project.store.setIntegrationPattern).toHaveBeenCalledWith("choreography");
     await project.reload();
     await tick();
-    expect(text.value).toBe("A");
+    expect(select.value).toBe("choreography");
     release();
-    await vi.waitFor(() => expect(JSON.parse(env.vault.text(FILE)!).rationale).toBe("A"));
+    await vi.waitFor(() => expect(JSON.parse(env.vault.text(FILE)!).integrationPattern).toBe("choreography"));
     await tick();
-    expect(text.value).toBe("A");
+    expect(select.value).toBe("choreography");
+  });
+
+  it("lists the fit profile as one run of rows, so every other row can be shaded", async () => {
+    const { target } = await setup("layered");
+    const rows = [...target.querySelectorAll(".ac-fit-profile > .ac-rating-row")];
+    expect(rows.length).toBeGreaterThan(1);
+    expect(target.querySelectorAll(".ac-rating-row")).toHaveLength(rows.length);
+    expect(rows.every((row) => row.querySelector(".ac-muted") && row.querySelector(".ac-dots"))).toBe(true);
   });
 
   it("records the style as a decision and opens it", async () => {
@@ -175,8 +141,8 @@ describe("StyleDetail", () => {
   });
 
   it("labels every field in bold with a help icon", async () => {
-    expectFieldsHelped((await setup("layered")).target, 1);
-    expectFieldsHelped((await setup("microservices")).target, 2);
+    expectFieldsHelped((await setup("layered")).target, 0);
+    expectFieldsHelped((await setup("microservices")).target, 1);
   });
 
   it("shows the selected style's topology schematic, labelled for screen readers", async () => {

@@ -23,7 +23,8 @@ describe("normalizeMeta", () => {
 
 describe("normalizeArchitecture", () => {
   it("returns an empty doc for garbage", () => {
-    expect(normalizeArchitecture(42)).toEqual({ primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [] });
+    expect(normalizeArchitecture(42)).toEqual({ primaryStyleId: "", integrationPattern: "", blocks: [] });
+    expect(normalizeArchitecture({ primaryStyleId: "layered", rationale: "old" })).toEqual({ primaryStyleId: "layered", integrationPattern: "", blocks: [] });
   });
   it("drops blocks without an id and defaults fields", () => {
     const doc = normalizeArchitecture({ blocks: [{ id: "b1" }, { name: "no id" }, null] });

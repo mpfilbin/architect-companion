@@ -58,7 +58,6 @@ export const FIELD_HELP = {
 
   // Architecture
   "style.integrationPattern": "How the services coordinate a business workflow: one service directs the others (orchestration), or each reacts to events (choreography). It changes the fit profile scores below.",
-  "style.rationale": "Why this architecture style fits: what in the domain, the driving characteristics or the constraints makes it the right bet.",
   "block.name": "The name of this building block, such as \"Billing service\" or \"Orders module\".",
   "block.kind": "What sort of block this is. The selected style's own kinds come first, such as layer or service, then common kinds any architecture has, such as database, cache or external system.",
   "block.responsibility": "What this block is responsible for, in a sentence or two. A clear responsibility keeps blocks from overlapping.",

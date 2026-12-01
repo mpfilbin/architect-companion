@@ -911,10 +911,6 @@ export class ProjectStore {
     return this.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
   }
 
-  setRationale(text: string): Promise<ArchitectureDoc> {
-    return this.serialize(() => this.updateArchitecture((d) => ({ ...d, rationale: text })));
-  }
-
   upsertBlock(block: BuildingBlock): Promise<BuildingBlock> {
     return this.serialize(async () => {
       const saved: BuildingBlock = {
@@ -983,7 +979,7 @@ export class ProjectStore {
       json({ schemaVersion: SCHEMA_VERSION, name, description: description.trim(), created: now, updated: now }),
     );
     const defaults: [string, unknown][] = [
-      [PROJECT_FILES.architecture, { primaryStyleId: "", rationale: "", integrationPattern: "", blocks: [] }],
+      [PROJECT_FILES.architecture, { primaryStyleId: "", integrationPattern: "", blocks: [] }],
       [PROJECT_FILES.quality, { items: [], tradeoffs: [] }],
       [PROJECT_FILES.requirements, { items: [] }],
       [PROJECT_FILES.risks, { items: [] }],

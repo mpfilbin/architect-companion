@@ -32,7 +32,7 @@ describe("architecture rules", () => {
 
   it("builds the app's style decision", () => {
     const layered = styleById("layered")!;
-    const adr = styleDecision(layered, "  ", "2026-11-29");
+    const adr = styleDecision(layered, "2026-11-29");
     expect(adr).toMatchObject({
       fileName: "", id: "", title: "Adopt Layered / N-tier", status: "proposed", date: "2026-11-29",
       tags: ["style"],
@@ -42,7 +42,6 @@ describe("architecture rules", () => {
     });
     expect(adr.alternatives.split("\n")).toHaveLength(STYLES.length - 1);
     expect(adr.alternatives).not.toContain("Layered / N-tier:");
-    expect(styleDecision(layered, "Small team", "2026-11-29").decision).toBe("Small team");
   });
 
   it("builds a new block with trimmed fields and empty extras", () => {

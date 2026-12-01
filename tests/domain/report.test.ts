@@ -9,7 +9,7 @@ const AT = new Date("2026-11-29T12:00:00.000Z");
 function fixture() {
   const snapshot = emptySnapshot();
   snapshot.architecture = {
-    primaryStyleId: "microservices", rationale: "Teams ship independently.", integrationPattern: "choreography",
+    primaryStyleId: "microservices", integrationPattern: "choreography",
     blocks: [
       { id: "b1", name: "Checkout", kind: "Service", responsibility: "Takes orders", technology: "Node", dependsOn: ["b2"] },
       { id: "b2", name: "Payments | Gateway", kind: "Service", responsibility: "", technology: "", dependsOn: [] },

@@ -15,7 +15,7 @@ const FILE = "P/architecture/system.json";
 async function setup(blocks: unknown[] = []) {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", rationale: "", integrationPattern: "", blocks }, null, 2)}\n`);
+  await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks }, null, 2)}\n`);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };

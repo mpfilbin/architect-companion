@@ -6,7 +6,7 @@ import { scoreStyle } from "../../../src/domain/scoring";
 import CompareTab from "../../../src/ui/architecture/CompareTab.svelte";
 import { render } from "../../support/svelte";
 
-const doc = { primaryStyleId: "layered", rationale: "", integrationPattern: "", blocks: [] };
+const doc = { primaryStyleId: "layered", integrationPattern: "", blocks: [] };
 
 describe("CompareTab", () => {
   it("asks for drivers when there are none and shows — for every fit", () => {

@@ -73,7 +73,6 @@ export function normalizeArchitecture(value: unknown): ArchitectureDoc {
   const legacyOrchestration = record.primaryStyleId === "orchestration";
   return {
     primaryStyleId: legacyOrchestration ? "microservices" : asString(record.primaryStyleId),
-    rationale: asString(record.rationale),
     integrationPattern:
       asString(record.integrationPattern) || (legacyOrchestration ? "orchestration" : ""),
     blocks: list(record.blocks, normalizeBlock),

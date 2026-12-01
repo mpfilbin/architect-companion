@@ -36,7 +36,6 @@ export interface BuildingBlock {
 
 export interface ArchitectureDoc {
   primaryStyleId: string;
-  rationale: string;
   integrationPattern: string;
   blocks: BuildingBlock[];
 }
