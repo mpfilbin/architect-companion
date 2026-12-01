@@ -64,6 +64,8 @@ describe("QualityModule", () => {
     const names = ids.map((id) => characteristicById(id)!.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(names[0]).toBe("Abstraction");
+    expect(dropdown.getValue()).toBe(ids[0]);
+    expect(ids[0]).toBe("abstraction");
     expect(ids).toContain("extensibility");
     expect(ids).not.toContain("performance");
   });
