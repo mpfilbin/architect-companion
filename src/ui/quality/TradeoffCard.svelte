@@ -14,6 +14,8 @@
     note,
     adrs,
     onopenadr,
+    open = true,
+    ontoggle = () => {},
   }: {
     project: ProjectState;
     tension: Tension;
@@ -21,6 +23,9 @@
     note: TradeoffNote | undefined;
     adrs: Adr[];
     onopenadr: (fileName: string) => void;
+    /** Whether the card is expanded. The parent owns this so it can be remembered. */
+    open?: boolean;
+    ontoggle?: (open: boolean) => void;
   } = $props();
 
   const SAVE_DELAY = 600;
@@ -102,8 +107,8 @@
   let linkedAdr = $derived(adrs.find((adr) => adr.fileName === note?.adrFileName));
 </script>
 
-<div class="ac-issue ac-tradeoff">
-  <div class="ac-issue-title">{left} vs {right}</div>
+<details class="ac-issue ac-tradeoff" {open} ontoggle={(event) => ontoggle(event.currentTarget.open)}>
+  <summary class="ac-issue-title">{left} vs {right}</summary>
   <div class="ac-muted">{tension.note}</div>
   {#if !bothPresent}<div class="ac-hint">One side is not in this project yet.</div>{/if}
   <label class="ac-field">
@@ -127,4 +132,4 @@
     </label>
     <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
   </div>
-</div>
+</details>

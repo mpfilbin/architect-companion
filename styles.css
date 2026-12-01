@@ -33,6 +33,8 @@
 .ac-tradeoff-actions { align-items: flex-end; }
 .ac-tradeoff .ac-field { margin-top: var(--size-4-2); }
 .ac-tradeoff + .ac-tradeoff { margin-top: var(--size-4-4); }
+.ac-tradeoff > summary { cursor: pointer; }
+.ac-tradeoff[open] > summary { margin-bottom: var(--size-4-1); }
 .ac-issue { border-left: 3px solid var(--color-yellow); padding: var(--size-4-1) var(--size-4-3); background: var(--background-primary-alt); border-radius: var(--radius-s); }
 .ac-issue-red { border-left-color: var(--color-red); }
 .ac-issue-orange { border-left-color: var(--color-orange); }

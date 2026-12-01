@@ -39,7 +39,7 @@ async function setupInModule(tradeoffs: object[] = []) {
   await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs }, null, 2)}\n`);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
+  const host = { app: env.app, plugin: { settings: { collapsedTradeoffs: [] }, saveSettings: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
   const target = render(QualityModule, { host, project, item: null, tab: "tradeoffs", onroute: vi.fn(), onopenadr: vi.fn() });
   const card = [...target.querySelectorAll(".ac-tradeoff")].find((c) => c.textContent?.includes("Performance vs Security"))!;
   return { env, project, text: card.querySelector<HTMLTextAreaElement>("textarea")! };

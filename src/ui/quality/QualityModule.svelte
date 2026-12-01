@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
   import { availableCharacteristics, drivingCount, newQualityItem, relevantTensions } from "../../domain/quality";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
@@ -36,6 +37,18 @@
   let available = $derived(availableCharacteristics(doc.items));
   let tensions = $derived(relevantTensions(doc.items));
   let adrs = $derived($current?.snapshot.adrs ?? []);
+
+  // Seeded from the saved list; the settings object is not reactive, so the open state is tracked here too.
+  // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
+  let collapsed = $state([...host.plugin.settings.collapsedTradeoffs]);
+
+  function setOpen(key: string, open: boolean): void {
+    const next = withTradeoffCollapsed(collapsed, key, !open);
+    if (next === collapsed) return;
+    collapsed = next;
+    host.plugin.settings.collapsedTradeoffs = next;
+    void host.plugin.saveSettings();
+  }
 
   export function openAdd(): void {
     new AddCharacteristicModal(host.app, available, (catalogId) => {
@@ -92,7 +105,10 @@
       <p class="ac-empty">Add characteristics to see known tensions.</p>
     {:else}
       {#each tensions as entry (`${entry.tension.leftId}-${entry.tension.rightId}`)}
+        {@const key = tradeoffKey(project.store.root, entry.tension.leftId, entry.tension.rightId)}
         <TradeoffCard
+          open={!collapsed.includes(key)}
+          ontoggle={(open) => setOpen(key, open)}
           {project}
           tension={entry.tension}
           bothPresent={entry.bothPresent}
