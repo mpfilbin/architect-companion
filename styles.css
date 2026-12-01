@@ -40,6 +40,10 @@
 .ac-list { list-style: none; margin: 0; padding: 0; }
 .ac-list-row { display: grid; grid-template-columns: 4em 1fr auto 7em; align-items: center; gap: var(--size-4-3); width: 100%; height: auto; padding: var(--size-4-2); background: transparent; box-shadow: none; text-align: left; border-bottom: var(--border-width) solid var(--background-modifier-border); border-radius: 0; white-space: normal; }
 .ac-list-row:hover { background: var(--background-modifier-hover); }
+.ac-quality-row { grid-template-columns: 12em minmax(0, 1fr) auto; }
+.ac-quality-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-quality-measure { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-quality-badges { display: grid; grid-template-columns: 7em 5em 5em; gap: var(--size-4-2); align-items: center; justify-items: start; }
 /* A button that reads as a link: Obsidian's link colour, left-aligned, wrapping, no button chrome. */
 button.ac-link { display: inline; height: auto; padding: 0; margin: 0; background: none; box-shadow: none; border: none; color: var(--link-color); font: inherit; text-align: left; white-space: normal; cursor: var(--cursor-link, pointer); }
 button.ac-link:hover { background: none; box-shadow: none; color: var(--link-color-hover); text-decoration: underline; }
