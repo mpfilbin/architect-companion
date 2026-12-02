@@ -46,7 +46,7 @@
 .ac-quality-row { grid-template-columns: 12em minmax(0, 1fr) auto; }
 .ac-quality-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-quality-measure { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ac-quality-badges { display: grid; grid-template-columns: 7em 5em 5em; gap: var(--size-4-2); align-items: center; justify-items: start; }
+.ac-quality-badges { display: grid; grid-template-columns: 8em 5em 5em; gap: var(--size-4-2); align-items: center; justify-items: start; }
 /* A button that reads as a link: Obsidian's link colour, left-aligned, wrapping, no button chrome. */
 button.ac-link { display: inline; height: auto; padding: 0; margin: 0; background: none; box-shadow: none; border: none; color: var(--link-color); font: inherit; text-align: left; white-space: normal; cursor: var(--cursor-link, pointer); }
 button.ac-link:hover { background: none; box-shadow: none; color: var(--link-color-hover); text-decoration: underline; }
@@ -61,7 +61,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-references .ac-list-row > .ac-muted { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.04em; }
 .ac-adr-id { font-family: var(--font-monospace); color: var(--text-muted); }
 
-.ac-badge { font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); border-radius: var(--radius-l); text-transform: capitalize; background: var(--background-modifier-border); color: var(--text-muted); }
+.ac-badge { white-space: nowrap; font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); border-radius: var(--radius-l); text-transform: capitalize; background: var(--background-modifier-border); color: var(--text-muted); }
 .ac-badge-green { background: rgba(var(--color-green-rgb), 0.2); color: var(--color-green); }
 .ac-badge-yellow { background: rgba(var(--color-yellow-rgb), 0.2); color: var(--color-yellow); }
 .ac-badge-orange { background: rgba(var(--color-orange-rgb), 0.2); color: var(--color-orange); }
