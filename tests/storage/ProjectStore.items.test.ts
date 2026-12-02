@@ -101,6 +101,34 @@ describe("quality", () => {
     expect(doc.tradeoffs).toHaveLength(1);
   });
 
+  it("moves a characteristic in the ranking without touching the others or the trade-offs", async () => {
+    const tradeoffs = [{ id: "t1", leftId: "performance", rightId: "security", decision: "Lean fast", adrFileName: "" }];
+    const items = ["performance", "security", "cost"].map((catalogId, i) => newQualityItem(catalogId, `q${i}`));
+    await env.vault.seed("P/quality/characteristics.json", json({ items, tradeoffs }));
+    await store.moveQualityItem("q2", 0);
+    let doc = read("P/quality/characteristics.json");
+    expect(doc.items.map((i: { id: string }) => i.id)).toEqual(["q2", "q0", "q1"]);
+    expect(doc.items[0]).toEqual(items[2]);
+    expect(doc.tradeoffs).toEqual(tradeoffs);
+    await store.moveQualityItem("q2", 2);
+    doc = read("P/quality/characteristics.json");
+    expect(doc.items.map((i: { id: string }) => i.id)).toEqual(["q0", "q1", "q2"]);
+  });
+
+  it("keeps the order when moving an unknown id", async () => {
+    const items = ["performance", "security"].map((catalogId, i) => newQualityItem(catalogId, `q${i}`));
+    await env.vault.seed("P/quality/characteristics.json", json({ items, tradeoffs: [] }));
+    await store.moveQualityItem("nope", 0);
+    expect(read("P/quality/characteristics.json").items.map((i: { id: string }) => i.id)).toEqual(["q0", "q1"]);
+  });
+
+  it("applies queued moves in order", async () => {
+    const items = ["performance", "security", "cost"].map((catalogId, i) => newQualityItem(catalogId, `q${i}`));
+    await env.vault.seed("P/quality/characteristics.json", json({ items, tradeoffs: [] }));
+    await Promise.all([store.moveQualityItem("q0", 1), store.moveQualityItem("q0", 2)]);
+    expect(read("P/quality/characteristics.json").items.map((i: { id: string }) => i.id)).toEqual(["q1", "q2", "q0"]);
+  });
+
   it("upserts trade-offs by their pair, keeping the existing id", async () => {
     const first = await store.upsertTradeoff({ id: "new-1", leftId: "cost", rightId: "availability", decision: "a", adrFileName: "" });
     expect(first.id).toBe("new-1");

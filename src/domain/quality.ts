@@ -40,3 +40,11 @@ export function newQualityItem(catalogId: string, id: string): QualityItem {
 export function drivingCount(items: QualityItem[]): number {
   return items.filter((item) => item.driving).length;
 }
+
+/**
+ * Where an item ends up when it is dropped into a gap. `slot` counts gaps from the top (0 is above the first row, n is
+ * below the last), measured before the item is lifted out, so a gap below the item's own row shifts up by one.
+ */
+export function indexAfterDrop(from: number, slot: number): number {
+  return slot > from ? slot - 1 : slot;
+}
