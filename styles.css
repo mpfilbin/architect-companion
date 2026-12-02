@@ -44,7 +44,7 @@
 .ac-list-row { display: grid; grid-template-columns: 4em 1fr auto 7em; align-items: center; gap: var(--size-4-3); width: 100%; height: auto; padding: var(--size-4-2); background: transparent; box-shadow: none; text-align: left; border-bottom: var(--border-width) solid var(--background-modifier-border); border-radius: 0; white-space: normal; }
 .ac-list-row:hover { background: var(--background-modifier-hover); }
 /* A ranked row: a drag handle, then the row button with its rank, name, measure and badges. */
-.ac-quality-item { display: flex; align-items: center; }
+.ac-quality-item { display: flex; align-items: center; padding-bottom: var(--size-2-3); }
 .ac-quality-item > .ac-quality-row { flex: 1; min-width: 0; width: auto; }
 .ac-quality-item.is-dragging { opacity: 0.5; }
 .ac-quality-item.ac-drop-before { box-shadow: inset 0 2px 0 var(--interactive-accent); }
