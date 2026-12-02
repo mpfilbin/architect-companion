@@ -6,6 +6,7 @@ import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
+import { flushSync } from "svelte";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
@@ -182,6 +183,122 @@ describe("QualityModule", () => {
     it("keeps the fields in the page while collapsed", async () => {
       const { target } = await setup(undefined, "tradeoffs", [KEY]);
       expect(card(target).querySelector("textarea")).not.toBeNull();
+    });
+  });
+
+  describe("ranking", () => {
+    const three = () => ["performance", "security", "cost"].map((id, i) => newQualityItem(id, `q${i}`));
+    const rows = (target: HTMLElement) => [...target.querySelectorAll<HTMLLIElement>("li.ac-quality-item")];
+    const order = (target: HTMLElement) => rows(target).map((row) => row.querySelector(".ac-quality-name")?.textContent);
+    const saved = (env: Awaited<ReturnType<typeof setup>>["env"]) =>
+      JSON.parse(env.vault.text("P/quality/characteristics.json")!).items.map((i: { id: string }) => i.id);
+    /** jsdom has no layout, so give each row a 40px box stacked from the top. */
+    const layout = (target: HTMLElement) =>
+      rows(target).forEach((row, i) => {
+        row.getBoundingClientRect = () => ({ top: i * 40, height: 40 }) as DOMRect;
+      });
+    const fire = (el: Element, type: string, clientY = 0) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY });
+      el.dispatchEvent(event);
+      flushSync();
+      return event;
+    };
+    const key = (el: Element, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      el.dispatchEvent(event);
+      flushSync();
+      return event;
+    };
+
+    it("numbers the rows from 1, to the left of the name", async () => {
+      const { target } = await setup(three());
+      const row = rows(target)[1].querySelector(".ac-quality-row")!;
+      expect([...row.children].slice(0, 2).map((el) => el.className.split(" ").pop())).toEqual(["ac-quality-rank", "ac-quality-name"]);
+      expect(rows(target).map((r) => r.querySelector(".ac-quality-rank")?.textContent)).toEqual(["1", "2", "3"]);
+    });
+
+    it("gives every row a draggable box and a labelled handle", async () => {
+      const { target } = await setup(three());
+      expect(rows(target).every((row) => row.draggable)).toBe(true);
+      expect(rows(target)[1].querySelector(".ac-drag-handle")?.getAttribute("aria-label")).toBe("Reorder Security, rank 2 of 3");
+    });
+
+    it("drops a row below another, and saves the new order", async () => {
+      const { env, target } = await setup(three());
+      layout(target);
+      fire(rows(target)[0], "dragstart");
+      fire(rows(target)[2], "dragover", 110);
+      expect(rows(target)[2].classList.contains("ac-drop-end")).toBe(true);
+      fire(rows(target)[2], "drop", 110);
+      await vi.waitFor(() => expect(saved(env)).toEqual(["q1", "q2", "q0"]));
+      await vi.waitFor(() => expect(order(target)).toEqual(["Security", "Cost", "Performance"]));
+      expect(target.querySelector(".ac-drop-end, .ac-drop-before, .is-dragging")).toBeNull();
+    });
+
+    it("drops a row above another when the pointer is in its upper half", async () => {
+      const { env, target } = await setup(three());
+      layout(target);
+      fire(rows(target)[2], "dragstart");
+      fire(rows(target)[0], "dragover", 5);
+      expect(rows(target)[0].classList.contains("ac-drop-before")).toBe(true);
+      expect(rows(target)[2].classList.contains("is-dragging")).toBe(true);
+      fire(rows(target)[0], "drop", 5);
+      await vi.waitFor(() => expect(saved(env)).toEqual(["q2", "q0", "q1"]));
+    });
+
+    it("shows no drop line and saves nothing when the row would stay where it is", async () => {
+      const { env, target } = await setup(three());
+      layout(target);
+      const before = env.vault.text("P/quality/characteristics.json");
+      fire(rows(target)[1], "dragstart");
+      fire(rows(target)[1], "dragover", 50);
+      fire(rows(target)[2], "dragover", 85);
+      expect(target.querySelector(".ac-drop-before, .ac-drop-end")).toBeNull();
+      fire(rows(target)[2], "drop", 85);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(env.vault.text("P/quality/characteristics.json")).toBe(before);
+    });
+
+    it("clears the drag state when the drag ends without a drop", async () => {
+      const { target } = await setup(three());
+      layout(target);
+      fire(rows(target)[0], "dragstart");
+      fire(rows(target)[2], "dragover", 110);
+      fire(rows(target)[0], "dragend");
+      expect(target.querySelector(".ac-drop-before, .ac-drop-end, .is-dragging")).toBeNull();
+    });
+
+    it("ignores drags that did not start on a row", async () => {
+      const { target } = await setup(three());
+      layout(target);
+      expect(fire(rows(target)[1], "dragover", 50).defaultPrevented).toBe(false);
+      expect(fire(rows(target)[1], "drop", 50).defaultPrevented).toBe(false);
+    });
+
+    it("moves a row with Alt+Down, keeps the focus on its handle and announces the new rank", async () => {
+      const { env, target } = await setup(three());
+      const handle = rows(target)[0].querySelector<HTMLButtonElement>(".ac-drag-handle")!;
+      handle.focus();
+      expect(key(handle, { key: "ArrowDown", altKey: true }).defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(saved(env)).toEqual(["q1", "q0", "q2"]));
+      await vi.waitFor(() => expect(target.querySelector("[aria-live=polite]:not(.ac-characteristic-description)")?.textContent).toBe("Performance moved to rank 2 of 3"));
+      await vi.waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Reorder Performance, rank 2 of 3"));
+    });
+
+    it("moves a row up with Alt+Up", async () => {
+      const { env, target } = await setup(three());
+      key(rows(target)[2].querySelector(".ac-drag-handle")!, { key: "ArrowUp", altKey: true });
+      await vi.waitFor(() => expect(saved(env)).toEqual(["q0", "q2", "q1"]));
+    });
+
+    it("leaves plain arrows alone, and does nothing past either end", async () => {
+      const { env, target } = await setup(three());
+      const before = env.vault.text("P/quality/characteristics.json");
+      expect(key(rows(target)[0].querySelector(".ac-drag-handle")!, { key: "ArrowDown" }).defaultPrevented).toBe(false);
+      key(rows(target)[0].querySelector(".ac-drag-handle")!, { key: "ArrowUp", altKey: true });
+      key(rows(target)[2].querySelector(".ac-drag-handle")!, { key: "ArrowDown", altKey: true });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(env.vault.text("P/quality/characteristics.json")).toBe(before);
     });
   });
 });

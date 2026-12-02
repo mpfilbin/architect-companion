@@ -1,7 +1,7 @@
 import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
 import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
-import { removeById, replaceById } from "../domain/collections";
+import { moveById, removeById, replaceById } from "../domain/collections";
 import {
   diagramFileName,
   diagramTitle,
@@ -863,6 +863,16 @@ export class ProjectStore {
       await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
         ...d,
         items: removeById(d.items, id),
+      }));
+    });
+  }
+
+  /** Moves a characteristic to `toIndex` in the ranking. The list order is the rank, so this is the only write. */
+  moveQualityItem(id: string, toIndex: number): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+        ...d,
+        items: moveById(d.items, id, toIndex),
       }));
     });
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
-  import { availableCharacteristics, drivingCount, newQualityItem, relevantTensions } from "../../domain/quality";
+  import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../domain/quality";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import Tabs from "../components/Tabs.svelte";
@@ -50,6 +51,70 @@
     void host.plugin.saveSettings();
   }
 
+  // Ranking: the list order is the rank. A row is dragged by the row itself or moved with Alt+Up / Alt+Down on its handle.
+  let listEl: HTMLUListElement | undefined = $state();
+  let dragId: string | null = $state(null);
+  /** The gap a drop would land in (0 is above the first row), or null when dropping here would change nothing. */
+  let dropSlot: number | null = $state(null);
+  let announcement = $state("");
+  let moving = false;
+
+  async function move(id: string, to: number, refocus = false): Promise<void> {
+    const from = doc.items.findIndex((entry) => entry.id === id);
+    if (moving || from === -1 || to < 0 || to >= doc.items.length || to === from) return;
+    moving = true;
+    try {
+      const result = await project.run((store) => store.moveQualityItem(id, to));
+      if (!result.ok) return;
+      announcement = `${doc.items[to]?.name ?? "Characteristic"} moved to rank ${to + 1} of ${doc.items.length}`;
+      if (refocus) {
+        await tick();
+        [...(listEl?.querySelectorAll<HTMLElement>("[data-handle]") ?? [])].find((el) => el.dataset.handle === id)?.focus();
+      }
+    } finally {
+      moving = false;
+    }
+  }
+
+  function startDrag(event: DragEvent, id: string): void {
+    dragId = id;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", id);
+    }
+  }
+
+  function dragOver(event: DragEvent, index: number): void {
+    if (dragId === null) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const slot = index + (event.clientY > rect.top + rect.height / 2 ? 1 : 0);
+    const from = doc.items.findIndex((entry) => entry.id === dragId);
+    dropSlot = indexAfterDrop(from, slot) === from ? null : slot;
+  }
+
+  function drop(event: DragEvent): void {
+    if (dragId === null) return;
+    event.preventDefault();
+    const id = dragId;
+    const slot = dropSlot;
+    endDrag();
+    if (slot === null) return;
+    void move(id, indexAfterDrop(doc.items.findIndex((entry) => entry.id === id), slot));
+  }
+
+  function endDrag(): void {
+    dragId = null;
+    dropSlot = null;
+  }
+
+  function handleKey(event: KeyboardEvent, id: string, index: number): void {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    event.preventDefault();
+    void move(id, index + (event.key === "ArrowDown" ? 1 : -1), true);
+  }
+
   export function openAdd(): void {
     new AddCharacteristicModal(host.app, available, (catalogId) => {
       void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
@@ -81,10 +146,29 @@
         <p>Add the qualities this system must exhibit, then mark the few that should drive the style.</p>
       </div>
     {:else}
-      <ul class="ac-list">
+      <ul class="ac-list" bind:this={listEl}>
         {#each doc.items as entry, index (`${index}-${entry.id}`)}
-          <li>
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -- the drag target; the handle button is the keyboard route -->
+          <li
+            class="ac-quality-item"
+            class:is-dragging={dragId === entry.id}
+            class:ac-drop-before={dropSlot === index}
+            class:ac-drop-end={dropSlot === doc.items.length && index === doc.items.length - 1}
+            draggable="true"
+            ondragstart={(event) => startDrag(event, entry.id)}
+            ondragover={(event) => dragOver(event, index)}
+            ondrop={drop}
+            ondragend={endDrag}
+          >
+            <button
+              class="ac-drag-handle"
+              data-handle={entry.id}
+              aria-label="Reorder {entry.name}, rank {index + 1} of {doc.items.length}"
+              title="Drag to reorder, or press Alt+Up or Alt+Down"
+              onkeydown={(event) => handleKey(event, entry.id, index)}
+            >⋮⋮</button>
             <button class="ac-list-row ac-quality-row" onclick={() => onroute(entry.id, tab)}>
+              <span class="ac-muted ac-quality-rank">{index + 1}</span>
               <span class="ac-quality-name">{entry.name}</span>
               <span class="ac-muted ac-quality-measure">{entry.scenario.measure}</span>
               <span class="ac-quality-badges">
@@ -98,6 +182,7 @@
           </li>
         {/each}
       </ul>
+      <div class="ac-visually-hidden" aria-live="polite">{announcement}</div>
     {/if}
   {:else}
     <p class="ac-muted">Tensions appear when a related characteristic is in this project. Record how you will lean, and link the decision.</p>

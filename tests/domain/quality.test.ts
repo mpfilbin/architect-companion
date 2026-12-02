@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableCharacteristics, drivingCount, newQualityItem, relevantTensions } from "../../src/domain/quality";
+import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../src/domain/quality";
 
 describe("quality rules", () => {
   it("creates items from the catalog", () => {
@@ -30,5 +30,18 @@ describe("quality rules", () => {
 
   it("counts driving items", () => {
     expect(drivingCount([{ ...newQualityItem("cost", "a"), driving: true }, newQualityItem("privacy", "b")])).toBe(1);
+  });
+});
+
+describe("indexAfterDrop", () => {
+  it("shifts a gap below the item up by one, and leaves a gap above it alone", () => {
+    expect(indexAfterDrop(1, 0)).toBe(0);
+    expect(indexAfterDrop(1, 4)).toBe(3);
+    expect(indexAfterDrop(3, 1)).toBe(1);
+  });
+
+  it("is a no-op for the gaps on either side of the item", () => {
+    expect(indexAfterDrop(2, 2)).toBe(2);
+    expect(indexAfterDrop(2, 3)).toBe(2);
   });
 });
