@@ -53,7 +53,7 @@ button.ac-drag-handle { flex: none; height: auto; padding: var(--size-4-2) var(-
 button.ac-drag-handle:hover, button.ac-drag-handle:focus-visible { color: var(--text-normal); background: transparent; box-shadow: none; }
 .ac-quality-row { grid-template-columns: 2em 12em minmax(0, 1fr) auto; }
 .ac-quality-rank { text-align: right; font-variant-numeric: tabular-nums; }
-.ac-quality-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-quality-name { font-weight: var(--font-medium); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-quality-measure { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-quality-badges { display: grid; grid-template-columns: 9em 6em 6em; gap: var(--size-4-2); align-items: center; justify-items: start; }
 .ac-quality-badges .ac-badge { padding: var(--size-2-2) var(--size-4-3); }
