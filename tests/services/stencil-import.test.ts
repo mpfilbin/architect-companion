@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { LIBRARY_LIMITS } from "../../src/domain/excalidraw-library";
+import { MAX_SVG_BYTES } from "../../src/domain/stencils";
+import { importLibraryFile, importSvgFiles, pickFiles, readSvgStencil } from "../../src/services/stencil-import";
+
+afterEach(() => document.body.replaceChildren());
+
+describe("stencil import", () => {
+  it("reads an SVG's size from its attributes or its viewBox", () => {
+    expect(readSvgStencil("a", '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"/>')).toMatchObject({ name: "a", width: 24, height: 12 });
+    expect(readSvgStencil("b", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150"/>')).toMatchObject({ width: 300, height: 150 });
+    expect(readSvgStencil("c", '<svg xmlns="http://www.w3.org/2000/svg"/>')).toMatchObject({ width: 800, height: 600 });
+  });
+  it("rejects what is not an SVG", () => {
+    expect(readSvgStencil("x", "<svg")).toBeNull();
+    expect(readSvgStencil("x", "<html/>")).toBeNull();
+  });
+  it("imports SVG files, naming them after the file and reporting what it skipped", async () => {
+    const ok = new File(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], "Lambda.svg");
+    const bad = new File(["<svg"], "bad.svg");
+    const wrongType = new File(["x"], "notes.txt");
+    const big = Object.defineProperty(new File(["<svg/>"], "big.svg"), "size", { value: MAX_SVG_BYTES + 1 });
+    const { items, skipped } = await importSvgFiles([ok, bad, wrongType, big]);
+    expect(items.map((i) => i.name)).toEqual(["Lambda"]);
+    expect(skipped.map((s) => s.name)).toEqual(["bad.svg", "notes.txt", "big.svg"]);
+  });
+  it("cuts a long file name to 80 characters", async () => {
+    const file = new File(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], `${"x".repeat(100)}.svg`);
+    expect((await importSvgFiles([file])).items[0].name).toHaveLength(80);
+  });
+  it("imports a library file, and refuses an oversized one", async () => {
+    const text = JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: [{ id: "a", name: "Lambda", elements: [{ id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0, strokeColor: "#000000", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", opacity: 100, groupIds: [], boundElements: null, isDeleted: false }] }] });
+    expect((await importLibraryFile(new File([text], "aws.excalidrawlib"))).items.map((i) => i.name)).toEqual(["Lambda"]);
+    await expect(importLibraryFile(Object.defineProperty(new File(["x"], "big.excalidrawlib"), "size", { value: LIBRARY_LIMITS.fileBytes + 1 }))).rejects.toThrow("too large");
+  });
+  it("picks files, and gives none back on cancel", async () => {
+    const picking = pickFiles(".svg", true);
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.multiple).toBe(true);
+    const file = new File(["x"], "a.svg");
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new Event("change"));
+    expect(await picking).toEqual([file]);
+    const cancelled = pickFiles(".svg", false);
+    document.querySelector<HTMLInputElement>('input[type="file"]')!.dispatchEvent(new Event("cancel"));
+    expect(await cancelled).toEqual([]);
+  });
+});
