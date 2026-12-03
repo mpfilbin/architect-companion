@@ -143,4 +143,24 @@ describe("DiagramPreview", () => {
     await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")?.textContent).toBe("bad"));
     expect(target.querySelector("img")).toBeNull();
   });
+
+  it("starts each new Kroki render fitted", async () => {
+    vi.useFakeTimers();
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }))), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = document.body.appendChild(document.createElement("div"));
+    const api = mount(PreviewHarness, { target, props: { host, type: "d2", source: "a -> b" } } as never) as { set(t: string, s: string): void };
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-zoom img.ac-diagram-image")).not.toBeNull());
+    const view = target.querySelector<HTMLElement>(".ac-zoom-view")!;
+    const img = view.querySelector("img")!;
+    for (const [el, key, value] of [[view, "clientWidth", 500], [view, "clientHeight", 400], [img, "naturalWidth", 1000], [img, "naturalHeight", 500]] as const) Object.defineProperty(el, key, { value, configurable: true });
+    click(target.querySelector(".ac-zoom-in")!);
+    expect(target.querySelector(".is-zoomed")).not.toBeNull();
+    api.set("d2", "a -> c");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-zoom img")).not.toBeNull());
+    expect(target.querySelector(".is-zoomed")).toBeNull();
+  });
 });

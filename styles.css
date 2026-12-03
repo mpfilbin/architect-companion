@@ -202,16 +202,34 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-table-static tbody tr:hover { background: transparent; }
 .ac-num { font-variant-numeric: tabular-nums; }
 
-.ac-diagram-preview { display: flex; flex-direction: column; gap: var(--size-4-2); min-height: 200px; }
-.ac-diagram-image { max-width: 100%; background: var(--background-primary); }
+.ac-diagram-preview { display: flex; flex-direction: column; gap: var(--size-4-2); min-height: 0; overflow: auto; }
+.ac-diagram-image { display: block; max-width: 100%; background: var(--background-primary); }
+/* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
+.ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ac-zoom-view { flex: 1; min-height: 0; overflow: auto; }
+.ac-zoom-view:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: -2px; }
+.ac-zoom-view.is-zoomed { overflow: hidden; cursor: grab; touch-action: none; }
+.ac-zoom-view.is-zoomed:active { cursor: grabbing; }
+.ac-zoom-view.is-zoomed .ac-diagram-image { max-width: none; transform-origin: 0 0; user-select: none; }
+.ac-zoom-controls { position: absolute; top: var(--size-2-2); right: var(--size-4-4); display: flex; flex-direction: column; gap: var(--size-2-1); padding: var(--size-2-1); background: var(--background-primary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.ac-zoom-controls button:disabled { opacity: 0.35; cursor: default; }
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
 .ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
+/* The diagram editor fills the module panel: source and preview share the free height and scroll on their own. */
+.ac-module:has(> .ac-diagrams) { display: flex; flex-direction: column; }
+.ac-diagrams { align-items: stretch; flex: 1; min-height: 0; }
+.ac-diagrams > .ac-file-list { min-height: 0; overflow-y: auto; }
+.ac-diagrams > .ac-diagram-main { display: flex; flex-direction: column; }
+.ac-diagrams .ac-diagram-editor { flex: 1; min-height: 320px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+/* Obsidian's Mermaid zoom expands to the .mermaid element, so it (and any wrapper) takes the preview's height. */
+.ac-mermaid, .ac-mermaid :has(> .mermaid) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ac-mermaid .mermaid { flex: 1; min-height: 0; overflow: auto; }
 /* Diagram source editor: Obsidian's CodeMirror, coloured with Obsidian's code variables so it follows the theme. */
-.ac-source { min-width: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-primary); overflow: hidden; }
+.ac-source { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-primary); overflow: hidden; }
 .ac-source:focus-within { border-color: var(--background-modifier-border-focus); }
-.ac-source .cm-editor { min-height: 420px; font-family: var(--font-monospace); font-size: var(--code-size); color: var(--code-normal); }
+.ac-source .cm-editor { flex: 1; min-height: 0; font-family: var(--font-monospace); font-size: var(--code-size); color: var(--code-normal); }
 .ac-source .cm-editor.cm-focused { outline: none; }
-.ac-source .cm-scroller { font-family: inherit; line-height: var(--line-height-normal); }
+.ac-source .cm-scroller { overflow: auto; font-family: inherit; line-height: var(--line-height-normal); }
 .ac-source .cm-content { caret-color: var(--caret-color); padding: var(--size-4-2) 0; }
 .ac-source .cm-cursor { border-left-color: var(--caret-color); }
 .ac-source .cm-selectionBackground, .ac-source .cm-focused .cm-selectionBackground { background: var(--text-selection) !important; }

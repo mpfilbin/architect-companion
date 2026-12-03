@@ -45,7 +45,7 @@
   onDestroy(() => window.removeEventListener("focus", onFocus));
 </script>
 
-<div class="ac-split">
+<div class="ac-split ac-diagrams">
   <DiagramList {diagrams} active={item} onopen={(fileName) => onroute(fileName)} onnew={openNew} />
   <div class="ac-diagram-main">
     {#if item}

@@ -40,6 +40,11 @@ describe("DiagramsModule", () => {
     expect(onroute).toHaveBeenCalledWith("old.puml");
   });
 
+  it("marks the module so the editor and preview can fill it", async () => {
+    const { target } = await setup(null);
+    expect(target.querySelector(".ac-split.ac-diagrams > .ac-diagram-main")).not.toBeNull();
+  });
+
   it("uses the app's empty-state text when Kroki is on", async () => {
     const { target } = await setup(null, true);
     expect(target.textContent).toContain("Text diagrams render through Kroki. The source file in the project folder is what you keep.");
