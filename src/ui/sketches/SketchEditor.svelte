@@ -6,15 +6,19 @@
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { ExportFormatModal } from "../modals/ExportFormatModal";
   import type { ProjectState } from "../state";
+  import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
   import type { SketchIsland } from "./react/mountSketch";
   import { SKETCH_REPLACE_MESSAGE, SketchEditorModel } from "./sketch-editor";
   import SketchHost from "./SketchHost.svelte";
+  import StencilPanel from "./StencilPanel.svelte";
 
   type SketchFormat = "svg" | "png" | "png-transparent";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: SketchDoc; onclose: () => void } = $props();
 
-  let island: SketchIsland | null = null;
+  let island = $state.raw<SketchIsland | null>(null);
+  let stencilsOpen = $state(false);
+  let hasSelection = $state(false);
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new SketchEditorModel({
     project,
@@ -48,6 +52,29 @@
     return result.ok;
   }
 
+  /** A stencil dragged from the panel and dropped on the canvas area; anything else is left to tldraw. */
+  async function dropStencil(event: DragEvent): Promise<void> {
+    if (!event.dataTransfer?.types.includes(STENCIL_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    let reference: unknown;
+    try {
+      reference = JSON.parse(event.dataTransfer.getData(STENCIL_DRAG_TYPE));
+    } catch {
+      return;
+    }
+    if (typeof reference !== "object" || reference === null) return;
+    const { group, id } = reference as { group?: unknown; id?: unknown };
+    const found = (await host.plugin.stencils.groups()).find((entry) => entry.name === group)?.items.find((entry) => entry.id === id);
+    if (found) placeStencil(island, found, { x: event.clientX, y: event.clientY });
+  }
+
+  function allowStencilDrop(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes(STENCIL_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   function openExport(): void {
     new ExportFormatModal<SketchFormat>(host.app, {
       title: "Export sketch",
@@ -76,6 +103,7 @@
     <h2>{doc.title}</h2>
     <span class="ac-spacer"></span>
     <div class="ac-actions">
+      <button class="ac-stencils-toggle" aria-pressed={stencilsOpen} onclick={() => (stencilsOpen = !stencilsOpen)}>Stencils</button>
       <button class="ac-export" onclick={openExport}>Export</button>
       <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
     </div>
@@ -96,12 +124,20 @@
     </div>
   {/if}
 
-  <SketchHost
-    app={host.app}
-    snapshot={doc.snapshot}
-    licenseKey={host.plugin.settings.tldrawLicenseKey}
-    onchange={(snapshot) => model.changed(snapshot)}
-    onloaderror={() => model.loadFailed()}
-    onready={(ready) => (island = ready)}
-  />
+  <div class="ac-sketch-body">
+    <div class="ac-sketch-canvas" ondragovercapture={allowStencilDrop} ondropcapture={dropStencil} role="presentation">
+      <SketchHost
+        app={host.app}
+        snapshot={doc.snapshot}
+        licenseKey={host.plugin.settings.tldrawLicenseKey}
+        onchange={(snapshot) => model.changed(snapshot)}
+        onloaderror={() => model.loadFailed()}
+        onready={(ready) => (island = ready)}
+        onselectionchange={(has) => (hasSelection = has)}
+      />
+    </div>
+    {#if stencilsOpen}
+      <StencilPanel app={host.app} store={host.plugin.stencils} {island} {hasSelection} />
+    {/if}
+  </div>
 </div>

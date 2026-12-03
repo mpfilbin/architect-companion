@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
+import { StencilStore } from "../../../src/storage/StencilStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
@@ -12,6 +13,9 @@ const island = {
   update: vi.fn(),
   exportSvg: vi.fn(async (): Promise<string | null> => "<svg/>"),
   exportPng: vi.fn(async (): Promise<ArrayBuffer | null> => new Uint8Array([1]).buffer),
+  placePicture: vi.fn(() => true),
+  placeShapes: vi.fn(() => true),
+  captureSelection: vi.fn(async () => null),
   unmount: vi.fn(),
 };
 vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
@@ -36,10 +40,11 @@ async function setup(initial = "{}\n", licenseKey = "") {
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const doc = await project.store.readSketch("s.tldr");
-  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: licenseKey } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const stencils = new StencilStore(env.app, () => "Stencils");
+  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: licenseKey }, stencils }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
   const target = render(SketchEditor, { host, project, doc, onclose });
-  return { env, target, onclose, project };
+  return { env, target, onclose, project, stencils };
 }
 
 describe("SketchEditor", () => {
@@ -118,5 +123,36 @@ describe("SketchEditor", () => {
     await env.vault.seed("P/sketches/s.tldr", '{\n  "document": {\n    "n": 5\n  }\n}\n');
     await project.reload();
     await vi.waitFor(() => expect(island.update).toHaveBeenCalledWith({ snapshot: { document: { n: 5 } } }));
+  });
+
+  it("shows the stencil panel only after Stencils is clicked", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-stencil-panel")).toBeNull();
+    const toggle = target.querySelector<HTMLButtonElement>(".ac-stencils-toggle")!;
+    click(toggle);
+    expect(target.querySelector(".ac-stencil-panel")).not.toBeNull();
+    click(toggle);
+    expect(target.querySelector(".ac-stencil-panel")).toBeNull();
+  });
+
+  it("places a dropped stencil at the drop point, and ignores other drops", async () => {
+    const { target, stencils } = await setup();
+    const [added] = await stencils.addItems("G", [{ name: "Lambda", kind: "picture", svg: "<svg/>", width: 10, height: 10 }]);
+    const canvas = target.querySelector<HTMLElement>(".ac-sketch-canvas")!;
+    const drop = (types: string[], data: string) => {
+      const event = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: { types, getData: () => data } });
+      Object.defineProperty(event, "clientX", { value: 30 });
+      Object.defineProperty(event, "clientY", { value: 40 });
+      canvas.dispatchEvent(event);
+    };
+    drop(["application/x-ac-stencil"], JSON.stringify({ group: "G", id: added.id }));
+    await vi.waitFor(() => expect(island.placePicture).toHaveBeenCalledWith({ name: "Lambda", svg: "<svg/>", width: 10, height: 10 }, { x: 30, y: 40 }));
+    island.placePicture.mockClear();
+    drop(["text/plain"], "hello");
+    drop(["application/x-ac-stencil"], JSON.stringify({ group: "Nope", id: "x" }));
+    drop(["application/x-ac-stencil"], "not json");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(island.placePicture).not.toHaveBeenCalled();
   });
 });
