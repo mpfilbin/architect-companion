@@ -6,6 +6,7 @@
   import { svgToDataUrl } from "../../domain/report";
   import { renderMermaidPreview } from "../../services/mermaid";
   import type { WorkspaceHost } from "../host";
+  import ZoomableImage from "./ZoomableImage.svelte";
 
   let { host, type, source }: { host: WorkspaceHost; type: string; source: string } = $props();
 
@@ -119,7 +120,7 @@
     {#if isMermaid}
       <div class="ac-mermaid" bind:this={mermaidEl}></div>
     {:else if imageUrl}
-      <img class="ac-diagram-image" src={imageUrl} alt="Rendered diagram" />
+      <ZoomableImage src={imageUrl} alt="Rendered diagram" />
     {/if}
   {/if}
 </div>
