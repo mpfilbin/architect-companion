@@ -16,8 +16,8 @@ export function svgSize(svg: string): { width: number; height: number } {
   return { width: 800, height: 600 };
 }
 
-/** Draws the SVG (as a data-URL <img>, so the canvas stays untainted) at `scale` and encodes PNG. */
-export async function svgToPng(svg: string, scale = 2): Promise<ArrayBuffer> {
+/** Draws the SVG (as a data-URL <img>, so the canvas stays untainted) at `scale`, over `background` if given, and encodes PNG. */
+export async function svgToPng(svg: string, background: string | null = null, scale = 2): Promise<ArrayBuffer> {
   const { width, height } = svgSize(svg);
   const image = new Image();
   image.decoding = "async";
@@ -28,6 +28,10 @@ export async function svgToPng(svg: string, scale = 2): Promise<ArrayBuffer> {
   canvas.height = Math.ceil(height * scale);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not create a drawing surface for PNG export");
+  if (background) {
+    context.fillStyle = background;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("PNG export failed");

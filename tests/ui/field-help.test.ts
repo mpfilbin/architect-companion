@@ -97,8 +97,9 @@ describe("dialogs", () => {
 
   it("export formats for diagrams, sketches and the report", () => {
     const { app } = makeApp();
-    new ExportDiagramModal(app, vi.fn()).open();
+    new ExportDiagramModal(app, "mermaid", vi.fn()).open();
     expectDialog(["Format"], ["Export"]);
+    expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["diagram.mermaidFormat"]);
     resetObsidianStandIn();
     new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);

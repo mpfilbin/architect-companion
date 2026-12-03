@@ -14,7 +14,7 @@ Obsidian version: ____________
   - [ ] PlantUML renders.
   - [ ] In the DevTools Network panel, there are no requests while Kroki is off.
   - [ ] With a PlantUML preview open and Kroki off, click "Open settings", turn Kroki on, and return to the workspace: the preview updates and renders without reopening the diagram.
-- [ ] **5. Export.** Export SVG and PNG, for both a Mermaid diagram and a Kroki diagram. Files appear in `diagrams/exports/`, named after the whole file name (e.g. `context.puml.svg`).
+- [ ] **5. Export.** Export SVG and PNG, for both a Mermaid diagram and a Kroki diagram. Files appear in `diagrams/exports/`, named after the whole file name (e.g. `context.puml.svg`). Export the Mermaid diagram as both `PNG (image)` and `PNG (transparent)`; on a dark background the first is white and readable, and the second shows the background through.
 - [ ] **6. `.excalidraw`.** With the Excalidraw plugin installed, "Open in Excalidraw" opens the file there.
 - [ ] **7. Report note.** Export the report as a note. Check the front matter, that Mermaid renders, that Kroki SVG embeds resolve, and the replace confirmation when exporting again.
 - [ ] **8. Disk conflict.** Open a diagram in the editor and type a change. Edit the same file externally (another editor or a sync). The "This diagram changed on disk while you were editing." banner appears. Leave the editor without resolving it and confirm the notice "Your last edits to <title> weren't saved because the file changed on disk."
