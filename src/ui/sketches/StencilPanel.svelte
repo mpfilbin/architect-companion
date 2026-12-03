@@ -2,12 +2,14 @@
   import { Notice, type App } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { errorText } from "../../domain/errors";
-  import { searchGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
+  import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, searchGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
+  import { importLibraryFile, importSvgFiles, pickFiles } from "../../services/stencil-import";
   import type { StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
   import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
   import type { SketchIsland } from "./react/mountSketch";
+  import { StencilGroupModal } from "./StencilGroupModal";
   import { StencilNameModal } from "./StencilNameModal";
 
   let { app, store, island, hasSelection }: { app: App; store: StencilStore; island: SketchIsland | null; hasSelection: boolean } = $props();
@@ -96,6 +98,81 @@
     if (confirmed) await run(() => store.deleteGroup(group.name));
   }
 
+  const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+  /** Imports a whole Excalidraw library as one group named after the file, asking before it replaces a group. */
+  async function importLibrary(): Promise<void> {
+    const [file] = await pickFiles(".excalidrawlib,.json", false);
+    if (!file) return;
+    try {
+      const { items, skipped } = await importLibraryFile(file);
+      const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
+      if (await store.hasGroup(group)) {
+        const replace = await confirmAction(app, {
+          title: "Replace this group?",
+          message: `A group named “${group}” already exists. Importing replaces it and everything in it.`,
+          confirmText: "Replace",
+        });
+        if (!replace) return;
+      }
+      await store.importGroup(group, items);
+      await refresh();
+      const total = items.length + skipped;
+      new Notice(skipped > 0 ? `Imported ${items.length} of ${plural(total, "stencil", "stencils")} into ${group}; ${skipped} skipped` : `Imported ${plural(items.length, "stencil", "stencils")} into ${group}`);
+    } catch (error) {
+      new Notice(errorText(error));
+    }
+  }
+
+  /** Adds picked SVG files to a group the user names. */
+  async function addSvg(): Promise<void> {
+    const files = await pickFiles(".svg", true);
+    if (files.length === 0) return;
+    try {
+      const { items, skipped } = await importSvgFiles(files);
+      if (items.length === 0) {
+        new Notice(`None of those files could be added: ${skipped.map((entry) => `${entry.name} is ${entry.reason}`).join("; ")}`);
+        return;
+      }
+      new StencilGroupModal(app, {
+        title: "Add SVG files",
+        groups: (groups ?? []).map((group) => group.name),
+        defaultGroup: DEFAULT_SVG_GROUP,
+        askName: false,
+        submitText: "Add",
+        onsubmit: async ({ group }) => {
+          const done = await run(async () => void (await store.addItems(group, items)));
+          if (done) new Notice(`Added ${plural(items.length, "SVG file", "SVG files")} to ${group}${skipped.length > 0 ? `; ${skipped.length} skipped` : ""}`);
+          return done;
+        },
+      }).open();
+    } catch (error) {
+      new Notice(errorText(error));
+    }
+  }
+
+  /** Saves the selected shapes as a stencil, as editable shapes. */
+  async function saveSelection(): Promise<void> {
+    if (!island) return;
+    const selection = await island.captureSelection();
+    if (!selection) {
+      new Notice("Select something on the canvas first.");
+      return;
+    }
+    new StencilGroupModal(app, {
+      title: "Save as stencil",
+      groups: (groups ?? []).map((group) => group.name),
+      defaultGroup: MY_STENCILS,
+      askName: true,
+      submitText: "Save",
+      onsubmit: async ({ group, name }) => {
+        const done = await run(async () => void (await store.addItems(group, [{ name, kind: "shapes", ...selection }])));
+        if (done) new Notice(`Saved “${name.trim()}” to ${group}`);
+        return done;
+      },
+    }).open();
+  }
+
   onMount(() => {
     void refresh();
     unsubscribe = store.onChange(() => {
@@ -161,5 +238,9 @@
       {/each}
     {/if}
   </div>
-  <div class="ac-stencil-actions"></div>
+  <div class="ac-stencil-actions">
+    <button class="ac-stencil-import" onclick={() => void importLibrary()}>Import library…</button>
+    <button class="ac-stencil-add-svg" onclick={() => void addSvg()}>Add SVG files…</button>
+    <button class="ac-stencil-save" disabled={!hasSelection || island === null} onclick={() => void saveSelection()}>Save selection…</button>
+  </div>
 </aside>

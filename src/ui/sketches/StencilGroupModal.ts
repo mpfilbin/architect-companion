@@ -1,0 +1,60 @@
+import { Modal, Setting, type App, type TextComponent } from "obsidian";
+
+/**
+ * Asks for a group (typed, or chosen from the existing ones) and, when `askName`, a name. `onsubmit` returns
+ * true to close the dialog, false to keep it open after showing why.
+ */
+export class StencilGroupModal extends Modal {
+  private group: string;
+  private name = "";
+
+  constructor(
+    app: App,
+    private readonly options: {
+      title: string;
+      groups: string[];
+      defaultGroup: string;
+      askName: boolean;
+      submitText: string;
+      onsubmit: (result: { group: string; name: string }) => Promise<boolean>;
+    },
+  ) {
+    super(app);
+    this.group = options.defaultGroup;
+  }
+
+  onOpen(): void {
+    this.titleEl.setText(this.options.title);
+    if (this.options.askName) {
+      new Setting(this.contentEl).setName("Name").addText((text) => text.setPlaceholder("Order service").onChange((value) => (this.name = value)));
+    }
+    let groupField: TextComponent | null = null;
+    new Setting(this.contentEl).setName("Group").addText((text) => {
+      groupField = text;
+      text.setValue(this.group).onChange((value) => (this.group = value));
+    });
+    if (this.options.groups.length > 0) {
+      new Setting(this.contentEl).setName("Existing group").addDropdown((dropdown) => {
+        dropdown.addOption("", "Choose…");
+        for (const group of this.options.groups) dropdown.addOption(group, group);
+        dropdown.setValue("").onChange((value) => {
+          if (!value) return;
+          this.group = value;
+          groupField?.setValue(value);
+        });
+      });
+    }
+    new Setting(this.contentEl).setName(this.options.submitText).addButton((button) =>
+      button
+        .setButtonText(this.options.submitText)
+        .setCta()
+        .onClick(async () => {
+          if (await this.options.onsubmit({ group: this.group, name: this.name })) this.close();
+        }),
+    );
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}
