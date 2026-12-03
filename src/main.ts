@@ -8,6 +8,7 @@ import { findProjects } from "./storage/discovery";
 import { KrokiClient } from "./services/kroki";
 import { PROJECT_FILES } from "./storage/paths";
 import type { ProjectStore } from "./storage/ProjectStore";
+import { StencilStore } from "./storage/StencilStore";
 import { StoreRegistry } from "./storage/StoreRegistry";
 import type { Route } from "./ui/host";
 import { AddCharacteristicModal } from "./ui/quality/AddCharacteristicModal";
@@ -21,6 +22,8 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   settings: ArchitectCompanionSettings = mergeSettings(null);
 
   kroki = new KrokiClient(() => this.settings.kroki);
+
+  stencils = new StencilStore(this.app, () => this.settings.stencilFolder);
 
   private stores!: StoreRegistry;
 
