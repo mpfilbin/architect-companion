@@ -179,3 +179,32 @@ describe("Sketches settings", () => {
     expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Stencil folder setting", () => {
+  function setup() {
+    resetObsidianStandIn();
+    const plugin: any = {
+      settings: { recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", stencilFolder: "Stencils" },
+      saveSettings: vi.fn(async () => {}),
+      clearRecentProjects: vi.fn(async () => {}),
+    };
+    new ArchitectCompanionSettingTab(new App() as any, plugin).display();
+    return plugin;
+  }
+
+  it("saves a valid folder and rejects an invalid one", async () => {
+    const plugin = setup();
+    expect(settingNamed("Stencil folder").texts[0].getValue()).toBe("Stencils");
+    settingNamed("Stencil folder").texts[0].change("Design/Stencils");
+    await settingNamed("Stencil folder").buttons[0].click();
+    expect(plugin.settings.stencilFolder).toBe("Design/Stencils");
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(notices.some((n) => n.includes("Stencil folder saved"))).toBe(true);
+
+    settingNamed("Stencil folder").texts[0].change("../x");
+    await settingNamed("Stencil folder").buttons[0].click();
+    expect(plugin.settings.stencilFolder).toBe("Design/Stencils");
+    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    expect(notices.some((n) => n.includes("not a valid folder"))).toBe(true);
+  });
+});

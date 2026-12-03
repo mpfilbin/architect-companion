@@ -1,5 +1,6 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
+import { normalizeStencilFolder } from "./domain/stencils";
 import { MAX_LICENSE_KEY_LENGTH } from "./settings";
 import { confirmAction } from "./ui/modals/ConfirmModal";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
@@ -51,6 +52,30 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
           }
         }),
       );
+    this.displayStencils(containerEl);
+  }
+
+  private displayStencils(containerEl: HTMLElement): void {
+    let draft = this.plugin.settings.stencilFolder;
+    new Setting(containerEl)
+      .setName("Stencil folder")
+      .setDesc(
+        "Where the stencil library lives, relative to your vault root. Changing it moves nothing: stencils in the previous folder stay there and stop appearing in the panel.",
+      )
+      .addText((text) => text.setPlaceholder("Stencils").setValue(draft).onChange((value) => (draft = value)))
+      .addButton((button) => button.setButtonText("Save").onClick(() => this.saveStencilFolder(draft)));
+  }
+
+  private async saveStencilFolder(input: string): Promise<boolean> {
+    const folder = normalizeStencilFolder(input);
+    if (folder === null) {
+      new Notice("That is not a valid folder. Use a path inside the vault, such as Stencils.");
+      return false;
+    }
+    this.plugin.settings.stencilFolder = folder;
+    await this.plugin.saveSettings();
+    new Notice("Stencil folder saved.");
+    return true;
   }
 
   /** Stores the key trimmed; a blank key clears it. Returns whether it was stored. */
