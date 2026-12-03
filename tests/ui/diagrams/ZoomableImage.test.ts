@@ -98,6 +98,12 @@ describe("ZoomableImage", () => {
     expect(style()).toEqual(FITTED);
   });
 
+  it("is a labelled group, so screen readers keep their own navigation", () => {
+    const { view } = setup();
+    expect(view.getAttribute("role")).toBe("group");
+    expect(view.getAttribute("aria-label")).toBe("Diagram preview: plus and minus zoom, 0 resets, arrow keys move");
+  });
+
   it("keeps the point under the pointer when a scrolled, tall diagram is zoomed", () => {
     const { view, mouse, style } = setup({ width: 500, height: 2000 });
     view.scrollTop = 100;

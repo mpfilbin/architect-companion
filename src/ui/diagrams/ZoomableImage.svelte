@@ -123,7 +123,7 @@
   <div
     class="ac-zoom-view"
     class:is-zoomed={view !== null}
-    role="application"
+    role="group"
     aria-label="Diagram preview: plus and minus zoom, 0 resets, arrow keys move"
     tabindex="0"
     bind:this={viewEl}
