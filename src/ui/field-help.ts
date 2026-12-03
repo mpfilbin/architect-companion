@@ -74,6 +74,7 @@ export const FIELD_HELP = {
   "diagram.syntax": "The diagram language the source is written in. It sets the file type and how the diagram renders.",
   "diagram.starter": "Example source to start from in the chosen syntax, or Blank for an empty diagram.",
   "diagram.format": "SVG keeps the diagram as sharp vector graphics; PNG makes an image that works anywhere.",
+  "diagram.mermaidFormat": "PNG (image) has a white background; PNG (transparent) has none. SVG keeps the diagram as sharp vector graphics.",
   "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
   "sketch.editor": "Which drawing tool to use. tldraw sketches open here in the Sketches panel; Excalidraw sketches open in the Excalidraw plugin's own tab.",
   "sketch.format": "SVG keeps the sketch as vector graphics. PNG makes an image, with a white or a transparent background.",

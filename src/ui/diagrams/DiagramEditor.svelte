@@ -4,7 +4,7 @@
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
-  import { diagramExport, type DiagramFormat } from "../../services/diagram-export";
+  import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { openInNewTab } from "../obsidian-actions";
@@ -28,7 +28,7 @@
 
   async function exportAs(format: DiagramFormat): Promise<boolean> {
     model.flush();
-    const relative = `diagrams/exports/${doc.fileName}.${format}`;
+    const relative = diagramExportPath(doc.fileName, format);
     if (project.store.exportExists(relative)) {
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
@@ -46,7 +46,7 @@
   }
 
   function openExport(): void {
-    new ExportDiagramModal(host.app, exportAs).open();
+    new ExportDiagramModal(host.app, doc.type, exportAs).open();
   }
 
   function confirmDelete(): void {

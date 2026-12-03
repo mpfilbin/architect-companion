@@ -2,8 +2,22 @@ import type { App } from "obsidian";
 import type { DiagramFormat } from "../../services/diagram-export";
 import { ExportFormatModal } from "../modals/ExportFormatModal";
 
+/** The first format is the preselected one. */
+const MERMAID_FORMATS: { id: DiagramFormat; label: string }[] = [
+  { id: "png", label: "PNG (image)" },
+  { id: "png-transparent", label: "PNG (transparent)" },
+  { id: "svg", label: "SVG (vector)" },
+];
+
+/** Kroki decides the background of other types' exports, so they have one PNG. */
+const KROKI_FORMATS: { id: DiagramFormat; label: string }[] = [
+  { id: "svg", label: "SVG (vector)" },
+  { id: "png", label: "PNG (image)" },
+];
+
 export class ExportDiagramModal extends ExportFormatModal<DiagramFormat> {
-  constructor(app: App, onsubmit: (format: DiagramFormat) => Promise<boolean>) {
-    super(app, { title: "Export diagram", formats: [{ id: "svg", label: "SVG (vector)" }, { id: "png", label: "PNG (image)" }], help: "diagram.format", onsubmit });
+  constructor(app: App, type: string, onsubmit: (format: DiagramFormat) => Promise<boolean>) {
+    const mermaid = type === "mermaid";
+    super(app, { title: "Export diagram", formats: mermaid ? MERMAID_FORMATS : KROKI_FORMATS, help: mermaid ? "diagram.mermaidFormat" : "diagram.format", onsubmit });
   }
 }

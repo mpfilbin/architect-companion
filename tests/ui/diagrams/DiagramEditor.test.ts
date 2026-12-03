@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { mermaidStub, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
+import { stubCanvas } from "../../support/canvas";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
@@ -68,6 +73,36 @@ describe("DiagramEditor", () => {
     await settingNamed("Replace").buttons[0].click(); // Cancel
     await exporting;
     expect(notices).not.toContain("Diagram exported");
+  });
+
+  it("offers a Mermaid diagram a white PNG, preselected, and keeps a transparent one beside it", async () => {
+    stubCanvas();
+    const { env, target } = await setup("flow.mmd", "graph TD\n");
+    const exported = (name: string) => env.app.vault.getFileByPath(`P/diagrams/exports/${name}`);
+
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    const format = settingNamed("Format").dropdowns[0];
+    expect([...format.options]).toEqual([["png", "PNG (image)"], ["png-transparent", "PNG (transparent)"], ["svg", "SVG (vector)"]]);
+    expect(format.getValue()).toBe("png");
+    await settingNamed("Export").buttons[0].click();
+    expect(exported("flow.mmd.png")).not.toBeNull();
+
+    resetObsidianStandIn();
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    settingNamed("Format").dropdowns[0].change("png-transparent");
+    await settingNamed("Export").buttons[0].click();
+    expect(exported("flow.mmd.transparent.png")).not.toBeNull();
+    expect(exported("flow.mmd.png")).not.toBeNull();
+    expect(modals.map((modal) => modal.titleEl.textContent)).toEqual(["Export diagram"]);
+  });
+
+  it("writes nothing when Mermaid cannot render", async () => {
+    vi.spyOn(mermaidStub, "render").mockRejectedValue(new Error("Parse error"));
+    const { env, target } = await setup("flow.mmd", "graph TD\n");
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    await settingNamed("Export").buttons[0].click();
+    expect(notices).toContain("Parse error");
+    expect(env.app.vault.getFileByPath("P/diagrams/exports/flow.mmd.png")).toBeNull();
   });
 
   it("deletes after confirmation", async () => {
