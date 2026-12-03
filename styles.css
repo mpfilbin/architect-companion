@@ -207,6 +207,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 /* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
 .ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ac-zoom-view { flex: 1; min-height: 0; overflow: auto; }
+.ac-zoom-view:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: -2px; }
 .ac-zoom-view.is-zoomed { overflow: hidden; cursor: grab; touch-action: none; }
 .ac-zoom-view.is-zoomed:active { cursor: grabbing; }
 .ac-zoom-view.is-zoomed .ac-diagram-image { max-width: none; transform-origin: 0 0; user-select: none; }
