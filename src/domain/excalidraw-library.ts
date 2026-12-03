@@ -47,6 +47,8 @@ interface Drawn {
 }
 interface Context {
   limits: LibraryLimits;
+  /** The item's live elements by id, so text can find the shape it is bound inside. */
+  byId: Map<string, Element>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -80,8 +82,20 @@ function boxBounds(x: number, y: number, width: number, height: number): Bounds 
   return { minX: Math.min(x, x + width), minY: Math.min(y, y + height), maxX: Math.max(x, x + width), maxY: Math.max(y, y + height) };
 }
 
-function paint(el: Element): string {
-  return `fill="${color(el.backgroundColor)}" stroke="${color(el.strokeColor)}" stroke-width="${fmt(strokeWidth(el))}"`;
+const HATCHED = new Set(["hachure", "cross-hatch", "zigzag"]);
+const HATCH_FILL_OPACITY = 0.35;
+
+function dashes(el: Element): string {
+  const width = Math.max(strokeWidth(el), 1);
+  if (el.strokeStyle === "dashed") return ` stroke-dasharray="${fmt(4 * width)} ${fmt(4 * width)}"`;
+  if (el.strokeStyle === "dotted") return ` stroke-dasharray="${fmt(width)} ${fmt(3 * width)}" stroke-linecap="round"`;
+  return "";
+}
+
+/** Fill and stroke attributes. Hatched fills become the same color, lighter. */
+function paint(el: Element, fill: string = color(el.backgroundColor)): string {
+  const hatch = fill !== "none" && typeof el.fillStyle === "string" && HATCHED.has(el.fillStyle) ? ` fill-opacity="${HATCH_FILL_OPACITY}"` : "";
+  return `fill="${fill}"${hatch} stroke="${color(el.strokeColor)}" stroke-width="${fmt(strokeWidth(el))}"${dashes(el)}`;
 }
 
 function drawRectangle(el: Element): Drawn {
@@ -109,15 +123,98 @@ function fontFamily(el: Element): string {
   return el.fontFamily === 3 ? "monospace" : "sans-serif";
 }
 
-function drawText(el: Element): Drawn | null {
+function drawText(el: Element, context: Context): Drawn | null {
   if (typeof el.text !== "string" || el.text === "") return null;
-  const [x, y, w, h] = [num(el.x), num(el.y), Math.abs(num(el.width)), Math.abs(num(el.height))];
+  const container = typeof el.containerId === "string" ? context.byId.get(el.containerId) : undefined;
   const size = Math.min(Math.max(num(el.fontSize, 20), 1), 1000);
-  const align = el.textAlign === "center" ? "middle" : el.textAlign === "right" ? "end" : "start";
+  const rows = el.text.split("\n");
+  let [x, y, w, h] = [num(el.x), num(el.y), Math.abs(num(el.width)), Math.abs(num(el.height))];
+  let align = el.textAlign === "center" ? "middle" : el.textAlign === "right" ? "end" : "start";
+  if (container) {
+    const [cx, cy, cw, ch] = [num(container.x), num(container.y), Math.abs(num(container.width)), Math.abs(num(container.height))];
+    const block = rows.length * size * TEXT_LINE_HEIGHT;
+    [x, y, w, h] = [cx, cy + (ch - block) / 2, cw, block];
+    align = "middle";
+  }
   const anchorX = align === "middle" ? x + w / 2 : align === "end" ? x + w : x;
-  const lines = el.text.split("\n").map((line, i) => `<tspan x="${fmt(anchorX)}" dy="${i === 0 ? 0 : fmt(size * TEXT_LINE_HEIGHT)}">${escapeText(line)}</tspan>`);
+  const lines = rows.map((line, i) => `<tspan x="${fmt(anchorX)}" dy="${i === 0 ? 0 : fmt(size * TEXT_LINE_HEIGHT)}">${escapeText(line)}</tspan>`);
   const svg = `<text x="${fmt(anchorX)}" y="${fmt(y + size)}" font-size="${fmt(size)}" font-family="${fontFamily(el)}" text-anchor="${align}" fill="${color(el.strokeColor)}">${lines.join("")}</text>`;
   return { svg, bounds: boxBounds(x, y, w, h) };
+}
+
+/** The element's points as absolute coordinates, or null when there are too few or too many. */
+function absolutePoints(el: Element, context: Context): [number, number][] | null {
+  if (!Array.isArray(el.points) || el.points.length < 2 || el.points.length > context.limits.pointsPerShape) return null;
+  const [x, y] = [num(el.x), num(el.y)];
+  const points: [number, number][] = [];
+  for (const point of el.points) {
+    if (!Array.isArray(point)) return null;
+    points.push([x + num(point[0]), y + num(point[1])]);
+  }
+  return points;
+}
+
+function pointsBounds(points: [number, number][]): Bounds {
+  return {
+    minX: Math.min(...points.map((p) => p[0])),
+    minY: Math.min(...points.map((p) => p[1])),
+    maxX: Math.max(...points.map((p) => p[0])),
+    maxY: Math.max(...points.map((p) => p[1])),
+  };
+}
+
+function pathData(points: [number, number][], closed: boolean): string {
+  return `M${points.map(([px, py]) => `${fmt(px)} ${fmt(py)}`).join(" L")}${closed ? " Z" : ""}`;
+}
+
+function drawLine(el: Element, context: Context): Drawn | null {
+  const points = absolutePoints(el, context);
+  if (!points) return null;
+  const [first, last] = [points[0], points[points.length - 1]];
+  const closed = points.length > 2 && Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.5;
+  const fill = closed ? color(el.backgroundColor) : "none";
+  const joins = el.roundness ? ' stroke-linejoin="round" stroke-linecap="round"' : "";
+  return { svg: `<path d="${pathData(points, closed)}" ${paint(el, fill)}${joins}/>`, bounds: pointsBounds(points) };
+}
+
+function drawFreehand(el: Element, context: Context): Drawn | null {
+  const points = absolutePoints(el, context);
+  if (!points) return null;
+  return { svg: `<path d="${pathData(points, false)}" ${paint(el, "none")} stroke-linejoin="round" stroke-linecap="round"/>`, bounds: pointsBounds(points) };
+}
+
+/** An arrowhead at `tip`, pointing away from `from`. Anything but the four known kinds draws nothing. */
+function arrowhead(kind: unknown, tip: [number, number], from: [number, number], el: Element): Drawn | null {
+  const [dx, dy] = [tip[0] - from[0], tip[1] - from[1]];
+  const length = Math.hypot(dx, dy);
+  if (typeof kind !== "string" || length === 0) return null;
+  const size = 10 + 2 * strokeWidth(el);
+  const [ux, uy] = [dx / length, dy / length];
+  const [nx, ny] = [-uy, ux];
+  const [bx, by] = [tip[0] - ux * size, tip[1] - uy * size];
+  const wing = size * 0.45;
+  const stroke = `stroke="${color(el.strokeColor)}" stroke-width="${fmt(strokeWidth(el))}" stroke-linejoin="round" stroke-linecap="round"`;
+  const corners: [number, number][] = [[bx + nx * wing, by + ny * wing], tip, [bx - nx * wing, by - ny * wing]];
+  if (kind === "arrow") return { svg: `<path d="${pathData(corners, false)}" fill="none" ${stroke}/>`, bounds: pointsBounds(corners) };
+  if (kind === "triangle") return { svg: `<path d="${pathData(corners, true)}" fill="${color(el.strokeColor)}" ${stroke}/>`, bounds: pointsBounds(corners) };
+  if (kind === "bar") {
+    const bar: [number, number][] = [[tip[0] + nx * wing, tip[1] + ny * wing], [tip[0] - nx * wing, tip[1] - ny * wing]];
+    return { svg: `<path d="${pathData(bar, false)}" fill="none" ${stroke}/>`, bounds: pointsBounds(bar) };
+  }
+  if (kind === "dot") {
+    const r = size * 0.3;
+    return { svg: `<circle cx="${fmt(tip[0])}" cy="${fmt(tip[1])}" r="${fmt(r)}" fill="${color(el.strokeColor)}" ${stroke}/>`, bounds: boxBounds(tip[0] - r, tip[1] - r, 2 * r, 2 * r) };
+  }
+  return null;
+}
+
+function drawArrow(el: Element, context: Context): Drawn | null {
+  const points = absolutePoints(el, context);
+  if (!points) return null;
+  const body: Drawn = { svg: `<path d="${pathData(points, false)}" ${paint(el, "none")} stroke-linejoin="round"/>`, bounds: pointsBounds(points) };
+  const n = points.length;
+  const heads = [arrowhead(el.endArrowhead, points[n - 1], points[n - 2], el), arrowhead(el.startArrowhead, points[0], points[1], el)].filter((h): h is Drawn => h !== null);
+  return { svg: [body, ...heads].map((d) => d.svg).join(""), bounds: union([body, ...heads].map((d) => d.bounds)) };
 }
 
 const DRAWERS: Record<string, (el: Element, context: Context) => Drawn | null> = {
@@ -125,22 +222,47 @@ const DRAWERS: Record<string, (el: Element, context: Context) => Drawn | null> =
   ellipse: drawEllipse,
   diamond: drawDiamond,
   text: drawText,
+  line: drawLine,
+  arrow: drawArrow,
+  freedraw: drawFreehand,
 };
+
+function rotateBounds(box: Bounds, radians: number, cx: number, cy: number): Bounds {
+  const [cos, sin] = [Math.cos(radians), Math.sin(radians)];
+  const corners = [[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY]].map(([px, py]) => [
+    cx + (px - cx) * cos - (py - cy) * sin,
+    cy + (px - cx) * sin + (py - cy) * cos,
+  ]);
+  return { minX: Math.min(...corners.map((c) => c[0])), minY: Math.min(...corners.map((c) => c[1])), maxX: Math.max(...corners.map((c) => c[0])), maxY: Math.max(...corners.map((c) => c[1])) };
+}
+
+/** Rotation (about the shape's center, in degrees to two decimals) and opacity, around what was drawn. */
+function finish(el: Element, drawn: Drawn): Drawn {
+  const opacity = Math.min(Math.max(num(el.opacity, 100), 0), 100);
+  const radians = num(el.angle);
+  const degrees = Math.round(((radians * 180) / Math.PI) * 100) / 100;
+  const rotated = degrees % 360 !== 0;
+  if (opacity >= 100 && !rotated) return drawn;
+  const [cx, cy] = [(drawn.bounds.minX + drawn.bounds.maxX) / 2, (drawn.bounds.minY + drawn.bounds.maxY) / 2];
+  const attributes = `${opacity < 100 ? ` opacity="${fmt(opacity / 100)}"` : ""}${rotated ? ` transform="rotate(${fmt(degrees)} ${fmt(cx)} ${fmt(cy)})"` : ""}`;
+  return { svg: `<g${attributes}>${drawn.svg}</g>`, bounds: rotated ? rotateBounds(drawn.bounds, radians, cx, cy) : drawn.bounds };
+}
 
 function union(all: Bounds[]): Bounds {
   return all.reduce((a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) }));
 }
 
 /** One library item as an SVG picture, or null when nothing in it can be drawn. */
-function drawItem(name: string, elements: unknown[], context: Context): LibraryPicture | null {
+function drawItem(name: string, elements: unknown[], limits: LibraryLimits): LibraryPicture | null {
+  const live = elements.filter((el): el is Element => isRecord(el) && el.isDeleted !== true && typeof el.type === "string");
+  const context: Context = { limits, byId: new Map(live.flatMap((el) => (typeof el.id === "string" ? [[el.id, el] as [string, Element]] : []))) };
   const drawn: Drawn[] = [];
   let widest = 0;
-  for (const raw of elements) {
-    if (!isRecord(raw) || raw.isDeleted === true || typeof raw.type !== "string") continue;
-    const draw = Object.prototype.hasOwnProperty.call(DRAWERS, raw.type) ? DRAWERS[raw.type] : undefined;
+  for (const raw of live) {
+    const draw = Object.prototype.hasOwnProperty.call(DRAWERS, raw.type as string) ? DRAWERS[raw.type as string] : undefined;
     const result = draw?.(raw, context);
     if (!result) continue;
-    drawn.push(result);
+    drawn.push(finish(raw, result));
     widest = Math.max(widest, strokeWidth(raw));
   }
   if (drawn.length === 0) return null;
@@ -176,13 +298,12 @@ export function convertExcalidrawLibrary(text: string, limits: LibraryLimits = L
   const items = isRecord(parsed) ? (Array.isArray(parsed.libraryItems) ? parsed.libraryItems : Array.isArray(parsed.library) ? parsed.library : null) : null;
   if (!items) throw new Error("Not an Excalidraw library");
 
-  const context: Context = { limits };
   const pictures: LibraryPicture[] = [];
   let skipped = 0;
   items.forEach((item, index) => {
     const elements = itemElements(item);
     const picture =
-      elements && index < limits.items && elements.length <= limits.shapesPerItem ? drawItem(itemName(item, index), elements, context) : null;
+      elements && index < limits.items && elements.length <= limits.shapesPerItem ? drawItem(itemName(item, index), elements, limits) : null;
     if (picture && picture.svg.length <= limits.pictureBytes) pictures.push(picture);
     else skipped += 1;
   });

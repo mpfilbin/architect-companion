@@ -65,3 +65,46 @@ describe("convertExcalidrawLibrary", () => {
     expect(Number.isFinite(width) && Number.isFinite(height)).toBe(true);
   });
 });
+
+const line = (over = {}) => ({ ...rect(), id: "l", type: "line", points: [[0, 0], [100, 0], [100, 50], [0, 0]], ...over });
+const picture = (...els: unknown[]) => convertExcalidrawLibrary(v2(els)).pictures[0].svg;
+
+describe("lines, arrows, freehand and styling", () => {
+  it("fills a closed line and leaves an open one unfilled", () => {
+    expect(picture(line())).toMatch(/<path[^>]*d="[^"]*Z[^"]*"[^>]*fill="#ffd8a8"|<path[^>]*fill="#ffd8a8"[^>]*d="[^"]*Z/);
+    expect(picture(line({ points: [[0, 0], [100, 0], [100, 50]] }))).toMatch(/<path[^>]*fill="none"/);
+  });
+  it("draws an arrowhead only when asked", () => {
+    const arrow = { ...line({ points: [[0, 0], [100, 0]] }), type: "arrow", startArrowhead: null };
+    const heads = (svg: string) => (svg.match(/<path/g) ?? []).length;
+    expect(heads(picture({ ...arrow, endArrowhead: "arrow" }))).toBeGreaterThan(heads(picture({ ...arrow, endArrowhead: null })));
+  });
+  it("draws freehand strokes", () => {
+    expect(picture({ ...rect(), type: "freedraw", points: [[0, 0], [10, 5], [20, 0]] })).toContain("<path");
+  });
+  it("applies dashes, opacity and rotation", () => {
+    expect(picture(rect({ strokeStyle: "dashed" }))).toContain("stroke-dasharray");
+    expect(picture(rect({ strokeStyle: "dotted" }))).toContain("stroke-dasharray");
+    expect(picture(rect())).not.toContain("stroke-dasharray");
+    expect(picture(rect({ opacity: 50 }))).toMatch(/opacity="0\.5"/);
+    expect(picture(rect({ angle: Math.PI / 2 }))).toContain('transform="rotate(90 50 25)"');
+  });
+  it("draws hatched fills as the same color at 0.35 fill opacity", () => {
+    expect(picture(rect({ fillStyle: "hachure" }))).toMatch(/fill="#ffd8a8"[^>]*fill-opacity="0\.35"/);
+    expect(picture(rect({ fillStyle: "solid" }))).not.toContain("fill-opacity");
+  });
+  it("centers text bound inside a shape, once", () => {
+    const box = rect({ boundElements: [{ type: "text", id: "t" }] });
+    const label = { ...rect(), id: "t", type: "text", text: "API", fontSize: 20, fontFamily: 2, textAlign: "center", containerId: "r", x: 5, y: 5, width: 30, height: 25 };
+    const svg = picture(box, label);
+    expect(svg.match(/API/g)).toHaveLength(1);
+    expect(svg).toContain('text-anchor="middle"');
+    expect(svg).toMatch(/<text[^>]*x="50"/);
+  });
+  it("drops a shape with too many points", () => {
+    const points = Array.from({ length: 5 }, (_, i) => [i, i]);
+    const many = convertExcalidrawLibrary(v2([line({ points }), rect()]), { ...LIBRARY_LIMITS, pointsPerShape: 4 }).pictures[0].svg;
+    expect(many).toContain("<rect");
+    expect(many).not.toContain("<path");
+  });
+});
