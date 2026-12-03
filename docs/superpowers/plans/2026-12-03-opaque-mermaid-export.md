@@ -17,7 +17,7 @@
 - All exports stay in `diagrams/exports/`.
 - Unchanged: SVG output, other diagram types (dialog stays `SVG (vector)` preselected, then `PNG (image)`), sketches, the PDF and note reports.
 - Version goes from 0.21.0 to 0.22.0, as its own `chore: update version to 0.22.0` commit.
-- Work and commit on `master`. Do not push: a `manifest.json` change on `master` publishes a release.
+- Work on a feature branch and open a pull request against `master`; never commit or push directly to `master` (`AGENTS.md`). Merging a `manifest.json` change into `master` publishes a release.
 - Every commit message ends with the session's attribution trailer.
 
 ## Review Focus
