@@ -10,6 +10,7 @@
     onchange,
     onloaderror,
     onready,
+    onselectionchange,
   }: {
     app: App;
     snapshot: unknown | null;
@@ -18,6 +19,8 @@
     onchange: (snapshot: unknown) => void;
     onloaderror: () => void;
     onready: (island: SketchIsland) => void;
+    /** Called when the canvas selection becomes empty or non-empty. */
+    onselectionchange?: (hasSelection: boolean) => void;
   } = $props();
 
   let el: HTMLDivElement | null = null;
@@ -31,7 +34,7 @@
   onMount(() => {
     if (!el) return;
     // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror });
+    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has) });
     onready(island);
     themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });
