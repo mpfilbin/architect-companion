@@ -25,9 +25,17 @@
   // svelte-ignore state_referenced_locally -- fixed for the life of the editor
   const canOpenExcalidraw = doc.type === "excalidraw" && excalidrawPluginInstalled(host.app);
 
+  /** How long a success message stays; warnings and errors stay until the source changes. */
+  const SUCCESS_MESSAGE_MS = 4000;
   let checking = $state(false);
   let checked = $state<ValidateFormatResult | null>(null);
   let destroyed = false;
+
+  $effect(() => {
+    if (checked?.tone !== "green") return;
+    const timer = setTimeout(() => (checked = null), SUCCESS_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  });
 
   onMount(() => model.start());
   onDestroy(() => {

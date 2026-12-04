@@ -69,6 +69,31 @@ describe("DiagramEditor", () => {
     expect(target.querySelector(".ac-check-result")).toBeNull();
   });
 
+  it("removes a success message after a short delay, but keeps an error", async () => {
+    const { target, request } = await setup("flow.dot", "digraph {\n}\n");
+    const button = target.querySelector<HTMLButtonElement>(".ac-validate")!;
+    const message = () => target.querySelector(".ac-check-result")?.textContent;
+    vi.useFakeTimers();
+
+    click(button);
+    await vi.advanceTimersByTimeAsync(0);
+    flushSync();
+    expect(message()).toBe("Valid. Already formatted.");
+    await vi.advanceTimersByTimeAsync(4000);
+    flushSync();
+    expect(message()).toBeUndefined();
+
+    request.mockResolvedValue({ status: 400, text: "syntax error", arrayBuffer: enc("") });
+    // The Kroki client caches good renders, so only changed source reaches the server again.
+    target.querySelector<HTMLElement>(".ac-source .cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    click(button);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    flushSync();
+    expect(message()).toContain("syntax error");
+  });
+
   it("exports SVG into diagrams/exports, confirming a replace", async () => {
     const { env, target } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-export")!);
