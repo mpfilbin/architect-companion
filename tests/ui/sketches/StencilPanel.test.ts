@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const picture = (name: string): NewStencil => ({ name, kind: "picture", svg: "<svg/>", width: 10, height: 10 });
-const shapesContent = { shapes: [] };
+const shapesContent = { shapes: [{ id: "shape:a", props: { assetId: "asset:a" } }], bindings: [], rootShapeIds: ["shape:a"], assets: [{ id: "asset:a", props: { src: "data:image/png;base64,AA==" } }], schema: { schemaVersion: 2, sequences: {} } };
 const shapes = (name: string): NewStencil => ({ name, kind: "shapes", content: shapesContent, thumbnail: "data:image/png;base64,AA==", width: 50, height: 40 });
 
 const DEFAULT_GROUPS: Record<string, NewStencil[]> = {
@@ -83,6 +83,8 @@ describe("StencilPanel", () => {
     expect(island.placePicture).toHaveBeenCalledWith({ name: "Lambda", svg: "<svg/>", width: 10, height: 10 });
     click(item(target, "Order service"));
     expect(island.placeShapes).toHaveBeenCalledWith(shapesContent);
+    // tldraw structuredClones the assets it is given; a Svelte $state proxy cannot be cloned.
+    expect(() => structuredClone(island.placeShapes.mock.calls[0][0])).not.toThrow();
   });
 
   it("shows pictures as data-URL images, never as markup", async () => {

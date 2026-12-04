@@ -56,20 +56,36 @@ export function serializeGroup(group: StencilGroup): string {
   return `${JSON.stringify({ format: STENCIL_FORMAT, version: STENCIL_VERSION, name: group.name, items: group.items }, null, 2)}\n`;
 }
 
-function validSize(value: unknown): value is number {
+/** A finite, positive width or height. */
+export function validStencilSize(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Saved shapes in the form tldraw's paste takes (`TLContent`): shapes, assets and root shape ids as arrays, a
+ * schema record, and bindings absent or an array. Checked so a stencil that could not be placed is never listed.
+ */
+export function isValidStencilContent(content: unknown): content is Record<string, unknown> {
+  if (!isRecord(content)) return false;
+  return (
+    Array.isArray(content.shapes) &&
+    Array.isArray(content.assets) &&
+    Array.isArray(content.rootShapeIds) &&
+    isRecord(content.schema) &&
+    (content.bindings === undefined || Array.isArray(content.bindings))
+  );
 }
 
 function parseItem(value: unknown): StencilItem | null {
   if (!isRecord(value) || typeof value.id !== "string" || value.id === "") return null;
   const name = typeof value.name === "string" ? cleanName(value.name) : null;
-  if (name === null || !validSize(value.width) || !validSize(value.height)) return null;
+  if (name === null || !validStencilSize(value.width) || !validStencilSize(value.height)) return null;
   const [id, width, height] = [value.id, value.width, value.height];
   if (value.kind === "picture") {
     return typeof value.svg === "string" && value.svg.length <= MAX_SVG_BYTES ? { id, name, kind: "picture", svg: value.svg, width, height } : null;
   }
   if (value.kind === "shapes") {
-    const ok = isRecord(value.content) && typeof value.thumbnail === "string" && THUMBNAIL.test(value.thumbnail);
+    const ok = isValidStencilContent(value.content) && typeof value.thumbnail === "string" && THUMBNAIL.test(value.thumbnail);
     return ok ? { id, name, kind: "shapes", content: value.content, thumbnail: value.thumbnail as string, width, height } : null;
   }
   return null;
@@ -115,7 +131,7 @@ export function searchGroups(groups: StencilGroup[], query: string): StencilGrou
 
 /** Natural size, shrunk so the longest side is at most 160, never enlarged and never thinner than 1. */
 export function fitPicture(width: number, height: number): { width: number; height: number } {
-  if (!validSize(width) || !validSize(height)) return { width: MAX_PICTURE_SIDE, height: MAX_PICTURE_SIDE };
+  if (!validStencilSize(width) || !validStencilSize(height)) return { width: MAX_PICTURE_SIDE, height: MAX_PICTURE_SIDE };
   const scale = Math.min(1, MAX_PICTURE_SIDE / Math.max(width, height));
   const round = (n: number) => Math.round(Math.max(n * scale, 1) * 100) / 100;
   return { width: round(width), height: round(height) };

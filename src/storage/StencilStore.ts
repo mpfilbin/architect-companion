@@ -10,6 +10,8 @@ import {
   sortGroups,
   uniqueName,
   GROUP_FILE_SUFFIX,
+  isValidStencilContent,
+  validStencilSize,
   type StencilGroup,
   type StencilItem,
 } from "../domain/stencils";
@@ -94,12 +96,15 @@ export class StencilStore {
       const clean = cleanName(item.name);
       if (clean === null) throw new Error(NAME_MESSAGE);
       const [name, id] = [uniqueName(clean, used), newId()];
+      // Nothing is written that would not be read back: parseGroup drops items with these problems.
+      const unreadable = new Error("That stencil could not be saved");
+      if (!validStencilSize(item.width) || !validStencilSize(item.height)) throw unreadable;
       if (item.kind === "picture") {
         if (item.svg.length > MAX_SVG_BYTES) throw new Error(TOO_LARGE);
         added.push({ id, name, kind: "picture", svg: item.svg, width: item.width, height: item.height });
       } else {
         if (JSON.stringify(item.content).length > MAX_SHAPES_STENCIL_BYTES) throw new Error(TOO_LARGE);
-        if (!THUMBNAIL.test(item.thumbnail)) throw new Error("That stencil could not be saved");
+        if (!isValidStencilContent(item.content) || !THUMBNAIL.test(item.thumbnail)) throw unreadable;
         added.push({ id, name, kind: "shapes", content: item.content, thumbnail: item.thumbnail, width: item.width, height: item.height });
       }
     }

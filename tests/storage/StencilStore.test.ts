@@ -65,7 +65,15 @@ describe("StencilStore", () => {
     await expect(store.addItems("G", [big])).rejects.toThrow("too large");
     await expect(store.addItems("G", [{ ...picture("Huge"), svg: "x".repeat(2 * 1024 * 1024 + 1) }])).rejects.toThrow("too large");
   });
-  it("never writes outside a valid folder", async () => {
+  it("refuses a stencil it would later fail to read back", async () => {
+  const shapes = { name: "S", kind: "shapes" as const, content: {}, thumbnail: "data:image/png;base64,AA==", width: 1, height: 1 };
+  await expect(store.addItems("G", [shapes])).rejects.toThrow("could not be saved");
+  for (const width of [Number.POSITIVE_INFINITY, Number.NaN, 0, -3]) {
+    await expect(store.addItems("G", [{ ...picture("P"), width }])).rejects.toThrow("could not be saved");
+  }
+  expect(env.vault.getFiles()).toHaveLength(0);
+});
+it("never writes outside a valid folder", async () => {
     const bad = new StencilStore(env.app, () => "../x");
     await expect(bad.addItems("G", [picture("A")])).rejects.toThrow("folder");
     expect(env.vault.getFiles()).toHaveLength(0);

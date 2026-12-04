@@ -18,7 +18,8 @@
   const BIG_GROUP = 100;
   const REFRESH_DELAY = 250;
 
-  let groups = $state<StencilGroup[] | null>(null);
+  // Raw, not deeply reactive: items go to tldraw, which clones and mutates them, and a reactive proxy cannot be cloned.
+  let groups = $state.raw<StencilGroup[] | null>(null);
   let query = $state("");
   let overrides = $state<Record<string, boolean>>({});
   let ticket = 0;
@@ -58,8 +59,8 @@
     overrides = { ...overrides, [group.name]: !isOpen(group) };
   }
 
-  function place(item: StencilItem): void {
-    placeStencil(island, item);
+  async function place(item: StencilItem): Promise<void> {
+    if (!(await placeStencil(island, item))) new Notice("Could not place that stencil.");
   }
 
   function dragStart(event: DragEvent, group: StencilGroup, item: StencilItem): void {
@@ -220,7 +221,7 @@
                     aria-label={item.name}
                     title={item.name}
                     disabled={island === null}
-                    onclick={() => place(item)}
+                    onclick={() => void place(item)}
                     ondragstart={(event) => dragStart(event, group, item)}
                   >
                     <img src={thumbnailUrl(item)} alt="" draggable="false" />

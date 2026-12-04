@@ -148,10 +148,23 @@ describe("mountSketch stencils", () => {
     island.unmount();
   });
 
-  it("places saved shapes through the sanitised paste path", async () => {
+  it("places saved shapes through the sanitised paste path, handing tldraw a plain copy", async () => {
     const island = await ready();
-    expect(island.placeShapes({ shapes: [] }, { x: 1, y: 2 })).toBe(true);
-    expect(editor.putExternalContent).toHaveBeenCalledWith(expect.objectContaining({ type: "tldraw", content: { shapes: [] }, point: { x: 1001, y: 1002 } }));
+    const content = { shapes: [], assets: [{ props: { src: "data:image/png;base64,AA==" } }] };
+    expect(await island.placeShapes(content, { x: 1, y: 2 })).toBe(true);
+    const call = editor.putExternalContent.mock.calls[0][0];
+    expect(call).toMatchObject({ type: "tldraw", point: { x: 1001, y: 1002 } });
+    // tldraw clones and mutates what it is given, so it must not be the caller's own (possibly reactive) object.
+    expect(call.content).toEqual(content);
+    expect(call.content).not.toBe(content);
+    expect(call.content.assets[0]).not.toBe(content.assets[0]);
+    island.unmount();
+  });
+
+  it("reports false, without throwing, when tldraw refuses the shapes", async () => {
+    const island = await ready();
+    editor.putExternalContent.mockRejectedValueOnce(new Error("bad content"));
+    expect(await island.placeShapes({ shapes: [] })).toBe(false);
     island.unmount();
   });
 
@@ -181,7 +194,7 @@ describe("mountSketch stencils", () => {
   it("does nothing before the editor is ready", async () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
     expect(island.placePicture({ name: "A", svg: "<svg/>", width: 1, height: 1 })).toBe(false);
-    expect(island.placeShapes({})).toBe(false);
+    expect(await island.placeShapes({})).toBe(false);
     expect(await island.captureSelection()).toBeNull();
     island.unmount();
   });

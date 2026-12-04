@@ -12,6 +12,9 @@ describe("stencil import", () => {
     expect(readSvgStencil("b", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 150"/>')).toMatchObject({ width: 300, height: 150 });
     expect(readSvgStencil("c", '<svg xmlns="http://www.w3.org/2000/svg"/>')).toMatchObject({ width: 800, height: 600 });
   });
+  it("falls back to a default size for an absurd viewBox, so the stencil can be stored and read back", () => {
+    expect(readSvgStencil("big", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e999 10"/>')).toMatchObject({ width: 800, height: 600 });
+  });
   it("rejects what is not an SVG", () => {
     expect(readSvgStencil("x", "<svg")).toBeNull();
     expect(readSvgStencil("x", "<html/>")).toBeNull();

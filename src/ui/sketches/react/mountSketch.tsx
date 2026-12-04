@@ -50,8 +50,11 @@ export interface SketchIsland {
    * screen coordinates (a drop); without it the picture goes to the middle of the view. False before the editor is ready.
    */
   placePicture(picture: SketchPicture, at?: { x: number; y: number }): boolean;
-  /** Places saved shapes through the same sanitised path as a paste. False before the editor is ready. */
-  placeShapes(content: unknown, at?: { x: number; y: number }): boolean;
+  /**
+   * Places saved shapes through the same sanitised path as a paste, handing tldraw a plain copy (it clones and
+   * mutates what it is given). Resolves false before the editor is ready, or when tldraw refuses the content.
+   */
+  placeShapes(content: unknown, at?: { x: number; y: number }): Promise<boolean>;
   /** The selected shapes as saveable content, or null when nothing is selected or the editor is not ready. */
   captureSelection(): Promise<SketchSelection | null>;
   /** Resolves once the tldraw editor has mounted. */
@@ -133,11 +136,15 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       editor.select(shapeId);
       return true;
     },
-    placeShapes(content, at) {
+    async placeShapes(content, at) {
       if (!editor) return false;
       const point = at ? editor.screenToPage(at) : editor.getViewportPageBounds().center;
-      void editor.putExternalContent({ type: "tldraw", content: content as TLContent, point });
-      return true;
+      try {
+        await editor.putExternalContent({ type: "tldraw", content: JSON.parse(JSON.stringify(content)) as TLContent, point });
+        return true;
+      } catch {
+        return false;
+      }
     },
     async captureSelection() {
       if (!editor) return null;

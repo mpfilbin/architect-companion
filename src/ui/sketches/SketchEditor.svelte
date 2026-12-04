@@ -66,7 +66,7 @@
     if (typeof reference !== "object" || reference === null) return;
     const { group, id } = reference as { group?: unknown; id?: unknown };
     const found = (await host.plugin.stencils.groups()).find((entry) => entry.name === group)?.items.find((entry) => entry.id === id);
-    if (found) placeStencil(island, found, { x: event.clientX, y: event.clientY });
+    if (found && !(await placeStencil(island, found, { x: event.clientX, y: event.clientY }))) new Notice("Could not place that stencil.");
   }
 
   function allowStencilDrop(event: DragEvent): void {

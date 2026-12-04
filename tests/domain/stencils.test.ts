@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MY_STENCILS, STENCIL_FORMAT, cleanName, fitPicture, groupFileName, isValidStencilFolder, parseGroup, searchGroups, serializeGroup, sortGroups, uniqueName,
+  MY_STENCILS, STENCIL_FORMAT, cleanName, fitPicture, groupFileName, isValidStencilContent, isValidStencilFolder, parseGroup, searchGroups, serializeGroup, sortGroups, uniqueName,
 } from "../../src/domain/stencils";
 
 describe("stencils", () => {
@@ -47,5 +47,18 @@ describe("stencils", () => {
   it("validates the stencil folder", () => {
     for (const ok of ["Stencils", "Design/Stencils"]) expect(isValidStencilFolder(ok), ok).toBe(true);
     for (const bad of ["", "  ", "/abs", "../x", "a/./b", "a//b", ".hidden", "a/.b", "a\\b"]) expect(isValidStencilFolder(bad), bad).toBe(false);
+  });
+  const validContent = { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: { schemaVersion: 2, sequences: {} } };
+  it("accepts only content tldraw can place", () => {
+    expect(isValidStencilContent(validContent)).toBe(true);
+    expect(isValidStencilContent({ ...validContent, bindings: undefined })).toBe(true);
+    for (const bad of [{}, null, "x", [], { ...validContent, shapes: "no" }, { ...validContent, assets: undefined }, { ...validContent, rootShapeIds: {} }, { ...validContent, schema: 3 }, { ...validContent, bindings: 3 }]) {
+      expect(isValidStencilContent(bad), JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it("drops a saved-shapes item whose content could not be placed", () => {
+    const shapes = (id: string, content: unknown) => ({ id, name: id, kind: "shapes", content, thumbnail: "data:image/png;base64,AA==", width: 1, height: 1 });
+    const text = JSON.stringify({ format: STENCIL_FORMAT, version: 1, name: "G", items: [shapes("ok", validContent), shapes("empty", {})] });
+    expect(parseGroup(text)!.items.map((i) => i.id)).toEqual(["ok"]);
   });
 });
