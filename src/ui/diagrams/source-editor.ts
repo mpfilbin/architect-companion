@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
 import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
 import { Annotation, EditorState, RangeSetBuilder, type Text } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
@@ -86,7 +86,9 @@ function changesTo(doc: Text, text: string): { from: number; to: number; insert:
 /** Marks a change that came from outside (a reload from disk), which must not be reported as an edit. */
 const external = Annotation.define<boolean>();
 
-const insertTwoSpaces = (view: EditorView): boolean => {
+/** Tab indents the selected lines; with only a cursor it inserts two spaces where it is. */
+const tab = (view: EditorView): boolean => {
+  if (view.state.selection.ranges.some((range) => !range.empty)) return indentMore(view);
   view.dispatch(view.state.replaceSelection("  "), { scrollIntoView: true, userEvent: "input" });
   return true;
 };
@@ -109,7 +111,7 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
         bracketMatching(),
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
-        keymap.of([{ key: "Tab", run: insertTwoSpaces, shift: indentLess }, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([{ key: "Tab", run: tab, shift: indentLess }, ...defaultKeymap, ...historyKeymap]),
         ...(syntax ? [highlighting(syntax)] : []),
         EditorView.contentAttributes.of({ "aria-label": "Diagram source", spellcheck: "false" }),
         EditorView.updateListener.of((update) => {
