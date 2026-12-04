@@ -102,4 +102,60 @@ it("never writes outside a valid folder", async () => {
     await env.vault.seed("Stencils/new.stencils.json", "{}"); expect(listener).toHaveBeenCalled();
     off(); listener.mockClear(); await env.vault.seed("Stencils/more.stencils.json", "{}"); expect(listener).not.toHaveBeenCalled();
   });
+
+  const validContent = { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: { schemaVersion: 2, sequences: {} } };
+  const pair = (name: string, id: string) => [
+    { name, kind: "picture" as const, svg: "<svg/>", width: 10, height: 10, pair: id },
+    { name, kind: "shapes" as const, content: validContent, thumbnail: "data:image/png;base64,AA==", width: 10, height: 10, pair: id },
+  ];
+
+  it("stores both versions of a pair under one name, with the view, as a version 2 file", async () => {
+    await store.importGroup("Flow", [...pair("Condition", "p0"), picture("Solo")], { view: "shapes" });
+    const [group] = await store.groups();
+    expect(group.view).toBe("shapes");
+    expect(group.items.map((i) => [i.name, i.kind, i.pair])).toEqual([["Condition", "picture", "p0"], ["Condition", "shapes", "p0"], ["Solo", "picture", undefined]]);
+    expect(JSON.parse(env.vault.text("Stencils/flow.stencils.json")!).version).toBe(2);
+  });
+  it("keeps a group without pairs at version 1", async () => {
+    await store.importGroup("Icons", [picture("A")]);
+    expect(JSON.parse(env.vault.text("Stencils/icons.stencils.json")!).version).toBe(1);
+  });
+  it("numbers a repeated name once for the pair", async () => {
+    await store.importGroup("Flow", pair("Condition", "p0"));
+    const added = await store.addItems("Flow", pair("Condition", "p1"));
+    expect(added.map((i) => i.name)).toEqual(["Condition (2)", "Condition (2)"]);
+  });
+  it("refuses an invalid pair id and writes nothing", async () => {
+    await expect(store.importGroup("Flow", [{ ...picture("A"), pair: "bad id!" }])).rejects.toThrow("could not be saved");
+    expect(env.vault.getFiles()).toHaveLength(0);
+  });
+  it("renames both versions of a pair, refusing a name another stencil uses", async () => {
+    await store.importGroup("Flow", [...pair("Condition", "p0"), picture("Solo")]);
+    const [group] = await store.groups();
+    await store.renameItem("Flow", group.items[0].id, " Decision ");
+    expect((await store.groups())[0].items.map((i) => i.name)).toEqual(["Decision", "Decision", "Solo"]);
+    await expect(store.renameItem("Flow", group.items[1].id, "Solo")).rejects.toThrow("already");
+    await store.renameItem("Flow", group.items[1].id, "Decision"); // its own pair's name is not a clash
+  });
+  it("deletes both versions of a pair", async () => {
+    await store.importGroup("Flow", [...pair("Condition", "p0"), picture("Solo")]);
+    const [group] = await store.groups();
+    await store.deleteItem("Flow", group.items[1].id);
+    expect((await store.groups())[0].items.map((i) => i.name)).toEqual(["Solo"]);
+  });
+  it("changes only the one item when its pair id dangles", async () => {
+    const text = serializeGroup({ name: "Flow", items: [{ id: "a", name: "A", kind: "picture", svg: "<svg/>", width: 1, height: 1, pair: "p0" }, { id: "b", name: "B", kind: "picture", svg: "<svg/>", width: 1, height: 1 }] });
+    await env.vault.seed("Stencils/flow.stencils.json", text);
+    await store.renameItem("Flow", "a", "Renamed");
+    await store.deleteItem("Flow", "a");
+    expect((await store.groups())[0].items.map((i) => i.id)).toEqual(["b"]);
+  });
+  it("sets the view, serialized with other saves, and refuses an unknown group", async () => {
+    await store.importGroup("Flow", pair("Condition", "p0"));
+    await Promise.all([store.setView("Flow", "shapes"), store.addItems("Flow", [picture("Late")])]);
+    const [group] = await store.groups();
+    expect(group.view).toBe("shapes");
+    expect(group.items.map((i) => i.name)).toEqual(["Condition", "Condition", "Late"]);
+    await expect(store.setView("Nope", "shapes")).rejects.toThrow("not found");
+  });
 });
