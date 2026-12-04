@@ -172,7 +172,7 @@ const svgFile = (name: string, text = '<svg xmlns="http://www.w3.org/2000/svg" w
 const button = (target: HTMLElement, selector: string) => target.querySelector<HTMLButtonElement>(selector)!;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** Waits for the Import library dialog, picks a mode, and imports. */
-async function importAs(mode: "pictures" | "shapes"): Promise<void> {
+async function importAs(mode: "pictures" | "shapes" | "both"): Promise<void> {
   await vi.waitFor(() => expect(modals.some((m) => m.titleEl.textContent === "Import library")).toBe(true));
   settingNamed("Import as").dropdowns[0].change(mode);
   await settingNamed("Import").buttons[0].click();
@@ -364,6 +364,28 @@ describe("StencilPanel flows", () => {
     await importAs("shapes");
     await vi.waitFor(() => expect(notices.some((n) => n.includes("not ready"))).toBe(true));
     expect(island.buildStencilContent).not.toHaveBeenCalled();
+    expect(env.vault.getFiles()).toHaveLength(0);
+  });
+
+  it("imports both versions as one group, paired, with the suggested view", async () => {
+    const { target, store, island } = await setup({ groups: {} });
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("both");
+    await vi.waitFor(() => expect(notices).toContain("Imported 1 stencil into Decision flow control (pictures and editable shapes)"));
+    const [group] = await store.groups();
+    expect(group.view).toBe("shapes"); // the suggestion for a diagram library
+    expect(group.items.map((i) => [i.kind, i.pair])).toEqual([["picture", "p0"], ["shapes", "p0"]]);
+    expect(island.buildStencilContent).toHaveBeenCalled();
+  });
+
+  it("stops with a notice, writing nothing, if the editor stops being ready after choosing Both", async () => {
+    const { target, env, island } = await setup({ groups: {} });
+    island.isReady.mockReturnValueOnce(true).mockReturnValue(false);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("both");
+    await vi.waitFor(() => expect(notices.some((n) => n.includes("not ready"))).toBe(true));
     expect(env.vault.getFiles()).toHaveLength(0);
   });
 });

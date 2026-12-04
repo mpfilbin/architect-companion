@@ -1,6 +1,8 @@
 import { Modal, Setting, type App } from "obsidian";
 
-export type ImportMode = "pictures" | "shapes";
+/** The mode a library import suggests: one or the other. */
+export type SuggestedMode = "pictures" | "shapes";
+export type ImportMode = SuggestedMode | "both";
 
 class ImportModeModal extends Modal {
   private mode: ImportMode;
@@ -8,7 +10,7 @@ class ImportModeModal extends Modal {
 
   constructor(
     app: App,
-    private readonly options: { suggestion: { mode: ImportMode; reason: string }; shapesAvailable: boolean },
+    private readonly options: { suggestion: { mode: SuggestedMode; reason: string }; shapesAvailable: boolean },
     private readonly done: (mode: ImportMode | null) => void,
   ) {
     super(app);
@@ -19,7 +21,10 @@ class ImportModeModal extends Modal {
     this.titleEl.setText("Import library");
     new Setting(this.contentEl).setName("Import as").addDropdown((dropdown) => {
       dropdown.addOption("pictures", "Pictures (exact look)");
-      if (this.options.shapesAvailable) dropdown.addOption("shapes", "Editable shapes");
+      if (this.options.shapesAvailable) {
+        dropdown.addOption("shapes", "Editable shapes");
+        dropdown.addOption("both", "Both (switch between them)");
+      }
       dropdown.setValue(this.mode).onChange((value) => (this.mode = value as ImportMode));
     });
     this.contentEl.createEl("p", { text: this.options.suggestion.reason, cls: "ac-muted" });
@@ -43,6 +48,6 @@ class ImportModeModal extends Modal {
 }
 
 /** Asks how to import a library. Resolves null when the dialog is closed without importing. */
-export function chooseImportMode(app: App, options: { suggestion: { mode: ImportMode; reason: string }; shapesAvailable: boolean }): Promise<ImportMode | null> {
+export function chooseImportMode(app: App, options: { suggestion: { mode: SuggestedMode; reason: string }; shapesAvailable: boolean }): Promise<ImportMode | null> {
   return new Promise((resolve) => new ImportModeModal(app, options, resolve).open());
 }

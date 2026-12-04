@@ -5,8 +5,8 @@
   import { readLibraryItems } from "../../domain/excalidraw-library";
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
   import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
-  import { importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
-  import type { StencilStore } from "../../storage/StencilStore";
+  import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
+  import type { NewStencil, StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
   import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
@@ -111,11 +111,21 @@
     try {
       // Read once: the suggestion and the import both use the same parsed library.
       const library = readLibraryItems(await readLibraryFile(file));
-      const mode = await chooseImportMode(app, { suggestion: suggestImportMode(library), shapesAvailable: island !== null && island.isReady() });
+      const suggestion = suggestImportMode(library);
+      const mode = await chooseImportMode(app, { suggestion, shapesAvailable: island !== null && island.isReady() });
       if (mode === null) return;
       // The editor can go away while the dialog is open.
-      if (mode === "shapes" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
-      const { items, skipped } = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
+      if (mode !== "pictures" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
+      let items: NewStencil[];
+      let imported: number;
+      let skipped: number;
+      if (mode === "both" && island !== null) {
+        const both = importLibraryBoth(library, island);
+        [items, imported, skipped] = [both.items, both.stencils, both.skipped];
+      } else {
+        const single = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
+        [items, imported, skipped] = [single.items, single.items.length, single.skipped];
+      }
       const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
       if (await store.hasGroup(group)) {
         const replace = await confirmAction(app, {
@@ -125,10 +135,11 @@
         });
         if (!replace) return;
       }
-      await store.importGroup(group, items);
+      await store.importGroup(group, items, mode === "both" ? { view: suggestion.mode } : {});
       await refresh();
-      const total = items.length + skipped;
-      new Notice(skipped > 0 ? `Imported ${items.length} of ${plural(total, "stencil", "stencils")} into ${group}; ${skipped} skipped` : `Imported ${plural(items.length, "stencil", "stencils")} into ${group}`);
+      const total = imported + skipped;
+      const versions = mode === "both" ? " (pictures and editable shapes)" : "";
+      new Notice(skipped > 0 ? `Imported ${imported} of ${plural(total, "stencil", "stencils")} into ${group}${versions}; ${skipped} skipped` : `Imported ${plural(imported, "stencil", "stencils")} into ${group}${versions}`);
     } catch (error) {
       new Notice(errorText(error));
     }
