@@ -12,7 +12,7 @@ export function svgSize(svg: string): { width: number; height: number } {
   const height = dimension(root.getAttribute("height"));
   if (width && height) return { width, height };
   const box = (root.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
-  if (box.length === 4 && box[2] > 0 && box[3] > 0) return { width: box[2], height: box[3] };
+  if (box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0) return { width: box[2], height: box[3] };
   return { width: 800, height: 600 };
 }
 

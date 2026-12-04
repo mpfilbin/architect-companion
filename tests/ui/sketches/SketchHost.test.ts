@@ -4,7 +4,7 @@ import { resetObsidianStandIn } from "obsidian";
 import { makeApp } from "../../support/vault";
 import { render, unmountAll } from "../../support/svelte";
 
-const island = { update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), unmount: vi.fn() };
+const island = { update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), placePicture: vi.fn(), placeShapes: vi.fn(), captureSelection: vi.fn(), unmount: vi.fn() };
 const mountSketch = vi.fn(() => island);
 vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: (...args: unknown[]) => mountSketch(...(args as [])) }));
 
@@ -31,6 +31,15 @@ describe("SketchHost", () => {
     expect(island.unmount).toHaveBeenCalledTimes(1);
     env.workspace.trigger("css-change");
     expect(island.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes selection changes on", () => {
+    const env = makeApp();
+    const onselectionchange = vi.fn();
+    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), onselectionchange });
+    ((mountSketch.mock.calls[0] as unknown[])[1] as { onSelectionChange(has: boolean): void }).onSelectionChange(true);
+    expect(onselectionchange).toHaveBeenCalledWith(true);
+    unmountAll();
   });
 
   it("mounts the island with the tldraw license key", () => {

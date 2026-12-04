@@ -251,6 +251,24 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-diagram-main { flex: 1; min-width: 0; }
 .ac-file-list-header .ac-spacer { flex: 1; }
 .ac-sketch-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ac-sketch-body { display: flex; flex: 1; min-height: 0; gap: var(--size-4-3); }
+.ac-sketch-canvas { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+/* The stencil panel beside the sketch canvas. */
+.ac-stencil-panel { display: flex; flex-direction: column; flex-shrink: 0; width: 260px; min-height: 0; gap: var(--size-4-2); }
+.ac-stencil-search { width: 100%; }
+.ac-stencil-groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-4-2); }
+.ac-stencil-group-header { display: flex; align-items: center; gap: var(--size-2-1); }
+.ac-stencil-group-title { flex: 1; display: flex; align-items: center; gap: var(--size-4-2); justify-content: flex-start; background: transparent; box-shadow: none; text-align: left; min-width: 0; }
+.ac-stencil-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-semibold); }
+.ac-stencil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--size-2-2); }
+.ac-stencil-cell { position: relative; }
+.ac-stencil-item { display: flex; flex-direction: column; align-items: center; gap: var(--size-2-1); width: 100%; height: auto; padding: var(--size-2-2); background: transparent; box-shadow: none; }
+.ac-stencil-item:hover:not(:disabled) { background: var(--background-modifier-hover); }
+.ac-stencil-item img { width: 48px; height: 48px; object-fit: contain; }
+.ac-stencil-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.ac-stencil-cell-actions { position: absolute; top: 0; right: 0; display: none; }
+.ac-stencil-cell:hover .ac-stencil-cell-actions, .ac-stencil-cell:focus-within .ac-stencil-cell-actions { display: flex; }
+.ac-stencil-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
 .ac-sketch-host { position: relative; flex: 1; min-height: 320px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
 /* Obsidian gives every <button> a background and shadow that outrank tldraw's own (transparent) button
    styles, so the style panel and toolbars showed a grey tile behind each button. Undo just those two. */

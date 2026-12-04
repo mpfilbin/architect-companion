@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SETTINGS, MAX_COLLAPSED_TRADEOFFS, MAX_LICENSE_KEY_LENGTH, MAX_RECENT_PROJECTS, addRecent, mergeCollapsedTradeoffs, mergeKroki, mergeLicenseKey,
-  mergeSettings, removeRecent, tradeoffKey, withTradeoffCollapsed,
+  mergeSettings, mergeStencilFolder, removeRecent, tradeoffKey, withTradeoffCollapsed,
 } from "../src/settings";
 
 const entry = (path: string, openedAt = "2026-01-01T00:00:00.000Z") => ({ path, name: path, openedAt });
@@ -128,5 +128,14 @@ describe("collapsed trade-offs", () => {
     expect(withTradeoffCollapsed(list, "k2", true)).toEqual(["k1", "k2"]);
     expect(withTradeoffCollapsed(list, "k1", false)).toEqual([]);
     expect(list).toEqual(["k1"]);
+  });
+});
+
+describe("stencil folder", () => {
+  // tests/settings.test.ts
+  it("keeps a valid stencil folder and falls back to the default for anything else", () => {
+    expect(DEFAULT_SETTINGS.stencilFolder).toBe("Stencils");
+    expect(mergeSettings({ stencilFolder: "Design/Stencils/" }).stencilFolder).toBe("Design/Stencils");
+    for (const bad of [undefined, 3, "", "../x", "/abs"]) expect(mergeStencilFolder(bad)).toBe("Stencils");
   });
 });

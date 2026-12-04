@@ -1,10 +1,28 @@
 import { createRoot, type Root } from "react-dom/client";
-import type { Editor } from "tldraw";
+import { AssetRecordType, createShapeId, type Editor, type TLContent } from "tldraw";
+import { base64Bytes, base64Utf8 } from "../../../domain/encoding";
+import { fitPicture } from "../../../domain/stencils";
 import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../../services/tldraw-css";
 import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
 import { TLDRAW_CSS } from "./tldraw-css-text";
 
 export type { ColorScheme };
+
+/** A stencil picture to place: an SVG and its natural size. */
+export interface SketchPicture {
+  svg: string;
+  width: number;
+  height: number;
+  name: string;
+}
+
+/** The selected shapes as saveable content, with a small thumbnail and their size in page units. */
+export interface SketchSelection {
+  content: unknown;
+  thumbnail: string;
+  width: number;
+  height: number;
+}
 
 export interface SketchIslandProps {
   snapshot: unknown | null;
@@ -14,6 +32,8 @@ export interface SketchIslandProps {
   licenseKey?: string;
   onChange(snapshot: unknown): void;
   onLoadError(): void;
+  /** Called when the selection becomes empty or non-empty. */
+  onSelectionChange?(hasSelection: boolean): void;
 }
 
 export interface SketchIsland {
@@ -25,12 +45,25 @@ export interface SketchIsland {
    * `scale` defaults to EXPORT_SCALE; tldraw's toImage multiplies it by `pixelRatio` (tldraw's default: 2).
    */
   exportPng(transparent: boolean, options?: { darkMode?: boolean; scale?: number; pixelRatio?: number }): Promise<ArrayBuffer | null>;
+  /**
+   * Places a picture as an inline image, at natural size but at most 160 units on its longest side. `at` is in
+   * screen coordinates (a drop); without it the picture goes to the middle of the view. False before the editor is ready.
+   */
+  placePicture(picture: SketchPicture, at?: { x: number; y: number }): boolean;
+  /**
+   * Places saved shapes through the same sanitised path as a paste, handing tldraw a plain copy (it clones and
+   * mutates what it is given). Resolves false before the editor is ready, or when tldraw refuses the content.
+   */
+  placeShapes(content: unknown, at?: { x: number; y: number }): Promise<boolean>;
+  /** The selected shapes as saveable content, or null when nothing is selected or the editor is not ready. */
+  captureSelection(): Promise<SketchSelection | null>;
   /** Resolves once the tldraw editor has mounted. */
   whenReady(): Promise<void>;
   unmount(): void;
 }
 
 const EXPORT_SCALE = 2;
+const THUMBNAIL_SIDE = 96;
 const mounted = new Set<() => void>();
 
 /** The only bridge from Svelte to React/tldraw (spec §4). */
@@ -52,6 +85,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       }}
       onChange={(snapshot) => props.onChange(snapshot)}
       onLoadError={() => props.onLoadError()}
+      onSelectionChange={(has) => props.onSelectionChange?.(has)}
     />,
   );
 
@@ -81,6 +115,48 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       if (!editor || ids.length === 0) return null;
       const image = await editor.toImage(ids, { scale: EXPORT_SCALE, ...options, format: "png", background: !transparent });
       return image.blob.arrayBuffer();
+    },
+    placePicture(picture, at) {
+      if (!editor) return false;
+      const { width, height } = fitPicture(picture.width, picture.height);
+      const center = at ? editor.screenToPage(at) : editor.getViewportPageBounds().center;
+      const assetId = AssetRecordType.createId();
+      const shapeId = createShapeId();
+      editor.markHistoryStoppingPoint("place stencil");
+      editor.createAssets([
+        {
+          id: assetId,
+          typeName: "asset",
+          type: "image",
+          meta: {},
+          props: { w: width, h: height, name: picture.name, isAnimated: false, mimeType: "image/svg+xml", src: `data:image/svg+xml;base64,${base64Utf8(picture.svg)}` },
+        },
+      ]);
+      editor.createShape({ id: shapeId, type: "image", x: center.x - width / 2, y: center.y - height / 2, props: { assetId, w: width, h: height } });
+      editor.select(shapeId);
+      return true;
+    },
+    async placeShapes(content, at) {
+      if (!editor) return false;
+      const point = at ? editor.screenToPage(at) : editor.getViewportPageBounds().center;
+      try {
+        await editor.putExternalContent({ type: "tldraw", content: JSON.parse(JSON.stringify(content)) as TLContent, point });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    async captureSelection() {
+      if (!editor) return null;
+      const ids = editor.getSelectedShapeIds();
+      if (ids.length === 0) return null;
+      const content = editor.getContentFromCurrentPage(ids);
+      const bounds = editor.getSelectionPageBounds();
+      if (!content || !bounds) return null;
+      const scale = Math.min(1, THUMBNAIL_SIDE / Math.max(bounds.w, bounds.h, 1));
+      const image = await editor.toImage(ids, { format: "png", background: false, scale, pixelRatio: 1 });
+      const round = (n: number) => Math.round(n * 100) / 100;
+      return { content, thumbnail: `data:image/png;base64,${base64Bytes(await image.blob.arrayBuffer())}`, width: round(bounds.w), height: round(bounds.h) };
     },
     whenReady: () => ready,
     unmount: teardown,

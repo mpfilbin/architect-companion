@@ -1,0 +1,17 @@
+# Stencils: manual checks
+
+Run in real Obsidian (desktop), with a vault that has a tldraw sketch. Libraries can be downloaded from the Excalidraw libraries site.
+
+Obsidian version: ____________ Plugin version: ____________
+
+- [ ] **1. Import real libraries.** Open a sketch, then Stencils → Import library… for a large AWS library (hundreds of items), a GCP library with unnamed items, and an older version 1 library. Each becomes its own group named after the file, the unnamed items are "Item 1", "Item 2" and so on, and the notice reports how many were imported or skipped.
+- [ ] **2. Fidelity.** Place several icons from each and compare them with excalidraw.com: colors and fills are kept; the hand-drawn wobble is gone.
+- [ ] **3. Place.** Click a stencil: it appears in the middle of the view, selected, at most 160 units wide. Drag one: it lands where you drop it. One undo removes it, and Ctrl/Cmd+Z works straight after a click-place without clicking the canvas first. Draw an arrow to a placed picture: it attaches.
+- [ ] **4. SVG files.** Add SVG files, including one with no width, height or viewBox. They go into the group you name ("SVG icons" by default) and place at a sensible size. An SVG with `viewBox="0 0 1e999 10"` is added and stays in the panel after a refresh. A file that is not SVG is skipped and reported.
+- [ ] **5. Save your own.** Select several shapes, Save selection…, name it, and leave the group as "My stencils". Do this once with a selection that contains a placed cloud icon (an image) and once with plain shapes. Click-place each in another sketch and edit its parts: they are ordinary shapes.
+- [ ] **6. A drawing keeps its stencils.** Copy a project that uses stencils into another vault that has no `Stencils` folder: its sketches show every placed stencil.
+- [ ] **7. Manage.** Rename and delete a stencil and a group (the group asks first). Renaming to a name already used is refused. Import the same library again: it asks before replacing the group.
+- [ ] **8. Outside changes.** With the panel open, change a file in the stencil folder from outside Obsidian (or a sync): the panel follows without reopening the sketch.
+- [ ] **9. Folder setting.** Settings → Sketches → Stencil folder: a valid path is saved; `../x` or an absolute path is refused with a message and the old value stays.
+- [ ] **10. Excalidraw sketches.** An Excalidraw sketch has no Stencils button.
+- [ ] **11. Network.** With the DevTools Network panel open, importing, placing, dragging and saving make no requests.

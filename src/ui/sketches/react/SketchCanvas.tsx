@@ -32,6 +32,8 @@ export interface SketchCanvasProps {
   onReady(editor: Editor): void;
   onChange(snapshot: TLEditorSnapshot): void;
   onLoadError(): void;
+  /** Called when the selection becomes empty or non-empty. */
+  onSelectionChange?(hasSelection: boolean): void;
 }
 
 /**
@@ -96,7 +98,21 @@ export function SketchCanvas(props: SketchCanvasProps) {
             content: { ...content, assets: content.assets.map(sanitizeSketchRecord), shapes: content.shapes.map(sanitizeSketchRecord) },
           }),
         );
-        return editor.store.listen(() => props.onChange(getSnapshot(editor.store)), { source: "user", scope: "document" });
+        let hadSelection = false;
+        const stopSelection = editor.store.listen(
+          () => {
+            const has = editor.getSelectedShapeIds().length > 0;
+            if (has === hadSelection) return;
+            hadSelection = has;
+            props.onSelectionChange?.(has);
+          },
+          { scope: "session" },
+        );
+        const stopDocument = editor.store.listen(() => props.onChange(getSnapshot(editor.store)), { source: "user", scope: "document" });
+        return () => {
+          stopDocument();
+          stopSelection();
+        };
       }}
     />
   );

@@ -1,0 +1,31 @@
+import { Modal, Setting, type App } from "obsidian";
+
+/** A dialog with one name field. `onsubmit` returns true to close it, false to keep it open (after showing why). */
+export class StencilNameModal extends Modal {
+  private value: string;
+
+  constructor(
+    app: App,
+    private readonly options: { title: string; label: string; value: string; submitText: string; onsubmit: (name: string) => Promise<boolean> },
+  ) {
+    super(app);
+    this.value = options.value;
+  }
+
+  onOpen(): void {
+    this.titleEl.setText(this.options.title);
+    new Setting(this.contentEl).setName(this.options.label).addText((text) => text.setValue(this.value).onChange((value) => (this.value = value)));
+    new Setting(this.contentEl).setName(this.options.submitText).addButton((button) =>
+      button
+        .setButtonText(this.options.submitText)
+        .setCta()
+        .onClick(async () => {
+          if (await this.options.onsubmit(this.value)) this.close();
+        }),
+    );
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}

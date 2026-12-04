@@ -1,4 +1,5 @@
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
+import { DEFAULT_STENCIL_FOLDER, normalizeStencilFolder } from "./domain/stencils";
 
 export interface RecentProject {
   path: string;
@@ -18,6 +19,8 @@ export interface ArchitectCompanionSettings {
   tldrawLicenseKey: string;
   /** Trade-off cards the user collapsed, as `tradeoffKey`s. Only collapsed cards are listed; expanded is the default. */
   collapsedTradeoffs: string[];
+  /** Where the stencil library lives, relative to the vault root. */
+  stencilFolder: string;
 }
 
 export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
@@ -69,7 +72,18 @@ export function withTradeoffCollapsed(list: string[], key: string, collapsed: bo
 
 export const MAX_RECENT_PROJECTS = 10;
 
-export const DEFAULT_SETTINGS: ArchitectCompanionSettings = { recentProjects: [], kroki: { ...DEFAULT_KROKI }, tldrawLicenseKey: "", collapsedTradeoffs: [] };
+/** The stencil folder from data.json: a valid vault-relative path, otherwise the default. */
+export function mergeStencilFolder(value: unknown): string {
+  return (typeof value === "string" ? normalizeStencilFolder(value) : null) ?? DEFAULT_STENCIL_FOLDER;
+}
+
+export const DEFAULT_SETTINGS: ArchitectCompanionSettings = {
+  recentProjects: [],
+  kroki: { ...DEFAULT_KROKI },
+  tldrawLicenseKey: "",
+  collapsedTradeoffs: [],
+  stencilFolder: DEFAULT_STENCIL_FOLDER,
+};
 
 function isRecent(value: unknown): value is RecentProject {
   if (!value || typeof value !== "object") return false;
@@ -98,6 +112,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
     kroki: mergeKroki(record.kroki),
     tldrawLicenseKey: mergeLicenseKey(record.tldrawLicenseKey),
     collapsedTradeoffs: mergeCollapsedTradeoffs(record.collapsedTradeoffs),
+    stencilFolder: mergeStencilFolder(record.stencilFolder),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { ArchitectCompanionSettings } from "./settings";
 import type { KrokiClient } from "./services/kroki";
 import type { ProjectStore } from "./storage/ProjectStore";
+import type { StencilStore } from "./storage/StencilStore";
 
 /** The parts of the plugin that the rest of the code may depend on. */
 export interface ArchitectCompanionPluginLike {
@@ -15,6 +16,8 @@ export interface ArchitectCompanionPluginLike {
   acquireStore(path: string): Promise<ProjectStore>;
   releaseStore(store: ProjectStore): void;
   kroki: KrokiClient;
+  /** The vault-wide stencil library. */
+  stencils: StencilStore;
   /** Opens Obsidian's settings on this plugin's tab. */
   openSettings(): void;
 }
