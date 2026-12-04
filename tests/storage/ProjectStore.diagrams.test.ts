@@ -48,7 +48,7 @@ describe("ProjectStore diagrams", () => {
 
   it("validates diagram file names", async () => {
     const { store } = await setup();
-    for (const bad of ["../x.puml", "a/b.puml", ".x.puml", "a.txt"]) {
+    for (const bad of ["../x.puml", ".a/b.puml", "exports/b.puml", "/b.puml", ".x.puml", "a.txt"]) {
       await expect(store.readDiagram(bad), bad).rejects.toThrow("Diagram file name is not valid");
       await expect(store.saveDiagramSource(bad, "x"), bad).rejects.toThrow("Diagram file name is not valid");
       await expect(store.deleteDiagram(bad), bad).rejects.toThrow("Diagram file name is not valid");

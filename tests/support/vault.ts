@@ -98,6 +98,22 @@ export class FakeVault {
     this.binaries.delete(file.path);
     this.emit("delete", file);
   }
+  /** Moves a file, mutating the same TFile as Obsidian does. */
+  async rename(file: TFile, path: string): Promise<void> {
+    const to = normalizePath(path);
+    const from = file.path;
+    if (this.getAbstractFileByPath(to)) throw new Error("Destination file already exists!");
+    const parent = to.includes("/") ? to.slice(0, to.lastIndexOf("/")) : "/";
+    if (!this.folders.has(parent)) throw new Error(`Folder does not exist: ${parent}`);
+    for (const map of [this.files, this.contents, this.binaries] as Map<string, unknown>[]) {
+      if (!map.has(from)) continue;
+      map.set(to, map.get(from));
+      map.delete(from);
+    }
+    const renamed = new TFile(to);
+    Object.assign(file, { path: to, name: renamed.name, basename: renamed.basename, extension: renamed.extension });
+    this.emit("rename", file, from);
+  }
   on(name: string, cb: Handler): { name: string; cb: Handler } {
     if (!this.handlers.has(name)) this.handlers.set(name, new Set());
     this.handlers.get(name)!.add(cb);
@@ -140,6 +156,7 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   app.vault = vault;
   app.fileManager = {
     trashFile: async (file: TAbstractFile) => vault.delete(file),
+    renameFile: async (file: TFile, path: string) => vault.rename(file, path),
     /** Like Obsidian's: parse the frontmatter, let fn mutate it, write it back above the unchanged body. */
     processFrontMatter: async (file: TFile, fn: (frontmatter: Record<string, unknown>) => void) => {
       await vault.process(file, (text) => {

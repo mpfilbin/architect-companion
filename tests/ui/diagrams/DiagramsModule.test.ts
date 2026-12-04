@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
-import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { EditorView } from "@codemirror/view";
 import { BLANK_STARTER_ID, DIAGRAM_STARTERS } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { KrokiClient } from "../../../src/services/kroki";
@@ -102,5 +103,74 @@ describe("DiagramsModule", () => {
     const { onroute } = await setup("");
     await vi.waitFor(() => expect(modals.at(-1)?.titleEl.textContent).toBe("New diagram"));
     expect(onroute).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("DiagramsModule folders", () => {
+  function drag(el: Element, type: string): void {
+    el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    flushSync();
+  }
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`)!;
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-diagram-row")].find((r) => r.textContent?.includes(title))!;
+
+  async function newFolder(target: HTMLElement, name: string): Promise<void> {
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New folder']")!);
+    settingNamed("Name").texts[0].change(name);
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, name)).not.toBeNull());
+  }
+
+  it("creates a folder, then a diagram inside it from the folder's + button", async () => {
+    const { env, target, onroute } = await setup(null);
+    await newFolder(target, "Payments");
+    expect(env.vault.getFolderByPath("P/diagrams/Payments")).not.toBeNull();
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New diagram in Payments']")!);
+    expect(settingNamed("Folder").dropdowns[0].getValue()).toBe("Payments");
+    settingNamed("Name").texts[0].change("Refunds");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Payments/refunds.puml"));
+    expect(env.vault.text("P/diagrams/Payments/refunds.puml")).toBeDefined();
+    expect(folder(target, "Payments").textContent).toContain("Refunds");
+  });
+
+  it("moves a dragged diagram into a folder without touching the route", async () => {
+    const { env, target, onroute } = await setup(null);
+    await newFolder(target, "Payments");
+    drag(row(target, "Old"), "dragstart");
+    drag(folder(target, "Payments"), "drop");
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/Payments/old.puml")).toBe("@startuml\n@enduml\n"));
+    await vi.waitFor(() => expect(folder(target, "Payments").textContent).toContain("Old"));
+    expect(onroute).not.toHaveBeenCalled();
+  });
+
+  it("moves the open diagram with its latest edit, and routes to the new path", async () => {
+    const { env, target, onroute } = await setup("old.puml");
+    await newFolder(target, "Payments");
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-editor")!)!;
+    view.dispatch({ changes: { from: 0, insert: "' edited\n" } });
+    drag(row(target, "Old"), "dragstart");
+    drag(folder(target, "Payments"), "drop");
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Payments/old.puml"));
+    expect(env.vault.text("P/diagrams/Payments/old.puml")).toBe("' edited\n@startuml\n@enduml\n");
+    expect(env.vault.text("P/diagrams/old.puml")).toBeUndefined();
+    expect(notices).toEqual([]);
+  });
+
+  it("puts the open diagram back, with a reason, when it can't be moved", async () => {
+    const { env, target, onroute } = await setup("old.puml");
+    await env.vault.seed("P/diagrams/Payments/old.puml", "taken\n");
+    await newFolder(target, "Other");
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    // The seeded copy in Payments is also titled "Old": drag the top-level one.
+    drag(target.querySelector(".ac-diagram-list > .ac-diagram-row[draggable]:last-of-type")!, "dragstart");
+    drag(folder(target, "Payments"), "drop");
+    await vi.waitFor(() => expect(notices).toContain("That folder already has a file named old.puml"));
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    expect(env.vault.text("P/diagrams/old.puml")).toBe("@startuml\n@enduml\n");
+    expect(onroute).not.toHaveBeenCalled();
   });
 });

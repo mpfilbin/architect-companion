@@ -1,4 +1,5 @@
 import { Notice } from "obsidian";
+import { SvelteSet } from "svelte/reactivity";
 import { writable, type Writable } from "svelte/store";
 import { errorText } from "../domain/errors";
 import { summarize } from "../domain/summary";
@@ -17,6 +18,9 @@ export type RunResult<T> = { ok: true; value: T } | { ok: false };
 export class ProjectState {
   readonly current: Writable<ProjectView | null> = writable(null);
   readonly error: Writable<string | null> = writable(null);
+  /** Folders the user has closed in the Diagrams and Sketches lists. Not persisted. */
+  readonly closedFolders = { diagrams: new SvelteSet<string>(), sketches: new SvelteSet<string>() };
+  private readonly saves = new Set<Promise<unknown>>();
 
   constructor(readonly store: ProjectStore) {}
 
@@ -28,6 +32,17 @@ export class ProjectState {
     } catch (error) {
       this.error.set(errorText(error));
     }
+  }
+
+  /** Registers an editor's save, which may outlive the editor. */
+  track(save: Promise<unknown>): void {
+    const tracked = save.catch(() => undefined).finally(() => this.saves.delete(tracked));
+    this.saves.add(tracked);
+  }
+
+  /** Resolves once no tracked save is running, so a file can be moved without losing a last edit. */
+  async settled(): Promise<void> {
+    while (this.saves.size > 0) await Promise.all(this.saves);
   }
 
   /** Runs a store operation; reloads on success. On failure shows a Notice and returns { ok: false }. */

@@ -1,44 +1,171 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
+  import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
+  import Icon from "./Icon.svelte";
+
+  type Item = { fileName: string; title: string; detail?: string; badge?: string };
+
   let {
     heading,
     noun,
     kind,
     items,
+    folders = [],
+    closed = new SvelteSet<string>(),
     active,
     empty = "",
     onopen,
     onnew,
+    onnewfolder,
+    onmove,
   }: {
     heading: string;
     noun: string;
     kind: string;
-    items: { fileName: string; title: string; detail?: string; badge?: string }[];
+    /** `fileName` is the item's path under the module folder; it is listed inside that folder. */
+    items: Item[];
+    folders?: string[];
+    /** The folders shown closed; the caller keeps it to remember them. */
+    closed?: Set<string>;
     active: string | null;
     empty?: string;
     onopen: (fileName: string) => void;
-    onnew: () => void;
+    /** New item in `folder` ("" for the top level). */
+    onnew: (folder: string) => void;
+    onnewfolder?: () => void;
+    /** Moving an item by dragging it; items can't be dragged without it. */
+    onmove?: (fileName: string, folder: string) => void;
   } = $props();
   let collapsed = $state(false);
+  /** The item of this list being dragged. Drags from anywhere else are ignored. */
+  let dragging = $state<string | null>(null);
+  /** The folder a drop would move it to ("" for the top level). */
+  let dropTarget = $state<string | null>(null);
+  let tree = $derived(folderTree(folders, items));
+
+  // Opening or creating an item shows where it is; closing its folder afterwards sticks.
+  $effect(() => {
+    const path = active;
+    if (path) untrack(() => revealFolder(closed, folderOf(path)));
+  });
+
+  function toggle(folder: string): void {
+    if (closed.has(folder)) closed.delete(folder);
+    else closed.add(folder);
+  }
+
+  function dragStart(event: DragEvent, fileName: string): void {
+    dragging = fileName;
+    if (!event.dataTransfer) return;
+    event.dataTransfer.setData(`application/x-ac-${kind}`, fileName);
+    event.dataTransfer.effectAllowed = "move";
+  }
+
+  function dragEnd(): void {
+    dragging = null;
+    dropTarget = null;
+  }
+
+  // A folder claims the drag from the folders and list around it, even when it can't take the item.
+  function dragOver(event: DragEvent, folder: string): void {
+    if (dragging === null) return;
+    event.stopPropagation();
+    if (folderOf(dragging) === folder) {
+      dropTarget = null;
+      return;
+    }
+    event.preventDefault();
+    dropTarget = folder;
+  }
+
+  function drop(event: DragEvent, folder: string): void {
+    if (dragging === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const fileName = dragging;
+    dragEnd();
+    if (folderOf(fileName) === folder) return;
+    revealFolder(closed, folder);
+    onmove?.(fileName, folder);
+  }
+
+  function dragLeave(event: DragEvent): void {
+    const list = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node) || !list.contains(event.relatedTarget)) dropTarget = null;
+  }
 </script>
 
-<aside class="ac-file-list ac-{kind}-list" class:is-collapsed={collapsed}>
+{#snippet branch(node: FolderNode<Item>)}
+  {#each node.folders as folder (folder.path)}
+    {@const open = !closed.has(folder.path)}
+    <div
+      class="ac-folder"
+      class:is-drop-target={dropTarget === folder.path}
+      role="group"
+      aria-label={folderLabel(folder.path)}
+      ondragover={(event) => dragOver(event, folder.path)}
+      ondrop={(event) => drop(event, folder.path)}
+    >
+      <div class="ac-folder-header">
+        <button class="ac-folder-toggle" aria-expanded={open} onclick={() => toggle(folder.path)}>
+          <Icon name={open ? "chevron-down" : "chevron-right"} />
+          <span class="ac-folder-name">{folder.name}</span>
+          <span class="ac-muted">{itemCount(folder)}</span>
+        </button>
+        <button class="clickable-icon ac-folder-new" aria-label="New {noun} in {folderLabel(folder.path)}" title="New {noun} in {folderLabel(folder.path)}" onclick={() => onnew(folder.path)}>
+          <Icon name="plus" />
+        </button>
+      </div>
+      {#if open}
+        <div class="ac-folder-contents">
+          {@render branch(folder)}
+          {#if folder.folders.length === 0 && folder.items.length === 0}<p class="ac-muted ac-folder-empty">Empty</p>{/if}
+        </div>
+      {/if}
+    </div>
+  {/each}
+  {#each node.items as item, index (`${index}-${item.fileName}`)}
+    <button
+      class="ac-style-row ac-{kind}-row"
+      class:is-active={item.fileName === active}
+      class:is-dragging={item.fileName === dragging}
+      draggable={onmove ? "true" : undefined}
+      ondragstart={onmove ? (event) => dragStart(event, item.fileName) : undefined}
+      ondragend={dragEnd}
+      onclick={() => onopen(item.fileName)}
+    >
+      <span class="ac-style-text">
+        <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-purple ac-badge-plain ac-file-badge">{item.badge}</span>{/if}</span>
+        {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}
+      </span>
+    </button>
+  {/each}
+{/snippet}
+
+<aside
+  class="ac-file-list ac-{kind}-list"
+  class:is-collapsed={collapsed}
+  class:is-drop-target={dropTarget === ""}
+  ondragover={(event) => dragOver(event, "")}
+  ondragleave={dragLeave}
+  ondrop={(event) => drop(event, "")}
+>
   {#if collapsed}
     <button class="clickable-icon" aria-label="Expand {noun} list" title="Expand {noun} list" onclick={() => (collapsed = false)}>›</button>
   {:else}
     <div class="ac-file-list-header ac-{kind}-list-header">
       <strong>{heading}</strong>
       <span class="ac-spacer"></span>
-      <button class="ac-new-{kind}" onclick={onnew}>New</button>
+      <button class="ac-new-{kind}" onclick={() => onnew("")}>New</button>
+      {#if onnewfolder}
+        <button class="clickable-icon ac-new-folder" aria-label="New folder" title="New folder" onclick={() => onnewfolder()}><Icon name="folder-plus" /></button>
+      {/if}
       <button class="clickable-icon" aria-label="Collapse {noun} list" title="Collapse {noun} list" onclick={() => (collapsed = true)}>‹</button>
     </div>
-    {#if items.length === 0 && empty}<p class="ac-muted">{empty}</p>{/if}
-    {#each items as item, index (`${index}-${item.fileName}`)}
-      <button class="ac-style-row ac-{kind}-row" class:is-active={item.fileName === active} onclick={() => onopen(item.fileName)}>
-        <span class="ac-style-text">
-          <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-purple ac-badge-plain ac-file-badge">{item.badge}</span>{/if}</span>
-          {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}
-        </span>
-      </button>
-    {/each}
+    {#if items.length === 0 && folders.length === 0 && empty}<p class="ac-muted">{empty}</p>{/if}
+    {@render branch(tree)}
+    <!-- Below the items, so showing it doesn't shift the one being dragged. -->
+    {#if dragging !== null && folderOf(dragging) !== ""}<div class="ac-drop-top">Move to top level</div>{/if}
   {/if}
 </aside>

@@ -47,7 +47,7 @@ describe("ProjectStore sketches", () => {
 
   it("validates sketch file names", async () => {
     const { store } = await setup();
-    for (const bad of ["../x.tldr", "a/b.tldr", ".x.tldr", "a.json"]) {
+    for (const bad of ["../x.tldr", ".a/b.tldr", "exports/b.tldr", "/b.tldr", ".x.tldr", "a.json"]) {
       await expect(store.readSketch(bad), bad).rejects.toThrow("Sketch file name is not valid");
       await expect(store.saveSketch(bad, "{}"), bad).rejects.toThrow("Sketch file name is not valid");
       await expect(store.deleteSketch(bad), bad).rejects.toThrow("Sketch file name is not valid");

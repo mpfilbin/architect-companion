@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushSync } from "svelte";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { EXCALIDRAW_PLUGIN_ID } from "../../../src/services/excalidraw";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -8,8 +9,12 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
+const canvas = vi.hoisted(() => ({ changed: null as ((snapshot: unknown) => void) | null }));
 vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
-  mountSketch: () => ({ update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), unmount: vi.fn() }),
+  mountSketch: (_el: unknown, options: { onChange: (snapshot: unknown) => void }) => {
+    canvas.changed = options.onChange;
+    return { update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), unmount: vi.fn() };
+  },
 }));
 const { default: SketchesModule } = await import("../../../src/ui/sketches/SketchesModule.svelte");
 
@@ -174,5 +179,59 @@ describe("SketchesModule", () => {
     const { target } = await setupExcalidraw(null, false);
     click(target.querySelector<HTMLButtonElement>(".ac-new-sketch")!);
     expect(() => settingNamed("Editor")).toThrow();
+  });
+});
+
+describe("SketchesModule folders", () => {
+  function drag(el: Element, type: string): void {
+    el.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+    flushSync();
+  }
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`)!;
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-sketch-row")].find((r) => r.textContent?.includes(title))!;
+
+  async function newFolder(target: HTMLElement, name: string): Promise<void> {
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New folder']")!);
+    settingNamed("Name").texts[0].change(name);
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, name)).not.toBeNull());
+  }
+
+  it("creates a sketch in a new folder", async () => {
+    const { env, target, onroute } = await setup(null, false);
+    await newFolder(target, "Payments");
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New sketch in Payments']")!);
+    settingNamed("Name").texts[0].change("Context");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Payments/context.tldr"));
+    expect(env.vault.text("P/sketches/Payments/context.tldr")).toBe("{}\n");
+  });
+
+  it("asks Excalidraw to create in the chosen folder", async () => {
+    const { env, fake, target, onroute } = await setupExcalidraw(null, true);
+    await newFolder(target, "Payments");
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New sketch in Payments']")!);
+    settingNamed("Name").texts[0].change("Map");
+    settingNamed("Editor").dropdowns[0].change("excalidraw");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Payments/map.excalidraw.md"));
+    expect(fake!.fresh.create).toHaveBeenCalledWith({ filename: "map", foldername: "P/sketches/Payments", onNewPane: true });
+    expect(env.vault.text("P/sketches/Payments/map.excalidraw.md")).toBeDefined();
+  });
+
+  it("moves the open sketch with an edit that wasn't saved yet", async () => {
+    const { env, target, onroute } = await setup("old.tldr");
+    await newFolder(target, "Payments");
+    await vi.waitFor(() => expect(canvas.changed).not.toBeNull());
+    canvas.changed!({ document: { drawn: true } });
+    drag(row(target, "Old"), "dragstart");
+    drag(folder(target, "Payments"), "drop");
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Payments/old.tldr"));
+    expect(env.vault.text("P/sketches/Payments/old.tldr")).toContain('"drawn": true');
+    expect(env.vault.text("P/sketches/old.tldr")).toBeUndefined();
+    expect(notices).toEqual([]);
   });
 });

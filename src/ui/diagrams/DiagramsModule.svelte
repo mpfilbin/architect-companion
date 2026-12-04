@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
+  import { moveToFolder, openNewFolder } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
@@ -13,6 +14,26 @@
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let diagrams = $derived($current ? project.store.listDiagrams() : []);
+  let folders = $derived($current ? project.store.listFolders("diagrams") : []);
+
+  /** The open item while its file moves to another folder; its editor is closed until the route follows. */
+  let moving = $state<string | null>(null);
+  $effect(() => {
+    if (item !== moving) moving = null;
+  });
+
+  function move(fileName: string, folder: string): void {
+    void moveToFolder({
+      host,
+      project,
+      fileName,
+      folder,
+      active: () => item,
+      move: (store) => store.moveDiagram(fileName, folder),
+      setMoving: (next) => (moving = next),
+      onroute,
+    });
+  }
 
   // The setting is a plain getter, not reactive; re-read it when the window regains focus (after settings).
   // svelte-ignore state_referenced_locally -- refreshed on window focus
@@ -22,15 +43,19 @@
     krokiEnabled = host.plugin.kroki.enabled;
   }
 
-  function openNew(): void {
-    new NewDiagramModal(host.app, async (title, type, starterId) => {
-      const starters = startersFor(type);
-      const starter = starters.find((entry) => entry.id === starterId) ?? starters[0];
-      if (!starter) return false;
-      const result = await project.run((store) => store.createDiagram(title, starter.type, starter.source));
-      if (result.ok) onroute(result.value.fileName);
-      return result.ok;
-    }).open();
+  function openNew(folder = ""): void {
+    new NewDiagramModal(
+      host.app,
+      async (title, type, starterId, chosen) => {
+        const starters = startersFor(type);
+        const starter = starters.find((entry) => entry.id === starterId) ?? starters[0];
+        if (!starter) return false;
+        const result = await project.run((store) => store.createDiagram(title, starter.type, starter.source, chosen));
+        if (result.ok) onroute(result.value.fileName);
+        return result.ok;
+      },
+      { folders: project.store.listFolders("diagrams"), folder },
+    ).open();
   }
 
   onMount(() => {
@@ -46,9 +71,18 @@
 </script>
 
 <div class="ac-split ac-diagrams">
-  <DiagramList {diagrams} active={item} onopen={(fileName) => onroute(fileName)} onnew={openNew} />
+  <DiagramList
+    {diagrams}
+    {folders}
+    closed={project.closedFolders.diagrams}
+    active={item}
+    onopen={(fileName) => onroute(fileName)}
+    onnew={openNew}
+    onnewfolder={() => openNewFolder(host, project, "diagrams")}
+    onmove={move}
+  />
   <div class="ac-diagram-main">
-    {#if item}
+    {#if item && item !== moving}
       {#key item}
         {#await project.store.readDiagram(item) then doc}
           <DiagramEditor {host} {project} {doc} onclose={() => onroute(null)} />
@@ -56,7 +90,7 @@
           <p class="ac-warning">That diagram no longer exists</p>
         {/await}
       {/key}
-    {:else}
+    {:else if !item}
       <div class="ac-empty">
         <p><strong>No diagram open</strong></p>
         <p>

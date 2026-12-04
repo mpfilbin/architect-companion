@@ -8,11 +8,13 @@ import {
   diagramTypeForFile,
   isDiagramType,
   isValidDiagramFileName,
+  isValidDiagramPath,
   withTrailingNewline,
   type DiagramDoc,
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
+import { baseName, folderOf, isValidFolderPath, joinPath, newFolderName } from "../domain/folders";
 import {
   NOTES_FOLDER,
   NOTES_INDEX,
@@ -31,7 +33,8 @@ import {
 import {
   EXCALIDRAW_EXTENSIONS,
   isAnySketchName,
-  isValidSketchFileName,
+  isAnySketchPath,
+  isValidSketchPath,
   parseSketch,
   sketchEngine,
   sketchFileName,
@@ -87,14 +90,23 @@ const DIAGRAM_GONE = "That diagram no longer exists";
 const SKETCH_INVALID = "Sketch file name is not valid";
 const SKETCH_GONE = "That sketch no longer exists";
 const NOTE_GONE = "That note no longer exists";
-const EXPORT_PATTERNS = [/^diagrams\/exports\/[^/\\]+$/, /^report-assets\/[^/\\]+$/, /^sketches\/exports\/[^/\\]+$/];
+const FOLDER_GONE = "That folder no longer exists";
+/** Below these, exports mirror the folders of the diagram or sketch they came from. */
+const EXPORT_ROOTS = ["diagrams/exports/", "report-assets/", "sketches/exports/"];
 const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
 
 function isAllowedExport(relative: string): boolean {
-  const name = relative.slice(relative.lastIndexOf("/") + 1);
-  if (!name || name.startsWith(".")) return false;
-  return EXPORT_FILES.has(relative) || EXPORT_PATTERNS.some((pattern) => pattern.test(relative));
+  if (EXPORT_FILES.has(relative)) return true;
+  const root = EXPORT_ROOTS.find((candidate) => relative.startsWith(candidate));
+  if (!root) return false;
+  return relative
+    .slice(root.length)
+    .split("/")
+    .every((segment) => segment !== "" && !segment.startsWith(".") && !segment.includes("\\"));
 }
+
+/** The module folders whose files the user can group into folders. */
+export type FolderModule = "diagrams" | "sketches";
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -140,6 +152,8 @@ function freeId<T extends { id: string }>(id: string, items: T[], next: (items: 
 
 async function ensureFolder(app: App, path: string): Promise<void> {
   if (app.vault.getFolderByPath(path)) return;
+  const slash = path.lastIndexOf("/");
+  if (slash > 0) await ensureFolder(app, path.slice(0, slash));
   try {
     await app.vault.createFolder(path);
   } catch (error) {
@@ -224,7 +238,7 @@ export class ProjectStore {
       requirements,
       risks,
       adrs,
-      diagramCount: this.list("diagrams", DIAGRAM_EXTENSIONS).length,
+      diagramCount: this.listDiagrams().length,
       sketchCount: this.listSketches().length,
       noteCount,
     };
@@ -321,14 +335,14 @@ export class ProjectStore {
   }
 
   listDiagrams(): DiagramInfo[] {
-    return this.list("diagrams", DIAGRAM_EXTENSIONS)
+    return this.listTree("diagrams", DIAGRAM_EXTENSIONS)
       .filter((file) => isValidDiagramFileName(file.name))
       .map((file) => this.diagramInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
   }
 
   diagramFile(fileName: string): TFile | null {
-    if (!isValidDiagramFileName(fileName)) return null;
+    if (!isValidDiagramPath(fileName)) return null;
     return this.file(`diagrams/${fileName}`);
   }
 
@@ -337,10 +351,11 @@ export class ProjectStore {
     return { ...this.diagramInfo(file), source: await this.app.vault.read(file) };
   }
 
-  createDiagram(title: string, type: string, source: string): Promise<DiagramDoc> {
+  createDiagram(title: string, type: string, source: string, folder = ""): Promise<DiagramDoc> {
     return this.serialize(async () => {
       if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
-      const fileName = diagramFileName(title, type, (name) => this.file(`diagrams/${name}`) !== null);
+      this.requireFolder("diagrams", folder);
+      const fileName = joinPath(folder, diagramFileName(title, type, (name) => this.file(`diagrams/${joinPath(folder, name)}`) !== null));
       await this.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
       await this.touchMeta();
       return this.readDiagram(fileName);
@@ -365,21 +380,78 @@ export class ProjectStore {
     });
   }
 
+  /** Moves a diagram into `folder` ("" for the top level) and returns its new path. */
+  moveDiagram(fileName: string, folder: string): Promise<string> {
+    return this.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
+  }
+
+  /** The user's folders under a module folder, as paths relative to it, sorted. */
+  listFolders(module: FolderModule): string[] {
+    const prefix = `${projectPath(this.root, module)}/`;
+    return this.app.vault
+      .getAllFolders()
+      .filter((folder) => folder.path.startsWith(prefix))
+      .map((folder) => folder.path.slice(prefix.length))
+      .filter(isValidFolderPath)
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  /** Creates a folder inside `parent` ("" for the top level) and returns its path under the module folder. */
+  createFolder(module: FolderModule, parent: string, name: string): Promise<string> {
+    return this.serialize(async () => {
+      this.requireFolder(module, parent);
+      const trimmed = newFolderName(parent, name);
+      const path = joinPath(parent, trimmed);
+      const vaultPath = this.folderPath(module, path);
+      const taken =
+        this.app.vault.getAbstractFileByPath(vaultPath) !== null ||
+        this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase());
+      if (taken) throw new Error(`"${trimmed}" already exists there`);
+      await ensureFolder(this.app, vaultPath);
+      await this.touchMeta();
+      return path;
+    });
+  }
+
+  /** The vault path of a folder under a module folder ("" for the module folder itself). */
+  folderPath(module: FolderModule, folder = ""): string {
+    if (!isValidFolderPath(folder)) throw new Error(FOLDER_GONE);
+    return projectPath(this.root, joinPath(module, folder));
+  }
+
+  /** Throws unless `folder` is the top level or an existing folder of the module. */
+  requireFolder(module: FolderModule, folder: string): void {
+    const path = this.folderPath(module, folder);
+    if (folder && !this.app.vault.getFolderByPath(path)) throw new Error(FOLDER_GONE);
+  }
+
+  /** Moves without renaming. renameFile rather than vault.rename, so Obsidian updates links to the file. */
+  private async moveItem(module: FolderModule, file: TFile, fileName: string, folder: string): Promise<string> {
+    this.requireFolder(module, folder);
+    if (folderOf(fileName) === folder) return fileName;
+    const target = joinPath(folder, baseName(fileName));
+    const path = projectPath(this.root, `${module}/${target}`);
+    if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`That folder already has a file named ${file.name}`);
+    await this.app.fileManager.renameFile(file, path);
+    await this.touchMeta();
+    return target;
+  }
+
   listSketches(): SketchInfo[] {
-    return this.list("sketches", [SKETCH_EXTENSION, ...EXCALIDRAW_EXTENSIONS])
+    return this.listTree("sketches", [SKETCH_EXTENSION, ...EXCALIDRAW_EXTENSIONS])
       .filter((file) => isAnySketchName(file.name))
       .map((file) => this.sketchInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
   }
 
   sketchFile(fileName: string): TFile | null {
-    if (!isAnySketchName(fileName)) return null;
+    if (!isAnySketchPath(fileName)) return null;
     return this.file(`sketches/${fileName}`);
   }
 
-  /** The vault path of the project's sketches folder (where Excalidraw is asked to create drawings). */
-  sketchFolder(): string {
-    return projectPath(this.root, "sketches");
+  /** The vault path of the sketches folder, or of a folder in it (where Excalidraw is asked to create drawings). */
+  sketchFolder(folder = ""): string {
+    return this.folderPath("sketches", folder);
   }
 
   /** Records a change made outside this store (Excalidraw created a drawing in sketches/). */
@@ -394,9 +466,10 @@ export class ProjectStore {
     return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
   }
 
-  createSketch(title: string): Promise<SketchDoc> {
+  createSketch(title: string, folder = ""): Promise<SketchDoc> {
     return this.serialize(async () => {
-      const fileName = sketchFileName(title, (name) => this.file(`sketches/${name}`) !== null);
+      this.requireFolder("sketches", folder);
+      const fileName = joinPath(folder, sketchFileName(title, (name) => this.file(`sketches/${joinPath(folder, name)}`) !== null));
       await this.writeText(`sketches/${fileName}`, "{}\n");
       await this.touchMeta();
       return this.readSketch(fileName);
@@ -421,22 +494,28 @@ export class ProjectStore {
     });
   }
 
+  /** Moves a sketch of either engine into `folder` ("" for the top level) and returns its new path. */
+  moveSketch(fileName: string, folder: string): Promise<string> {
+    return this.serialize(() => this.moveItem("sketches", this.existingAnySketch(fileName), fileName, folder));
+  }
+
   private existingSketch(fileName: string): TFile {
-    if (!isValidSketchFileName(fileName)) throw new Error(SKETCH_INVALID);
+    if (!isValidSketchPath(fileName)) throw new Error(SKETCH_INVALID);
     const file = this.file(`sketches/${fileName}`);
     if (!file) throw new Error(SKETCH_GONE);
     return file;
   }
 
   private existingAnySketch(fileName: string): TFile {
-    if (!isAnySketchName(fileName)) throw new Error(SKETCH_INVALID);
+    if (!isAnySketchPath(fileName)) throw new Error(SKETCH_INVALID);
     const file = this.file(`sketches/${fileName}`);
     if (!file) throw new Error(SKETCH_GONE);
     return file;
   }
 
   private sketchInfo(file: TFile): SketchInfo {
-    return { fileName: file.name, title: sketchTitle(file.name), engine: sketchEngine(file.name), updatedAt: file.stat.mtime };
+    const fileName = this.pathUnder("sketches", file);
+    return { fileName, title: sketchTitle(file.name), engine: sketchEngine(file.name), updatedAt: file.stat.mtime };
   }
 
   /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */
@@ -705,14 +784,15 @@ export class ProjectStore {
   }
 
   private existingDiagram(fileName: string): TFile {
-    if (!isValidDiagramFileName(fileName)) throw new Error(DIAGRAM_INVALID);
+    if (!isValidDiagramPath(fileName)) throw new Error(DIAGRAM_INVALID);
     const file = this.file(`diagrams/${fileName}`);
     if (!file) throw new Error(DIAGRAM_GONE);
     return file;
   }
 
   private diagramInfo(file: TFile): DiagramInfo {
-    return { fileName: file.name, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.stat.mtime };
+    const fileName = this.pathUnder("diagrams", file);
+    return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.stat.mtime };
   }
 
   adrFile(fileName: string): TFile | null {
@@ -763,6 +843,22 @@ export class ProjectStore {
         return !rest.includes("/") && !file.name.startsWith(".") && extensions.some((ext) => file.name.endsWith(ext));
       })
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private pathUnder(module: FolderModule, file: TFile): string {
+    return file.path.slice(projectPath(this.root, module).length + 1);
+  }
+
+  /** A module's files at any depth, leaving out exports and anything in a dot folder. */
+  private listTree(module: FolderModule, extensions: string[]): TFile[] {
+    const prefix = `${projectPath(this.root, module)}/`;
+    return this.app.vault
+      .getFiles()
+      .filter((file) => {
+        if (!file.path.startsWith(prefix) || file.name.startsWith(".")) return false;
+        return isValidFolderPath(folderOf(file.path.slice(prefix.length))) && extensions.some((ext) => file.name.endsWith(ext));
+      })
+      .sort((a, b) => a.path.localeCompare(b.path));
   }
 
   private async readJson<T>(relative: string, normalize: (value: unknown) => T): Promise<T> {

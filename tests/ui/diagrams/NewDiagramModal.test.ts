@@ -21,7 +21,7 @@ describe("NewDiagramModal", () => {
     settingNamed("Name").texts[0].change("Checkout flow");
     settingNamed("Starter").dropdowns[0].change("deployment");
     await settingNamed("Create").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("Checkout flow", "plantuml", "deployment");
+    expect(onsubmit).toHaveBeenCalledWith("Checkout flow", "plantuml", "deployment", "");
     expect(modals[0].isOpen).toBe(false);
   });
 
@@ -39,7 +39,7 @@ describe("NewDiagramModal", () => {
     starter().change(BLANK_STARTER_ID);
     settingNamed("Name").texts[0].change("Context");
     await settingNamed("Create").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("Context", "d2", BLANK_STARTER_ID);
+    expect(onsubmit).toHaveBeenCalledWith("Context", "d2", BLANK_STARTER_ID, "");
   });
 
   it("ignores Create while a submit is still running", async () => {
@@ -63,5 +63,24 @@ describe("NewDiagramModal", () => {
     new NewDiagramModal(makeApp().app, vi.fn(async () => false)).open();
     await settingNamed("Create").buttons[0].click();
     expect(modals[0].isOpen).toBe(true);
+  });
+});
+
+describe("NewDiagramModal folders", () => {
+  it("has no Folder field while there are no folders", () => {
+    new NewDiagramModal(makeApp().app, vi.fn()).open();
+    expect(() => settingNamed("Folder")).toThrow();
+  });
+
+  it("offers the folders, preselects the given one and submits the choice", async () => {
+    const onsubmit = vi.fn(async () => true);
+    new NewDiagramModal(makeApp().app, onsubmit, { folders: ["Payments", "Payments/Refunds"], folder: "Payments" }).open();
+    const folder = settingNamed("Folder").dropdowns[0];
+    expect([...folder.options]).toEqual([["", "Top level"], ["Payments", "Payments"], ["Payments/Refunds", "Payments / Refunds"]]);
+    expect(folder.getValue()).toBe("Payments");
+    folder.change("Payments/Refunds");
+    settingNamed("Name").texts[0].change("Flow");
+    await settingNamed("Create").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith("Flow", "plantuml", "logical", "Payments/Refunds");
   });
 });

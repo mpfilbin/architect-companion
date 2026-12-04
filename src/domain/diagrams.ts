@@ -1,3 +1,4 @@
+import { isValidItemPath } from "./folders";
 import { slugify } from "./slug";
 
 /** The app's diagram types and their source-file extensions (project-store.ts). */
@@ -16,6 +17,7 @@ export const DIAGRAM_TYPE_EXTENSIONS: Record<string, string> = {
 };
 
 export interface DiagramInfo {
+  /** The file's path under diagrams/ ("payments/context.puml"); just its name at the top level. */
   fileName: string;
   title: string;
   type: string;
@@ -56,6 +58,11 @@ export function isValidDiagramFileName(name: string): boolean {
   if (typeof name !== "string" || !name || name.startsWith(".") || name.includes("/") || name.includes("\\")) return false;
   const type = diagramTypeForFile(name);
   return type !== null && name.length > DIAGRAM_TYPE_EXTENSIONS[type].length;
+}
+
+/** A diagram file name, optionally inside folders under diagrams/. */
+export function isValidDiagramPath(path: string): boolean {
+  return isValidItemPath(path, isValidDiagramFileName);
 }
 
 export function diagramFileName(title: string, type: string, taken: (name: string) => boolean): string {

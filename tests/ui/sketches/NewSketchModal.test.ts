@@ -15,7 +15,7 @@ describe("NewSketchModal", () => {
     settingNamed("Name").texts[0].change("Context sketch");
     expect(() => settingNamed("Editor")).toThrow();
     await settingNamed("Create").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("Context sketch", "tldraw");
+    expect(onsubmit).toHaveBeenCalledWith("Context sketch", "tldraw", "");
     expect(modals[0].isOpen).toBe(false);
   });
 
@@ -28,6 +28,6 @@ describe("NewSketchModal", () => {
     settingNamed("Name").texts[0].change("Context map");
     editor.change("excalidraw");
     await settingNamed("Create").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("Context map", "excalidraw");
+    expect(onsubmit).toHaveBeenCalledWith("Context map", "excalidraw", "");
   });
 });

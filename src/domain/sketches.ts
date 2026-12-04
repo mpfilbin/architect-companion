@@ -1,4 +1,5 @@
 import { diagramTitle } from "./diagrams";
+import { baseName, isValidItemPath } from "./folders";
 import { slugify } from "./slug";
 
 export const SKETCH_EXTENSION = ".tldr";
@@ -9,6 +10,7 @@ export type SketchEngine = "tldraw" | "excalidraw";
 export const EXCALIDRAW_EXTENSIONS = [".excalidraw.md", ".excalidraw"];
 
 export interface SketchInfo {
+  /** The file's path under sketches/ ("payments/context.tldr"); just its name at the top level. */
   fileName: string;
   title: string;
   /** Which editor owns the file, from its name. */
@@ -49,11 +51,21 @@ export function isAnySketchName(name: string): boolean {
   return isValidSketchFileName(name) || isExcalidrawSketchName(name);
 }
 
-export function sketchEngine(fileName: string): SketchEngine {
-  return isExcalidrawSketchName(fileName) ? "excalidraw" : "tldraw";
+/** A sketch file name, optionally inside folders under sketches/. */
+export function isAnySketchPath(path: string): boolean {
+  return isValidItemPath(path, isAnySketchName);
 }
 
-export function sketchTitle(fileName: string): string {
+export function isValidSketchPath(path: string): boolean {
+  return isValidItemPath(path, isValidSketchFileName);
+}
+
+export function sketchEngine(path: string): SketchEngine {
+  return isExcalidrawSketchName(baseName(path)) ? "excalidraw" : "tldraw";
+}
+
+export function sketchTitle(path: string): string {
+  const fileName = baseName(path);
   const ext = EXCALIDRAW_EXTENSIONS.find((candidate) => fileName.endsWith(candidate));
   if (!ext) return diagramTitle(fileName);
   const base = fileName.slice(0, -ext.length);

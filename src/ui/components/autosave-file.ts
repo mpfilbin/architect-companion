@@ -51,7 +51,7 @@ export class AutosaveFile {
 
   constructor(private readonly options: AutosaveFileOptions) {
     this.loaded = writable(options.initial);
-    this.autosave = new Debounced(options.delay, () => void this.save());
+    this.autosave = new Debounced(options.delay, () => this.startSave());
   }
 
   start(): void {
@@ -145,6 +145,10 @@ export class AutosaveFile {
     this.conflict.set(disk);
   }
 
+  private startSave(): void {
+    this.options.project.track(this.save());
+  }
+
   /**
    * Saves run one at a time (a save requested meanwhile runs after), and each checks the disk first:
    * the vault watcher reports changes ~300 ms late, so a change may not have reached sync() yet.
@@ -182,7 +186,7 @@ export class AutosaveFile {
       this.saving = false;
       if (this.saveAgain) {
         this.saveAgain = false;
-        void this.save();
+        this.startSave();
       }
       if (this.resyncAfterSave) {
         this.resyncAfterSave = false;

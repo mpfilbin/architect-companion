@@ -3,9 +3,26 @@
   import type { DiagramInfo } from "../../domain/diagrams";
   import FileList from "../components/FileList.svelte";
 
-  let { diagrams, active, onopen, onnew }: { diagrams: DiagramInfo[]; active: string | null; onopen: (fileName: string) => void; onnew: () => void } =
-    $props();
+  let {
+    diagrams,
+    folders,
+    closed,
+    active,
+    onopen,
+    onnew,
+    onnewfolder,
+    onmove,
+  }: {
+    diagrams: DiagramInfo[];
+    folders: string[];
+    closed: Set<string>;
+    active: string | null;
+    onopen: (fileName: string) => void;
+    onnew: (folder: string) => void;
+    onnewfolder: () => void;
+    onmove: (fileName: string, folder: string) => void;
+  } = $props();
   let items = $derived(diagrams.map((d) => ({ fileName: d.fileName, title: d.title, detail: diagramTypeLabel(d.type) })));
 </script>
 
-<FileList heading="Diagrams" noun="diagram" kind="diagram" {items} {active} {onopen} {onnew} />
+<FileList heading="Diagrams" noun="diagram" kind="diagram" {items} {folders} {closed} {active} {onopen} {onnew} {onnewfolder} {onmove} />

@@ -12,6 +12,7 @@ import { FIELD_HELP } from "../../src/ui/field-help";
 import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
+import { NewFolderModal } from "../../src/ui/modals/NewFolderModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
@@ -93,6 +94,12 @@ describe("dialogs", () => {
     resetObsidianStandIn();
     new NewNoteModal(app, vi.fn()).open();
     expectDialog(["Name", "Template"], ["Create"]);
+    resetObsidianStandIn();
+    new NewFolderModal(app, ["Payments"], vi.fn()).open();
+    expectDialog(["Name", "Inside"], ["Create"]);
+    resetObsidianStandIn();
+    new NewSketchModal(app, vi.fn(), { excalidraw: false, folders: ["Payments"] }).open();
+    expectDialog(["Name", "Folder"], ["Create"]);
   });
 
   it("export formats for diagrams, sketches and the report", () => {

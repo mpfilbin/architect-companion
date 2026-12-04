@@ -250,6 +250,19 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-file-list-header { display: flex; align-items: center; gap: var(--size-4-2); }
 .ac-diagram-main { flex: 1; min-width: 0; }
 .ac-file-list-header .ac-spacer { flex: 1; }
+/* Folders in the Diagrams and Sketches lists. A drag highlights where the item would land. */
+.ac-folder { display: flex; flex-direction: column; flex-shrink: 0; gap: var(--size-2-2); border-radius: var(--radius-s); }
+.ac-folder-header { display: flex; align-items: center; gap: var(--size-2-2); }
+button.ac-folder-toggle { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-start; gap: var(--size-4-1); height: auto; padding: var(--size-4-1) var(--size-4-2); background: transparent; box-shadow: none; }
+button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
+.ac-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-medium); }
+.ac-folder-contents { display: flex; flex-direction: column; gap: var(--size-2-2); margin-left: var(--size-4-3); padding-left: var(--size-4-1); border-left: var(--border-width) solid var(--background-modifier-border); }
+.ac-folder-empty { margin: 0; padding: var(--size-2-2) var(--size-4-2); }
+.ac-file-list .ac-style-row { flex-shrink: 0; }
+.ac-file-list .ac-style-row.is-dragging { opacity: 0.5; }
+.ac-folder.is-drop-target { background: var(--background-modifier-hover); box-shadow: inset 0 0 0 2px var(--interactive-accent); }
+.ac-file-list.is-drop-target .ac-drop-top { border-color: var(--interactive-accent); color: var(--text-normal); }
+.ac-drop-top { position: sticky; bottom: 0; flex-shrink: 0; padding: var(--size-4-3) var(--size-4-2); text-align: center; font-size: var(--font-ui-small); color: var(--text-muted); background: var(--background-primary); border: 2px dashed var(--background-modifier-border); border-radius: var(--radius-s); }
 .ac-sketch-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ac-sketch-body { display: flex; flex: 1; min-height: 0; gap: var(--size-4-3); }
 .ac-sketch-canvas { display: flex; flex-direction: column; flex: 1; min-width: 0; }
