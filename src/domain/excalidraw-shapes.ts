@@ -5,7 +5,8 @@
  * A library file is untrusted, so only fixed values come out: finite, clamped numbers, tldraw's own enum names
  * (the 13 colors, fill, dash, size, font, alignment, arrowheads) and plain label text.
  */
-import { LIBRARY_LIMITS, type LibraryLimits } from "./excalidraw-library";
+import { base64Utf8 } from "./encoding";
+import { LIBRARY_LIMITS, drawLibraryItem, readLibraryItems, type LibraryLimits } from "./excalidraw-library";
 import { nearestTldrawColor, type TldrawColorName } from "./tldraw-colors";
 
 export interface ShapeSpec {
@@ -307,4 +308,46 @@ function withGroups(emitted: { el: Element; shape: ShapeSpec }[], shapes: ShapeS
     result.push(shape);
   }
   return result;
+}
+
+export interface EditableItem {
+  name: string;
+  spec: ShapesSpec;
+  /** The item drawn as a picture in tldraw's colors, so it matches what is placed (an SVG data URL). */
+  thumbnail: string;
+  width: number;
+  height: number;
+}
+
+/** Throws like convertExcalidrawLibrary: "Not an Excalidraw library", "too large", "nothing that can be drawn". */
+export function convertLibraryToShapes(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { items: EditableItem[]; skipped: number } {
+  const read = readLibraryItems(text, limits);
+  const items: EditableItem[] = [];
+  let skipped = read.skipped;
+  for (const item of read.items) {
+    const spec = elementsToShapes(item.elements, limits);
+    const picture = drawLibraryItem(item, limits, { snapColors: true });
+    if (spec && picture) items.push({ name: item.name, spec, thumbnail: `data:image/svg+xml;base64,${base64Utf8(picture.svg)}`, width: picture.width, height: picture.height });
+    else skipped += 1;
+  }
+  if (items.length === 0) throw new Error("This library has nothing that can be drawn");
+  return { items, skipped };
+}
+
+const DIAGRAM_TYPES = new Set(["rectangle", "diamond", "ellipse", "text", "arrow"]);
+
+/** Editable shapes when more than half of the library's shapes are diagram parts (boxes, text, arrows), else pictures. */
+export function suggestImportMode(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { mode: "pictures" | "shapes"; reason: string } {
+  let diagram = 0;
+  let total = 0;
+  for (const item of readLibraryItems(text, limits).items) {
+    for (const el of item.elements) {
+      if (!isRecord(el) || el.isDeleted === true || typeof el.type !== "string") continue;
+      total += 1;
+      if (DIAGRAM_TYPES.has(el.type)) diagram += 1;
+    }
+  }
+  return diagram * 2 > total
+    ? { mode: "shapes", reason: "Mostly diagram shapes, so editable shapes are suggested." }
+    : { mode: "pictures", reason: "Mostly line art, so pictures are suggested." };
 }

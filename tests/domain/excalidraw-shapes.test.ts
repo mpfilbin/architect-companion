@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LIBRARY_LIMITS } from "../../src/domain/excalidraw-library";
-import { elementsToShapes } from "../../src/domain/excalidraw-shapes";
+import { convertLibraryToShapes, elementsToShapes, suggestImportMode } from "../../src/domain/excalidraw-shapes";
 import { TLDRAW_COLOR_NAMES } from "../../src/domain/tldraw-colors";
 
 const rect = (over = {}) => ({ id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 50, angle: 0, strokeColor: "#c92a2a", backgroundColor: "transparent", fillStyle: "solid",
@@ -108,5 +108,38 @@ describe("elementsToShapes: arrows, attachments and groups", () => {
   it("gives every shape a unique key", () => {
     const keys = shapes(rect({ id: "a" }), rect({ id: "b" }), arrow()).map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+const lib = (...items: unknown[][]) => JSON.stringify({ type: "excalidrawlib", version: 1, library: items });
+
+describe("convertLibraryToShapes", () => {
+  it("gives each drawable item its shapes and a thumbnail drawn in tldraw's colors", () => {
+    const diamond = rect({ type: "diamond", strokeColor: "#c92a2a" });
+    const { items, skipped } = convertLibraryToShapes(lib([diamond, text()], [{ ...rect(), type: "image" }]));
+    expect(skipped).toBe(1);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: "Item 1" });
+    expect(items[0].spec.shapes.length).toBeGreaterThan(0);
+    expect(items[0].width).toBeGreaterThan(0);
+    expect(items[0].thumbnail).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(atob(items[0].thumbnail.split(",")[1])).toContain("#e03131"); // the snapped red
+  });
+  it("refuses a library with nothing drawable, and what is not a library", () => {
+    expect(() => convertLibraryToShapes(lib([{ ...rect(), type: "image" }]))).toThrow("nothing that can be drawn");
+    expect(() => convertLibraryToShapes("nope")).toThrow("Not an Excalidraw library");
+  });
+});
+describe("suggestImportMode", () => {
+  it("suggests editable shapes for a library of mostly diagram shapes, pictures for line art", () => {
+    expect(suggestImportMode(lib([rect(), text(), arrow(), rect({ type: "diamond" })])).mode).toBe("shapes");
+    const line = { ...rect(), type: "line", points: [[0, 0], [10, 10]] };
+    expect(suggestImportMode(lib([line, line, line, rect()])).mode).toBe("pictures");
+    expect(suggestImportMode(lib([rect(), line])).mode).toBe("pictures"); // exactly half is not more than half
+  });
+  it("explains itself, and ignores deleted shapes", () => {
+    expect(suggestImportMode(lib([rect()])).reason).toContain("diagram shapes");
+    expect(suggestImportMode(lib([{ ...rect(), type: "line", points: [[0, 0], [1, 1]] }])).reason).toContain("line art");
+    expect(suggestImportMode(lib([rect({ isDeleted: true }), rect(), text()])).mode).toBe("shapes");
   });
 });

@@ -331,6 +331,12 @@ export function readLibraryItems(text: string, limits: LibraryLimits = LIBRARY_L
   return { items, skipped };
 }
 
+/** One item as a picture, or null when nothing in it can be drawn or the picture would be over the picture limit. */
+export function drawLibraryItem(item: LibraryItem, limits: LibraryLimits = LIBRARY_LIMITS, options: { snapColors?: boolean } = {}): LibraryPicture | null {
+  const picture = drawItem(item.name, item.elements, limits, options.snapColors === true);
+  return picture && !overBytes(picture.svg, limits.pictureBytes) ? picture : null;
+}
+
 /** Throws an Error with a message fit to show the user. */
 export function convertExcalidrawLibrary(
   text: string,
@@ -341,8 +347,8 @@ export function convertExcalidrawLibrary(
   const pictures: LibraryPicture[] = [];
   let skipped = read.skipped;
   for (const item of read.items) {
-    const picture = drawItem(item.name, item.elements, limits, options.snapColors === true);
-    if (picture && !overBytes(picture.svg, limits.pictureBytes)) pictures.push(picture);
+    const picture = drawLibraryItem(item, limits, options);
+    if (picture) pictures.push(picture);
     else skipped += 1;
   }
   if (pictures.length === 0) throw new Error("This library has nothing that can be drawn");
