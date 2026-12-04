@@ -36,6 +36,14 @@ describe("convertExcalidrawLibrary", () => {
     expect(result.pictures).toHaveLength(1);
     expect(result.skipped).toBe(1);
   });
+  it("measures the picture limit in bytes, not characters", () => {
+    const label = (text: string) => ({ ...rect(), id: "t", type: "text", text, fontSize: 20, fontFamily: 2, textAlign: "left", containerId: null });
+    const plain = convertExcalidrawLibrary(v2([label("a".repeat(10))])).pictures[0].svg.length;
+    // Same number of characters, but 10 of them take two bytes: the picture is 10 bytes longer than `plain`.
+    const result = convertExcalidrawLibrary(v2([label("é".repeat(10))], [rect()]), { ...LIBRARY_LIMITS, pictureBytes: plain + 5 });
+    expect(result.pictures).toHaveLength(1);
+    expect(result.skipped).toBe(1);
+  });
   it("draws a rectangle with its stroke and fill, sized to its bounds", () => {
     const { svg, width, height } = convertExcalidrawLibrary(v2([rect({ roundness: { type: 3 } })])).pictures[0];
     expect(svg).toMatch(/^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="/);

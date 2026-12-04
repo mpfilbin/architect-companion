@@ -61,4 +61,9 @@ describe("stencils", () => {
     const text = JSON.stringify({ format: STENCIL_FORMAT, version: 1, name: "G", items: [shapes("ok", validContent), shapes("empty", {})] });
     expect(parseGroup(text)!.items.map((i) => i.id)).toEqual(["ok"]);
   });
+  it("drops a picture over 2 MB measured in bytes", () => {
+    const item = (id: string, svg: string) => ({ id, name: id, kind: "picture", svg, width: 1, height: 1 });
+    const text = JSON.stringify({ format: STENCIL_FORMAT, version: 1, name: "G", items: [item("ok", "é".repeat(1024)), item("wide", "é".repeat(1024 * 1024 + 1))] });
+    expect(parseGroup(text)!.items.map((i) => i.id)).toEqual(["ok"]);
+  });
 });

@@ -15,6 +15,7 @@ import {
   type StencilGroup,
   type StencilItem,
 } from "../domain/stencils";
+import { overBytes } from "../domain/encoding";
 
 export type NewStencil = { name: string } & (
   | { kind: "picture"; svg: string; width: number; height: number }
@@ -27,6 +28,15 @@ const THUMBNAIL = /^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]*$/;
 
 function taken(name: string): Error {
   return new Error(`A stencil or group named “${name}” already exists`);
+}
+
+/** The JSON text of `value`, or null when it cannot be serialized (a cycle, a BigInt, undefined). */
+function serialized(value: unknown): string | null {
+  try {
+    return JSON.stringify(value) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function newId(): string {
@@ -100,10 +110,12 @@ export class StencilStore {
       const unreadable = new Error("That stencil could not be saved");
       if (!validStencilSize(item.width) || !validStencilSize(item.height)) throw unreadable;
       if (item.kind === "picture") {
-        if (item.svg.length > MAX_SVG_BYTES) throw new Error(TOO_LARGE);
+        if (overBytes(item.svg, MAX_SVG_BYTES)) throw new Error(TOO_LARGE);
         added.push({ id, name, kind: "picture", svg: item.svg, width: item.width, height: item.height });
       } else {
-        if (JSON.stringify(item.content).length > MAX_SHAPES_STENCIL_BYTES) throw new Error(TOO_LARGE);
+        const json = serialized(item.content);
+        if (json === null) throw unreadable;
+        if (overBytes(json, MAX_SHAPES_STENCIL_BYTES)) throw new Error(TOO_LARGE);
         if (!isValidStencilContent(item.content) || !THUMBNAIL.test(item.thumbnail)) throw unreadable;
         added.push({ id, name, kind: "shapes", content: item.content, thumbnail: item.thumbnail, width: item.width, height: item.height });
       }

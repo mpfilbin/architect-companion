@@ -1,3 +1,5 @@
+import { overBytes } from "./encoding";
+
 /**
  * Excalidraw library files (.excalidrawlib) to SVG pictures, for stencils. Pure: no DOM, no obsidian.
  * A library file is untrusted input, so the SVG is built only from validated values: finite, clamped numbers,
@@ -288,7 +290,7 @@ function itemName(item: unknown, index: number): string {
 
 /** Throws an Error with a message fit to show the user. */
 export function convertExcalidrawLibrary(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { pictures: LibraryPicture[]; skipped: number } {
-  if (text.length > limits.fileBytes) throw new Error("This library file is too large");
+  if (overBytes(text, limits.fileBytes)) throw new Error("This library file is too large");
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -304,7 +306,7 @@ export function convertExcalidrawLibrary(text: string, limits: LibraryLimits = L
     const elements = itemElements(item);
     const picture =
       elements && index < limits.items && elements.length <= limits.shapesPerItem ? drawItem(itemName(item, index), elements, limits) : null;
-    if (picture && picture.svg.length <= limits.pictureBytes) pictures.push(picture);
+    if (picture && !overBytes(picture.svg, limits.pictureBytes)) pictures.push(picture);
     else skipped += 1;
   });
   if (pictures.length === 0) throw new Error("This library has nothing that can be drawn");

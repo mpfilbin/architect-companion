@@ -1,3 +1,4 @@
+import { overBytes } from "./encoding";
 import { slugify } from "./slug";
 
 /** The stencil library: groups of pictures and saved shapes, one JSON file per group. Pure; no obsidian, no DOM. */
@@ -82,7 +83,7 @@ function parseItem(value: unknown): StencilItem | null {
   if (name === null || !validStencilSize(value.width) || !validStencilSize(value.height)) return null;
   const [id, width, height] = [value.id, value.width, value.height];
   if (value.kind === "picture") {
-    return typeof value.svg === "string" && value.svg.length <= MAX_SVG_BYTES ? { id, name, kind: "picture", svg: value.svg, width, height } : null;
+    return typeof value.svg === "string" && !overBytes(value.svg, MAX_SVG_BYTES) ? { id, name, kind: "picture", svg: value.svg, width, height } : null;
   }
   if (value.kind === "shapes") {
     const ok = isValidStencilContent(value.content) && typeof value.thumbnail === "string" && THUMBNAIL.test(value.thumbnail);

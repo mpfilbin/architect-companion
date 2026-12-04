@@ -65,7 +65,21 @@ describe("StencilStore", () => {
     await expect(store.addItems("G", [big])).rejects.toThrow("too large");
     await expect(store.addItems("G", [{ ...picture("Huge"), svg: "x".repeat(2 * 1024 * 1024 + 1) }])).rejects.toThrow("too large");
   });
-  it("refuses a stencil it would later fail to read back", async () => {
+  it("measures the size limits in bytes, so accented text cannot slip past them", async () => {
+  const limit = 2 * 1024 * 1024;
+  const wide = "é".repeat(limit / 2 + 1); // fewer characters than the limit, more bytes
+  await expect(store.addItems("G", [{ ...picture("P"), svg: wide }])).rejects.toThrow("too large");
+  const shapes = { name: "S", kind: "shapes" as const, content: { pad: wide }, thumbnail: "data:image/png;base64,AA==", width: 1, height: 1 };
+  await expect(store.addItems("G", [shapes])).rejects.toThrow("too large");
+  expect(env.vault.getFiles()).toHaveLength(0);
+});
+it("refuses saved shapes that cannot be serialized", async () => {
+  const cycle: Record<string, unknown> = {};
+  cycle.self = cycle;
+  await expect(store.addItems("G", [{ name: "S", kind: "shapes", content: cycle, thumbnail: "data:image/png;base64,AA==", width: 1, height: 1 }])).rejects.toThrow("could not be saved");
+  expect(env.vault.getFiles()).toHaveLength(0);
+});
+it("refuses a stencil it would later fail to read back", async () => {
   const shapes = { name: "S", kind: "shapes" as const, content: {}, thumbnail: "data:image/png;base64,AA==", width: 1, height: 1 };
   await expect(store.addItems("G", [shapes])).rejects.toThrow("could not be saved");
   for (const width of [Number.POSITIVE_INFINITY, Number.NaN, 0, -3]) {
