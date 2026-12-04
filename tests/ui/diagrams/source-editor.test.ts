@@ -20,6 +20,17 @@ function mount(text: string, type = "mermaid") {
 const tab = (el: HTMLElement) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
 
 describe("createSourceEditor", () => {
+  it("unindents the cursor's line with Shift-Tab, reporting the edit", () => {
+    const { content, onchange } = mount("    A --> B\n  C");
+    const shiftTab = () => content.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, shiftKey: true, bubbles: true, cancelable: true }));
+    shiftTab();
+    expect(onchange).toHaveBeenLastCalledWith("  A --> B\n  C");
+    shiftTab();
+    shiftTab(); // nothing left to remove
+    expect(onchange).toHaveBeenLastCalledWith("A --> B\n  C");
+    expect(onchange).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the text with line numbers, labelled for screen readers", () => {
     const { parent, content } = mount("flowchart LR\n  A --> B");
     expect(content.getAttribute("aria-label")).toBe("Diagram source");

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess } from "@codemirror/commands";
 import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
 import { Annotation, EditorState, RangeSetBuilder, type Text } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
@@ -109,7 +109,7 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
         bracketMatching(),
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
-        keymap.of([{ key: "Tab", run: insertTwoSpaces }, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([{ key: "Tab", run: insertTwoSpaces, shift: indentLess }, ...defaultKeymap, ...historyKeymap]),
         ...(syntax ? [highlighting(syntax)] : []),
         EditorView.contentAttributes.of({ "aria-label": "Diagram source", spellcheck: "false" }),
         EditorView.updateListener.of((update) => {
