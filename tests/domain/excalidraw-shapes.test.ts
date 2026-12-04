@@ -70,3 +70,43 @@ describe("elementsToShapes: shapes, text, freehand, lines", () => {
     expect(elementsToShapes([{ ...rect(), type: "freedraw", points }, rect()], { ...LIBRARY_LIMITS, pointsPerShape: 4 })!.shapes.map((s) => s.type)).toEqual(["geo"]);
   });
 });
+
+const arrow = (over = {}) => ({ ...rect(), id: "a", type: "arrow", points: [[0, 0], [100, 50]], startBinding: null, endBinding: null, startArrowhead: null, endArrowhead: "arrow", ...over });
+const bound = (id: string) => ({ elementId: id, focus: 0, gap: 1 });
+
+describe("elementsToShapes: arrows, attachments and groups", () => {
+  it("maps an arrow's end points, arrowheads and style", () => {
+    expect(shapes(arrow())[0]).toMatchObject({ type: "arrow", x: 0, y: 0, props: { kind: "arc", start: { x: 0, y: 0 }, end: { x: 100, y: 50 }, bend: 0, arrowheadStart: "none", arrowheadEnd: "arrow", color: "red", dash: "solid", size: "m" } });
+    const heads = ["arrow", "triangle", "bar", "dot", "diamond", null].map((endArrowhead) => shapes(arrow({ endArrowhead }))[0].props.arrowheadEnd);
+    expect(heads).toEqual(["arrow", "triangle", "pipe", "dot", "none", "none"]);
+  });
+  it("makes an elbow arrow when asked, and bends a curved one", () => {
+    expect(shapes(arrow({ elbowed: true }))[0].props.kind).toBe("elbow");
+    const curved = shapes(arrow({ points: [[0, 0], [50, 30], [100, 0]], roundness: { type: 2 } }))[0];
+    expect(Math.abs(curved.props.bend as number)).toBeCloseTo(30);
+  });
+  it("attaches an end to a shape in the same item, and leaves every other end free", () => {
+    const result = elementsToShapes([rect({ id: "r1" }), rect({ id: "r2" }), arrow({ startBinding: bound("r1"), endBinding: bound("r2") })])!;
+    const [a, b, c] = result.shapes;
+    expect(result.bindings).toEqual([{ arrowKey: c.key, targetKey: a.key, terminal: "start" }, { arrowKey: c.key, targetKey: b.key, terminal: "end" }]);
+    const gone = elementsToShapes([rect({ id: "r1", isDeleted: true }), rect({ id: "r2", type: "image" }), rect({ id: "c", boundElements: [{ type: "text", id: "x" }] }), text({ id: "x", containerId: "c" }), arrow({ startBinding: bound("r1"), endBinding: bound("r2") }), arrow({ id: "b", startBinding: bound("x"), endBinding: bound("nope") })])!;
+    expect(gone.bindings).toEqual([]);
+  });
+  it("labels an arrow from its bound text", () => {
+    const result = shapes(arrow({ boundElements: [{ type: "text", id: "t" }] }), text({ containerId: "a", text: "Yes" }));
+    expect(result).toHaveLength(1);
+    expect(result[0].props.text).toBe("Yes");
+  });
+  it("groups shapes that share a group, except a group that holds the whole item", () => {
+    const result = shapes(rect({ id: "a", groupIds: ["g"] }), rect({ id: "b", groupIds: ["g"] }), rect({ id: "c" }));
+    const group = result.find((s) => s.type === "group")!;
+    expect(result.filter((s) => s.parentKey === group.key)).toHaveLength(2);
+    expect(result.find((s) => s.type === "geo" && s.parentKey === null)).toBeDefined();
+    expect(shapes(rect({ id: "a", groupIds: ["g"] }), rect({ id: "b", groupIds: ["g"] })).some((s) => s.type === "group")).toBe(false);
+    expect(shapes(rect({ id: "a", groupIds: ["g"] }), rect({ id: "c" })).some((s) => s.type === "group")).toBe(false);
+  });
+  it("gives every shape a unique key", () => {
+    const keys = shapes(rect({ id: "a" }), rect({ id: "b" }), arrow()).map((s) => s.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});

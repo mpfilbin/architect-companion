@@ -44,7 +44,8 @@ const CLOSED_TOLERANCE = 0.5;
 /** tldraw's four text sizes, as font sizes. */
 const TEXT_SIZES: [string, number][] = [["s", 16], ["m", 20], ["l", 28], ["xl", 36]];
 /** Shapes that can carry a label from text bound inside them. */
-const LABELLED = new Set(["rectangle", "ellipse", "diamond"]);
+const LABELLED = new Set(["rectangle", "ellipse", "diamond", "arrow"]);
+const ARROWHEADS: Record<string, string> = { arrow: "arrow", triangle: "triangle", bar: "pipe", dot: "dot" };
 
 interface Context {
   limits: LibraryLimits;
@@ -191,6 +192,45 @@ function mapLine(el: Element, context: Context): ShapeSpec | null {
   return base(el, context, "line", { points, color: strokeColor(el), dash: dashFor(el), size: sizeFor(el), spline: hasRoundness(el) ? "cubic" : "line" });
 }
 
+/** The arrow's bend, as tldraw's own Excalidraw importer works it out: the middle point's signed distance from the chord's midpoint. */
+function bendOf(points: Point[]): number {
+  if (points.length <= 2) return 0;
+  const [start, end, handle] = [points[0], points[points.length - 1], points[1]];
+  const [dx, dy] = [end.x - start.x, end.y - start.y];
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return 0;
+  const med = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  // The perpendicular through the midpoint has direction (dy, -dx); the nearest point to the handle is its projection.
+  const [ux, uy] = [dy / length, -dx / length];
+  const along = (handle.x - med.x) * ux + (handle.y - med.y) * uy;
+  const nearest = { x: med.x + ux * along, y: med.y + uy * along };
+  const bend = Math.hypot(nearest.x - med.x, nearest.y - med.y);
+  const clockwise = (med.x - nearest.x) * (end.y - nearest.y) - (end.x - nearest.x) * (med.y - nearest.y) < 0;
+  return clockwise ? -bend : bend;
+}
+
+function mapArrow(el: Element, context: Context): ShapeSpec | null {
+  const points = relativePoints(el, context);
+  if (!points) return null;
+  const label = labelOf(el, context);
+  const head = (kind: unknown): string => (typeof kind === "string" && Object.prototype.hasOwnProperty.call(ARROWHEADS, kind) ? ARROWHEADS[kind] : "none");
+  const props: Record<string, unknown> = {
+    kind: el.elbowed === true ? "elbow" : "arc",
+    start: points[0],
+    end: points[points.length - 1],
+    bend: bendOf(points),
+    color: strokeColor(el),
+    dash: dashFor(el),
+    size: sizeFor(el),
+    arrowheadStart: head(el.startArrowhead),
+    arrowheadEnd: head(el.endArrowhead),
+    font: fontFor(label),
+    text: label ? (label.text as string) : "",
+  };
+  if (label) props.labelColor = strokeColor(label);
+  return base(el, context, "arrow", props);
+}
+
 const MAPPERS: Record<string, (el: Element, context: Context) => ShapeSpec | null> = {
   rectangle: mapGeo,
   ellipse: mapGeo,
@@ -199,6 +239,7 @@ const MAPPERS: Record<string, (el: Element, context: Context) => ShapeSpec | nul
   freedraw: mapDraw,
   draw: mapDraw, // the type's name in version 1 files
   line: mapLine,
+  arrow: mapArrow,
 };
 
 /** One library item's elements as shape descriptions, or null when none can be mapped. */
@@ -211,11 +252,59 @@ export function elementsToShapes(elements: unknown[], limits: LibraryLimits = LI
     nextKey: () => `s${count++}`,
   };
   const shapes: ShapeSpec[] = [];
+  const emitted: { el: Element; shape: ShapeSpec }[] = [];
+  const keyById = new Map<string, string>();
   for (const el of live) {
     if (isBoundLabel(el, context)) continue;
     const map = Object.prototype.hasOwnProperty.call(MAPPERS, el.type as string) ? MAPPERS[el.type as string] : undefined;
     const shape = map?.(el, context);
-    if (shape) shapes.push(shape);
+    if (!shape) continue;
+    shapes.push(shape);
+    emitted.push({ el, shape });
+    if (typeof el.id === "string") keyById.set(el.id, shape.key);
   }
-  return shapes.length > 0 ? { shapes, bindings: [] } : null;
+  if (shapes.length === 0) return null;
+  return { shapes: withGroups(emitted, shapes, context), bindings: bindingsOf(emitted, keyById) };
+}
+
+/** An arrow's end is attached only to another shape that was emitted (not deleted, skipped, or a bound label). */
+function bindingsOf(emitted: { el: Element; shape: ShapeSpec }[], keyById: Map<string, string>): BindingSpec[] {
+  const bindings: BindingSpec[] = [];
+  for (const { el, shape } of emitted) {
+    if (shape.type !== "arrow") continue;
+    for (const [terminal, binding] of [["start", el.startBinding], ["end", el.endBinding]] as const) {
+      const targetId = isRecord(binding) ? binding.elementId : undefined;
+      const targetKey = typeof targetId === "string" ? keyById.get(targetId) : undefined;
+      if (targetKey !== undefined && targetKey !== shape.key) bindings.push({ arrowKey: shape.key, targetKey, terminal });
+    }
+  }
+  return bindings;
+}
+
+/**
+ * Excalidraw groups (each element's first group id) become tldraw groups. A group needs two or more shapes, and a
+ * group that holds the whole item is dropped: the placed stencil is selected together anyway.
+ */
+function withGroups(emitted: { el: Element; shape: ShapeSpec }[], shapes: ShapeSpec[], context: Context): ShapeSpec[] {
+  const members = new Map<string, ShapeSpec[]>();
+  for (const { el, shape } of emitted) {
+    const id = Array.isArray(el.groupIds) && typeof el.groupIds[0] === "string" ? el.groupIds[0] : null;
+    if (id !== null) members.set(id, [...(members.get(id) ?? []), shape]);
+  }
+  const result: ShapeSpec[] = [];
+  const groupKeys = new Map<string, string>();
+  for (const [id, group] of members) {
+    if (group.length < 2 || group.length === shapes.length) continue;
+    groupKeys.set(id, context.nextKey());
+  }
+  for (const { el, shape } of emitted) {
+    const id = Array.isArray(el.groupIds) && typeof el.groupIds[0] === "string" ? el.groupIds[0] : null;
+    const groupKey = id !== null ? groupKeys.get(id) : undefined;
+    if (groupKey !== undefined) {
+      if (!result.some((s) => s.key === groupKey)) result.push({ key: groupKey, type: "group", x: 0, y: 0, rotation: 0, opacity: 1, parentKey: null, props: {} });
+      shape.parentKey = groupKey;
+    }
+    result.push(shape);
+  }
+  return result;
 }
