@@ -26,8 +26,8 @@
     /** `fileName` is the item's path under the module folder; it is listed inside that folder. */
     items: Item[];
     folders?: string[];
-    /** The folders shown closed; the caller keeps it to remember them. */
-    closed?: Set<string>;
+    /** The folders shown closed; the caller keeps it to remember them. A SvelteSet, so changes redraw the list. */
+    closed?: SvelteSet<string>;
     active: string | null;
     empty?: string;
     onopen: (fileName: string) => void;

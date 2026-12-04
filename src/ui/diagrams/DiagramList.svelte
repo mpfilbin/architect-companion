@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { SvelteSet } from "svelte/reactivity";
   import { diagramTypeLabel } from "../../domain/catalog";
   import type { DiagramInfo } from "../../domain/diagrams";
   import FileList from "../components/FileList.svelte";
@@ -15,7 +16,7 @@
   }: {
     diagrams: DiagramInfo[];
     folders: string[];
-    closed: Set<string>;
+    closed: SvelteSet<string>;
     active: string | null;
     onopen: (fileName: string) => void;
     onnew: (folder: string) => void;
