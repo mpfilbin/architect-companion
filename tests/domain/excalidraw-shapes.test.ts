@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { LIBRARY_LIMITS } from "../../src/domain/excalidraw-library";
+import { describe, expect, it, vi } from "vitest";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { convertLibraryToShapes, elementsToShapes, suggestImportMode } from "../../src/domain/excalidraw-shapes";
 import { TLDRAW_COLOR_NAMES } from "../../src/domain/tldraw-colors";
 
@@ -163,5 +163,23 @@ describe("elementsToShapes: rotation, size and colors for thumbnails", () => {
   it("gives a shape at least 1 unit of width and height, which tldraw requires", () => {
     expect(shapes(rect({ width: 0, height: 0 }))[0].props).toMatchObject({ w: 1, h: 1 });
     expect(shapes(rect({ width: -40, height: 20 }))[0].props).toMatchObject({ w: 40, h: 20 });
+  });
+});
+
+describe("reading a library once", () => {
+  it("takes an already-read library, so one library is parsed once however it is used", () => {
+    const text = lib([rect()], [rect({ type: "diamond" })]);
+    const read = readLibraryItems(text);
+    expect(readLibraryItems(read)).toBe(read);
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(suggestImportMode(read).mode).toBe("shapes");
+      expect(convertLibraryToShapes(read).items).toHaveLength(2);
+      expect(convertExcalidrawLibrary(read).pictures).toHaveLength(2);
+      expect(parse).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+    }
+    expect(convertExcalidrawLibrary(read).pictures).toEqual(convertExcalidrawLibrary(text).pictures);
   });
 });

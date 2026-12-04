@@ -1,5 +1,5 @@
 import { overBytes } from "../domain/encoding";
-import { LIBRARY_LIMITS, convertExcalidrawLibrary } from "../domain/excalidraw-library";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, type LibrarySource } from "../domain/excalidraw-library";
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
 import type { NewStencil } from "../storage/StencilStore";
@@ -79,9 +79,9 @@ export async function readLibraryFile(file: File): Promise<string> {
   return readFileText(file);
 }
 
-/** Library text as stencil pictures. Throws an Error fit to show the user. */
-export function importLibraryText(text: string): { items: NewPicture[]; skipped: number } {
-  const { pictures, skipped } = convertExcalidrawLibrary(text);
+/** A library (its text, or already read) as stencil pictures. Throws an Error fit to show the user. */
+export function importLibraryText(source: LibrarySource): { items: NewPicture[]; skipped: number } {
+  const { pictures, skipped } = convertExcalidrawLibrary(source);
   return { items: pictures.map((picture) => ({ name: picture.name, kind: "picture", svg: picture.svg, width: picture.width, height: picture.height })), skipped };
 }
 
@@ -89,8 +89,8 @@ export function importLibraryText(text: string): { items: NewPicture[]; skipped:
  * Library text as editable shapes, built through the sketch editor. An item the editor cannot build, whose content
  * is not valid, or that is over 2 MB is skipped and counted. Throws an Error fit to show the user.
  */
-export function importLibraryShapes(text: string, builder: ContentBuilder): { items: NewShapes[]; skipped: number } {
-  const { items: editable, skipped: unreadable } = convertLibraryToShapes(text);
+export function importLibraryShapes(source: LibrarySource, builder: ContentBuilder): { items: NewShapes[]; skipped: number } {
+  const { items: editable, skipped: unreadable } = convertLibraryToShapes(source);
   const items: NewShapes[] = [];
   let skipped = unreadable;
   for (const item of editable) {

@@ -1,4 +1,4 @@
-import { b64Vecs, createBindingId, createShapeId, getIndices, toRichText, type Editor, type TLContent } from "tldraw";
+import { b64Vecs, createBindingId, createShapeId, getIndices, toRichText, type Editor, type TLContent, type TLShape } from "tldraw";
 import type { ShapesSpec } from "../../../domain/excalidraw-shapes";
 
 const KNOWN_TYPES = new Set(["geo", "text", "arrow", "line", "draw", "group"]);
@@ -6,7 +6,7 @@ const KNOWN_TYPES = new Set(["geo", "text", "arrow", "line", "draw", "group"]);
 /** The props tldraw wants for a shape, from a description: label text as rich text, points in tldraw's forms. */
 function toProps(editor: Editor, type: string, described: Record<string, unknown>): Record<string, unknown> {
   const { text, points, ...rest } = described;
-  const props: Record<string, unknown> = { ...(editor.getShapeUtil(type as "geo").getDefaultProps() as unknown as Record<string, unknown>), ...rest };
+  const props: Record<string, unknown> = { ...(editor.getShapeUtil(type as TLShape["type"]).getDefaultProps() as unknown as Record<string, unknown>), ...rest };
   if (typeof text === "string") props.richText = toRichText(text);
   if (Array.isArray(points)) {
     if (type === "line") {

@@ -318,6 +318,15 @@ function itemName(item: unknown, index: number): string {
   return name ? name.slice(0, NAME_LIMIT) : `Item ${index + 1}`;
 }
 
+/** A library file's usable items, read once. */
+export interface ReadLibrary {
+  items: LibraryItem[];
+  skipped: number;
+}
+
+/** Library text, or the same library already read (so one library is parsed once however it is used). */
+export type LibrarySource = string | ReadLibrary;
+
 export interface LibraryItem {
   name: string;
   elements: unknown[];
@@ -327,7 +336,9 @@ export interface LibraryItem {
  * The library's usable items: parses the file, names items ("Item N" by position), and applies the file, item and
  * shape limits. Throws an Error fit to show the user when the text is not a library or the file is too large.
  */
-export function readLibraryItems(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { items: LibraryItem[]; skipped: number } {
+export function readLibraryItems(source: LibrarySource, limits: LibraryLimits = LIBRARY_LIMITS): ReadLibrary {
+  if (typeof source !== "string") return source;
+  const text = source;
   if (overBytes(text, limits.fileBytes)) throw new Error("This library file is too large");
   let parsed: unknown;
   try {
@@ -356,11 +367,11 @@ export function drawLibraryItem(item: LibraryItem, limits: LibraryLimits = LIBRA
 
 /** Throws an Error with a message fit to show the user. */
 export function convertExcalidrawLibrary(
-  text: string,
+  source: LibrarySource,
   limits: LibraryLimits = LIBRARY_LIMITS,
   options: { snapColors?: boolean } = {},
 ): { pictures: LibraryPicture[]; skipped: number } {
-  const read = readLibraryItems(text, limits);
+  const read = readLibraryItems(source, limits);
   const pictures: LibraryPicture[] = [];
   let skipped = read.skipped;
   for (const item of read.items) {

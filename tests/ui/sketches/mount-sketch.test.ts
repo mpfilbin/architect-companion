@@ -20,7 +20,7 @@ const editor = {
   },
   getViewportPageBounds: () => ({ center: viewCenter }),
   getCurrentPageId: () => "page:p",
-  getShapeUtil: () => ({ getDefaultProps: () => ({ keep: "default" }) }),
+  getShapeUtil: vi.fn((_type: string) => ({ getDefaultProps: () => ({ keep: "default" }) })),
   screenToPage: vi.fn((point: { x: number; y: number }) => ({ x: point.x + 1000, y: point.y + 1000 })),
   getSelectedShapeIds: vi.fn((): string[] => []),
   getSelectionPageBounds: vi.fn(() => ({ w: 50, h: 40 })),
@@ -263,6 +263,14 @@ describe("mountSketch building stencil content", () => {
     expect(island.isReady()).toBe(false);
     await island.whenReady();
     expect(island.isReady()).toBe(true);
+    island.unmount();
+  });
+
+  it("asks the editor for each shape's own defaults, not one type's for all", async () => {
+    const island = await ready();
+    editor.getShapeUtil.mockClear();
+    expect(island.buildStencilContent(spec)).not.toBeNull();
+    expect(editor.getShapeUtil.mock.calls.map((call) => call[0]).sort()).toEqual(["arrow", "draw", "geo", "group", "text"]);
     island.unmount();
   });
 });

@@ -6,7 +6,7 @@
  * (the 13 colors, fill, dash, size, font, alignment, arrowheads) and plain label text.
  */
 import { base64Utf8 } from "./encoding";
-import { LIBRARY_LIMITS, drawLibraryItem, readLibraryItems, type LibraryLimits } from "./excalidraw-library";
+import { LIBRARY_LIMITS, drawLibraryItem, readLibraryItems, type LibraryLimits, type LibrarySource } from "./excalidraw-library";
 import { nearestTldrawColor, tldrawStyle, type TldrawColorName } from "./tldraw-colors";
 
 export interface ShapeSpec {
@@ -332,8 +332,8 @@ export interface EditableItem {
 }
 
 /** Throws like convertExcalidrawLibrary: "Not an Excalidraw library", "too large", "nothing that can be drawn". */
-export function convertLibraryToShapes(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { items: EditableItem[]; skipped: number } {
-  const read = readLibraryItems(text, limits);
+export function convertLibraryToShapes(source: LibrarySource, limits: LibraryLimits = LIBRARY_LIMITS): { items: EditableItem[]; skipped: number } {
+  const read = readLibraryItems(source, limits);
   const items: EditableItem[] = [];
   let skipped = read.skipped;
   for (const item of read.items) {
@@ -349,10 +349,10 @@ export function convertLibraryToShapes(text: string, limits: LibraryLimits = LIB
 const DIAGRAM_TYPES = new Set(["rectangle", "diamond", "ellipse", "text", "arrow"]);
 
 /** Editable shapes when more than half of the library's shapes are diagram parts (boxes, text, arrows), else pictures. */
-export function suggestImportMode(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { mode: "pictures" | "shapes"; reason: string } {
+export function suggestImportMode(source: LibrarySource, limits: LibraryLimits = LIBRARY_LIMITS): { mode: "pictures" | "shapes"; reason: string } {
   let diagram = 0;
   let total = 0;
-  for (const item of readLibraryItems(text, limits).items) {
+  for (const item of readLibraryItems(source, limits).items) {
     for (const el of item.elements) {
       if (!isRecord(el) || el.isDeleted === true || typeof el.type !== "string") continue;
       total += 1;

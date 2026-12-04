@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LIBRARY_LIMITS } from "../../src/domain/excalidraw-library";
+import { LIBRARY_LIMITS, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { MAX_SVG_BYTES } from "../../src/domain/stencils";
 import { importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
 
@@ -86,5 +86,18 @@ describe("stencil import", () => {
     island.buildStencilContent.mockReturnValue({ ...validContent, pad: "x".repeat(2 * 1024 * 1024 + 1) });
     expect(() => importLibraryShapes(threeItems, island)).toThrow("nothing that can be drawn");
     expect(() => importLibraryShapes(libText([el({ type: "image" })]), { buildStencilContent: () => validContent })).toThrow("nothing that can be drawn");
+  });
+
+  it("imports from an already-read library without parsing it again", () => {
+    const read = readLibraryItems(threeItems);
+    const island = { buildStencilContent: vi.fn(() => validContent) };
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(importLibraryText(read).items).toHaveLength(2);
+      expect(importLibraryShapes(read, island).items).toHaveLength(2);
+      expect(parse).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+    }
   });
 });
