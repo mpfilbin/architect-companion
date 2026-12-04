@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIBRARY_LIMITS, convertExcalidrawLibrary } from "../../src/domain/excalidraw-library";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, readLibraryItems } from "../../src/domain/excalidraw-library";
 
 const rect = (over = {}) => ({ id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 50, angle: 0, strokeColor: "#ff9900", backgroundColor: "#ffd8a8", fillStyle: "solid",
   strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, roundness: null, groupIds: [], boundElements: null, isDeleted: false, ...over });
@@ -114,5 +114,32 @@ describe("lines, arrows, freehand and styling", () => {
     const many = convertExcalidrawLibrary(v2([line({ points }), rect()]), { ...LIBRARY_LIMITS, pointsPerShape: 4 }).pictures[0].svg;
     expect(many).toContain("<rect");
     expect(many).not.toContain("<path");
+  });
+});
+
+describe("shared reading and legacy fields", () => {
+  it("reads the usable items with their names, applying the limits", () => {
+    const named = JSON.parse(v2([rect()], [rect()], [rect(), rect(), rect()]));
+    named.libraryItems[1].name = "Lambda";
+    const { items, skipped } = readLibraryItems(JSON.stringify(named), { ...LIBRARY_LIMITS, shapesPerItem: 2 });
+    expect(items.map((i) => i.name)).toEqual(["Item 1", "Lambda"]);
+    expect(skipped).toBe(1);
+    expect(() => readLibraryItems("nope")).toThrow("Not an Excalidraw library");
+  });
+  it("draws the legacy freehand type", () => {
+    expect(picture({ ...rect(), type: "draw", points: [[0, 0], [10, 5], [20, 0]] })).toContain("<path");
+  });
+  it("reads legacy rounded corners", () => {
+    expect(picture(rect({ roundness: undefined, strokeSharpness: "round" }))).toMatch(/rx="[1-9]/);
+    expect(picture(rect({ roundness: undefined, strokeSharpness: "sharp" }))).not.toContain("rx=");
+  });
+  it("accepts a 4-digit hex color", () => {
+    expect(picture(rect({ backgroundColor: "#ffff" }))).toContain('fill="#ffff"');
+  });
+  it("can draw with the nearest tldraw colors, for thumbnails", () => {
+    const svg = convertExcalidrawLibrary(v2([rect({ strokeColor: "#c92a2a", backgroundColor: "#5c940d" }), rect({ backgroundColor: "transparent" })]), LIBRARY_LIMITS, { snapColors: true }).pictures[0].svg;
+    expect(svg).toContain('stroke="#e03131"');
+    expect(svg).toContain('fill="#4cb05e"');
+    expect(svg).toContain('fill="none"');
   });
 });

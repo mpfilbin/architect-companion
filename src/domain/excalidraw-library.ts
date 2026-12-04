@@ -1,4 +1,5 @@
 import { overBytes } from "./encoding";
+import { TLDRAW_COLOR_HEX, nearestTldrawColor } from "./tldraw-colors";
 
 /**
  * Excalidraw library files (.excalidrawlib) to SVG pictures, for stencils. Pure: no DOM, no obsidian.
@@ -34,7 +35,7 @@ const COORDINATE_LIMIT = 1_000_000;
 const ROUND_CORNER_RATIO = 0.25;
 const ROUND_CORNER_CAP = 32;
 const TEXT_LINE_HEIGHT = 1.25;
-const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 type Element = Record<string, unknown>;
 interface Bounds {
@@ -49,6 +50,8 @@ interface Drawn {
 }
 interface Context {
   limits: LibraryLimits;
+  /** Draw every color as the nearest of tldraw's 13, so a thumbnail matches editable shapes once placed. */
+  snap: boolean;
   /** The item's live elements by id, so text can find the shape it is bound inside. */
   byId: Map<string, Element>;
 }
@@ -66,14 +69,23 @@ function fmt(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
-/** A hex color, "none" for transparent, and black for anything else. */
-function color(value: unknown): string {
+/** A hex color, "none" for transparent, and black for anything else; the nearest tldraw color when snapping. */
+function color(value: unknown, context: Context): string {
+  if (context.snap) {
+    const name = nearestTldrawColor(value);
+    return name === "none" ? "none" : TLDRAW_COLOR_HEX[name];
+  }
   if (value === "transparent") return "none";
   return typeof value === "string" && HEX_COLOR.test(value) ? value : "#000000";
 }
 
 function escapeText(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** Rounded corners or joins: `roundness` in current files, `strokeSharpness: "round"` in version 1 files. */
+function hasRoundness(el: Element): boolean {
+  return Boolean(el.roundness) || el.strokeSharpness === "round";
 }
 
 function strokeWidth(el: Element): number {
@@ -95,30 +107,30 @@ function dashes(el: Element): string {
 }
 
 /** Fill and stroke attributes. Hatched fills become the same color, lighter. */
-function paint(el: Element, fill: string = color(el.backgroundColor)): string {
+function paint(el: Element, context: Context, fill: string = color(el.backgroundColor, context)): string {
   const hatch = fill !== "none" && typeof el.fillStyle === "string" && HATCHED.has(el.fillStyle) ? ` fill-opacity="${HATCH_FILL_OPACITY}"` : "";
-  return `fill="${fill}"${hatch} stroke="${color(el.strokeColor)}" stroke-width="${fmt(strokeWidth(el))}"${dashes(el)}`;
+  return `fill="${fill}"${hatch} stroke="${color(el.strokeColor, context)}" stroke-width="${fmt(strokeWidth(el))}"${dashes(el)}`;
 }
 
-function drawRectangle(el: Element): Drawn {
+function drawRectangle(el: Element, context: Context): Drawn {
   const [x, y, w, h] = [num(el.x), num(el.y), Math.abs(num(el.width)), Math.abs(num(el.height))];
-  const radius = el.roundness ? Math.min(Math.min(w, h) * ROUND_CORNER_RATIO, ROUND_CORNER_CAP) : 0;
+  const radius = hasRoundness(el) ? Math.min(Math.min(w, h) * ROUND_CORNER_RATIO, ROUND_CORNER_CAP) : 0;
   const corners = radius > 0 ? ` rx="${fmt(radius)}" ry="${fmt(radius)}"` : "";
-  return { svg: `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${corners} ${paint(el)}/>`, bounds: boxBounds(x, y, w, h) };
+  return { svg: `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${corners} ${paint(el, context)}/>`, bounds: boxBounds(x, y, w, h) };
 }
 
-function drawEllipse(el: Element): Drawn {
+function drawEllipse(el: Element, context: Context): Drawn {
   const [x, y, w, h] = [num(el.x), num(el.y), Math.abs(num(el.width)), Math.abs(num(el.height))];
   return {
-    svg: `<ellipse cx="${fmt(x + w / 2)}" cy="${fmt(y + h / 2)}" rx="${fmt(w / 2)}" ry="${fmt(h / 2)}" ${paint(el)}/>`,
+    svg: `<ellipse cx="${fmt(x + w / 2)}" cy="${fmt(y + h / 2)}" rx="${fmt(w / 2)}" ry="${fmt(h / 2)}" ${paint(el, context)}/>`,
     bounds: boxBounds(x, y, w, h),
   };
 }
 
-function drawDiamond(el: Element): Drawn {
+function drawDiamond(el: Element, context: Context): Drawn {
   const [x, y, w, h] = [num(el.x), num(el.y), Math.abs(num(el.width)), Math.abs(num(el.height))];
   const points = [[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]].map(([px, py]) => `${fmt(px)},${fmt(py)}`).join(" ");
-  return { svg: `<polygon points="${points}" ${paint(el)}/>`, bounds: boxBounds(x, y, w, h) };
+  return { svg: `<polygon points="${points}" ${paint(el, context)}/>`, bounds: boxBounds(x, y, w, h) };
 }
 
 function fontFamily(el: Element): string {
@@ -140,7 +152,7 @@ function drawText(el: Element, context: Context): Drawn | null {
   }
   const anchorX = align === "middle" ? x + w / 2 : align === "end" ? x + w : x;
   const lines = rows.map((line, i) => `<tspan x="${fmt(anchorX)}" dy="${i === 0 ? 0 : fmt(size * TEXT_LINE_HEIGHT)}">${escapeText(line)}</tspan>`);
-  const svg = `<text x="${fmt(anchorX)}" y="${fmt(y + size)}" font-size="${fmt(size)}" font-family="${fontFamily(el)}" text-anchor="${align}" fill="${color(el.strokeColor)}">${lines.join("")}</text>`;
+  const svg = `<text x="${fmt(anchorX)}" y="${fmt(y + size)}" font-size="${fmt(size)}" font-family="${fontFamily(el)}" text-anchor="${align}" fill="${color(el.strokeColor, context)}">${lines.join("")}</text>`;
   return { svg, bounds: boxBounds(x, y, w, h) };
 }
 
@@ -174,19 +186,19 @@ function drawLine(el: Element, context: Context): Drawn | null {
   if (!points) return null;
   const [first, last] = [points[0], points[points.length - 1]];
   const closed = points.length > 2 && Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.5;
-  const fill = closed ? color(el.backgroundColor) : "none";
-  const joins = el.roundness ? ' stroke-linejoin="round" stroke-linecap="round"' : "";
-  return { svg: `<path d="${pathData(points, closed)}" ${paint(el, fill)}${joins}/>`, bounds: pointsBounds(points) };
+  const fill = closed ? color(el.backgroundColor, context) : "none";
+  const joins = hasRoundness(el) ? ' stroke-linejoin="round" stroke-linecap="round"' : "";
+  return { svg: `<path d="${pathData(points, closed)}" ${paint(el, context, fill)}${joins}/>`, bounds: pointsBounds(points) };
 }
 
 function drawFreehand(el: Element, context: Context): Drawn | null {
   const points = absolutePoints(el, context);
   if (!points) return null;
-  return { svg: `<path d="${pathData(points, false)}" ${paint(el, "none")} stroke-linejoin="round" stroke-linecap="round"/>`, bounds: pointsBounds(points) };
+  return { svg: `<path d="${pathData(points, false)}" ${paint(el, context, "none")} stroke-linejoin="round" stroke-linecap="round"/>`, bounds: pointsBounds(points) };
 }
 
 /** An arrowhead at `tip`, pointing away from `from`. Anything but the four known kinds draws nothing. */
-function arrowhead(kind: unknown, tip: [number, number], from: [number, number], el: Element): Drawn | null {
+function arrowhead(kind: unknown, tip: [number, number], from: [number, number], el: Element, context: Context): Drawn | null {
   const [dx, dy] = [tip[0] - from[0], tip[1] - from[1]];
   const length = Math.hypot(dx, dy);
   if (typeof kind !== "string" || length === 0) return null;
@@ -195,17 +207,17 @@ function arrowhead(kind: unknown, tip: [number, number], from: [number, number],
   const [nx, ny] = [-uy, ux];
   const [bx, by] = [tip[0] - ux * size, tip[1] - uy * size];
   const wing = size * 0.45;
-  const stroke = `stroke="${color(el.strokeColor)}" stroke-width="${fmt(strokeWidth(el))}" stroke-linejoin="round" stroke-linecap="round"`;
+  const stroke = `stroke="${color(el.strokeColor, context)}" stroke-width="${fmt(strokeWidth(el))}" stroke-linejoin="round" stroke-linecap="round"`;
   const corners: [number, number][] = [[bx + nx * wing, by + ny * wing], tip, [bx - nx * wing, by - ny * wing]];
   if (kind === "arrow") return { svg: `<path d="${pathData(corners, false)}" fill="none" ${stroke}/>`, bounds: pointsBounds(corners) };
-  if (kind === "triangle") return { svg: `<path d="${pathData(corners, true)}" fill="${color(el.strokeColor)}" ${stroke}/>`, bounds: pointsBounds(corners) };
+  if (kind === "triangle") return { svg: `<path d="${pathData(corners, true)}" fill="${color(el.strokeColor, context)}" ${stroke}/>`, bounds: pointsBounds(corners) };
   if (kind === "bar") {
     const bar: [number, number][] = [[tip[0] + nx * wing, tip[1] + ny * wing], [tip[0] - nx * wing, tip[1] - ny * wing]];
     return { svg: `<path d="${pathData(bar, false)}" fill="none" ${stroke}/>`, bounds: pointsBounds(bar) };
   }
   if (kind === "dot") {
     const r = size * 0.3;
-    return { svg: `<circle cx="${fmt(tip[0])}" cy="${fmt(tip[1])}" r="${fmt(r)}" fill="${color(el.strokeColor)}" ${stroke}/>`, bounds: boxBounds(tip[0] - r, tip[1] - r, 2 * r, 2 * r) };
+    return { svg: `<circle cx="${fmt(tip[0])}" cy="${fmt(tip[1])}" r="${fmt(r)}" fill="${color(el.strokeColor, context)}" ${stroke}/>`, bounds: boxBounds(tip[0] - r, tip[1] - r, 2 * r, 2 * r) };
   }
   return null;
 }
@@ -213,9 +225,9 @@ function arrowhead(kind: unknown, tip: [number, number], from: [number, number],
 function drawArrow(el: Element, context: Context): Drawn | null {
   const points = absolutePoints(el, context);
   if (!points) return null;
-  const body: Drawn = { svg: `<path d="${pathData(points, false)}" ${paint(el, "none")} stroke-linejoin="round"/>`, bounds: pointsBounds(points) };
+  const body: Drawn = { svg: `<path d="${pathData(points, false)}" ${paint(el, context, "none")} stroke-linejoin="round"/>`, bounds: pointsBounds(points) };
   const n = points.length;
-  const heads = [arrowhead(el.endArrowhead, points[n - 1], points[n - 2], el), arrowhead(el.startArrowhead, points[0], points[1], el)].filter((h): h is Drawn => h !== null);
+  const heads = [arrowhead(el.endArrowhead, points[n - 1], points[n - 2], el, context), arrowhead(el.startArrowhead, points[0], points[1], el, context)].filter((h): h is Drawn => h !== null);
   return { svg: [body, ...heads].map((d) => d.svg).join(""), bounds: union([body, ...heads].map((d) => d.bounds)) };
 }
 
@@ -227,6 +239,7 @@ const DRAWERS: Record<string, (el: Element, context: Context) => Drawn | null> =
   line: drawLine,
   arrow: drawArrow,
   freedraw: drawFreehand,
+  draw: drawFreehand, // the type's name in version 1 files
 };
 
 function rotateBounds(box: Bounds, radians: number, cx: number, cy: number): Bounds {
@@ -255,9 +268,9 @@ function union(all: Bounds[]): Bounds {
 }
 
 /** One library item as an SVG picture, or null when nothing in it can be drawn. */
-function drawItem(name: string, elements: unknown[], limits: LibraryLimits): LibraryPicture | null {
+function drawItem(name: string, elements: unknown[], limits: LibraryLimits, snap: boolean): LibraryPicture | null {
   const live = elements.filter((el): el is Element => isRecord(el) && el.isDeleted !== true && typeof el.type === "string");
-  const context: Context = { limits, byId: new Map(live.flatMap((el) => (typeof el.id === "string" ? [[el.id, el] as [string, Element]] : []))) };
+  const context: Context = { limits, snap, byId: new Map(live.flatMap((el) => (typeof el.id === "string" ? [[el.id, el] as [string, Element]] : []))) };
   const drawn: Drawn[] = [];
   let widest = 0;
   for (const raw of live) {
@@ -288,8 +301,16 @@ function itemName(item: unknown, index: number): string {
   return name ? name.slice(0, NAME_LIMIT) : `Item ${index + 1}`;
 }
 
-/** Throws an Error with a message fit to show the user. */
-export function convertExcalidrawLibrary(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { pictures: LibraryPicture[]; skipped: number } {
+export interface LibraryItem {
+  name: string;
+  elements: unknown[];
+}
+
+/**
+ * The library's usable items: parses the file, names items ("Item N" by position), and applies the file, item and
+ * shape limits. Throws an Error fit to show the user when the text is not a library or the file is too large.
+ */
+export function readLibraryItems(text: string, limits: LibraryLimits = LIBRARY_LIMITS): { items: LibraryItem[]; skipped: number } {
   if (overBytes(text, limits.fileBytes)) throw new Error("This library file is too large");
   let parsed: unknown;
   try {
@@ -297,18 +318,33 @@ export function convertExcalidrawLibrary(text: string, limits: LibraryLimits = L
   } catch {
     throw new Error("Not an Excalidraw library");
   }
-  const items = isRecord(parsed) ? (Array.isArray(parsed.libraryItems) ? parsed.libraryItems : Array.isArray(parsed.library) ? parsed.library : null) : null;
-  if (!items) throw new Error("Not an Excalidraw library");
+  const raw = isRecord(parsed) ? (Array.isArray(parsed.libraryItems) ? parsed.libraryItems : Array.isArray(parsed.library) ? parsed.library : null) : null;
+  if (!raw) throw new Error("Not an Excalidraw library");
 
-  const pictures: LibraryPicture[] = [];
+  const items: LibraryItem[] = [];
   let skipped = 0;
-  items.forEach((item, index) => {
+  raw.forEach((item, index) => {
     const elements = itemElements(item);
-    const picture =
-      elements && index < limits.items && elements.length <= limits.shapesPerItem ? drawItem(itemName(item, index), elements, limits) : null;
-    if (picture && !overBytes(picture.svg, limits.pictureBytes)) pictures.push(picture);
+    if (elements && index < limits.items && elements.length <= limits.shapesPerItem) items.push({ name: itemName(item, index), elements });
     else skipped += 1;
   });
+  return { items, skipped };
+}
+
+/** Throws an Error with a message fit to show the user. */
+export function convertExcalidrawLibrary(
+  text: string,
+  limits: LibraryLimits = LIBRARY_LIMITS,
+  options: { snapColors?: boolean } = {},
+): { pictures: LibraryPicture[]; skipped: number } {
+  const read = readLibraryItems(text, limits);
+  const pictures: LibraryPicture[] = [];
+  let skipped = read.skipped;
+  for (const item of read.items) {
+    const picture = drawItem(item.name, item.elements, limits, options.snapColors === true);
+    if (picture && !overBytes(picture.svg, limits.pictureBytes)) pictures.push(picture);
+    else skipped += 1;
+  }
   if (pictures.length === 0) throw new Error("This library has nothing that can be drawn");
   return { pictures, skipped };
 }
