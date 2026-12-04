@@ -1,5 +1,5 @@
 import { overBytes } from "../domain/encoding";
-import { LIBRARY_LIMITS, convertExcalidrawLibrary, type LibrarySource } from "../domain/excalidraw-library";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, readLibraryItems, type LibrarySource } from "../domain/excalidraw-library";
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
 import type { NewStencil } from "../storage/StencilStore";
@@ -7,6 +7,9 @@ import { svgSize } from "./rasterize";
 
 export type NewPicture = NewStencil & { kind: "picture" };
 export type NewShapes = NewStencil & { kind: "shapes" };
+/** An item with its position in the library file, which pairs the two versions of one item. */
+export type Indexed<T> = T & { index: number };
+const NOTHING_DRAWABLE = "This library has nothing that can be drawn";
 
 /** The part of the sketch editor that turns shape descriptions into saved-shapes content. */
 export interface ContentBuilder {
@@ -80,18 +83,21 @@ export async function readLibraryFile(file: File): Promise<string> {
 }
 
 /** A library (its text, or already read) as stencil pictures. Throws an Error fit to show the user. */
-export function importLibraryText(source: LibrarySource): { items: NewPicture[]; skipped: number } {
+export function importLibraryText(source: LibrarySource): { items: Indexed<NewPicture>[]; skipped: number } {
   const { pictures, skipped } = convertExcalidrawLibrary(source);
-  return { items: pictures.map((picture) => ({ name: picture.name, kind: "picture", svg: picture.svg, width: picture.width, height: picture.height })), skipped };
+  return {
+    items: pictures.map((picture) => ({ name: picture.name, kind: "picture", svg: picture.svg, width: picture.width, height: picture.height, index: picture.index })),
+    skipped,
+  };
 }
 
 /**
  * Library text as editable shapes, built through the sketch editor. An item the editor cannot build, whose content
  * is not valid, or that is over 2 MB is skipped and counted. Throws an Error fit to show the user.
  */
-export function importLibraryShapes(source: LibrarySource, builder: ContentBuilder): { items: NewShapes[]; skipped: number } {
+export function importLibraryShapes(source: LibrarySource, builder: ContentBuilder): { items: Indexed<NewShapes>[]; skipped: number } {
   const { items: editable, skipped: unreadable } = convertLibraryToShapes(source);
-  const items: NewShapes[] = [];
+  const items: Indexed<NewShapes>[] = [];
   let skipped = unreadable;
   for (const item of editable) {
     const content = builder.buildStencilContent(item.spec);
@@ -102,10 +108,52 @@ export function importLibraryShapes(source: LibrarySource, builder: ContentBuild
       json = undefined;
     }
     if (json === undefined || !isValidStencilContent(content) || overBytes(json, MAX_SHAPES_STENCIL_BYTES)) skipped += 1;
-    else items.push({ name: item.name, kind: "shapes", content, thumbnail: item.thumbnail, width: item.width, height: item.height });
+    else items.push({ name: item.name, kind: "shapes", content, thumbnail: item.thumbnail, width: item.width, height: item.height, index: item.index });
   }
   if (items.length === 0) throw new Error("This library has nothing that can be drawn");
   return { items, skipped };
+}
+
+/** Runs one side of an import; an Error saying it has nothing drawable means that side is empty. */
+function orNothing<T>(run: () => T): T | null {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof Error && error.message === NOTHING_DRAWABLE) return null;
+    throw error;
+  }
+}
+
+function withoutIndex<T extends { index: number }>(item: T): Omit<T, "index"> {
+  const { index: _index, ...rest } = item;
+  return rest;
+}
+
+/**
+ * Library text as both versions of every item. An item built both ways becomes a picture then a shapes item
+ * sharing the pair id `p<position>` and one name; an item built one way becomes a single, unpaired stencil.
+ * Throws only when neither side has anything.
+ */
+export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder): { items: (NewPicture | NewShapes)[]; stencils: number; total: number; skipped: number } {
+  const read = readLibraryItems(source);
+  const pictures = orNothing(() => importLibraryText(read));
+  const shapes = orNothing(() => importLibraryShapes(read, builder));
+  if (!pictures && !shapes) throw new Error(NOTHING_DRAWABLE);
+  const byIndex = new Map<number, { picture?: Indexed<NewPicture>; shapes?: Indexed<NewShapes> }>();
+  for (const picture of pictures?.items ?? []) byIndex.set(picture.index, { picture });
+  for (const item of shapes?.items ?? []) byIndex.set(item.index, { ...byIndex.get(item.index), shapes: item });
+  const items: (NewPicture | NewShapes)[] = [];
+  for (const index of [...byIndex.keys()].sort((a, b) => a - b)) {
+    const { picture, shapes: editable } = byIndex.get(index)!;
+    if (picture && editable) {
+      const pair = `p${index}`;
+      items.push({ ...withoutIndex(picture), pair } as NewPicture, { ...withoutIndex(editable), pair } as NewShapes);
+    } else {
+      items.push(withoutIndex((picture ?? editable)!) as NewPicture | NewShapes);
+    }
+  }
+  const total = read.items.length + read.skipped;
+  return { items, stencils: byIndex.size, total, skipped: total - byIndex.size };
 }
 
 /** Reads an Excalidraw library file as stencil pictures. Throws an Error fit to show the user. */
