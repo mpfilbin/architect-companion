@@ -4,7 +4,8 @@ import { slugify } from "./slug";
 /** The stencil library: groups of pictures and saved shapes, one JSON file per group. Pure; no obsidian, no DOM. */
 
 export const STENCIL_FORMAT = "architect-companion-stencils";
-const STENCIL_VERSION = 1;
+/** The file version: 1 for groups of single stencils, 2 once a group has paired versions or a view. */
+const STENCIL_VERSIONS = [1, 2];
 export const DEFAULT_STENCIL_FOLDER = "Stencils";
 export const MY_STENCILS = "My stencils";
 export const DEFAULT_SVG_GROUP = "SVG icons";
@@ -16,13 +17,26 @@ export const GROUP_FILE_SUFFIX = ".stencils.json";
 
 const THUMBNAIL = /^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]*$/;
 
+/** Which version of a paired stencil a group shows. */
+export type StencilView = "pictures" | "shapes";
+
+/** `pair` links a picture and a shapes item that are two versions of one library item. */
 export type StencilItem =
-  | { id: string; name: string; kind: "picture"; svg: string; width: number; height: number }
-  | { id: string; name: string; kind: "shapes"; content: unknown; thumbnail: string; width: number; height: number };
+  | { id: string; name: string; kind: "picture"; svg: string; width: number; height: number; pair?: string }
+  | { id: string; name: string; kind: "shapes"; content: unknown; thumbnail: string; width: number; height: number; pair?: string };
 
 export interface StencilGroup {
   name: string;
   items: StencilItem[];
+  /** The version of paired stencils the group shows; pictures when absent. */
+  view?: StencilView;
+}
+
+const PAIR_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A short id of letters, digits, `-` and `_`. */
+export function isValidPairId(value: unknown): value is string {
+  return typeof value === "string" && PAIR_ID.test(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,7 +68,8 @@ export function groupFileName(name: string, taken: (fileName: string) => boolean
 }
 
 export function serializeGroup(group: StencilGroup): string {
-  return `${JSON.stringify({ format: STENCIL_FORMAT, version: STENCIL_VERSION, name: group.name, items: group.items }, null, 2)}\n`;
+  const version = group.view !== undefined || group.items.some((item) => item.pair !== undefined) ? 2 : 1;
+  return `${JSON.stringify({ format: STENCIL_FORMAT, version, name: group.name, view: group.view, items: group.items }, null, 2)}\n`;
 }
 
 /** A finite, positive width or height. */
@@ -82,12 +97,13 @@ function parseItem(value: unknown): StencilItem | null {
   const name = typeof value.name === "string" ? cleanName(value.name) : null;
   if (name === null || !validStencilSize(value.width) || !validStencilSize(value.height)) return null;
   const [id, width, height] = [value.id, value.width, value.height];
+  const link = isValidPairId(value.pair) ? { pair: value.pair } : {};
   if (value.kind === "picture") {
-    return typeof value.svg === "string" && !overBytes(value.svg, MAX_SVG_BYTES) ? { id, name, kind: "picture", svg: value.svg, width, height } : null;
+    return typeof value.svg === "string" && !overBytes(value.svg, MAX_SVG_BYTES) ? { id, name, kind: "picture", svg: value.svg, width, height, ...link } : null;
   }
   if (value.kind === "shapes") {
     const ok = isValidStencilContent(value.content) && typeof value.thumbnail === "string" && THUMBNAIL.test(value.thumbnail);
-    return ok ? { id, name, kind: "shapes", content: value.content, thumbnail: value.thumbnail as string, width, height } : null;
+    return ok ? { id, name, kind: "shapes", content: value.content, thumbnail: value.thumbnail as string, width, height, ...link } : null;
   }
   return null;
 }
@@ -100,7 +116,7 @@ export function parseGroup(text: string): StencilGroup | null {
   } catch {
     return null;
   }
-  if (!isRecord(value) || value.format !== STENCIL_FORMAT || value.version !== STENCIL_VERSION || !Array.isArray(value.items)) return null;
+  if (!isRecord(value) || value.format !== STENCIL_FORMAT || !STENCIL_VERSIONS.includes(value.version as number) || !Array.isArray(value.items)) return null;
   const name = typeof value.name === "string" ? cleanName(value.name) : null;
   if (name === null) return null;
   const seen = new Set<string>();
@@ -112,7 +128,8 @@ export function parseGroup(text: string): StencilGroup | null {
       items.push(item);
     }
   }
-  return { name, items };
+  const view = value.view === "pictures" || value.view === "shapes" ? value.view : undefined;
+  return view === undefined ? { name, items } : { name, items, view };
 }
 
 /** "My stencils" first, then the rest alphabetically. */
@@ -121,13 +138,48 @@ export function sortGroups(groups: StencilGroup[]): StencilGroup[] {
   return [...groups].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
-/** The groups with only the stencils whose names contain `query` (trimmed, case-insensitive); empty groups drop out. */
-export function searchGroups(groups: StencilGroup[], query: string): StencilGroup[] {
+/** The other version of `item`, when it is paired: exactly one item of the other kind, and no other of its own kind, shares its pair id. */
+export function counterpartOf(items: StencilItem[], item: StencilItem): StencilItem | undefined {
+  if (item.pair === undefined) return undefined;
+  const linked = items.filter((candidate) => candidate.pair === item.pair);
+  const sameKind = linked.filter((candidate) => candidate.kind === item.kind);
+  const otherKind = linked.filter((candidate) => candidate.kind !== item.kind);
+  return sameKind.length === 1 && otherKind.length === 1 ? otherKind[0] : undefined;
+}
+
+/** Whether any item of the group is paired, so the group has a picture and an editable version to switch between. */
+export function hasPairs(group: StencilGroup): boolean {
+  return group.items.some((item) => counterpartOf(group.items, item) !== undefined);
+}
+
+/** The stencils a group shows: unpaired items, and for each pair the item of the group's view (pictures when unset). */
+export function visibleItems(group: StencilGroup): StencilItem[] {
+  const wanted = group.view === "shapes" ? "shapes" : "picture";
+  return group.items.filter((item) => counterpartOf(group.items, item) === undefined || item.kind === wanted);
+}
+
+/** A group as the panel lists it. */
+export interface GroupListing {
+  group: StencilGroup;
+  /** The visible stencils, narrowed by the search. */
+  items: StencilItem[];
+  paired: boolean;
+  view: StencilView;
+}
+
+/**
+ * The groups with their visible stencils whose names contain `query` (trimmed, case-insensitive). Groups with no
+ * match drop out only while searching.
+ */
+export function listGroups(groups: StencilGroup[], query: string): GroupListing[] {
   const needle = query.trim().toLowerCase();
-  if (needle === "") return groups;
-  return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.name.toLowerCase().includes(needle)) }))
-    .filter((group) => group.items.length > 0);
+  const listings = groups.map((group) => ({
+    group,
+    items: visibleItems(group).filter((item) => needle === "" || item.name.toLowerCase().includes(needle)),
+    paired: hasPairs(group),
+    view: group.view ?? ("pictures" as StencilView),
+  }));
+  return needle === "" ? listings : listings.filter((listing) => listing.items.length > 0);
 }
 
 /** Natural size, shrunk so the longest side is at most 160, never enlarged and never thinner than 1. */

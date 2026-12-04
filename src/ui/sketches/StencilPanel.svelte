@@ -4,7 +4,7 @@
   import { errorText } from "../../domain/errors";
   import { readLibraryItems } from "../../domain/excalidraw-library";
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
-  import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, searchGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
+  import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
   import { importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
   import type { StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
@@ -30,7 +30,7 @@
   let unsubscribe: (() => void) | null = null;
 
   let searching = $derived(query.trim() !== "");
-  let visible = $derived(searchGroups(groups ?? [], query));
+  let visible = $derived(listGroups(groups ?? [], query).map((entry) => ({ ...entry.group, items: entry.items })));
 
   const isOpen = (group: StencilGroup): boolean => searching || (overrides[group.name] ?? group.items.length <= BIG_GROUP);
 
