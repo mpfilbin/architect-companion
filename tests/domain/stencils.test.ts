@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MY_STENCILS, STENCIL_FORMAT, cleanName, counterpartOf, fitPicture, groupFileName, hasPairs, isValidPairId, isValidStencilContent, isValidStencilFolder, listGroups, parseGroup,
-  serializeGroup, sortGroups, uniqueName, visibleItems,
+  serializeGroup, sortGroups, uniqueName, visibleItems, type StencilItem,
 } from "../../src/domain/stencils";
 
 describe("stencils", () => {
@@ -127,5 +127,19 @@ describe("stencils", () => {
     expect(listGroups(groups, "cond").map((l) => l.items.map((i) => i.kind))).toEqual([["shapes"]]); // only the visible version matches
     expect(listGroups([{ name: "Empty", items: [] }], "")).toHaveLength(1);
     expect(listGroups([{ name: "Empty", items: [] }], "x")).toHaveLength(0);
+  });
+});
+
+describe("listing a very large group", () => {
+  it("lists a group of thousands of paired items quickly", () => {
+    const items: StencilItem[] = [];
+    for (let i = 0; i < 6000; i++) {
+      items.push({ id: `a${i}`, name: `Item ${i}`, kind: "picture", svg: "<svg/>", width: 1, height: 1, pair: `p${i}` } as StencilItem);
+      items.push({ id: `b${i}`, name: `Item ${i}`, kind: "shapes", content: {}, thumbnail: "data:image/svg+xml;base64,AAAA", width: 1, height: 1, pair: `p${i}` } as StencilItem);
+    }
+    const start = performance.now();
+    const [listing] = listGroups([{ name: "Big", items, view: "shapes" }], "");
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect([listing.items.length, listing.paired]).toEqual([6000, true]);
   });
 });

@@ -320,6 +320,14 @@ function itemName(item: unknown, index: number): string {
   return name ? name.slice(0, NAME_LIMIT) : `Item ${index + 1}`;
 }
 
+/** A library with nothing in it that can be drawn. Callers that can carry on without one side look for this type, not its wording. */
+export class NothingDrawableError extends Error {
+  constructor() {
+    super("This library has nothing that can be drawn");
+    this.name = "NothingDrawableError";
+  }
+}
+
 /** A library file's usable items, read once. */
 export interface ReadLibrary {
   items: LibraryItem[];
@@ -383,6 +391,6 @@ export function convertExcalidrawLibrary(
     if (picture) pictures.push(picture);
     else skipped += 1;
   }
-  if (pictures.length === 0) throw new Error("This library has nothing that can be drawn");
+  if (pictures.length === 0) throw new NothingDrawableError();
   return { pictures, skipped };
 }

@@ -147,15 +147,30 @@ export function counterpartOf(items: StencilItem[], item: StencilItem): StencilI
   return sameKind.length === 1 && otherKind.length === 1 ? otherKind[0] : undefined;
 }
 
+/** The pair ids that link exactly one picture and one editable item (the same rule as `counterpartOf`), found in one pass. */
+function pairedIds(items: StencilItem[]): Set<string> {
+  const counts = new Map<string, { picture: number; shapes: number }>();
+  for (const item of items) {
+    if (item.pair === undefined) continue;
+    const count = counts.get(item.pair) ?? { picture: 0, shapes: 0 };
+    count[item.kind] += 1;
+    counts.set(item.pair, count);
+  }
+  const paired = new Set<string>();
+  for (const [id, count] of counts) if (count.picture === 1 && count.shapes === 1) paired.add(id);
+  return paired;
+}
+
 /** Whether any item of the group is paired, so the group has a picture and an editable version to switch between. */
 export function hasPairs(group: StencilGroup): boolean {
-  return group.items.some((item) => counterpartOf(group.items, item) !== undefined);
+  return pairedIds(group.items).size > 0;
 }
 
 /** The stencils a group shows: unpaired items, and for each pair the item of the group's view (pictures when unset). */
 export function visibleItems(group: StencilGroup): StencilItem[] {
   const wanted = group.view === "shapes" ? "shapes" : "picture";
-  return group.items.filter((item) => counterpartOf(group.items, item) === undefined || item.kind === wanted);
+  const paired = pairedIds(group.items);
+  return group.items.filter((item) => item.pair === undefined || !paired.has(item.pair) || item.kind === wanted);
 }
 
 /** A group as the panel lists it. */

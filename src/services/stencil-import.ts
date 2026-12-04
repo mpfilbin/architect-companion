@@ -1,5 +1,5 @@
 import { overBytes } from "../domain/encoding";
-import { LIBRARY_LIMITS, convertExcalidrawLibrary, readLibraryItems, type LibrarySource } from "../domain/excalidraw-library";
+import { LIBRARY_LIMITS, NothingDrawableError, convertExcalidrawLibrary, readLibraryItems, type LibrarySource } from "../domain/excalidraw-library";
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
 import type { NewStencil } from "../storage/StencilStore";
@@ -9,7 +9,6 @@ export type NewPicture = NewStencil & { kind: "picture" };
 export type NewShapes = NewStencil & { kind: "shapes" };
 /** An item with its position in the library file, which pairs the two versions of one item. */
 export type Indexed<T> = T & { index: number };
-const NOTHING_DRAWABLE = "This library has nothing that can be drawn";
 
 /** The part of the sketch editor that turns shape descriptions into saved-shapes content. */
 export interface ContentBuilder {
@@ -110,7 +109,7 @@ export function importLibraryShapes(source: LibrarySource, builder: ContentBuild
     if (json === undefined || !isValidStencilContent(content) || overBytes(json, MAX_SHAPES_STENCIL_BYTES)) skipped += 1;
     else items.push({ name: item.name, kind: "shapes", content, thumbnail: item.thumbnail, width: item.width, height: item.height, index: item.index });
   }
-  if (items.length === 0) throw new Error("This library has nothing that can be drawn");
+  if (items.length === 0) throw new NothingDrawableError();
   return { items, skipped };
 }
 
@@ -119,7 +118,7 @@ function orNothing<T>(run: () => T): T | null {
   try {
     return run();
   } catch (error) {
-    if (error instanceof Error && error.message === NOTHING_DRAWABLE) return null;
+    if (error instanceof NothingDrawableError) return null;
     throw error;
   }
 }
@@ -138,7 +137,7 @@ export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder
   const read = readLibraryItems(source);
   const pictures = orNothing(() => importLibraryText(read));
   const shapes = orNothing(() => importLibraryShapes(read, builder));
-  if (!pictures && !shapes) throw new Error(NOTHING_DRAWABLE);
+  if (!pictures && !shapes) throw new NothingDrawableError();
   const byIndex = new Map<number, { picture?: Indexed<NewPicture>; shapes?: Indexed<NewShapes> }>();
   for (const picture of pictures?.items ?? []) byIndex.set(picture.index, { picture });
   for (const item of shapes?.items ?? []) byIndex.set(item.index, { ...byIndex.get(item.index), shapes: item });

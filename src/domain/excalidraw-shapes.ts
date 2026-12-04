@@ -6,7 +6,7 @@
  * (the 13 colors, fill, dash, size, font, alignment, arrowheads) and plain label text.
  */
 import { base64Utf8 } from "./encoding";
-import { LIBRARY_LIMITS, drawLibraryItem, readLibraryItems, type LibraryLimits, type LibrarySource } from "./excalidraw-library";
+import { LIBRARY_LIMITS, NothingDrawableError, drawLibraryItem, readLibraryItems, type LibraryLimits, type LibrarySource } from "./excalidraw-library";
 import { nearestTldrawColor, tldrawStyle, type TldrawColorName } from "./tldraw-colors";
 
 export interface ShapeSpec {
@@ -344,7 +344,7 @@ export function convertLibraryToShapes(source: LibrarySource, limits: LibraryLim
     if (spec && picture) items.push({ name: item.name, index: item.index, spec, thumbnail: `data:image/svg+xml;base64,${base64Utf8(picture.svg)}`, width: picture.width, height: picture.height });
     else skipped += 1;
   }
-  if (items.length === 0) throw new Error("This library has nothing that can be drawn");
+  if (items.length === 0) throw new NothingDrawableError();
   return { items, skipped };
 }
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LIBRARY_LIMITS, readLibraryItems } from "../../src/domain/excalidraw-library";
+import { LIBRARY_LIMITS, NothingDrawableError, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { MAX_SVG_BYTES } from "../../src/domain/stencils";
 import { importLibraryBoth, importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
 
@@ -123,4 +123,12 @@ describe("stencil import", () => {
     } finally {
       parse.mockRestore();
     }  });
+
+  it("signals an empty side with one shared error type, whichever converter finds nothing", () => {
+    const empty = libText([el({ type: "image" })]);
+    const island = { buildStencilContent: () => validContent };
+    expect(() => importLibraryText(empty)).toThrow(NothingDrawableError);
+    expect(() => importLibraryShapes(empty, island)).toThrow(NothingDrawableError);
+    expect(() => importLibraryBoth(empty, island)).toThrow(NothingDrawableError);
+  });
 });
