@@ -116,6 +116,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-callout-red { background: rgba(var(--color-red-rgb), 0.15); }
 .ac-callout-orange { background: rgba(var(--color-orange-rgb), 0.15); }
 .ac-callout-green { background: rgba(var(--color-green-rgb), 0.15); }
+.ac-check-result { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto; flex-shrink: 0; user-select: text; }
 .ac-table { width: 100%; border-collapse: collapse; }
 .ac-table th { text-align: left; color: var(--text-muted); font-weight: var(--font-normal); font-size: var(--font-ui-small); padding: var(--size-2-2) var(--size-4-2); }
 .ac-table td { padding: var(--size-4-2); border-top: var(--border-width) solid var(--background-modifier-border); vertical-align: top; }

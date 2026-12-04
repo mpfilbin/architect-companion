@@ -57,6 +57,18 @@ describe("DiagramEditor", () => {
     expect(env.vault.text("P/diagrams/flow.puml")).toBe("@startuml\nactor A\n@enduml\n");
   });
 
+  it("validates and formats on request, saving the result until the source changes again", async () => {
+    const { env, target } = await setup("flow.dot", "digraph {\na\n}\n");
+    click(target.querySelector<HTMLButtonElement>(".ac-validate")!);
+    await vi.waitFor(() => expect(target.querySelector(".ac-check-result")?.textContent).toBe("Valid. Source formatted."));
+    expect(target.querySelector(".ac-source .cm-content")!.textContent).toBe("digraph {  a}");
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/flow.dot")).toBe("digraph {\n  a\n}\n"));
+
+    target.querySelector<HTMLElement>(".ac-source .cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(target.querySelector(".ac-check-result")).toBeNull();
+  });
+
   it("exports SVG into diagrams/exports, confirming a replace", async () => {
     const { env, target } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-export")!);

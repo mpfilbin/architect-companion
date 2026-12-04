@@ -23,6 +23,9 @@ export const KROKI_CACHE_LIMIT = 24;
 const OFF = "Kroki is off. Enable it in Settings → Architect Companion.";
 const ACCEPT = { svg: "image/svg+xml", png: "image/png" } as const;
 
+/** Kroki answered 400: it read the source and could not draw it. Other failures say nothing about the source. */
+export class KrokiRejection extends Error {}
+
 const obsidianRequest: KrokiRequest = async (param) => {
   const response = await requestUrl(param);
   const failed = response.status < 200 || response.status >= 300;
@@ -112,7 +115,8 @@ export class KrokiClient {
       if (!this.enabled) throw new Error(OFF);
       if (response.status < 200 || response.status >= 300) {
         const detail = (response.text ?? "").trim().slice(0, 500);
-        throw new Error(detail || `Kroki returned ${response.status}`);
+        const message = detail || `Kroki returned ${response.status}`;
+        throw response.status === 400 ? new KrokiRejection(message) : new Error(message);
       }
       if (response.arrayBuffer.byteLength > KROKI_MAX_BYTES) throw new Error("Kroki response is larger than 5 MB");
       return response.arrayBuffer;

@@ -64,6 +64,25 @@ function highlighting(parser: StreamParser<unknown>) {
   );
 }
 
+/**
+ * The changes that turn the document into `text`. When the line count is the same (a reformat), each differing line
+ * is changed on its own, so the cursor stays on its line; otherwise the whole document is replaced.
+ */
+function changesTo(doc: Text, text: string): { from: number; to: number; insert: string }[] {
+  const lines = text.split("\n");
+  if (lines.length !== doc.lines) return [{ from: 0, to: doc.length, insert: text }];
+  return lines.flatMap((next, index) => {
+    const line = doc.line(index + 1);
+    if (line.text === next) return [];
+    const limit = Math.min(line.length, next.length);
+    let end = 0;
+    while (end < limit && line.text[line.length - 1 - end] === next[next.length - 1 - end]) end += 1;
+    let start = 0;
+    while (start < limit - end && line.text[start] === next[start]) start += 1;
+    return [{ from: line.from + start, to: line.to - end, insert: next.slice(start, next.length - end) }];
+  });
+}
+
 /** Marks a change that came from outside (a reload from disk), which must not be reported as an edit. */
 const external = Annotation.define<boolean>();
 
@@ -104,7 +123,7 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
   return {
     setText(text) {
       if (text === view.state.doc.toString()) return;
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, annotations: external.of(true) });
+      view.dispatch({ changes: changesTo(view.state.doc, text), annotations: external.of(true) });
     },
     destroy() {
       view.destroy();
