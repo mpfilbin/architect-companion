@@ -432,6 +432,23 @@ describe("StencilPanel versions", () => {
     expect(groupEl(flow.target, "Flow").querySelector(".ac-stencil-group-header")!.textContent).toContain("2");
   });
 
+  it("puts the switch under the group name, not in its header, and only while the group is open", async () => {
+    const { target } = await setupFlow();
+    const group = groupEl(target, "Flow");
+    expect(group.querySelector(".ac-stencil-group-header .ac-stencil-view")).toBeNull();
+    const strip = group.querySelector(".ac-stencil-view")!;
+    expect(strip).not.toBeNull();
+    // the strip sits between the header and the stencils
+    const header = group.querySelector(".ac-stencil-group-header")!;
+    const grid = group.querySelector(".ac-stencil-grid")!;
+    expect(header.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(strip.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    click(group.querySelector<HTMLButtonElement>(".ac-stencil-group-title")!);
+    expect(viewButton(target, "Flow", "pictures")).toBeNull();
+    click(group.querySelector<HTMLButtonElement>(".ac-stencil-group-title")!);
+    expect(viewButton(target, "Flow", "pictures")).not.toBeNull();
+  });
+
   it("switches the view, saving it with the group, and places the version it shows", async () => {
     const { target, store, island } = await setupFlow();
     click(item(target, "Condition"));

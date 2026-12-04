@@ -235,16 +235,16 @@
               <span class="ac-stencil-group-name">{group.name}</span>
               <span class="ac-muted">{group.items.length}</span>
             </button>
+            <button class="clickable-icon ac-stencil-action" aria-label="Rename group {group.name}" onclick={() => renameGroup(group)}><Icon name="pencil" /></button>
+            <button class="clickable-icon ac-stencil-action" aria-label="Delete group {group.name}" onclick={() => void deleteGroup(group)}><Icon name="trash-2" /></button>
+          </div>
+          {#if open}
             {#if listing.paired}
               <span class="ac-stencil-view" role="group" aria-label="Version shown in {group.name}">
                 <button class="ac-stencil-view-pictures" aria-pressed={listing.view === "pictures"} aria-label="Show pictures in {group.name}" onclick={() => void run(() => store.setView(group.name, "pictures"))}>Pictures</button>
                 <button class="ac-stencil-view-shapes" aria-pressed={listing.view === "shapes"} aria-label="Show editable shapes in {group.name}" onclick={() => void run(() => store.setView(group.name, "shapes"))}>Editable</button>
               </span>
             {/if}
-            <button class="clickable-icon ac-stencil-action" aria-label="Rename group {group.name}" onclick={() => renameGroup(group)}><Icon name="pencil" /></button>
-            <button class="clickable-icon ac-stencil-action" aria-label="Delete group {group.name}" onclick={() => void deleteGroup(group)}><Icon name="trash-2" /></button>
-          </div>
-          {#if open}
             <div class="ac-stencil-grid">
               {#each group.items as item (item.id)}
                 <div class="ac-stencil-cell">
