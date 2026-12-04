@@ -30,7 +30,7 @@
   let unsubscribe: (() => void) | null = null;
 
   let searching = $derived(query.trim() !== "");
-  let visible = $derived(listGroups(groups ?? [], query).map((entry) => ({ ...entry.group, items: entry.items })));
+  let listings = $derived(listGroups(groups ?? [], query));
 
   const isOpen = (group: StencilGroup): boolean => searching || (overrides[group.name] ?? group.items.length <= BIG_GROUP);
 
@@ -216,10 +216,11 @@
       <p class="ac-muted">Loading…</p>
     {:else if groups.length === 0}
       <p class="ac-empty ac-stencil-empty">No stencils yet. Import an Excalidraw library, add SVG files, or save a selection from a sketch.</p>
-    {:else if visible.length === 0}
+    {:else if listings.length === 0}
       <p class="ac-empty ac-stencil-empty">No stencils match “{query.trim()}”.</p>
     {:else}
-      {#each visible as group (group.name)}
+      {#each listings as listing (listing.group.name)}
+        {@const group = { ...listing.group, items: listing.items }}
         {@const open = isOpen(group)}
         <section class="ac-stencil-group">
           <div class="ac-stencil-group-header">
@@ -228,6 +229,12 @@
               <span class="ac-stencil-group-name">{group.name}</span>
               <span class="ac-muted">{group.items.length}</span>
             </button>
+            {#if listing.paired}
+              <span class="ac-stencil-view" role="group" aria-label="Version shown in {group.name}">
+                <button class="ac-stencil-view-pictures" aria-pressed={listing.view === "pictures"} aria-label="Show pictures in {group.name}" onclick={() => void run(() => store.setView(group.name, "pictures"))}>Pictures</button>
+                <button class="ac-stencil-view-shapes" aria-pressed={listing.view === "shapes"} aria-label="Show editable shapes in {group.name}" onclick={() => void run(() => store.setView(group.name, "shapes"))}>Editable</button>
+              </span>
+            {/if}
             <button class="clickable-icon ac-stencil-action" aria-label="Rename group {group.name}" onclick={() => renameGroup(group)}><Icon name="pencil" /></button>
             <button class="clickable-icon ac-stencil-action" aria-label="Delete group {group.name}" onclick={() => void deleteGroup(group)}><Icon name="trash-2" /></button>
           </div>

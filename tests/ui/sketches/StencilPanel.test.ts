@@ -389,3 +389,73 @@ describe("StencilPanel flows", () => {
     expect(env.vault.getFiles()).toHaveLength(0);
   });
 });
+
+/** A group "Flow": a Condition pair (picture and editable shapes) and a Solo picture, showing pictures. */
+async function setupFlow() {
+  return setup({ groups: { Flow: [{ ...picture("Condition"), pair: "p0" }, { ...shapes("Condition"), pair: "p0" }, picture("Solo")] } });
+}
+
+/** The panel over a group file written by hand. */
+async function setupWithFile(text: string) {
+  const env = makeApp();
+  await env.vault.seed("Stencils/odd.stencils.json", text);
+  const store = new StencilStore(env.app, () => "Stencils");
+  const island = { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) };
+  const target = render(StencilPanel, { app: env.app, store, island, hasSelection: false });
+  await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
+  return { env, store, island, target };
+}
+
+const viewButton = (target: HTMLElement, group: string, view: "pictures" | "shapes") => groupEl(target, group).querySelector<HTMLButtonElement>(`.ac-stencil-view-${view}`);
+
+describe("StencilPanel versions", () => {
+  it("shows the switch only for a group with pairs, and lists the version of the chosen view", async () => {
+    const { target } = await setup({ groups: { "My stencils": [picture("Lambda")] } });
+    expect(viewButton(target, "My stencils", "pictures")).toBeNull();
+    const flow = await setupFlow();
+    expect(names(flow.target)).toEqual(["Condition", "Solo"]);
+    expect(viewButton(flow.target, "Flow", "pictures")!.getAttribute("aria-pressed")).toBe("true");
+    expect(viewButton(flow.target, "Flow", "shapes")!.getAttribute("aria-pressed")).toBe("false");
+    expect(groupEl(flow.target, "Flow").querySelector(".ac-stencil-group-header")!.textContent).toContain("2");
+  });
+
+  it("switches the view, saving it with the group, and places the version it shows", async () => {
+    const { target, store, island } = await setupFlow();
+    click(item(target, "Condition"));
+    expect(island.placePicture).toHaveBeenCalledTimes(1);
+    click(viewButton(target, "Flow", "shapes")!);
+    await vi.waitFor(async () => expect((await store.groups())[0].view).toBe("shapes"));
+    await vi.waitFor(() => expect(viewButton(target, "Flow", "shapes")!.getAttribute("aria-pressed")).toBe("true"));
+    expect(names(target)).toEqual(["Condition", "Solo"]);
+    click(item(target, "Condition"));
+    expect(island.placeShapes).toHaveBeenCalledTimes(1);
+  });
+
+  it("searches only the visible version, and renames and deletes both", async () => {
+    const { target, store } = await setupFlow();
+    type(target, "condition");
+    expect(names(target)).toEqual(["Condition"]);
+    type(target, "");
+    click(action(target, "Rename Condition"));
+    settingNamed("Name").texts[0].change("Decision");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(async () => expect((await store.groups())[0].items.map((i) => i.name)).toEqual(["Decision", "Decision", "Solo"]));
+    click(action(target, "Delete Decision"));
+    await vi.waitFor(async () => expect((await store.groups())[0].items.map((i) => i.name)).toEqual(["Solo"]));
+  });
+
+  it("follows a view change made outside the panel", async () => {
+    const { store, target } = await setupFlow();
+    vi.useFakeTimers();
+    await store.setView("Flow", "shapes"); // as if from another tab
+    await vi.advanceTimersByTimeAsync(300);
+    await vi.waitFor(() => expect(viewButton(target, "Flow", "shapes")!.getAttribute("aria-pressed")).toBe("true"));
+  });
+
+  it("never hides a stencil whose pair id dangles, and shows no switch for it", async () => {
+    const { env, target } = await setupWithFile(serializeGroup({ name: "Odd", view: "shapes", items: [{ id: "a", name: "Lonely", kind: "picture", svg: "<svg/>", width: 1, height: 1, pair: "p0" }] }));
+    expect(names(target)).toEqual(["Lonely"]);
+    expect(viewButton(target, "Odd", "pictures")).toBeNull();
+    expect(env.vault.getFiles()).toHaveLength(1);
+  });
+});

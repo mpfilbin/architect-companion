@@ -259,6 +259,9 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-stencil-groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-4-2); }
 .ac-stencil-group-header { display: flex; align-items: center; gap: var(--size-2-1); }
 .ac-stencil-group-title { flex: 1; display: flex; align-items: center; gap: var(--size-4-2); justify-content: flex-start; background: transparent; box-shadow: none; text-align: left; min-width: 0; }
+.ac-stencil-view { display: inline-flex; flex-shrink: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
+.ac-stencil-view button { height: auto; padding: var(--size-2-1) var(--size-4-2); background: transparent; box-shadow: none; border-radius: 0; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.ac-stencil-view button[aria-pressed="true"] { background: var(--interactive-accent); color: var(--text-on-accent); }
 .ac-stencil-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-semibold); }
 .ac-stencil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--size-2-2); }
 .ac-stencil-cell { position: relative; }
