@@ -152,3 +152,10 @@ describe("shared reading and legacy fields", () => {
     expect(hollow).toContain('fill="none"');
   });
 });
+
+it("keeps each item's position in the library, through skips", () => {
+  const text = v2([rect()], [rect(), rect(), rect()], [rect()]);
+  const limits = { ...LIBRARY_LIMITS, shapesPerItem: 2 };
+  expect(readLibraryItems(text, limits).items.map((i) => i.index)).toEqual([0, 2]);
+  expect(convertExcalidrawLibrary(text, limits).pictures.map((p) => [p.name, p.index])).toEqual([["Item 1", 0], ["Item 3", 2]]);
+});

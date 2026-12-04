@@ -4,9 +4,9 @@
   import { errorText } from "../../domain/errors";
   import { readLibraryItems } from "../../domain/excalidraw-library";
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
-  import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, searchGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
-  import { importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
-  import type { StencilStore } from "../../storage/StencilStore";
+  import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
+  import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
+  import type { NewStencil, StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
   import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
@@ -30,7 +30,7 @@
   let unsubscribe: (() => void) | null = null;
 
   let searching = $derived(query.trim() !== "");
-  let visible = $derived(searchGroups(groups ?? [], query));
+  let listings = $derived(listGroups(groups ?? [], query));
 
   const isOpen = (group: StencilGroup): boolean => searching || (overrides[group.name] ?? group.items.length <= BIG_GROUP);
 
@@ -111,11 +111,22 @@
     try {
       // Read once: the suggestion and the import both use the same parsed library.
       const library = readLibraryItems(await readLibraryFile(file));
-      const mode = await chooseImportMode(app, { suggestion: suggestImportMode(library), shapesAvailable: island !== null && island.isReady() });
+      const suggestion = suggestImportMode(library);
+      const mode = await chooseImportMode(app, { suggestion, shapesAvailable: island !== null && island.isReady() });
       if (mode === null) return;
       // The editor can go away while the dialog is open.
-      if (mode === "shapes" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
-      const { items, skipped } = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
+      if (mode !== "pictures" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
+      let items: NewStencil[];
+      let imported: number;
+      let skipped: number;
+      let pairs = 0;
+      if (mode === "both" && island !== null) {
+        const both = importLibraryBoth(library, island);
+        [items, imported, skipped, pairs] = [both.items, both.stencils, both.skipped, both.pairs];
+      } else {
+        const single = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
+        [items, imported, skipped] = [single.items, single.items.length, single.skipped];
+      }
       const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
       if (await store.hasGroup(group)) {
         const replace = await confirmAction(app, {
@@ -125,10 +136,16 @@
         });
         if (!replace) return;
       }
-      await store.importGroup(group, items);
+      // A group only gets a view, and the notice only says both, when the import made at least one pair.
+      await store.importGroup(group, items, mode === "both" && pairs > 0 ? { view: suggestion.mode } : {});
       await refresh();
-      const total = items.length + skipped;
-      new Notice(skipped > 0 ? `Imported ${items.length} of ${plural(total, "stencil", "stencils")} into ${group}; ${skipped} skipped` : `Imported ${plural(items.length, "stencil", "stencils")} into ${group}`);
+      const total = imported + skipped;
+      let versions = "";
+      if (mode === "both") {
+        if (pairs > 0) versions = " (pictures and editable shapes)";
+        else versions = items[0]?.kind === "shapes" ? " (editable shapes only; pictures could not be built)" : " (pictures only; editable shapes could not be built)";
+      }
+      new Notice(skipped > 0 ? `Imported ${imported} of ${plural(total, "stencil", "stencils")} into ${group}${versions}; ${skipped} skipped` : `Imported ${plural(imported, "stencil", "stencils")} into ${group}${versions}`);
     } catch (error) {
       new Notice(errorText(error));
     }
@@ -205,10 +222,11 @@
       <p class="ac-muted">Loading…</p>
     {:else if groups.length === 0}
       <p class="ac-empty ac-stencil-empty">No stencils yet. Import an Excalidraw library, add SVG files, or save a selection from a sketch.</p>
-    {:else if visible.length === 0}
+    {:else if listings.length === 0}
       <p class="ac-empty ac-stencil-empty">No stencils match “{query.trim()}”.</p>
     {:else}
-      {#each visible as group (group.name)}
+      {#each listings as listing (listing.group.name)}
+        {@const group = { ...listing.group, items: listing.items }}
         {@const open = isOpen(group)}
         <section class="ac-stencil-group">
           <div class="ac-stencil-group-header">
@@ -221,6 +239,12 @@
             <button class="clickable-icon ac-stencil-action" aria-label="Delete group {group.name}" onclick={() => void deleteGroup(group)}><Icon name="trash-2" /></button>
           </div>
           {#if open}
+            {#if listing.paired}
+              <span class="ac-stencil-view" role="group" aria-label="Version shown in {group.name}">
+                <button class="ac-stencil-view-pictures" aria-pressed={listing.view === "pictures"} aria-label="Show pictures in {group.name}" onclick={() => void run(() => store.setView(group.name, "pictures"))}>Pictures</button>
+                <button class="ac-stencil-view-shapes" aria-pressed={listing.view === "shapes"} aria-label="Show editable shapes in {group.name}" onclick={() => void run(() => store.setView(group.name, "shapes"))}>Editable</button>
+              </span>
+            {/if}
             <div class="ac-stencil-grid">
               {#each group.items as item (item.id)}
                 <div class="ac-stencil-cell">

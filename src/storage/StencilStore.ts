@@ -10,14 +10,18 @@ import {
   sortGroups,
   uniqueName,
   GROUP_FILE_SUFFIX,
+  counterpartOf,
+  isValidPairId,
   isValidStencilContent,
   validStencilSize,
   type StencilGroup,
   type StencilItem,
+  type StencilView,
 } from "../domain/stencils";
 import { overBytes } from "../domain/encoding";
 
-export type NewStencil = { name: string } & (
+/** `pair` links the picture and the shapes item that are two versions of one library item. */
+export type NewStencil = { name: string; pair?: string } & (
   | { kind: "picture"; svg: string; width: number; height: number }
   | { kind: "shapes"; content: unknown; thumbnail: string; width: number; height: number }
 );
@@ -102,22 +106,28 @@ export class StencilStore {
   private build(items: NewStencil[], existing: StencilItem[]): StencilItem[] {
     const added: StencilItem[] = [];
     const used = (name: string) => existing.some((item) => item.name === name) || added.some((item) => item.name === name);
+    // The two versions of a pair share one name, numbered once.
+    const pairNames = new Map<string, string>();
     for (const item of items) {
       const clean = cleanName(item.name);
       if (clean === null) throw new Error(NAME_MESSAGE);
-      const [name, id] = [uniqueName(clean, used), newId()];
       // Nothing is written that would not be read back: parseGroup drops items with these problems.
       const unreadable = new Error("That stencil could not be saved");
+      if (item.pair !== undefined && !isValidPairId(item.pair)) throw unreadable;
+      const name = (item.pair !== undefined ? pairNames.get(item.pair) : undefined) ?? uniqueName(clean, used);
+      if (item.pair !== undefined) pairNames.set(item.pair, name);
+      const id = newId();
+      const link = item.pair !== undefined ? { pair: item.pair } : {};
       if (!validStencilSize(item.width) || !validStencilSize(item.height)) throw unreadable;
       if (item.kind === "picture") {
         if (overBytes(item.svg, MAX_SVG_BYTES)) throw new Error(TOO_LARGE);
-        added.push({ id, name, kind: "picture", svg: item.svg, width: item.width, height: item.height });
+        added.push({ id, name, kind: "picture", svg: item.svg, width: item.width, height: item.height, ...link });
       } else {
         const json = serialized(item.content);
         if (json === null) throw unreadable;
         if (overBytes(json, MAX_SHAPES_STENCIL_BYTES)) throw new Error(TOO_LARGE);
         if (!isValidStencilContent(item.content) || !THUMBNAIL.test(item.thumbnail)) throw unreadable;
-        added.push({ id, name, kind: "shapes", content: item.content, thumbnail: item.thumbnail, width: item.width, height: item.height });
+        added.push({ id, name, kind: "shapes", content: item.content, thumbnail: item.thumbnail, width: item.width, height: item.height, ...link });
       }
     }
     return added;
@@ -159,14 +169,22 @@ export class StencilStore {
     return clean;
   }
 
-  async importGroup(name: string, items: NewStencil[]): Promise<StencilGroup> {
+  async importGroup(name: string, items: NewStencil[], options: { view?: StencilView } = {}): Promise<StencilGroup> {
     const groupName = this.requireName(name);
     let stored: StencilGroup = { name: groupName, items: [] };
     await this.mutate(groupName, () => {
-      stored = { name: groupName, items: this.build(items, []) };
+      stored = { name: groupName, items: this.build(items, []), ...(options.view !== undefined ? { view: options.view } : {}) };
       return stored;
     });
     return stored;
+  }
+
+  /** Chooses which version of paired stencils the group shows. */
+  async setView(groupName: string, view: StencilView): Promise<void> {
+    await this.mutate(groupName, (current) => {
+      if (!current) throw new Error("Group not found");
+      return { ...current, view };
+    });
   }
 
   async addItems(groupName: string, items: NewStencil[]): Promise<StencilItem[]> {
@@ -175,7 +193,8 @@ export class StencilStore {
     await this.mutate(name, (current) => {
       const existing = current?.items ?? [];
       added = this.build(items, existing);
-      return { name, items: [...existing, ...added] };
+      // Keep the group's other fields (its view) as they are on disk.
+      return { ...(current ?? {}), name, items: [...existing, ...added] };
     });
     return added;
   }
@@ -187,16 +206,22 @@ export class StencilStore {
       const item = current.items.find((entry) => entry.id === id);
       if (!item) throw new Error("Stencil not found");
       if (item.name === clean) return current;
-      if (current.items.some((entry) => entry.name === clean)) throw taken(clean);
-      return { ...current, items: current.items.map((entry) => (entry.id === id ? { ...entry, name: clean } : entry)) };
+      // A paired stencil is renamed in both versions, and its own pair's name is not a clash.
+      const counterpart = counterpartOf(current.items, item);
+      const ids = new Set(counterpart ? [item.id, counterpart.id] : [item.id]);
+      if (current.items.some((entry) => !ids.has(entry.id) && entry.name === clean)) throw taken(clean);
+      return { ...current, items: current.items.map((entry) => (ids.has(entry.id) ? { ...entry, name: clean } : entry)) };
     });
   }
 
   async deleteItem(groupName: string, id: string): Promise<void> {
     await this.mutate(groupName, (current) => {
       if (!current) throw new Error("Group not found");
-      if (!current.items.some((entry) => entry.id === id)) throw new Error("Stencil not found");
-      return { ...current, items: current.items.filter((entry) => entry.id !== id) };
+      const item = current.items.find((entry) => entry.id === id);
+      if (!item) throw new Error("Stencil not found");
+      // A paired stencil goes in both versions.
+      const counterpart = counterpartOf(current.items, item);
+      return { ...current, items: current.items.filter((entry) => entry.id !== id && entry.id !== counterpart?.id) };
     });
   }
 

@@ -11,7 +11,7 @@ describe("chooseImportMode", () => {
   it("offers both modes, preselects the suggestion and shows the reason", async () => {
     const choosing = chooseImportMode(new App() as never, { suggestion, shapesAvailable: true });
     expect(modals.at(-1)!.titleEl.textContent).toBe("Import library");
-    expect([...settingNamed("Import as").dropdowns[0].options]).toEqual([["pictures", "Pictures (exact look)"], ["shapes", "Editable shapes"]]);
+    expect([...settingNamed("Import as").dropdowns[0].options]).toEqual([["pictures", "Pictures (exact look)"], ["shapes", "Editable shapes"], ["both", "Both (switch between them)"]]);
     expect(settingNamed("Import as").dropdowns[0].getValue()).toBe("shapes");
     expect(modals.at(-1)!.contentEl.textContent).toContain("Mostly diagram shapes");
     await settingNamed("Import").buttons[0].click();
@@ -36,5 +36,12 @@ describe("chooseImportMode", () => {
     expect(modals.at(-1)!.contentEl.textContent).toContain("Editable shapes need the sketch editor to be ready.");
     await settingNamed("Import").buttons[0].click();
     expect(await choosing).toBe("pictures");
+  });
+
+  it("resolves Both when chosen", async () => {
+    const choosing = chooseImportMode(new App() as never, { suggestion, shapesAvailable: true });
+    settingNamed("Import as").dropdowns[0].change("both");
+    await settingNamed("Import").buttons[0].click();
+    expect(await choosing).toBe("both");
   });
 });

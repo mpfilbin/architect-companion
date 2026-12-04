@@ -9,6 +9,8 @@ import { TLDRAW_COLOR_HEX, TLDRAW_PAGE_HEX, nearestTldrawColor, tldrawStyle } fr
 
 export interface LibraryPicture {
   name: string;
+  /** The item's 0-based position in the library file. */
+  index: number;
   svg: string;
   width: number;
   height: number;
@@ -285,7 +287,7 @@ function union(all: Bounds[]): Bounds {
 }
 
 /** One library item as an SVG picture, or null when nothing in it can be drawn. */
-function drawItem(name: string, elements: unknown[], limits: LibraryLimits, snap: boolean): LibraryPicture | null {
+function drawItem(name: string, elements: unknown[], limits: LibraryLimits, snap: boolean): Omit<LibraryPicture, "index"> | null {
   const live = elements.filter((el): el is Element => isRecord(el) && el.isDeleted !== true && typeof el.type === "string");
   const context: Context = { limits, snap, byId: new Map(live.flatMap((el) => (typeof el.id === "string" ? [[el.id, el] as [string, Element]] : []))) };
   const drawn: Drawn[] = [];
@@ -318,6 +320,14 @@ function itemName(item: unknown, index: number): string {
   return name ? name.slice(0, NAME_LIMIT) : `Item ${index + 1}`;
 }
 
+/** A library with nothing in it that can be drawn. Callers that can carry on without one side look for this type, not its wording. */
+export class NothingDrawableError extends Error {
+  constructor() {
+    super("This library has nothing that can be drawn");
+    this.name = "NothingDrawableError";
+  }
+}
+
 /** A library file's usable items, read once. */
 export interface ReadLibrary {
   items: LibraryItem[];
@@ -329,6 +339,8 @@ export type LibrarySource = string | ReadLibrary;
 
 export interface LibraryItem {
   name: string;
+  /** The item's 0-based position in the library file. */
+  index: number;
   elements: unknown[];
 }
 
@@ -353,7 +365,7 @@ export function readLibraryItems(source: LibrarySource, limits: LibraryLimits = 
   let skipped = 0;
   raw.forEach((item, index) => {
     const elements = itemElements(item);
-    if (elements && index < limits.items && elements.length <= limits.shapesPerItem) items.push({ name: itemName(item, index), elements });
+    if (elements && index < limits.items && elements.length <= limits.shapesPerItem) items.push({ name: itemName(item, index), elements, index });
     else skipped += 1;
   });
   return { items, skipped };
@@ -362,7 +374,7 @@ export function readLibraryItems(source: LibrarySource, limits: LibraryLimits = 
 /** One item as a picture, or null when nothing in it can be drawn or the picture would be over the picture limit. */
 export function drawLibraryItem(item: LibraryItem, limits: LibraryLimits = LIBRARY_LIMITS, options: { snapColors?: boolean } = {}): LibraryPicture | null {
   const picture = drawItem(item.name, item.elements, limits, options.snapColors === true);
-  return picture && !overBytes(picture.svg, limits.pictureBytes) ? picture : null;
+  return picture && !overBytes(picture.svg, limits.pictureBytes) ? { ...picture, index: item.index } : null;
 }
 
 /** Throws an Error with a message fit to show the user. */
@@ -379,6 +391,6 @@ export function convertExcalidrawLibrary(
     if (picture) pictures.push(picture);
     else skipped += 1;
   }
-  if (pictures.length === 0) throw new Error("This library has nothing that can be drawn");
+  if (pictures.length === 0) throw new NothingDrawableError();
   return { pictures, skipped };
 }

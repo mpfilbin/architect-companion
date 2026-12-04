@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LIBRARY_LIMITS, readLibraryItems } from "../../src/domain/excalidraw-library";
+import { LIBRARY_LIMITS, NothingDrawableError, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { MAX_SVG_BYTES } from "../../src/domain/stencils";
-import { importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
+import { importLibraryBoth, importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -88,6 +88,29 @@ describe("stencil import", () => {
     expect(() => importLibraryShapes(libText([el({ type: "image" })]), { buildStencilContent: () => validContent })).toThrow("nothing that can be drawn");
   });
 
+  it("makes a pair for each item built both ways, keyed by library position", () => {
+    const island = { buildStencilContent: vi.fn(() => validContent) };
+    const result = importLibraryBoth(threeItems, island);
+    expect(result.items.map((i) => [i.name, i.kind, "pair" in i ? i.pair : undefined])).toEqual([
+      ["Item 1", "picture", "p0"], ["Item 1", "shapes", "p0"], ["Item 2", "picture", "p1"], ["Item 2", "shapes", "p1"],
+    ]);
+    expect([result.stencils, result.pairs, result.total, result.skipped]).toEqual([2, 2, 3, 1]);
+  });
+  it("stores an item built one way only as a single, unpaired stencil", () => {
+    const island = { buildStencilContent: vi.fn(() => validContent) };
+    island.buildStencilContent.mockReturnValueOnce(null as never);
+    const result = importLibraryBoth(threeItems, island);
+    expect(result.items.map((i) => [i.name, i.kind, "pair" in i ? i.pair : undefined])).toEqual([
+      ["Item 1", "picture", undefined], ["Item 2", "picture", "p1"], ["Item 2", "shapes", "p1"],
+    ]);
+    expect([result.stencils, result.pairs]).toEqual([2, 1]);
+  });
+  it("keeps going when one side builds nothing, and refuses only when neither does", () => {
+    const none = { buildStencilContent: () => null };
+    expect(importLibraryBoth(threeItems, none).items.map((i) => i.kind)).toEqual(["picture", "picture"]);
+    expect(importLibraryBoth(threeItems, none).pairs).toBe(0);
+    expect(() => importLibraryBoth(libText([el({ type: "image" })]), none)).toThrow("nothing that can be drawn");
+  });
   it("imports from an already-read library without parsing it again", () => {
     const read = readLibraryItems(threeItems);
     const island = { buildStencilContent: vi.fn(() => validContent) };
@@ -95,9 +118,17 @@ describe("stencil import", () => {
     try {
       expect(importLibraryText(read).items).toHaveLength(2);
       expect(importLibraryShapes(read, island).items).toHaveLength(2);
+      expect(importLibraryBoth(read, island).items).toHaveLength(4);
       expect(parse).not.toHaveBeenCalled();
     } finally {
       parse.mockRestore();
-    }
+    }  });
+
+  it("signals an empty side with one shared error type, whichever converter finds nothing", () => {
+    const empty = libText([el({ type: "image" })]);
+    const island = { buildStencilContent: () => validContent };
+    expect(() => importLibraryText(empty)).toThrow(NothingDrawableError);
+    expect(() => importLibraryShapes(empty, island)).toThrow(NothingDrawableError);
+    expect(() => importLibraryBoth(empty, island)).toThrow(NothingDrawableError);
   });
 });
