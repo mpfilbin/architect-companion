@@ -22,7 +22,8 @@ function toProps(editor: Editor, type: string, described: Record<string, unknown
 
 /**
  * Completes shape descriptions with tldraw's defaults into saved-shapes content (what getContentFromCurrentPage
- * gives), without touching the canvas. Null when a shape type is unknown or a description cannot be built.
+ * gives), without touching the canvas. Null when a shape type is unknown; throws when a description cannot be built
+ * or a record fails tldraw's schema (the caller treats both as "cannot build").
  */
 export function buildStencilContent(editor: Editor, spec: ShapesSpec): TLContent | null {
   if (spec.shapes.some((shape) => !KNOWN_TYPES.has(shape.type))) return null;
@@ -62,6 +63,8 @@ export function buildStencilContent(editor: Editor, spec: ShapesSpec): TLContent
       },
     ];
   });
+  // Every record must be one tldraw will accept (e.g. a geo shape needs a non-zero width); otherwise the whole item is refused.
+  for (const record of [...shapes, ...bindings]) editor.store.schema.validateRecord(editor.store, record as never, "createRecord", null);
   const rootShapeIds = shapes.filter((shape) => shape.parentId === pageId).map((shape) => shape.id);
   return { shapes, bindings, rootShapeIds, assets: [], schema: editor.store.schema.serialize() } as unknown as TLContent;
 }

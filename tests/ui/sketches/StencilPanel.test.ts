@@ -32,10 +32,10 @@ async function setup(options: { groups?: Record<string, NewStencil[]>; island?: 
   const env = makeApp();
   const store = new StencilStore(env.app, () => "Stencils");
   for (const [name, items] of Object.entries(options.groups ?? DEFAULT_GROUPS)) await store.addItems(name, items);
-  const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent) } : options.island;
+  const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) } : options.island;
   const target = render(StencilPanel, { app: env.app, store, island, hasSelection: options.hasSelection ?? false });
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
-  return { env, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn> }, target };
+  return { env, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
 }
 
 const titles = (target: HTMLElement) => [...target.querySelectorAll(".ac-stencil-group-name")].map((el) => el.textContent);
@@ -343,6 +343,27 @@ describe("StencilPanel flows", () => {
     click(button(target, ".ac-stencil-import"));
     await importAs("shapes");
     await vi.waitFor(() => expect(notices.some((n) => n.includes("nothing that can be drawn"))).toBe(true));
+    expect(env.vault.getFiles()).toHaveLength(0);
+  });
+
+  it("offers only pictures while the editor exists but is not ready yet", async () => {
+    const { target, island } = await setup({ groups: {} });
+    island.isReady.mockReturnValue(false);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    expect([...settingNamed("Import as").dropdowns[0].options].map(([value]) => value)).toEqual(["pictures"]);
+    expect(modals[0].contentEl.textContent).toContain("Editable shapes need the sketch editor to be ready.");
+  });
+
+  it("stops with a notice, writing nothing, if the editor stops being ready after the choice", async () => {
+    const { target, env, island } = await setup({ groups: {} });
+    island.isReady.mockReturnValueOnce(true).mockReturnValue(false);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("shapes");
+    await vi.waitFor(() => expect(notices.some((n) => n.includes("not ready"))).toBe(true));
+    expect(island.buildStencilContent).not.toHaveBeenCalled();
     expect(env.vault.getFiles()).toHaveLength(0);
   });
 });

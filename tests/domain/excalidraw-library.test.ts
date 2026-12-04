@@ -136,10 +136,19 @@ describe("shared reading and legacy fields", () => {
   it("accepts a 4-digit hex color", () => {
     expect(picture(rect({ backgroundColor: "#ffff" }))).toContain('fill="#ffff"');
   });
-  it("can draw with the nearest tldraw colors, for thumbnails", () => {
-    const svg = convertExcalidrawLibrary(v2([rect({ strokeColor: "#c92a2a", backgroundColor: "#5c940d" }), rect({ backgroundColor: "transparent" })]), LIBRARY_LIMITS, { snapColors: true }).pictures[0].svg;
-    expect(svg).toContain('stroke="#e03131"');
-    expect(svg).toContain('fill="#4cb05e"');
-    expect(svg).toContain('fill="none"');
+  it("can draw with the colors and fills tldraw will paint, for thumbnails", () => {
+    const snapped = (...els: unknown[]) => convertExcalidrawLibrary(v2(els), LIBRARY_LIMITS, { snapColors: true }).pictures[0].svg;
+    // a colored background: that color for outline and fill
+    const colored = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "#5c940d" }));
+    expect(colored).toContain('stroke="#4cb05e"');
+    expect(colored).toContain('fill="#4cb05e"');
+    // a white background: the outline's color, and tldraw's page color inside
+    const white = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "#fff" }));
+    expect(white).toContain('stroke="#e03131"');
+    expect(white).toContain('fill="#fcfffe"');
+    // no background: no fill
+    const hollow = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "transparent" }));
+    expect(hollow).toContain('stroke="#e03131"');
+    expect(hollow).toContain('fill="none"');
   });
 });

@@ -7,7 +7,7 @@
  */
 import { base64Utf8 } from "./encoding";
 import { LIBRARY_LIMITS, drawLibraryItem, readLibraryItems, type LibraryLimits } from "./excalidraw-library";
-import { nearestTldrawColor, type TldrawColorName } from "./tldraw-colors";
+import { nearestTldrawColor, tldrawStyle, type TldrawColorName } from "./tldraw-colors";
 
 export interface ShapeSpec {
   /** Unique within the item: "s0", "s1", … */
@@ -40,7 +40,6 @@ type Element = Record<string, unknown>;
 type Point = { x: number; y: number };
 
 const COORDINATE_LIMIT = 1_000_000;
-const HATCHED = new Set(["hachure", "cross-hatch", "zigzag"]);
 const CLOSED_TOLERANCE = 0.5;
 /** tldraw's four text sizes, as font sizes. */
 const TEXT_SIZES: [string, number][] = [["s", 16], ["m", 20], ["l", 28], ["xl", 36]];
@@ -106,12 +105,9 @@ function strokeColor(el: Element): TldrawColorName {
   return name === "none" ? "black" : name;
 }
 
-/** The shape's color and fill: the outline color, unless a non-white background supplies it. */
-function colorAndFill(el: Element): { color: TldrawColorName; fill: "none" | "solid" | "pattern" } {
-  const background = nearestTldrawColor(el.backgroundColor);
-  if (background === "none") return { color: strokeColor(el), fill: "none" };
-  const fill = typeof el.fillStyle === "string" && HATCHED.has(el.fillStyle) ? "pattern" : "solid";
-  return { color: background === "white" ? strokeColor(el) : background, fill };
+/** The shape's color and fill, as tldraw will paint them (see tldrawStyle). */
+function colorAndFill(el: Element): { color: TldrawColorName; fill: "none" | "semi" | "fill" | "pattern" } {
+  return tldrawStyle(el.strokeColor, el.backgroundColor, el.fillStyle);
 }
 
 function hasRoundness(el: Element): boolean {
@@ -138,8 +134,24 @@ function isBoundLabel(el: Element, context: Context): boolean {
   return container !== undefined && LABELLED.has(container.type as string);
 }
 
-function base(el: Element, context: Context, type: ShapeSpec["type"], props: Record<string, unknown>): ShapeSpec {
-  return { key: context.nextKey(), type, x: num(el.x), y: num(el.y), rotation: num(el.angle), opacity: opacityStep(el), parentKey: null, props };
+/**
+ * Excalidraw turns a shape about its center; tldraw turns it about its own x, y. So a rotated shape's origin moves
+ * to where Excalidraw's turn puts it: the origin rotated about the center (the middle of its box, or of its points).
+ */
+function base(el: Element, context: Context, type: ShapeSpec["type"], props: Record<string, unknown>, center?: Point): ShapeSpec {
+  const [x, y, angle] = [num(el.x), num(el.y), num(el.angle)];
+  const c = center ?? { x: x + Math.abs(num(el.width)) / 2, y: y + Math.abs(num(el.height)) / 2 };
+  const [dx, dy] = [x - c.x, y - c.y];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const origin = angle === 0 ? { x, y } : { x: num(c.x + dx * cos - dy * sin), y: num(c.y + dx * sin + dy * cos) };
+  return { key: context.nextKey(), type, x: origin.x, y: origin.y, rotation: angle, opacity: opacityStep(el), parentKey: null, props };
+}
+
+/** The middle of an element's points, as a page position. */
+function pointsCenter(el: Element, points: Point[]): Point {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return { x: num(el.x) + (Math.min(...xs) + Math.max(...xs)) / 2, y: num(el.y) + (Math.min(...ys) + Math.max(...ys)) / 2 };
 }
 
 function relativePoints(el: Element, context: Context): Point[] | null {
@@ -157,8 +169,8 @@ function mapGeo(el: Element, context: Context): ShapeSpec {
   const { color, fill } = colorAndFill(el);
   const props: Record<string, unknown> = {
     geo: el.type,
-    w: Math.abs(num(el.width)),
-    h: Math.abs(num(el.height)),
+    w: Math.max(Math.abs(num(el.width)), 1),
+    h: Math.max(Math.abs(num(el.height)), 1),
     color,
     fill,
     dash: dashFor(el),
@@ -179,7 +191,7 @@ function mapText(el: Element, context: Context): ShapeSpec | null {
 function mapDraw(el: Element, context: Context): ShapeSpec | null {
   const points = relativePoints(el, context);
   if (!points) return null;
-  return base(el, context, "draw", { points, isClosed: false, color: strokeColor(el), fill: "none", dash: dashFor(el), size: sizeFor(el) });
+  return base(el, context, "draw", { points, isClosed: false, color: strokeColor(el), fill: "none", dash: dashFor(el), size: sizeFor(el) }, pointsCenter(el, points));
 }
 
 function mapLine(el: Element, context: Context): ShapeSpec | null {
@@ -189,8 +201,8 @@ function mapLine(el: Element, context: Context): ShapeSpec | null {
   const closed = points.length > 2 && Math.hypot(first.x - last.x, first.y - last.y) < CLOSED_TOLERANCE;
   const { color, fill } = colorAndFill(el);
   // tldraw lines cannot be filled, so a filled closed line becomes a filled freehand shape.
-  if (closed && fill !== "none") return base(el, context, "draw", { points, isClosed: true, color, fill, dash: dashFor(el), size: sizeFor(el) });
-  return base(el, context, "line", { points, color: strokeColor(el), dash: dashFor(el), size: sizeFor(el), spline: hasRoundness(el) ? "cubic" : "line" });
+  if (closed && fill !== "none") return base(el, context, "draw", { points, isClosed: true, color, fill, dash: dashFor(el), size: sizeFor(el) }, pointsCenter(el, points));
+  return base(el, context, "line", { points, color: strokeColor(el), dash: dashFor(el), size: sizeFor(el), spline: hasRoundness(el) ? "cubic" : "line" }, pointsCenter(el, points));
 }
 
 /** The arrow's bend, as tldraw's own Excalidraw importer works it out: the middle point's signed distance from the chord's midpoint. */
@@ -229,7 +241,7 @@ function mapArrow(el: Element, context: Context): ShapeSpec | null {
     text: label ? (label.text as string) : "",
   };
   if (label) props.labelColor = strokeColor(label);
-  return base(el, context, "arrow", props);
+  return base(el, context, "arrow", props, pointsCenter(el, points));
 }
 
 const MAPPERS: Record<string, (el: Element, context: Context) => ShapeSpec | null> = {

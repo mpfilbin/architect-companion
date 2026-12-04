@@ -109,9 +109,10 @@
     if (!file) return;
     try {
       const text = await readLibraryFile(file);
-      const mode = await chooseImportMode(app, { suggestion: suggestImportMode(text), shapesAvailable: island !== null });
+      const mode = await chooseImportMode(app, { suggestion: suggestImportMode(text), shapesAvailable: island !== null && island.isReady() });
       if (mode === null) return;
-      if (mode === "shapes" && island === null) throw new Error("The sketch editor is not ready. Try again in a moment.");
+      // The editor can go away while the dialog is open.
+      if (mode === "shapes" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
       const { items, skipped } = mode === "shapes" && island !== null ? importLibraryShapes(text, island) : importLibraryText(text);
       const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
       if (await store.hasGroup(group)) {

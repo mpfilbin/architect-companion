@@ -17,8 +17,8 @@ describe("elementsToShapes: shapes, text, freehand, lines", () => {
     expect(shapes(rect({ type: "diamond" }))[0].props.geo).toBe("diamond");
   });
   it("keeps the outline color for a white background, and takes a colored background's color", () => {
-    expect(shapes(rect({ backgroundColor: "#fff" }))[0].props).toMatchObject({ color: "red", fill: "solid" });
-    expect(shapes(rect({ strokeColor: "#000000", backgroundColor: "#5c940d" }))[0].props).toMatchObject({ color: "light-green", fill: "solid" });
+    expect(shapes(rect({ backgroundColor: "#fff" }))[0].props).toMatchObject({ color: "red", fill: "semi" });
+    expect(shapes(rect({ strokeColor: "#000000", backgroundColor: "#5c940d" }))[0].props).toMatchObject({ color: "light-green", fill: "fill" });
     expect(shapes(rect({ backgroundColor: "#5c940d", fillStyle: "hachure" }))[0].props.fill).toBe("pattern");
   });
   it("maps dashes, roughness and stroke widths", () => {
@@ -48,7 +48,7 @@ describe("elementsToShapes: shapes, text, freehand, lines", () => {
     const line = { ...rect(), type: "line", points: [[0, 0], [100, 0], [100, 50], [0, 0]] };
     expect(shapes({ ...line, points: line.points.slice(0, 3) })[0]).toMatchObject({ type: "line", props: { spline: "line" } });
     expect(shapes({ ...line, points: line.points.slice(0, 3), roundness: { type: 2 } })[0].props.spline).toBe("cubic");
-    expect(shapes({ ...line, backgroundColor: "#5c940d" })[0]).toMatchObject({ type: "draw", props: { isClosed: true, fill: "solid", color: "light-green" } });
+    expect(shapes({ ...line, backgroundColor: "#5c940d" })[0]).toMatchObject({ type: "draw", props: { isClosed: true, fill: "fill", color: "light-green" } });
   });
   it("skips what it cannot map, and gives null when nothing is left", () => {
     expect(elementsToShapes([{ ...rect(), type: "image" }, rect({ isDeleted: true })])).toBeNull();
@@ -141,5 +141,27 @@ describe("suggestImportMode", () => {
     expect(suggestImportMode(lib([rect()])).reason).toContain("diagram shapes");
     expect(suggestImportMode(lib([{ ...rect(), type: "line", points: [[0, 0], [1, 1]] }])).reason).toContain("line art");
     expect(suggestImportMode(lib([rect({ isDeleted: true }), rect(), text()])).mode).toBe("shapes");
+  });
+});
+
+describe("elementsToShapes: rotation, size and colors for thumbnails", () => {
+  it("places a rotated shape so it turns about its center, as Excalidraw does", () => {
+    const [shape] = shapes(rect({ x: 100, y: 0, width: 200, height: 100, angle: Math.PI / 2 }));
+    expect(shape.rotation).toBeCloseTo(Math.PI / 2);
+    expect(shape.x).toBeCloseTo(250);
+    expect(shape.y).toBeCloseTo(-50);
+    expect(shapes(rect({ x: 7, y: 9, angle: 0 }))[0]).toMatchObject({ x: 7, y: 9, rotation: 0 });
+  });
+  it("does the same for a rotated arrow, about the center of its points", () => {
+    const [shape] = shapes(arrow({ points: [[0, 0], [200, 0]], angle: Math.PI / 2 }));
+    expect(shape.x).toBeCloseTo(100);
+    expect(shape.y).toBeCloseTo(-100);
+    const [text1] = shapes(text({ x: 50, y: 50, width: 40, height: 20, angle: Math.PI }));
+    expect(text1.x).toBeCloseTo(90); // a half turn about (70, 60) sends (50, 50) to (90, 70)
+    expect(text1.y).toBeCloseTo(70);
+  });
+  it("gives a shape at least 1 unit of width and height, which tldraw requires", () => {
+    expect(shapes(rect({ width: 0, height: 0 }))[0].props).toMatchObject({ w: 1, h: 1 });
+    expect(shapes(rect({ width: -40, height: 20 }))[0].props).toMatchObject({ w: 40, h: 20 });
   });
 });

@@ -1,5 +1,5 @@
 import { overBytes } from "./encoding";
-import { TLDRAW_COLOR_HEX, nearestTldrawColor } from "./tldraw-colors";
+import { TLDRAW_COLOR_HEX, TLDRAW_PAGE_HEX, nearestTldrawColor, tldrawStyle } from "./tldraw-colors";
 
 /**
  * Excalidraw library files (.excalidrawlib) to SVG pictures, for stencils. Pure: no DOM, no obsidian.
@@ -106,10 +106,27 @@ function dashes(el: Element): string {
   return "";
 }
 
-/** Fill and stroke attributes. Hatched fills become the same color, lighter. */
-function paint(el: Element, context: Context, fill: string = color(el.backgroundColor, context)): string {
-  const hatch = fill !== "none" && typeof el.fillStyle === "string" && HATCHED.has(el.fillStyle) ? ` fill-opacity="${HATCH_FILL_OPACITY}"` : "";
-  return `fill="${fill}"${hatch} stroke="${color(el.strokeColor, context)}" stroke-width="${fmt(strokeWidth(el))}"${dashes(el)}`;
+/**
+ * Fill and stroke attributes. Hatched fills become the same color, lighter. `fill` is "none" for an open line;
+ * left out, the fill comes from the background. When snapping, a shape with a fill is painted as tldraw will
+ * paint it (see tldrawStyle), so the thumbnail matches what is placed.
+ */
+function paint(el: Element, context: Context, fill?: string): string {
+  let stroke: string;
+  let fillColor: string;
+  let patterned: boolean;
+  if (context.snap && fill !== "none") {
+    const style = tldrawStyle(el.strokeColor, el.backgroundColor, el.fillStyle);
+    stroke = TLDRAW_COLOR_HEX[style.color];
+    fillColor = style.fill === "none" ? "none" : style.fill === "semi" ? TLDRAW_PAGE_HEX : TLDRAW_COLOR_HEX[style.color];
+    patterned = style.fill === "pattern";
+  } else {
+    stroke = color(el.strokeColor, context);
+    fillColor = fill ?? color(el.backgroundColor, context);
+    patterned = typeof el.fillStyle === "string" && HATCHED.has(el.fillStyle);
+  }
+  const hatch = patterned && fillColor !== "none" ? ` fill-opacity="${HATCH_FILL_OPACITY}"` : "";
+  return `fill="${fillColor}"${hatch} stroke="${stroke}" stroke-width="${fmt(strokeWidth(el))}"${dashes(el)}`;
 }
 
 function drawRectangle(el: Element, context: Context): Drawn {
@@ -186,7 +203,7 @@ function drawLine(el: Element, context: Context): Drawn | null {
   if (!points) return null;
   const [first, last] = [points[0], points[points.length - 1]];
   const closed = points.length > 2 && Math.hypot(first[0] - last[0], first[1] - last[1]) < 0.5;
-  const fill = closed ? color(el.backgroundColor, context) : "none";
+  const fill = closed ? undefined : "none";
   const joins = hasRoundness(el) ? ' stroke-linejoin="round" stroke-linecap="round"' : "";
   return { svg: `<path d="${pathData(points, closed)}" ${paint(el, context, fill)}${joins}/>`, bounds: pointsBounds(points) };
 }

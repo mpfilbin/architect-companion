@@ -12,7 +12,7 @@ const editor = {
     mergeRemoteChanges: (fn: () => void) => fn(),
     allRecords: () => [],
     remove: vi.fn(),
-    schema: { serialize: () => ({ schemaVersion: 2, sequences: {} }) },
+    schema: { serialize: () => ({ schemaVersion: 2, sequences: {} }), validateRecord: vi.fn((_store: unknown, record: unknown) => record) },
     listen: vi.fn((listener: () => void, options?: { scope?: string }) => {
       if (options?.scope === "session") sessionListeners.push(listener);
       return () => {};
@@ -244,6 +244,25 @@ describe("mountSketch building stencil content", () => {
     expect(early.buildStencilContent(spec)).toBeNull();
     const island = await ready();
     expect(island.buildStencilContent({ shapes: [{ ...spec.shapes[0], type: "nope" as never }], bindings: [] })).toBeNull();
+    island.unmount();
+  });
+
+  it("checks every record against tldraw's schema, and gives null when one is refused", async () => {
+    const island = await ready();
+    editor.store.schema.validateRecord.mockClear();
+    expect(island.buildStencilContent(spec)).not.toBeNull();
+    expect(editor.store.schema.validateRecord).toHaveBeenCalledTimes(spec.shapes.length + spec.bindings.length);
+    editor.store.schema.validateRecord.mockImplementationOnce(() => {
+      throw new Error("Expected a non-zero positive number, got 0");
+    });
+    expect(island.buildStencilContent(spec)).toBeNull();
+    island.unmount();
+  });
+  it("reports whether the editor is ready", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    expect(island.isReady()).toBe(false);
+    await island.whenReady();
+    expect(island.isReady()).toBe(true);
     island.unmount();
   });
 });

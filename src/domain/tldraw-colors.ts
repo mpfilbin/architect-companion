@@ -73,3 +73,22 @@ export function nearestTldrawColor(color: unknown): TldrawColorName | "none" {
   }
   return best;
 }
+
+/** The page color tldraw paints its "semi" fill with (its light theme's `solid`). */
+export const TLDRAW_PAGE_HEX = "#fcfffe";
+
+const HATCHED = new Set(["hachure", "cross-hatch", "zigzag"]);
+
+/**
+ * The color and fill tldraw should give a shape, from an Excalidraw shape's outline, background and fill style.
+ * tldraw paints "semi" with its page color, "fill" with the color itself and "pattern" as hatching, so a white box
+ * with a colored outline is that color with "semi", and a colored background is that color with "fill".
+ */
+export function tldrawStyle(strokeColor: unknown, backgroundColor: unknown, fillStyle: unknown): { color: TldrawColorName; fill: "none" | "semi" | "fill" | "pattern" } {
+  const stroke = nearestTldrawColor(strokeColor);
+  const outline: TldrawColorName = stroke === "none" ? "black" : stroke;
+  const background = nearestTldrawColor(backgroundColor);
+  if (background === "none") return { color: outline, fill: "none" };
+  if (background === "white") return { color: outline, fill: "semi" };
+  return { color: background, fill: typeof fillStyle === "string" && HATCHED.has(fillStyle) ? "pattern" : "fill" };
+}

@@ -57,6 +57,8 @@ export interface SketchIsland {
    * mutates what it is given). Resolves false before the editor is ready, or when tldraw refuses the content.
    */
   placeShapes(content: unknown, at?: { x: number; y: number }): Promise<boolean>;
+  /** Whether the tldraw editor has mounted. The island exists a moment before it. */
+  isReady(): boolean;
   /**
    * Completes shape descriptions with tldraw's defaults into saved-shapes content, or null before the editor is
    * ready or when it cannot. Nothing is placed on the canvas.
@@ -153,6 +155,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
         return false;
       }
     },
+    isReady: () => editor !== null,
     buildStencilContent(spec) {
       if (!editor) return null;
       try {
