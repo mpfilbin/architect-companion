@@ -188,6 +188,18 @@ describe("sketches section", () => {
     return ctx;
   }
 
+  it("titles foldered diagrams and sketches with their folders, and mirrors the folders in report assets", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/diagrams/Payments/flow.mmd", "graph TD\n");
+    await env.vault.seed("P/sketches/Payments/Refunds/board.tldr", '{"document":{}}');
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg: async () => "<svg/>" });
+    const note = env.vault.text("P/Architecture report.md")!;
+    expect(note).toContain("### Payments / Flow (Mermaid)");
+    expect(note).toContain("### Payments / Refunds / Board");
+    expect(note).toContain("![[P/report-assets/Payments/Refunds/board.tldr.svg]]");
+    expect(env.vault.text("P/report-assets/Payments/Refunds/board.tldr.svg")).toBe("<svg/>");
+  });
+
   it("renders tldraw sketches and Excalidraw drawings as images in the PDF", async () => {
     const { env, store, snapshot, kroki } = await withSketches();
     const ea = withExcalidraw(env.app);

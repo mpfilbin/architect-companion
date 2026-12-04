@@ -1,4 +1,5 @@
 import { Modal, Setting, type App, type DropdownComponent } from "obsidian";
+import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 import { DIAGRAM_SYNTAXES, startersFor } from "../../domain/catalog";
 
@@ -6,15 +7,22 @@ export class NewDiagramModal extends Modal {
   private title = "";
   private type = DIAGRAM_SYNTAXES[0]?.id ?? "";
   private starterId = "";
+  private folder: string;
   private submitting = false;
 
-  constructor(app: App, private readonly onsubmit: (title: string, type: string, starterId: string) => Promise<boolean>) {
+  constructor(
+    app: App,
+    private readonly onsubmit: (title: string, type: string, starterId: string, folder: string) => Promise<boolean>,
+    private readonly options: { folders?: string[]; folder?: string } = {},
+  ) {
     super(app);
+    this.folder = options.folder ?? "";
   }
 
   onOpen(): void {
     this.titleEl.setText("New diagram");
     fieldHelp(new Setting(this.contentEl).setName("Name"), "diagram.name").addText((text) => text.setPlaceholder("Checkout flow").onChange((value) => (this.title = value)));
+    addFolderField(this.contentEl, { name: "Folder", help: "diagram.folder", folders: this.options.folders ?? [], value: this.folder, onchange: (value) => (this.folder = value) });
     let starterDropdown: DropdownComponent | null = null;
     fieldHelp(new Setting(this.contentEl).setName("Syntax"), "diagram.syntax").addDropdown((dropdown) => {
       for (const syntax of DIAGRAM_SYNTAXES) dropdown.addOption(syntax.id, syntax.label);
@@ -37,7 +45,7 @@ export class NewDiagramModal extends Modal {
           if (this.submitting) return;
           this.submitting = true;
           try {
-            if (await this.onsubmit(this.title, this.type, this.starterId)) this.close();
+            if (await this.onsubmit(this.title, this.type, this.starterId, this.folder)) this.close();
           } finally {
             this.submitting = false;
           }

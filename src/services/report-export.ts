@@ -1,5 +1,6 @@
 import type { App, TFile } from "obsidian";
 import type { DiagramDoc } from "../domain/diagrams";
+import { titleInFolder } from "../domain/folders";
 import { noteToBlocks } from "../domain/note-markdown";
 import { SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
@@ -34,7 +35,8 @@ async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
   const docs: DiagramDoc[] = [];
   for (const info of store.listDiagrams()) {
     try {
-      docs.push(await store.readDiagram(info.fileName));
+      const doc = await store.readDiagram(info.fileName);
+      docs.push({ ...doc, title: titleInFolder(doc.fileName, doc.title) });
     } catch {
       // Deleted between list and read; leave it out.
     }
@@ -99,7 +101,7 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
         }
       }
     }
-    sketches.push({ title: info.title, url: null, embed });
+    sketches.push({ title: titleInFolder(info.fileName, info.title), url: null, embed });
   }
   return sketches;
 }
@@ -125,7 +127,7 @@ async function renderedSketches(store: ProjectStore, app: App, tldrawPng: Tldraw
       const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
       if (png) picture = pngPicture(png, SKETCH_PNG_PIXEL_RATIO);
     }
-    sketches.push({ title: info.title, ...picture, embed: null });
+    sketches.push({ title: titleInFolder(info.fileName, info.title), ...picture, embed: null });
   }
   return sketches;
 }
