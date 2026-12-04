@@ -94,7 +94,7 @@ describe("stencil import", () => {
     expect(result.items.map((i) => [i.name, i.kind, "pair" in i ? i.pair : undefined])).toEqual([
       ["Item 1", "picture", "p0"], ["Item 1", "shapes", "p0"], ["Item 2", "picture", "p1"], ["Item 2", "shapes", "p1"],
     ]);
-    expect([result.stencils, result.total, result.skipped]).toEqual([2, 3, 1]);
+    expect([result.stencils, result.pairs, result.total, result.skipped]).toEqual([2, 2, 3, 1]);
   });
   it("stores an item built one way only as a single, unpaired stencil", () => {
     const island = { buildStencilContent: vi.fn(() => validContent) };
@@ -103,11 +103,12 @@ describe("stencil import", () => {
     expect(result.items.map((i) => [i.name, i.kind, "pair" in i ? i.pair : undefined])).toEqual([
       ["Item 1", "picture", undefined], ["Item 2", "picture", "p1"], ["Item 2", "shapes", "p1"],
     ]);
-    expect(result.stencils).toBe(2);
+    expect([result.stencils, result.pairs]).toEqual([2, 1]);
   });
   it("keeps going when one side builds nothing, and refuses only when neither does", () => {
     const none = { buildStencilContent: () => null };
     expect(importLibraryBoth(threeItems, none).items.map((i) => i.kind)).toEqual(["picture", "picture"]);
+    expect(importLibraryBoth(threeItems, none).pairs).toBe(0);
     expect(() => importLibraryBoth(libText([el({ type: "image" })]), none)).toThrow("nothing that can be drawn");
   });
   it("imports from an already-read library without parsing it again", () => {

@@ -119,9 +119,10 @@
       let items: NewStencil[];
       let imported: number;
       let skipped: number;
+      let pairs = 0;
       if (mode === "both" && island !== null) {
         const both = importLibraryBoth(library, island);
-        [items, imported, skipped] = [both.items, both.stencils, both.skipped];
+        [items, imported, skipped, pairs] = [both.items, both.stencils, both.skipped, both.pairs];
       } else {
         const single = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
         [items, imported, skipped] = [single.items, single.items.length, single.skipped];
@@ -135,10 +136,15 @@
         });
         if (!replace) return;
       }
-      await store.importGroup(group, items, mode === "both" ? { view: suggestion.mode } : {});
+      // A group only gets a view, and the notice only says both, when the import made at least one pair.
+      await store.importGroup(group, items, mode === "both" && pairs > 0 ? { view: suggestion.mode } : {});
       await refresh();
       const total = imported + skipped;
-      const versions = mode === "both" ? " (pictures and editable shapes)" : "";
+      let versions = "";
+      if (mode === "both") {
+        if (pairs > 0) versions = " (pictures and editable shapes)";
+        else versions = items[0]?.kind === "shapes" ? " (editable shapes only; pictures could not be built)" : " (pictures only; editable shapes could not be built)";
+      }
       new Notice(skipped > 0 ? `Imported ${imported} of ${plural(total, "stencil", "stencils")} into ${group}${versions}; ${skipped} skipped` : `Imported ${plural(imported, "stencil", "stencils")} into ${group}${versions}`);
     } catch (error) {
       new Notice(errorText(error));

@@ -379,6 +379,19 @@ describe("StencilPanel flows", () => {
     expect(island.buildStencilContent).toHaveBeenCalled();
   });
 
+  it("says so, and keeps the group a plain version 1 one, when only pictures could be built for Both", async () => {
+    const { target, env, store, island } = await setup({ groups: {} });
+    island.buildStencilContent.mockReturnValue(null);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("both");
+    await vi.waitFor(() => expect(notices).toContain("Imported 1 stencil into Decision flow control (pictures only; editable shapes could not be built)"));
+    const [group] = await store.groups();
+    expect(group.view).toBeUndefined();
+    expect(group.items.map((i) => [i.kind, i.pair])).toEqual([["picture", undefined]]);
+    expect(JSON.parse(env.vault.text("Stencils/decision-flow-control.stencils.json")!).version).toBe(1);
+  });
+
   it("stops with a notice, writing nothing, if the editor stops being ready after choosing Both", async () => {
     const { target, env, island } = await setup({ groups: {} });
     island.isReady.mockReturnValueOnce(true).mockReturnValue(false);

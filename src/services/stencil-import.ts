@@ -134,7 +134,7 @@ function withoutIndex<T extends { index: number }>(item: T): Omit<T, "index"> {
  * sharing the pair id `p<position>` and one name; an item built one way becomes a single, unpaired stencil.
  * Throws only when neither side has anything.
  */
-export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder): { items: (NewPicture | NewShapes)[]; stencils: number; total: number; skipped: number } {
+export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder): { items: (NewPicture | NewShapes)[]; stencils: number; pairs: number; total: number; skipped: number } {
   const read = readLibraryItems(source);
   const pictures = orNothing(() => importLibraryText(read));
   const shapes = orNothing(() => importLibraryShapes(read, builder));
@@ -143,17 +143,19 @@ export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder
   for (const picture of pictures?.items ?? []) byIndex.set(picture.index, { picture });
   for (const item of shapes?.items ?? []) byIndex.set(item.index, { ...byIndex.get(item.index), shapes: item });
   const items: (NewPicture | NewShapes)[] = [];
+  let pairs = 0;
   for (const index of [...byIndex.keys()].sort((a, b) => a - b)) {
     const { picture, shapes: editable } = byIndex.get(index)!;
     if (picture && editable) {
       const pair = `p${index}`;
+      pairs += 1;
       items.push({ ...withoutIndex(picture), pair } as NewPicture, { ...withoutIndex(editable), pair } as NewShapes);
     } else {
       items.push(withoutIndex((picture ?? editable)!) as NewPicture | NewShapes);
     }
   }
   const total = read.items.length + read.skipped;
-  return { items, stencils: byIndex.size, total, skipped: total - byIndex.size };
+  return { items, stencils: byIndex.size, pairs, total, skipped: total - byIndex.size };
 }
 
 /** Reads an Excalidraw library file as stencil pictures. Throws an Error fit to show the user. */
