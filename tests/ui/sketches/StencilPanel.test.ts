@@ -32,10 +32,10 @@ async function setup(options: { groups?: Record<string, NewStencil[]>; island?: 
   const env = makeApp();
   const store = new StencilStore(env.app, () => "Stencils");
   for (const [name, items] of Object.entries(options.groups ?? DEFAULT_GROUPS)) await store.addItems(name, items);
-  const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null) } : options.island;
+  const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) } : options.island;
   const target = render(StencilPanel, { app: env.app, store, island, hasSelection: options.hasSelection ?? false });
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
-  return { env, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn> }, target };
+  return { env, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
 }
 
 const titles = (target: HTMLElement) => [...target.querySelectorAll(".ac-stencil-group-name")].map((el) => el.textContent);
@@ -171,12 +171,30 @@ function libraryFile(name: string, count: number, images = 0): File {
 const svgFile = (name: string, text = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') => new File([text], name);
 const button = (target: HTMLElement, selector: string) => target.querySelector<HTMLButtonElement>(selector)!;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** Waits for the Import library dialog, picks a mode, and imports. */
+async function importAs(mode: "pictures" | "shapes"): Promise<void> {
+  await vi.waitFor(() => expect(modals.some((m) => m.titleEl.textContent === "Import library")).toBe(true));
+  settingNamed("Import as").dropdowns[0].change(mode);
+  await settingNamed("Import").buttons[0].click();
+}
+/** A library of one decision: a diamond, an ellipse, a label and an arrow attached at both ends. */
+function diagramLibraryFile(name: string): File {
+  const base = { ...rectElement, strokeColor: "#c92a2a", backgroundColor: "#fff", width: 80, height: 40 };
+  const elements = [
+    { ...base, id: "d", type: "diamond" },
+    { ...base, id: "e", type: "ellipse", x: 200 },
+    { ...base, id: "t", type: "text", text: "Condition", fontSize: 16, fontFamily: 1, textAlign: "left", containerId: null },
+    { ...base, id: "a", type: "arrow", x: 80, y: 20, points: [[0, 0], [120, 0]], startBinding: { elementId: "d", focus: 0, gap: 1 }, endBinding: { elementId: "e", focus: 0, gap: 1 }, startArrowhead: null, endArrowhead: "arrow" },
+  ];
+  return new File([JSON.stringify({ type: "excalidrawlib", version: 1, library: [elements] })], name);
+}
 
 describe("StencilPanel flows", () => {
   it("imports a whole library as its own group and reports it", async () => {
     const { target, store } = await setup({ groups: {} });
     picked.mockResolvedValue([libraryFile("AWS Architecture Icons.excalidrawlib", 3)]);
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(() => expect(notices).toContain("Imported 3 stencils into AWS Architecture Icons"));
     expect((await store.groups()).find((g) => g.name === "AWS Architecture Icons")!.items).toHaveLength(3);
     await vi.waitFor(() => expect(titles(target)).toContain("AWS Architecture Icons"));
@@ -186,6 +204,7 @@ describe("StencilPanel flows", () => {
     const { target } = await setup({ groups: {} });
     picked.mockResolvedValue([libraryFile("Mixed.excalidrawlib", 2, 1)]);
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(() => expect(notices).toContain("Imported 2 of 3 stencils into Mixed; 1 skipped"));
   });
 
@@ -193,11 +212,13 @@ describe("StencilPanel flows", () => {
     const { target, store } = await setup({ groups: {} });
     picked.mockResolvedValue([libraryFile("Icons.excalidrawlib", 3)]);
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(async () => expect((await store.groups())[0]?.items).toHaveLength(3));
 
     resetObsidianStandIn();
     picked.mockResolvedValue([libraryFile("Icons.excalidrawlib", 2)]);
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("Icons"));
     await settingNamed("Replace").buttons[0].click(); // Cancel
     await settle();
@@ -205,6 +226,7 @@ describe("StencilPanel flows", () => {
 
     resetObsidianStandIn();
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("Icons"));
     await settingNamed("Replace").buttons[1].click();
     await vi.waitFor(async () => expect((await store.groups())[0].items).toHaveLength(2));
@@ -214,6 +236,7 @@ describe("StencilPanel flows", () => {
     const { target, env } = await setup({ groups: {} });
     picked.mockResolvedValue([libraryFile("empty.excalidrawlib", 0, 2)]);
     click(button(target, ".ac-stencil-import"));
+    await importAs("pictures");
     await vi.waitFor(() => expect(notices.some((n) => n.includes("nothing that can be drawn"))).toBe(true));
     expect(env.vault.getFiles()).toHaveLength(0);
   });
@@ -269,5 +292,78 @@ describe("StencilPanel flows", () => {
     expect(button((await setup({ groups: {}, hasSelection: false })).target, ".ac-stencil-save").disabled).toBe(true);
     expect(button((await setup({ groups: {}, hasSelection: true, island: null })).target, ".ac-stencil-save").disabled).toBe(true);
     expect(button((await setup({ groups: {}, hasSelection: true })).target, ".ac-stencil-save").disabled).toBe(false);
+  });
+
+  it("imports a diagram library as editable shapes, as saved-shapes stencils with thumbnails", async () => {
+    const { target, store, island } = await setup({ groups: {} });
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    expect(settingNamed("Import as").dropdowns[0].getValue()).toBe("shapes"); // suggested for diagram shapes
+    await settingNamed("Import").buttons[0].click();
+    await vi.waitFor(() => expect(notices).toContain("Imported 1 stencil into Decision flow control"));
+    expect((await store.groups())[0].items[0]).toMatchObject({ kind: "shapes", name: "Item 1" });
+    const spec = island.buildStencilContent.mock.calls[0][0] as { shapes: { type: string }[]; bindings: unknown[] };
+    expect(spec.shapes.map((s) => s.type).sort()).toEqual(["arrow", "geo", "geo", "text"]);
+    expect(spec.bindings).toHaveLength(2);
+  });
+
+  it("suggests pictures for a library that is mostly line art", async () => {
+    const { target } = await setup({ groups: {} });
+    const line = { ...rectElement, type: "line", points: [[0, 0], [10, 10]] };
+    picked.mockResolvedValue([new File([JSON.stringify({ type: "excalidrawlib", version: 1, library: [[line, line, line, rectElement]] })], "Logos.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    expect(settingNamed("Import as").dropdowns[0].getValue()).toBe("pictures");
+  });
+
+  it("stops without writing when the dialog is closed", async () => {
+    const { target, env } = await setup({ groups: {} });
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    modals[0].close();
+    await settle();
+    expect(notices).toEqual([]);
+    expect(env.vault.getFiles()).toHaveLength(0);
+  });
+
+  it("offers only pictures when the editor is not ready", async () => {
+    const { target } = await setup({ groups: {}, island: null });
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    expect([...settingNamed("Import as").dropdowns[0].options].map(([value]) => value)).toEqual(["pictures"]);
+  });
+
+  it("refuses editable shapes when nothing can be built, writing nothing", async () => {
+    const { target, env, island } = await setup({ groups: {} });
+    island.buildStencilContent.mockReturnValue(null);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("shapes");
+    await vi.waitFor(() => expect(notices.some((n) => n.includes("nothing that can be drawn"))).toBe(true));
+    expect(env.vault.getFiles()).toHaveLength(0);
+  });
+
+  it("offers only pictures while the editor exists but is not ready yet", async () => {
+    const { target, island } = await setup({ groups: {} });
+    island.isReady.mockReturnValue(false);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await vi.waitFor(() => expect(modals).toHaveLength(1));
+    expect([...settingNamed("Import as").dropdowns[0].options].map(([value]) => value)).toEqual(["pictures"]);
+    expect(modals[0].contentEl.textContent).toContain("Editable shapes need the sketch editor to be ready.");
+  });
+
+  it("stops with a notice, writing nothing, if the editor stops being ready after the choice", async () => {
+    const { target, env, island } = await setup({ groups: {} });
+    island.isReady.mockReturnValueOnce(true).mockReturnValue(false);
+    picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+    click(button(target, ".ac-stencil-import"));
+    await importAs("shapes");
+    await vi.waitFor(() => expect(notices.some((n) => n.includes("not ready"))).toBe(true));
+    expect(island.buildStencilContent).not.toHaveBeenCalled();
+    expect(env.vault.getFiles()).toHaveLength(0);
   });
 });

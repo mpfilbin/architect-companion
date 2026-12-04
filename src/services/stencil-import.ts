@@ -1,9 +1,17 @@
-import { LIBRARY_LIMITS, convertExcalidrawLibrary } from "../domain/excalidraw-library";
-import { MAX_NAME_LENGTH, MAX_SVG_BYTES } from "../domain/stencils";
+import { overBytes } from "../domain/encoding";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, type LibrarySource } from "../domain/excalidraw-library";
+import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
+import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
 import type { NewStencil } from "../storage/StencilStore";
 import { svgSize } from "./rasterize";
 
 export type NewPicture = NewStencil & { kind: "picture" };
+export type NewShapes = NewStencil & { kind: "shapes" };
+
+/** The part of the sketch editor that turns shape descriptions into saved-shapes content. */
+export interface ContentBuilder {
+  buildStencilContent(spec: ShapesSpec): unknown | null;
+}
 
 /**
  * Asks for files with the system file picker. Gives back none when the picker is cancelled. The input sits in
@@ -65,9 +73,42 @@ export async function importSvgFiles(files: File[]): Promise<{ items: NewPicture
   return { items, skipped };
 }
 
+/** The text of a library file. Throws an Error fit to show the user when the file is too large. */
+export async function readLibraryFile(file: File): Promise<string> {
+  if (file.size > LIBRARY_LIMITS.fileBytes) throw new Error("This library file is too large");
+  return readFileText(file);
+}
+
+/** A library (its text, or already read) as stencil pictures. Throws an Error fit to show the user. */
+export function importLibraryText(source: LibrarySource): { items: NewPicture[]; skipped: number } {
+  const { pictures, skipped } = convertExcalidrawLibrary(source);
+  return { items: pictures.map((picture) => ({ name: picture.name, kind: "picture", svg: picture.svg, width: picture.width, height: picture.height })), skipped };
+}
+
+/**
+ * Library text as editable shapes, built through the sketch editor. An item the editor cannot build, whose content
+ * is not valid, or that is over 2 MB is skipped and counted. Throws an Error fit to show the user.
+ */
+export function importLibraryShapes(source: LibrarySource, builder: ContentBuilder): { items: NewShapes[]; skipped: number } {
+  const { items: editable, skipped: unreadable } = convertLibraryToShapes(source);
+  const items: NewShapes[] = [];
+  let skipped = unreadable;
+  for (const item of editable) {
+    const content = builder.buildStencilContent(item.spec);
+    let json: string | undefined;
+    try {
+      json = content === null ? undefined : JSON.stringify(content);
+    } catch {
+      json = undefined;
+    }
+    if (json === undefined || !isValidStencilContent(content) || overBytes(json, MAX_SHAPES_STENCIL_BYTES)) skipped += 1;
+    else items.push({ name: item.name, kind: "shapes", content, thumbnail: item.thumbnail, width: item.width, height: item.height });
+  }
+  if (items.length === 0) throw new Error("This library has nothing that can be drawn");
+  return { items, skipped };
+}
+
 /** Reads an Excalidraw library file as stencil pictures. Throws an Error fit to show the user. */
 export async function importLibraryFile(file: File): Promise<{ items: NewPicture[]; skipped: number }> {
-  if (file.size > LIBRARY_LIMITS.fileBytes) throw new Error("This library file is too large");
-  const { pictures, skipped } = convertExcalidrawLibrary(await readFileText(file));
-  return { items: pictures.map((picture) => ({ name: picture.name, kind: "picture", svg: picture.svg, width: picture.width, height: picture.height })), skipped };
+  return importLibraryText(await readLibraryFile(file));
 }

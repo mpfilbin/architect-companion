@@ -12,12 +12,15 @@ const editor = {
     mergeRemoteChanges: (fn: () => void) => fn(),
     allRecords: () => [],
     remove: vi.fn(),
+    schema: { serialize: () => ({ schemaVersion: 2, sequences: {} }), validateRecord: vi.fn((_store: unknown, record: unknown) => record) },
     listen: vi.fn((listener: () => void, options?: { scope?: string }) => {
       if (options?.scope === "session") sessionListeners.push(listener);
       return () => {};
     }),
   },
   getViewportPageBounds: () => ({ center: viewCenter }),
+  getCurrentPageId: () => "page:p",
+  getShapeUtil: vi.fn((_type: string) => ({ getDefaultProps: () => ({ keep: "default" }) })),
   screenToPage: vi.fn((point: { x: number; y: number }) => ({ x: point.x + 1000, y: point.y + 1000 })),
   getSelectedShapeIds: vi.fn((): string[] => []),
   getSelectionPageBounds: vi.fn(() => ({ w: 50, h: 40 })),
@@ -37,6 +40,7 @@ const editor = {
 };
 
 const tldrawProps = vi.hoisted(() => ({ last: null as null | Record<string, unknown> }));
+const counters = vi.hoisted(() => ({ shape: 0, binding: 0 }));
 
 vi.mock("tldraw", async () => {
   const { useEffect } = await import("react");
@@ -48,7 +52,10 @@ vi.mock("tldraw", async () => {
     },
     EmbedShapeUtil: { configure: () => ({}) },
     AssetRecordType: { createId: (id?: string) => id ?? "asset:new" },
-    createShapeId: () => "shape:new",
+    createShapeId: () => `shape:${++counters.shape}`,
+    createBindingId: () => `binding:${++counters.binding}`,
+    getIndices: (n: number) => Array.from({ length: n }, (_, i) => `a${i + 1}`),
+    b64Vecs: { encodePoints: () => "encoded" },
     inlineBase64AssetStore: { upload: vi.fn() },
     defaultHandleExternalTldrawContent: vi.fn(),
     getHashForString: (s: string) => s,
@@ -60,6 +67,7 @@ vi.mock("tldraw", async () => {
 vi.mock("../../../src/ui/sketches/react/assets", () => ({ TLDRAW_ASSET_URLS: {} }));
 vi.mock("../../../src/ui/sketches/react/tldraw-css-text", () => ({ TLDRAW_CSS: "" }));
 
+import { isValidStencilContent } from "../../../src/domain/stencils";
 import { mountSketch } from "../../../src/ui/sketches/react/mountSketch";
 
 beforeEach(() => {
@@ -196,6 +204,73 @@ describe("mountSketch stencils", () => {
     expect(island.placePicture({ name: "A", svg: "<svg/>", width: 1, height: 1 })).toBe(false);
     expect(await island.placeShapes({})).toBe(false);
     expect(await island.captureSelection()).toBeNull();
+    island.unmount();
+  });
+});
+
+describe("mountSketch building stencil content", () => {
+  const spec = {
+    shapes: [
+      { key: "s0", type: "geo", x: 0, y: 0, rotation: 0, opacity: 1, parentKey: null, props: { geo: "diamond", w: 100, h: 60, text: "Condition", color: "red" } },
+      { key: "s1", type: "arrow", x: 10, y: 10, rotation: 0, opacity: 1, parentKey: null, props: { kind: "arc", start: { x: 0, y: 0 }, end: { x: 50, y: 0 }, bend: 0, text: "" } },
+      { key: "s2", type: "group", x: 0, y: 0, rotation: 0, opacity: 1, parentKey: null, props: {} },
+      { key: "s3", type: "text", x: 5, y: 5, rotation: 0, opacity: 1, parentKey: "s2", props: { text: "Yes", size: "m" } },
+      { key: "s4", type: "draw", x: 0, y: 0, rotation: 0, opacity: 1, parentKey: "s2", props: { points: [{ x: 0, y: 0 }, { x: 5, y: 5 }], isClosed: false } },
+    ],
+    bindings: [{ arrowKey: "s1", targetKey: "s0", terminal: "end" }],
+  };
+
+  it("completes descriptions into valid saved-shapes content, placing nothing", async () => {
+    const island = await ready();
+    const content = island.buildStencilContent(spec) as any;
+    expect(isValidStencilContent(content)).toBe(true);
+    expect(content.shapes).toHaveLength(5);
+    const ids = content.shapes.map((s: any) => s.id);
+    expect(new Set(ids).size).toBe(5);
+    expect(content.shapes[0].props).toMatchObject({ keep: "default", geo: "diamond", richText: "Condition", color: "red" }); // defaults, then ours, text as rich text
+    expect(content.shapes[0].props).not.toHaveProperty("text");
+    expect(content.shapes.every((s: any) => s.parentId === "page:p" || ids.includes(s.parentId))).toBe(true);
+    expect(content.shapes[3].parentId).toBe(ids[2]);
+    expect(content.rootShapeIds).toEqual([ids[0], ids[1], ids[2]]);
+    expect(content.bindings).toHaveLength(1);
+    expect(content.bindings[0]).toMatchObject({ typeName: "binding", type: "arrow", fromId: ids[1], toId: ids[0], props: { terminal: "end", isPrecise: false, isExact: false } });
+    expect(content.assets).toEqual([]);
+    expect(content.schema).toEqual({ schemaVersion: 2, sequences: {} });
+    expect(editor.createShape).not.toHaveBeenCalled();
+    island.unmount();
+  });
+  it("gives null before the editor is ready, and when a shape type is unknown", async () => {
+    const early = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    expect(early.buildStencilContent(spec)).toBeNull();
+    const island = await ready();
+    expect(island.buildStencilContent({ shapes: [{ ...spec.shapes[0], type: "nope" as never }], bindings: [] })).toBeNull();
+    island.unmount();
+  });
+
+  it("checks every record against tldraw's schema, and gives null when one is refused", async () => {
+    const island = await ready();
+    editor.store.schema.validateRecord.mockClear();
+    expect(island.buildStencilContent(spec)).not.toBeNull();
+    expect(editor.store.schema.validateRecord).toHaveBeenCalledTimes(spec.shapes.length + spec.bindings.length);
+    editor.store.schema.validateRecord.mockImplementationOnce(() => {
+      throw new Error("Expected a non-zero positive number, got 0");
+    });
+    expect(island.buildStencilContent(spec)).toBeNull();
+    island.unmount();
+  });
+  it("reports whether the editor is ready", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    expect(island.isReady()).toBe(false);
+    await island.whenReady();
+    expect(island.isReady()).toBe(true);
+    island.unmount();
+  });
+
+  it("asks the editor for each shape's own defaults, not one type's for all", async () => {
+    const island = await ready();
+    editor.getShapeUtil.mockClear();
+    expect(island.buildStencilContent(spec)).not.toBeNull();
+    expect(editor.getShapeUtil.mock.calls.map((call) => call[0]).sort()).toEqual(["arrow", "draw", "geo", "group", "text"]);
     island.unmount();
   });
 });

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { LIBRARY_LIMITS } from "../../src/domain/excalidraw-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LIBRARY_LIMITS, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { MAX_SVG_BYTES } from "../../src/domain/stencils";
-import { importLibraryFile, importSvgFiles, pickFiles, readSvgStencil } from "../../src/services/stencil-import";
+import { importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -48,5 +48,56 @@ describe("stencil import", () => {
     const cancelled = pickFiles(".svg", false);
     document.querySelector<HTMLInputElement>('input[type="file"]')!.dispatchEvent(new Event("cancel"));
     expect(await cancelled).toEqual([]);
+  });
+
+  const el = (over = {}) => ({ id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0, strokeColor: "#000000", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", opacity: 100, groupIds: [], boundElements: null, isDeleted: false, ...over });
+  const libText = (...items: unknown[][]) => JSON.stringify({ type: "excalidrawlib", version: 1, library: items });
+  const threeItems = libText([el()], [el({ type: "diamond" })], [el({ type: "image" })]);
+  const validContent = { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: {} };
+
+  it("reads a library file's text, refusing an oversized file", async () => {
+    expect(await readLibraryFile(new File([threeItems], "a.excalidrawlib"))).toBe(threeItems);
+    await expect(readLibraryFile(Object.defineProperty(new File(["x"], "big.excalidrawlib"), "size", { value: LIBRARY_LIMITS.fileBytes + 1 }))).rejects.toThrow("too large");
+  });
+
+  it("imports pictures from library text", () => {
+    const { items, skipped } = importLibraryText(threeItems);
+    expect(items.map((i) => [i.kind, i.name])).toEqual([["picture", "Item 1"], ["picture", "Item 2"]]);
+    expect(skipped).toBe(1);
+  });
+
+  it("imports editable shapes through the editor, skipping and counting what it cannot build", () => {
+    const island = { buildStencilContent: vi.fn(() => validContent) };
+    const { items, skipped } = importLibraryShapes(threeItems, island);
+    expect(items.map((i) => [i.kind, i.name])).toEqual([["shapes", "Item 1"], ["shapes", "Item 2"]]);
+    expect(items[0]).toMatchObject({ content: validContent, width: expect.any(Number), height: expect.any(Number) });
+    expect((items[0] as { thumbnail: string }).thumbnail).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(skipped).toBe(1);
+
+    island.buildStencilContent.mockReturnValueOnce(null as never);
+    expect(importLibraryShapes(threeItems, island)).toMatchObject({ skipped: 2 });
+  });
+
+  it("refuses editable shapes when nothing can be built, valid or small enough", () => {
+    const island = { buildStencilContent: vi.fn((): unknown => null) };
+    expect(() => importLibraryShapes(threeItems, island)).toThrow("nothing that can be drawn");
+    island.buildStencilContent.mockReturnValue({ nope: true });
+    expect(() => importLibraryShapes(threeItems, island)).toThrow("nothing that can be drawn");
+    island.buildStencilContent.mockReturnValue({ ...validContent, pad: "x".repeat(2 * 1024 * 1024 + 1) });
+    expect(() => importLibraryShapes(threeItems, island)).toThrow("nothing that can be drawn");
+    expect(() => importLibraryShapes(libText([el({ type: "image" })]), { buildStencilContent: () => validContent })).toThrow("nothing that can be drawn");
+  });
+
+  it("imports from an already-read library without parsing it again", () => {
+    const read = readLibraryItems(threeItems);
+    const island = { buildStencilContent: vi.fn(() => validContent) };
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(importLibraryText(read).items).toHaveLength(2);
+      expect(importLibraryShapes(read, island).items).toHaveLength(2);
+      expect(parse).not.toHaveBeenCalled();
+    } finally {
+      parse.mockRestore();
+    }
   });
 });

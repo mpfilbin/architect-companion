@@ -15,3 +15,7 @@ Obsidian version: ____________ Plugin version: ____________
 - [ ] **9. Folder setting.** Settings → Sketches → Stencil folder: a valid path is saved; `../x` or an absolute path is refused with a message and the old value stays.
 - [ ] **10. Excalidraw sketches.** An Excalidraw sketch has no Stencils button.
 - [ ] **11. Network.** With the DevTools Network panel open, importing, placing, dragging and saving make no requests.
+- [ ] **12. Editable import.** With the Decision flow control library, Import library… suggests **Editable shapes**; import it. Place a diamond: retype "Condition", drag an arrow's end (it stays attached to what it was attached to), move a shape and watch attached arrows follow, change a color, then **Save selection** the result.
+- [ ] **13. Thumbnails.** The thumbnails of an editable group show the same colors and fills as the shapes you place from them (a white box with a colored outline stays near-white inside; a colored background stays that color).
+- [ ] **14. Pictures unchanged.** Import a cloud icon library as **Pictures**: it behaves exactly as before (exact colors, one picture per item).
+- [ ] **15. Editor not ready.** Click Import library… immediately after opening a sketch, before the canvas has finished loading (the panel is usable a moment before tldraw's editor is): only **Pictures** is offered, with a note.

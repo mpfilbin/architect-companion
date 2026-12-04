@@ -1,7 +1,9 @@
 import { createRoot, type Root } from "react-dom/client";
 import { AssetRecordType, createShapeId, type Editor, type TLContent } from "tldraw";
 import { base64Bytes, base64Utf8 } from "../../../domain/encoding";
+import type { ShapesSpec } from "../../../domain/excalidraw-shapes";
 import { fitPicture } from "../../../domain/stencils";
+import { buildStencilContent } from "./build-stencil-content";
 import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../../services/tldraw-css";
 import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
 import { TLDRAW_CSS } from "./tldraw-css-text";
@@ -55,6 +57,13 @@ export interface SketchIsland {
    * mutates what it is given). Resolves false before the editor is ready, or when tldraw refuses the content.
    */
   placeShapes(content: unknown, at?: { x: number; y: number }): Promise<boolean>;
+  /** Whether the tldraw editor has mounted. The island exists a moment before it. */
+  isReady(): boolean;
+  /**
+   * Completes shape descriptions with tldraw's defaults into saved-shapes content, or null before the editor is
+   * ready or when it cannot. Nothing is placed on the canvas.
+   */
+  buildStencilContent(spec: ShapesSpec): unknown | null;
   /** The selected shapes as saveable content, or null when nothing is selected or the editor is not ready. */
   captureSelection(): Promise<SketchSelection | null>;
   /** Resolves once the tldraw editor has mounted. */
@@ -144,6 +153,15 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
         return true;
       } catch {
         return false;
+      }
+    },
+    isReady: () => editor !== null,
+    buildStencilContent(spec) {
+      if (!editor) return null;
+      try {
+        return buildStencilContent(editor, spec);
+      } catch {
+        return null;
       }
     },
     async captureSelection() {

@@ -2,13 +2,16 @@
   import { Notice, type App } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { errorText } from "../../domain/errors";
+  import { readLibraryItems } from "../../domain/excalidraw-library";
+  import { suggestImportMode } from "../../domain/excalidraw-shapes";
   import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, searchGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
-  import { importLibraryFile, importSvgFiles, pickFiles } from "../../services/stencil-import";
+  import { importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
   import type { StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
   import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
   import type { SketchIsland } from "./react/mountSketch";
+  import { chooseImportMode } from "./ImportModeModal";
   import { StencilGroupModal } from "./StencilGroupModal";
   import { StencilNameModal } from "./StencilNameModal";
 
@@ -106,7 +109,13 @@
     const [file] = await pickFiles(".excalidrawlib,.json", false);
     if (!file) return;
     try {
-      const { items, skipped } = await importLibraryFile(file);
+      // Read once: the suggestion and the import both use the same parsed library.
+      const library = readLibraryItems(await readLibraryFile(file));
+      const mode = await chooseImportMode(app, { suggestion: suggestImportMode(library), shapesAvailable: island !== null && island.isReady() });
+      if (mode === null) return;
+      // The editor can go away while the dialog is open.
+      if (mode === "shapes" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
+      const { items, skipped } = mode === "shapes" && island !== null ? importLibraryShapes(library, island) : importLibraryText(library);
       const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
       if (await store.hasGroup(group)) {
         const replace = await confirmAction(app, {

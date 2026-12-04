@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIBRARY_LIMITS, convertExcalidrawLibrary } from "../../src/domain/excalidraw-library";
+import { LIBRARY_LIMITS, convertExcalidrawLibrary, readLibraryItems } from "../../src/domain/excalidraw-library";
 
 const rect = (over = {}) => ({ id: "r", type: "rectangle", x: 0, y: 0, width: 100, height: 50, angle: 0, strokeColor: "#ff9900", backgroundColor: "#ffd8a8", fillStyle: "solid",
   strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, roundness: null, groupIds: [], boundElements: null, isDeleted: false, ...over });
@@ -114,5 +114,41 @@ describe("lines, arrows, freehand and styling", () => {
     const many = convertExcalidrawLibrary(v2([line({ points }), rect()]), { ...LIBRARY_LIMITS, pointsPerShape: 4 }).pictures[0].svg;
     expect(many).toContain("<rect");
     expect(many).not.toContain("<path");
+  });
+});
+
+describe("shared reading and legacy fields", () => {
+  it("reads the usable items with their names, applying the limits", () => {
+    const named = JSON.parse(v2([rect()], [rect()], [rect(), rect(), rect()]));
+    named.libraryItems[1].name = "Lambda";
+    const { items, skipped } = readLibraryItems(JSON.stringify(named), { ...LIBRARY_LIMITS, shapesPerItem: 2 });
+    expect(items.map((i) => i.name)).toEqual(["Item 1", "Lambda"]);
+    expect(skipped).toBe(1);
+    expect(() => readLibraryItems("nope")).toThrow("Not an Excalidraw library");
+  });
+  it("draws the legacy freehand type", () => {
+    expect(picture({ ...rect(), type: "draw", points: [[0, 0], [10, 5], [20, 0]] })).toContain("<path");
+  });
+  it("reads legacy rounded corners", () => {
+    expect(picture(rect({ roundness: undefined, strokeSharpness: "round" }))).toMatch(/rx="[1-9]/);
+    expect(picture(rect({ roundness: undefined, strokeSharpness: "sharp" }))).not.toContain("rx=");
+  });
+  it("accepts a 4-digit hex color", () => {
+    expect(picture(rect({ backgroundColor: "#ffff" }))).toContain('fill="#ffff"');
+  });
+  it("can draw with the colors and fills tldraw will paint, for thumbnails", () => {
+    const snapped = (...els: unknown[]) => convertExcalidrawLibrary(v2(els), LIBRARY_LIMITS, { snapColors: true }).pictures[0].svg;
+    // a colored background: that color for outline and fill
+    const colored = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "#5c940d" }));
+    expect(colored).toContain('stroke="#4cb05e"');
+    expect(colored).toContain('fill="#4cb05e"');
+    // a white background: the outline's color, and tldraw's page color inside
+    const white = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "#fff" }));
+    expect(white).toContain('stroke="#e03131"');
+    expect(white).toContain('fill="#fcfffe"');
+    // no background: no fill
+    const hollow = snapped(rect({ strokeColor: "#c92a2a", backgroundColor: "transparent" }));
+    expect(hollow).toContain('stroke="#e03131"');
+    expect(hollow).toContain('fill="none"');
   });
 });
