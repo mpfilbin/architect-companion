@@ -324,6 +324,8 @@ function withGroups(emitted: { el: Element; shape: ShapeSpec }[], shapes: ShapeS
 
 export interface EditableItem {
   name: string;
+  /** The item's 0-based position in the library file. */
+  index: number;
   spec: ShapesSpec;
   /** The item drawn as a picture in tldraw's colors, so it matches what is placed (an SVG data URL). */
   thumbnail: string;
@@ -339,7 +341,7 @@ export function convertLibraryToShapes(source: LibrarySource, limits: LibraryLim
   for (const item of read.items) {
     const spec = elementsToShapes(item.elements, limits);
     const picture = drawLibraryItem(item, limits, { snapColors: true });
-    if (spec && picture) items.push({ name: item.name, spec, thumbnail: `data:image/svg+xml;base64,${base64Utf8(picture.svg)}`, width: picture.width, height: picture.height });
+    if (spec && picture) items.push({ name: item.name, index: item.index, spec, thumbnail: `data:image/svg+xml;base64,${base64Utf8(picture.svg)}`, width: picture.width, height: picture.height });
     else skipped += 1;
   }
   if (items.length === 0) throw new Error("This library has nothing that can be drawn");

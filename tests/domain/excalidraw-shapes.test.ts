@@ -183,3 +183,8 @@ describe("reading a library once", () => {
     expect(convertExcalidrawLibrary(read).pictures).toEqual(convertExcalidrawLibrary(text).pictures);
   });
 });
+
+it("keeps each editable item's position in the library, through skips", () => {
+  const text = lib([rect()], [{ ...rect(), type: "image" }], [rect({ type: "diamond" })]);
+  expect(convertLibraryToShapes(text).items.map((i) => [i.name, i.index])).toEqual([["Item 1", 0], ["Item 3", 2]]);
+});
