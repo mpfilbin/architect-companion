@@ -19,3 +19,8 @@ Obsidian version: ____________ Plugin version: ____________
 - [ ] **13. Thumbnails.** The thumbnails of an editable group show the same colors and fills as the shapes you place from them (a white box with a colored outline stays near-white inside; a colored background stays that color).
 - [ ] **14. Pictures unchanged.** Import a cloud icon library as **Pictures**: it behaves exactly as before (exact colors, one picture per item).
 - [ ] **15. Editor not ready.** Click Import library… immediately after opening a sketch, before the canvas has finished loading (the panel is usable a moment before tldraw's editor is): only **Pictures** is offered, with a note.
+- [ ] **16. Both.** Import the Decision flow control library with **Import as: Both**. The group has a **Pictures | Editable** switch and starts on Editable (the suggestion).
+- [ ] **17. Place from each view.** Place a diamond from each view: the picture is an image, the editable one is real shapes you can retype. Switch, close and reopen the sketch: the group keeps its view.
+- [ ] **18. Rename and delete.** Rename a stencil: both versions take the new name. Delete one: both go.
+- [ ] **19. Import again.** Import the same library again: it asks before replacing the group.
+- [ ] **20. No pairs, no switch.** A group made of saved selections or SVG files shows no switch.
