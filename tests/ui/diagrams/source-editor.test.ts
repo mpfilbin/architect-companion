@@ -64,6 +64,13 @@ describe("createSourceEditor", () => {
     expect(onchange).toHaveBeenCalledWith("  graph TD");
   });
 
+  it("measures on the frame after an edit scrolls to the cursor, without an error", async () => {
+    const { content, onchange } = mount("graph TD");
+    tab(content);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(onchange).toHaveBeenCalledTimes(1);
+  });
+
   it("replaces the text from outside without reporting an edit", () => {
     const { content, onchange } = mount("graph TD");
     editor!.setText("graph LR");
