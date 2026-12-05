@@ -4,6 +4,7 @@ import {
 import type { DiagramDoc } from "./diagrams";
 import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
+import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel } from "./gaps";
 import { linkTitles, linkedIds } from "./links";
 import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
@@ -223,6 +224,31 @@ function buildBlocks(
           .join(", "),
       ]),
     });
+    const gaps = gapsByDomain(architecture.blocks);
+    if (gaps.length) {
+      const counts = gapCounts(architecture.blocks);
+      blocks.push({ kind: "h3", text: "Gap analysis" });
+      const today = styleById(architecture.baselineStyleId);
+      if (today) blocks.push({ kind: "p", text: `Style today: ${today.name}. Target style: ${style?.name ?? "not chosen"}.` });
+      blocks.push({
+        kind: "p",
+        text: `${counts.retained} retained, ${counts.changed} changed, ${counts.retired} retired, ${counts.new} new.`,
+      });
+      blocks.push({
+        kind: "table",
+        head: ["Block", "Domain", "Baseline", "Target", "Change", "What changes"],
+        rows: gaps.flatMap((group) =>
+          group.blocks.map((block) => [
+            block.name,
+            domainLabel(block.domain),
+            inBaseline(block) ? "Yes" : "No",
+            inTarget(block) ? "Yes" : "No",
+            stateLabel(block.state),
+            block.change,
+          ]),
+        ),
+      });
+    }
   }
 
   // Quality

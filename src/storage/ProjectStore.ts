@@ -1082,6 +1082,14 @@ export class ProjectStore {
     });
   }
 
+  /** Records the style the system has today; empty clears it. */
+  setBaselineStyle(styleId: string): Promise<ArchitectureDoc> {
+    return this.serialize(async () => {
+      if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
+      return this.updateArchitecture((d) => ({ ...d, baselineStyleId: styleId }));
+    });
+  }
+
   setIntegrationPattern(value: string): Promise<ArchitectureDoc> {
     return this.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
   }
@@ -1093,6 +1101,7 @@ export class ProjectStore {
         name: block.name.trim(),
         responsibility: block.responsibility.trim(),
         technology: block.technology.trim(),
+        change: block.change.trim(),
         dependsOn: block.dependsOn.filter((id) => id !== block.id),
       };
       if (!saved.name) throw new Error("Block name is required");

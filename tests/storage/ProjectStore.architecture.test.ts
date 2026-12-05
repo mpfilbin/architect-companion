@@ -8,7 +8,7 @@ beforeEach(() => resetObsidianStandIn());
 
 const FILE = "P/architecture/system.json";
 const block = (overrides: Partial<BuildingBlock> = {}): BuildingBlock => ({
-  id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], ...overrides,
+  id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "", ...overrides,
 });
 
 async function setup(doc?: unknown) {
@@ -30,11 +30,26 @@ describe("ProjectStore architecture", () => {
     expect(read().primaryStyleId).toBe("");
   });
 
+  it("records the style today, rejecting unknown ids, and clears it", async () => {
+    const { store, read } = await setup();
+    await store.setBaselineStyle("layered");
+    expect(read()).toMatchObject({ baselineStyleId: "layered", primaryStyleId: "" });
+    await expect(store.setBaselineStyle("nope")).rejects.toThrow("Choose a style from the catalog");
+    await store.setBaselineStyle("");
+    expect(read().baselineStyleId).toBe("");
+  });
+
+  it("keeps a block's state, domain and what changes, trimmed", async () => {
+    const { store, read } = await setup();
+    await store.upsertBlock(block({ state: "changed", domain: "data", change: "  Move to Kafka  " }));
+    expect(read().blocks[0]).toMatchObject({ state: "changed", domain: "data", change: "Move to Kafka" });
+  });
+
   it("changes only its own field, keeping other fields edited on disk", async () => {
     const { env, store, read } = await setup({ primaryStyleId: "", integrationPattern: "", blocks: [] });
     env.vault.poke(FILE, `${JSON.stringify({ primaryStyleId: "layered", integrationPattern: "", blocks: [block()] }, null, 2)}\n`);
     await store.setIntegrationPattern("choreography");
-    expect(read()).toEqual({ primaryStyleId: "layered", integrationPattern: "choreography", blocks: [block()] });
+    expect(read()).toEqual({ primaryStyleId: "layered", baselineStyleId: "", integrationPattern: "choreography", blocks: [block()] });
     await store.setIntegrationPattern("");
     expect(read().integrationPattern).toBe("");
   });
@@ -76,6 +91,6 @@ describe("ProjectStore architecture", () => {
   it("drops a rationale left in an older architecture file on the next save", async () => {
     const { store, read } = await setup({ primaryStyleId: "layered", rationale: "Small team", integrationPattern: "", blocks: [] });
     await store.setPrimaryStyle("microservices");
-    expect(read()).toEqual({ primaryStyleId: "microservices", integrationPattern: "", blocks: [] });
+    expect(read()).toEqual({ primaryStyleId: "microservices", baselineStyleId: "", integrationPattern: "", blocks: [] });
   });
 });

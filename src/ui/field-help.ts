@@ -92,6 +92,10 @@ export const FIELD_HELP = {
   "block.kind": "What sort of block this is. The selected style's own kinds come first, such as layer or service, then common kinds any architecture has, such as database, cache or external system.",
   "block.responsibility": "What this block is responsible for, in a sentence or two. A clear responsibility keeps blocks from overlapping.",
   "block.technology": "The main technology it is built with, such as Postgres, Spring Boot or a message queue.",
+  "block.domain": "Whether the block is part of the application, data or technology architecture. It groups the gap analysis; leave it empty if you do not need that.",
+  "block.state": "What happens to the block between today and the target: retained, changed, retired (removed) or new. Retained blocks are not gaps.",
+  "block.change": "What happens to the block and why, such as \"Move from the old queue to Kafka to meet the throughput target\".",
+  "gap.styleToday": "The architecture style the system has today, if it is moving to another. The style you chose as primary is the target.",
   "block.dependsOn": "The other blocks this one calls or needs in order to work. Switch on each dependency.",
 
   // Projects
@@ -113,7 +117,7 @@ export const FIELD_HELP = {
   "folder.parent": "The folder the new one goes in. Top level puts it directly in the module's own folder.",
   "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
   "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
-  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style and gap analysis, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 
 export type FieldHelpKey = keyof typeof FIELD_HELP;

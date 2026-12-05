@@ -2,7 +2,8 @@ import { Modal, Setting, type App } from "obsidian";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
 import { blockKindGroups } from "../../domain/architecture";
-import type { BuildingBlock } from "../../domain/types";
+import { BLOCK_DOMAINS, BLOCK_STATES } from "../../domain/gaps";
+import type { BlockDomain, BlockState, BuildingBlock } from "../../domain/types";
 
 export interface BlockModalOptions {
   mode: "add" | "edit";
@@ -41,6 +42,27 @@ export class BlockModal extends Modal {
       for (const kind of groups.common) dropdown.addOption(kind, kind);
       dropdown.setValue(this.draft.kind).onChange((value) => (this.draft.kind = value));
     });
+    fieldHelp(new Setting(contentEl).setName("Domain"), "block.domain").addDropdown((dropdown) => {
+      dropdown.addOption("", "Not set");
+      for (const domain of BLOCK_DOMAINS) dropdown.addOption(domain.value, domain.label);
+      dropdown.setValue(this.draft.domain).onChange((value) => (this.draft.domain = value as BlockDomain));
+    });
+    // What the block is changed to is only asked for once it is not simply retained.
+    let change: Setting | null = null;
+    const showChange = () => change?.settingEl.classList.toggle("ac-hidden", this.draft.state === "retained");
+    fieldHelp(new Setting(contentEl).setName("State"), "block.state").addDropdown((dropdown) => {
+      for (const state of BLOCK_STATES) dropdown.addOption(state.value, `${state.label}: ${state.detail}`);
+      dropdown.setValue(this.draft.state).onChange((value) => {
+        this.draft.state = value as BlockState;
+        showChange();
+      });
+    });
+    change = fieldHelp(new Setting(contentEl).setName("What changes"), "block.change").addTextArea((text) => {
+      text.inputEl.rows = 3;
+      text.setValue(this.draft.change).onChange((value) => (this.draft.change = value));
+    });
+    change.settingEl.classList.add("ac-setting-stacked");
+    showChange();
     // Stacked: the label on top and a full-width, taller text box below.
     const responsibility = fieldHelp(new Setting(contentEl).setName("Responsibility"), "block.responsibility").addTextArea((text) => {
       text.inputEl.rows = 6;

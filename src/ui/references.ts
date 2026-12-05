@@ -2,6 +2,7 @@ import type { ModuleId } from "./host";
 
 const BY_PATH: Record<string, { module: ModuleId; tab: string | null }> = {
   "/architecture": { module: "architecture", tab: null },
+  "/architecture/gaps": { module: "architecture", tab: "gaps" },
   "/risks": { module: "risks", tab: null },
   "/requirements": { module: "requirements", tab: null },
   "/quality": { module: "quality", tab: null },

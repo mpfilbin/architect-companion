@@ -77,7 +77,7 @@ describe("dialogs", () => {
     const other = newBlock({ name: "DB", kind: "Layer", responsibility: "" }, "b2");
     const modal = new BlockModal(app, { mode: "edit", block, kinds: ["Layer"], others: [other], onsubmit: vi.fn() });
     modal.open();
-    expectDialog(["Name", "Kind", "Responsibility", "Technology"], ["Save", "DB"]);
+    expectDialog(["Name", "Kind", "Domain", "State", "What changes", "Responsibility", "Technology"], ["Save", "DB"]);
     expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help-icon"));
   });
 

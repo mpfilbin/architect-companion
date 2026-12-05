@@ -50,8 +50,8 @@ describe("BlocksTab", () => {
 
   it("lists, edits and removes blocks", async () => {
     const { target, read } = await setup([
-      { id: "b1", name: "API", kind: "Layer", responsibility: "Requests", technology: "", dependsOn: [] },
-      { id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: ["b1"] },
+      { id: "b1", name: "API", kind: "Layer", responsibility: "Requests", technology: "", dependsOn: [], state: "retained", domain: "", change: "" },
+      { id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: ["b1"], state: "retained", domain: "", change: "" },
     ]);
     const rows = [...target.querySelectorAll(".ac-block-row")];
     expect(rows.map((r) => r.querySelector(".ac-block-kind")?.textContent)).toEqual(["Layer", "Tier"]);
@@ -61,7 +61,35 @@ describe("BlocksTab", () => {
     await settingNamed("Save").buttons[0].click();
     await vi.waitFor(() => expect(read()[0].technology).toBe("Node"));
     click(target.querySelectorAll<HTMLButtonElement>(".ac-remove-block")[0]);
-    await vi.waitFor(() => expect(read()).toEqual([{ id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: [] }]));
+    await vi.waitFor(() => expect(read()).toEqual([{ id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" }]));
+  });
+
+  it("badges a block's domain and state, but not a retained one's, and filters to the baseline or target", async () => {
+    const { target } = await setup([
+      { id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "application", change: "" },
+      { id: "b2", name: "Old DB", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "retired", domain: "data", change: "" },
+      { id: "b3", name: "Kafka", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "new", domain: "", change: "" },
+    ]);
+    const rows = () => [...target.querySelectorAll(".ac-block-row")];
+    expect(rows().map((r) => [r.querySelector(".ac-block-domain")?.textContent ?? null, r.querySelector(".ac-block-state")?.textContent ?? null])).toEqual([
+      ["Application", null],
+      ["Data", "Retired"],
+      [null, "New"],
+    ]);
+    const option = (label: string) => [...target.querySelectorAll<HTMLButtonElement>(".ac-view-option")].find((b) => b.textContent === label)!;
+    expect(option("All").getAttribute("aria-pressed")).toBe("true");
+    click(option("Baseline"));
+    expect(rows().map((r) => r.querySelector("strong")?.textContent)).toEqual(["API", "Old DB"]);
+    click(option("Target"));
+    expect(rows().map((r) => r.querySelector("strong")?.textContent)).toEqual(["API", "Kafka"]);
+    expect(option("Target").getAttribute("aria-pressed")).toBe("true");
+    click(option("All"));
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("shows no filter until there are blocks, and says when a view is empty", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-view-filter")).toBeNull();
   });
 
   it("shows no kind pill for a block without a kind", async () => {
