@@ -7,7 +7,6 @@ import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectStore } from "../storage/ProjectStore";
-import { excalidrawApi } from "./excalidraw";
 import type { KrokiClient } from "./kroki";
 import { mermaidSvg } from "./mermaid";
 import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
@@ -78,27 +77,20 @@ async function renderTldrawSketch<T>(store: ProjectStore, fileName: string, rend
   }
 }
 
-/**
- * The Sketches section for the Markdown note: tldraw sketches are rendered to report-assets/<fileName>.svg and
- * embedded (Obsidian can't render a .tldr embed); Excalidraw drawings are embedded as they are.
- */
+/** The Sketches section for the Markdown note: each sketch is rendered to report-assets/<fileName>.svg and embedded (Obsidian can't render a .tldr embed). */
 async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of store.listSketches()) {
     let embed: string | null = null;
-    if (info.engine === "excalidraw") {
-      embed = store.sketchFile(info.fileName)?.path ?? null;
-    } else {
-      const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
-      if (svg) {
-        try {
-          // The whole file name, like diagram assets, so a.tldr can't collide with another asset.
-          const relative = `report-assets/${info.fileName}.svg`;
-          await store.writeExport(relative, svg);
-          embed = `${store.root}/${relative}`;
-        } catch {
-          embed = null;
-        }
+    const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
+    if (svg) {
+      try {
+        // The whole file name, like diagram assets, so a.tldr can't collide with another asset.
+        const relative = `report-assets/${info.fileName}.svg`;
+        await store.writeExport(relative, svg);
+        embed = `${store.root}/${relative}`;
+      } catch {
+        embed = null;
       }
     }
     sketches.push({ title: titleInFolder(info.fileName, info.title), url: null, embed });
@@ -106,27 +98,12 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
   return sketches;
 }
 
-/**
- * The Sketches section for the PDF: Excalidraw drawings as data-URL SVGs, tldraw sketches as data-URL PNGs (see
- * TldrawPng), or a placeholder.
- */
-async function renderedSketches(store: ProjectStore, app: App, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
-  const excalidraw = excalidrawApi(app);
+/** The Sketches section for the PDF: each sketch as a data-URL PNG (see TldrawPng), or a placeholder. */
+async function renderedSketches(store: ProjectStore, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of store.listSketches()) {
-    let picture: { url: string | null; width?: number; height?: number } = { url: null };
-    if (info.engine === "excalidraw") {
-      const file = store.sketchFile(info.fileName);
-      try {
-        const svg = excalidraw?.canExport && file ? await excalidraw.exportSvg(file) : null;
-        picture = { url: svg ? svgToDataUrl(svg) : null };
-      } catch {
-        picture = { url: null };
-      }
-    } else {
-      const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
-      if (png) picture = pngPicture(png, SKETCH_PNG_PIXEL_RATIO);
-    }
+    const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
+    const picture = png ? pngPicture(png, SKETCH_PNG_PIXEL_RATIO) : { url: null };
     sketches.push({ title: titleInFolder(info.fileName, info.title), ...picture, embed: null });
   }
   return sketches;
@@ -143,7 +120,6 @@ function noteFile(file: TFile): NoteFile {
  */
 function renderContext(app: App, kroki: KrokiClient, tldrawPng: TldrawPng | null): NoteRenderContext {
   const fileAt = (path: string) => app.vault.getFileByPath(path);
-  const excalidraw = excalidrawApi(app);
   return {
     resolve(target, sourcePath) {
       const file = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
@@ -153,14 +129,13 @@ function renderContext(app: App, kroki: KrokiClient, tldrawPng: TldrawPng | null
     readBinary: async (file) => app.vault.readBinary(fileAt(file.path)!),
     mermaidSvg,
     kroki,
-    excalidrawSvg: excalidraw?.canExport ? async (file) => excalidraw.exportSvg(fileAt(file.path)!) : null,
     tldrawPng,
   };
 }
 
 /**
  * The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs and rendered tldraw
- * sketches become embeds of files in report-assets/; Excalidraw drawings are embedded directly.
+ * sketches become embeds of files in report-assets/.
  */
 export async function exportReportNote(input: ReportInput & { tldrawSvg?: TldrawSvg | null }): Promise<TFile> {
   const now = input.now ?? new Date();
@@ -229,7 +204,7 @@ export async function exportReportPdf(
     }
     entries.push({ diagram, imageUrl, embed: null });
   }
-  const sketches = await renderedSketches(input.store, input.app, input.tldrawPng ?? null);
+  const sketches = await renderedSketches(input.store, input.tldrawPng ?? null);
   const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
   // Too big for Chromium's URL limit: trim the report in stages until it fits.
   const summary = summarize(input.store.root, input.snapshot);

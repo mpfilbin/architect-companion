@@ -5,7 +5,6 @@ import { ProjectStore } from "../../src/storage/ProjectStore";
 import { KrokiClient } from "../../src/services/kroki";
 import { REPORT_NOTE, REPORT_PDF, budgetStages, exportReportNote, exportReportPdf } from "../../src/services/report-export";
 import type { PdfWindow } from "../../src/services/pdf";
-import { EXCALIDRAW_PLUGIN_ID } from "../../src/services/excalidraw";
 import { makeApp, seedProject } from "../support/vault";
 import { pngHeader } from "../support/png";
 
@@ -165,26 +164,13 @@ describe("report export", () => {
   });
 });
 
-function withExcalidraw(app: unknown, createSVG?: () => Promise<SVGSVGElement>) {
-  const ea = {
-    createSVG: vi.fn(createSVG ?? (async () => {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("id", "ex");
-      return svg;
-    })),
-    createPNG: vi.fn(),
-  };
-  (app as any).plugins = { getPlugin: (id: string) => (id === EXCALIDRAW_PLUGIN_ID ? { ea } : null) };
-  return ea;
-}
-
 const sectionOf = (text: string, start: string, end: string) => text.slice(text.indexOf(start), text.indexOf(end));
 
 describe("sketches section", () => {
   async function withSketches() {
     const ctx = await setup(false);
     await ctx.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
-    await ctx.env.vault.seed("P/sketches/map.excalidraw.md", "# Excalidraw\n");
+    await ctx.env.vault.seed("P/sketches/map.tldr", '{"document":{"map":true}}');
     return ctx;
   }
 
@@ -200,21 +186,17 @@ describe("sketches section", () => {
     expect(env.vault.text("P/report-assets/Payments/Refunds/board.tldr.svg")).toBe("<svg/>");
   });
 
-  it("renders tldraw sketches and Excalidraw drawings as images in the PDF", async () => {
+  it("renders every sketch as a PNG in the PDF", async () => {
     const { env, store, snapshot, kroki } = await withSketches();
-    const ea = withExcalidraw(env.app);
     const tldrawPng = vi.fn(async () => PNG);
     const { BrowserWindow, page } = pdfWindow();
     await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng });
     const section = sectionOf(page(), "<h2>Sketches</h2>", "</main>");
-    expect(section).toContain("<h3>A</h3>");
-    expect(section).toContain("<h3>Map</h3>");
-    // tldraw is rasterized for the PDF (print-time text layout can reflow its foreignObject labels); Excalidraw stays SVG.
+    // Rasterized for the PDF: print-time text layout can reflow tldraw's foreignObject labels.
     expect(section).toContain(`<img src="${pngUrl}" alt="A">`);
-    expect(section.match(/<img src="data:image\/svg\+xml;base64,/g)).toHaveLength(1);
+    expect(section).toContain(`<img src="${pngUrl}" alt="Map">`);
     expect(tldrawPng).toHaveBeenCalledWith({ document: {} });
     expect(section).not.toContain("width=");
-    expect(ea.createSVG).toHaveBeenCalledWith("P/sketches/map.excalidraw.md", true, { withBackground: true, withTheme: false });
     expect(page().indexOf("<h2>Architecture decisions</h2>")).toBeLessThan(page().indexOf("<h2>Sketches</h2>"));
   });
 
@@ -228,7 +210,6 @@ describe("sketches section", () => {
   it("shows placeholders in the PDF when a sketch can't be rendered", async () => {
     const { env, store, snapshot, kroki } = await withSketches();
     const { BrowserWindow, page } = pdfWindow();
-    // No Excalidraw plugin, and the tldraw renderer gives nothing.
     await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => null });
     expect(page()).toContain('<h3>A</h3>\n<p class="muted">Sketch could not be rendered: A</p>');
     expect(page()).toContain('<h3>Map</h3>\n<p class="muted">Sketch could not be rendered: Map</p>');
@@ -236,7 +217,6 @@ describe("sketches section", () => {
 
   it("shows placeholders in the PDF when a renderer throws or none is given", async () => {
     const { env, store, snapshot, kroki } = await withSketches();
-    withExcalidraw(env.app, async () => { throw new Error("boom"); });
     const { BrowserWindow, page } = pdfWindow();
     await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
     expect(page()).toContain("Sketch could not be rendered: A");
@@ -246,14 +226,14 @@ describe("sketches section", () => {
     expect(sectionOf(page(), "<h2>Sketches</h2>", "</main>")).not.toContain("<img");
   });
 
-  it("writes tldraw SVGs to report-assets and embeds them, and embeds Excalidraw drawings, in the Markdown note", async () => {
+  it("writes tldraw SVGs to report-assets and embeds them in the Markdown note", async () => {
     const { env, store, snapshot, kroki } = await withSketches();
     const tldrawSvg = vi.fn(async () => "<svg>t</svg>");
     await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg });
     expect(env.vault.text("P/report-assets/a.tldr.svg")).toBe("<svg>t</svg>");
     const note = env.vault.text(`P/${REPORT_NOTE}`)!;
     expect(note).toContain("### A\n\n![[P/report-assets/a.tldr.svg]]");
-    expect(note).toContain("### Map\n\n![[P/sketches/map.excalidraw.md]]");
+    expect(note).toContain("### Map\n\n![[P/report-assets/map.tldr.svg]]");
     expect(note.indexOf("## Sketches")).toBeGreaterThan(note.indexOf("## Diagrams"));
   });
 

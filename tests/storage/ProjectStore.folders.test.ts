@@ -48,7 +48,7 @@ describe("ProjectStore folders", () => {
     expect((await store.createDiagram("Flow", "mermaid", "graph TD")).fileName).toBe("flow.mmd");
     expect((await store.createDiagram("Flow", "mermaid", "graph TD", "A")).fileName).toBe("A/flow.mmd");
     expect(await store.createDiagram("Flow", "mermaid", "graph TD", "A")).toMatchObject({ fileName: "A/flow-2.mmd", title: "Flow 2" });
-    expect(await store.createSketch("Board", "A")).toMatchObject({ fileName: "A/board.tldr", title: "Board", engine: "tldraw" });
+    expect(await store.createSketch("Board", "A")).toMatchObject({ fileName: "A/board.tldr", title: "Board" });
     expect(env.vault.text("P/sketches/A/board.tldr")).toBe("{}\n");
     await expect(store.createDiagram("Flow", "mermaid", "x", "Gone")).rejects.toThrow("That folder no longer exists");
     await expect(store.createSketch("Board", "Gone")).rejects.toThrow("That folder no longer exists");
@@ -74,7 +74,7 @@ describe("ProjectStore folders", () => {
   it("moves items into folders and back, without renaming or overwriting", async () => {
     const { env, store } = await setup();
     await env.vault.seed("P/diagrams/flow.mmd", "top\n");
-    await env.vault.seed("P/sketches/map.excalidraw.md", "drawing");
+    await env.vault.seed("P/sketches/map.tldr", "drawing");
     await store.createFolder("diagrams", "", "A");
     await store.createFolder("sketches", "", "A");
     expect(await store.moveDiagram("flow.mmd", "A")).toBe("A/flow.mmd");
@@ -84,10 +84,10 @@ describe("ProjectStore folders", () => {
     await env.vault.seed("P/diagrams/flow.mmd", "other\n");
     await expect(store.moveDiagram("A/flow.mmd", "")).rejects.toThrow("That folder already has a file named flow.mmd");
     expect(env.vault.text("P/diagrams/flow.mmd")).toBe("other\n");
-    expect(await store.moveSketch("map.excalidraw.md", "A")).toBe("A/map.excalidraw.md");
-    expect(await store.moveSketch("A/map.excalidraw.md", "")).toBe("map.excalidraw.md");
-    await expect(store.moveSketch("map.excalidraw.md", "Gone")).rejects.toThrow("That folder no longer exists");
-    await expect(store.moveSketch("map.excalidraw.md", "exports")).rejects.toThrow("That folder no longer exists");
+    expect(await store.moveSketch("map.tldr", "A")).toBe("A/map.tldr");
+    expect(await store.moveSketch("A/map.tldr", "")).toBe("map.tldr");
+    await expect(store.moveSketch("map.tldr", "Gone")).rejects.toThrow("That folder no longer exists");
+    await expect(store.moveSketch("map.tldr", "exports")).rejects.toThrow("That folder no longer exists");
     await expect(store.moveDiagram("gone.mmd", "A")).rejects.toThrow("That diagram no longer exists");
     await expect(store.moveDiagram("../architect.json", "A")).rejects.toThrow("Diagram file name is not valid");
   });

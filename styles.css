@@ -344,8 +344,6 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-elicit-question { padding: var(--size-2-2) 0; flex-wrap: wrap; }
 .ac-captured-mark { color: var(--color-green); font-weight: var(--font-bold); }
 
-/* A list entry's title with an optional badge (an Excalidraw sketch). */
+/* A list entry's title with an optional badge (a note in the report, or missing). */
 .ac-file-title { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--size-4-2); }
 
-/* The Excalidraw sketch panel. */
-.ac-excalidraw-open { display: flex; flex-direction: column; align-items: flex-start; gap: var(--size-4-3); padding: var(--size-4-4) 0; color: var(--text-muted); }

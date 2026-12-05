@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isValidDiagramPath } from "../../src/domain/diagrams";
 import { folderTree, isValidFolderPath, itemCount, newFolderName, titleInFolder } from "../../src/domain/folders";
-import { sketchEngine, sketchTitle } from "../../src/domain/sketches";
+import { sketchTitle } from "../../src/domain/sketches";
 
 describe("folder paths", () => {
   it("accepts nested folders, but not dot folders, backslashes or the top-level exports folder", () => {
@@ -24,9 +24,7 @@ describe("folder paths", () => {
   it("titles and reads an item by its file name, whatever folder it is in", () => {
     expect(titleInFolder("context.puml", "Context")).toBe("Context");
     expect(titleInFolder("a/b/context.puml", "Context")).toBe("a / b / Context");
-    expect(sketchEngine("a/map.excalidraw.md")).toBe("excalidraw");
     expect(sketchTitle("a/context-map.tldr")).toBe("Context Map");
-    expect(sketchTitle("a/b/My map.excalidraw.md")).toBe("My map");
   });
 });
 

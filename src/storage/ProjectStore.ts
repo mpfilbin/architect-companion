@@ -31,12 +31,9 @@ import {
   type NotesIndex,
 } from "../domain/notes";
 import {
-  EXCALIDRAW_EXTENSIONS,
-  isAnySketchName,
-  isAnySketchPath,
+  isValidSketchFileName,
   isValidSketchPath,
   parseSketch,
-  sketchEngine,
   sketchFileName,
   sketchTitle,
   type SketchDoc,
@@ -438,25 +435,10 @@ export class ProjectStore {
   }
 
   listSketches(): SketchInfo[] {
-    return this.listTree("sketches", [SKETCH_EXTENSION, ...EXCALIDRAW_EXTENSIONS])
-      .filter((file) => isAnySketchName(file.name))
+    return this.listTree("sketches", [SKETCH_EXTENSION])
+      .filter((file) => isValidSketchFileName(file.name))
       .map((file) => this.sketchInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
-  }
-
-  sketchFile(fileName: string): TFile | null {
-    if (!isAnySketchPath(fileName)) return null;
-    return this.file(`sketches/${fileName}`);
-  }
-
-  /** The vault path of the sketches folder, or of a folder in it (where Excalidraw is asked to create drawings). */
-  sketchFolder(folder = ""): string {
-    return this.folderPath("sketches", folder);
-  }
-
-  /** Records a change made outside this store (Excalidraw created a drawing in sketches/). */
-  touchSketches(): Promise<void> {
-    return this.serialize(() => this.touchMeta());
   }
 
   async readSketch(fileName: string): Promise<SketchDoc> {
@@ -488,15 +470,15 @@ export class ProjectStore {
 
   deleteSketch(fileName: string): Promise<void> {
     return this.serialize(async () => {
-      const file = this.existingAnySketch(fileName);
+      const file = this.existingSketch(fileName);
       await this.app.fileManager.trashFile(file);
       await this.touchMeta();
     });
   }
 
-  /** Moves a sketch of either engine into `folder` ("" for the top level) and returns its new path. */
+  /** Moves a sketch into `folder` ("" for the top level) and returns its new path. */
   moveSketch(fileName: string, folder: string): Promise<string> {
-    return this.serialize(() => this.moveItem("sketches", this.existingAnySketch(fileName), fileName, folder));
+    return this.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
   }
 
   private existingSketch(fileName: string): TFile {
@@ -506,16 +488,9 @@ export class ProjectStore {
     return file;
   }
 
-  private existingAnySketch(fileName: string): TFile {
-    if (!isAnySketchPath(fileName)) throw new Error(SKETCH_INVALID);
-    const file = this.file(`sketches/${fileName}`);
-    if (!file) throw new Error(SKETCH_GONE);
-    return file;
-  }
-
   private sketchInfo(file: TFile): SketchInfo {
     const fileName = this.pathUnder("sketches", file);
-    return { fileName, title: sketchTitle(file.name), engine: sketchEngine(file.name), updatedAt: file.stat.mtime };
+    return { fileName, title: sketchTitle(file.name), updatedAt: file.stat.mtime };
   }
 
   /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */

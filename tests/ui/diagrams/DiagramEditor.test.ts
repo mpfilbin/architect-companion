@@ -19,11 +19,10 @@ afterEach(() => {
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
-async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", excalidraw = false) {
+async function setup(file = "flow.puml", source = "@startuml\n@enduml\n") {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(`P/diagrams/${file}`, source);
-  (env.app as any).plugins = { getPlugin: (id: string) => (excalidraw && id === "obsidian-excalidraw-plugin" ? {} : null) };
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const doc = await project.store.readDiagram(file);
@@ -151,12 +150,5 @@ describe("DiagramEditor", () => {
     await settingNamed("Delete").buttons[1].click();
     await vi.waitFor(() => expect(onclose).toHaveBeenCalled());
     expect(env.vault.text("P/diagrams/flow.puml")).toBeUndefined();
-  });
-
-  it("offers Open in Excalidraw only for .excalidraw with that plugin installed", async () => {
-    const plain = await setup("board.excalidraw", "{}\n", false);
-    expect(plain.target.querySelector(".ac-open-excalidraw")).toBeNull();
-    const withPlugin = await setup("board.excalidraw", "{}\n", true);
-    expect(withPlugin.target.querySelector(".ac-open-excalidraw")).not.toBeNull();
   });
 });

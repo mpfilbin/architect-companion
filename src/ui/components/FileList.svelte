@@ -4,7 +4,7 @@
   import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
   import Icon from "./Icon.svelte";
 
-  type Item = { fileName: string; title: string; detail?: string; badge?: string };
+  type Item = { fileName: string; title: string; detail?: string };
 
   let {
     heading,
@@ -136,7 +136,7 @@
       onclick={() => onopen(item.fileName)}
     >
       <span class="ac-style-text">
-        <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-purple ac-badge-plain ac-file-badge">{item.badge}</span>{/if}</span>
+        <span class="ac-file-title"><strong>{item.title}</strong></span>
         {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}
       </span>
     </button>

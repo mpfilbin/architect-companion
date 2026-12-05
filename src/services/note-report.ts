@@ -28,7 +28,6 @@ export interface NoteRenderContext {
   readBinary(file: NoteFile): Promise<ArrayBuffer>;
   mermaidSvg(source: string): Promise<string>;
   kroki: { enabled: boolean; svg(type: string, source: string): Promise<string> };
-  excalidrawSvg: ((file: NoteFile) => Promise<string>) | null;
   /** tldraw sketches are rasterized for the PDF: print layout can reflow their foreignObject text (spec §5.4). */
   tldrawPng: ((snapshot: unknown) => Promise<ArrayBuffer | null>) | null;
 }
@@ -59,11 +58,8 @@ async function embedBlock(target: string, name: string, sourcePath: string, ctx:
   if (!file) return picture(name, null);
   const lower = file.name.toLowerCase();
   try {
-    if (lower.endsWith(".excalidraw.md") || lower.endsWith(".excalidraw")) {
-      if (ctx.excalidrawSvg) return picture(name, svgToDataUrl(await ctx.excalidrawSvg(file)));
-      if (lower.endsWith(".excalidraw") && ctx.kroki.enabled) return picture(name, svgToDataUrl(await ctx.kroki.svg("excalidraw", await ctx.readText(file))));
-      return picture(name, null);
-    }
+    // An .excalidraw file is a diagram type Kroki draws; without Kroki its JSON is not worth printing.
+    if (lower.endsWith(".excalidraw")) return picture(name, ctx.kroki.enabled ? svgToDataUrl(await ctx.kroki.svg("excalidraw", await ctx.readText(file))) : null);
     const diagramType = diagramTypeForFile(file.name);
     if (diagramType) return diagramBlock(diagramType, await ctx.readText(file), ctx);
     if (lower.endsWith(".tldr")) {

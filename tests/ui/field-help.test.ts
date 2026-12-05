@@ -98,7 +98,7 @@ describe("dialogs", () => {
     new NewFolderModal(app, ["Payments"], vi.fn()).open();
     expectDialog(["Name", "Inside"], ["Create"]);
     resetObsidianStandIn();
-    new NewSketchModal(app, vi.fn(), { excalidraw: false, folders: ["Payments"] }).open();
+    new NewSketchModal(app, vi.fn(), { folders: ["Payments"] }).open();
     expectDialog(["Name", "Folder"], ["Create"]);
   });
 
