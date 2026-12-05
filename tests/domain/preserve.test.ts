@@ -19,8 +19,13 @@ describe("keepUnknownFields", () => {
   });
 
   it("tells links of different kinds apart when they name the same id", () => {
-    const onDisk = [{ kind: "decision", id: "1", why: "d" }, { kind: "requirement", id: "1", why: "r" }];
-    expect(keepUnknownFields(onDisk, [{ kind: "requirement", id: "1" }])).toEqual([{ kind: "requirement", id: "1", why: "r" }]);
+    const onDisk = { links: [{ kind: "decision", id: "1", why: "d" }, { kind: "requirement", id: "1", why: "r" }] };
+    expect(keepUnknownFields(onDisk, { links: [{ kind: "requirement", id: "1" }] })).toEqual({ links: [{ kind: "requirement", id: "1", why: "r" }] });
+  });
+
+  it("keeps an entry's unknown fields when its own `kind` changes, outside a links list", () => {
+    const onDisk = { blocks: [{ id: "b1", kind: "Layer", state: "retire" }] };
+    expect(keepUnknownFields(onDisk, { blocks: [{ id: "b1", kind: "Service" }] })).toEqual({ blocks: [{ id: "b1", kind: "Service", state: "retire" }] });
   });
 
   it("gives entries that share an id their own fields, in order", () => {
