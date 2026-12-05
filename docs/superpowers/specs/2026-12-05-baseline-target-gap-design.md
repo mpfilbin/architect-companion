@@ -1,6 +1,6 @@
 # Baseline, target and gap analysis (ADM roadmap step 3)
 
-Status: draft, for review.
+Status: approved 2026-12-05, with the three choices under "Decisions".
 
 ## Goal
 
@@ -83,12 +83,10 @@ checklist in `docs/testing/`.
 
 One pull request, version 0.35.0.
 
-## Open for review
+## Decisions
 
-1. **One list with a state per block**, as above, rather than separate baseline and target models. Separate models
-   would suit an enterprise architect who wants a target drawn from scratch, but every block would then exist twice
-   and have to be matched by hand to find the gaps.
-2. **A domain on each block.** It lets an enterprise architect group by data, application and technology, and costs
-   one dropdown. Without it the Gap analysis table is a single list.
-3. **The style today.** It costs one field and a choice on the Gap analysis tab, and it lets a migration read as
-   "from this style to that one". Without it the module cannot say where a system started.
+The three choices put to review were all taken as drafted (2026-12-05):
+
+1. One list of blocks with a state each, not separate baseline and target models.
+2. A domain on each block.
+3. A style today (`baselineStyleId`) beside the chosen, target style.
