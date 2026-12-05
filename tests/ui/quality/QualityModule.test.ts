@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { AbstractInputSuggest, inputSuggests, modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { characteristicById } from "../../../src/domain/catalog";
 import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -57,47 +57,112 @@ describe("QualityModule", () => {
     );
   });
 
-  it("lists the catalog alphabetically in the picker, with the first entry selected", async () => {
-    const { target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
-    const dropdown = settingNamed("Characteristic").dropdowns[0];
-    const ids = [...dropdown.options.keys()];
-    const names = ids.map((id) => characteristicById(id)!.name);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
-    expect(names[0]).toBe("Abstraction");
-    expect(dropdown.getValue()).toBe(ids[0]);
-    expect(ids[0]).toBe("abstraction");
-    expect(ids).toContain("extensibility");
-    expect(ids).not.toContain("performance");
-  });
+  /** Opens the add dialog, with its search box and the dropdown under it. */
+  async function openAddDialog(items?: ReturnType<typeof newQualityItem>[]) {
+    const env = await setup(items);
+    click(env.target.querySelector<HTMLButtonElement>(".ac-add")!);
+    const search = settingNamed("Characteristic").searches[0];
+    const focus = vi.spyOn(search.inputEl, "focus");
+    return {
+      ...env,
+      search,
+      focus,
+      suggest: inputSuggests.at(-1) as InstanceType<typeof AbstractInputSuggest> & { shown(): string[]; choose(text: string): void },
+      add: settingNamed("Add").buttons[0],
+      description: () => modals.at(-1)!.contentEl.querySelector(".ac-characteristic-description")!,
+    };
+  }
+  const names = (rows: string[]) => rows.map((row) => row.split(" | ")[0]);
+  const saved = (env: { vault: { text(path: string): string | undefined } }) =>
+    JSON.parse(env.vault.text("P/quality/characteristics.json")!).items.map((i: { catalogId: string }) => i.catalogId);
 
-  it("describes the selected characteristic in the dialog, and updates it when the selection changes", async () => {
-    const { target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
-    const description = () => modals.at(-1)!.contentEl.querySelector(".ac-characteristic-description")!;
-    const abstraction = characteristicById("abstraction")!;
-    expect(description().textContent).toBe(`${abstraction.category}. ${abstraction.definition}`);
+  it("starts with an empty search box, focused, and nothing to add", async () => {
+    const { search, focus, add, description } = await openAddDialog();
+    expect(search.getValue()).toBe("");
+    expect(search.placeholder).toBe("Type to search");
+    expect(add.disabled).toBe(true);
+    expect(description().textContent).toBe("");
     expect(description().getAttribute("aria-live")).toBe("polite");
-    settingNamed("Characteristic").dropdowns[0].change("extensibility");
-    const extensibility = characteristicById("extensibility")!;
-    expect(description().textContent).toBe(`${extensibility.category}. ${extensibility.definition}`);
-    expect(description().textContent).toContain("Structural.");
+    await vi.waitFor(() => expect(focus).toHaveBeenCalled());
   });
 
-  it("adds a characteristic from the catalog", async () => {
-    const { env, target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
-    expect(modals).toHaveLength(1);
-    const dropdown = settingNamed("Characteristic").dropdowns[0];
-    expect(dropdown.options.has("performance")).toBe(false);
-    dropdown.change("security");
-    await settingNamed("Add").buttons[0].click();
-    await vi.waitFor(() =>
-      expect(JSON.parse(env.vault.text("P/quality/characteristics.json")!).items.map((i: { catalogId: string }) => i.catalogId)).toEqual([
-        "performance",
-        "security",
-      ]),
-    );
+  it("lists the characteristics not yet in the project alphabetically, each with its category", async () => {
+    const { search, suggest } = await openAddDialog();
+    search.change("");
+    const rows = suggest.shown();
+    expect(names(rows)).toEqual([...names(rows)].sort((a, b) => a.localeCompare(b)));
+    expect(rows[0]).toMatch(/^Abstraction \| /);
+    expect(rows).toContain("Security | Cross-cutting");
+    expect(names(rows)).not.toContain("Performance");
+  });
+
+  it("filters the dropdown as you type, and says when nothing matches", async () => {
+    const { search, suggest, add, description } = await openAddDialog();
+    search.change("secu");
+    expect(names(suggest.shown())[0]).toBe("Security");
+    expect(suggest.shown().every((row) => row.toLowerCase().includes("secu"))).toBe(true);
+    expect(add.disabled).toBe(true); // a partial name chooses nothing
+    search.change("zzz");
+    expect(suggest.shown()).toEqual([]);
+    expect(description().textContent).toBe('No characteristic matches "zzz".');
+    search.change("secu");
+    expect(description().textContent).toBe("");
+  });
+
+  it("picks from the dropdown: fills the box, describes the choice, and moves on to Add", async () => {
+    const { env, search, suggest, add, description } = await openAddDialog();
+    const addFocus = vi.spyOn(add.buttonEl, "focus");
+    search.change("exten");
+    suggest.choose("Extensibility");
+    const extensibility = characteristicById("extensibility")!;
+    expect(search.getValue()).toBe("Extensibility");
+    expect(suggest.isOpen).toBe(false);
+    expect(description().textContent).toBe(`${extensibility.category}. ${extensibility.definition}`);
+    expect(add.disabled).toBe(false);
+    expect(addFocus).toHaveBeenCalled();
+    await add.click();
+    await vi.waitFor(() => expect(saved(env)).toEqual(["performance", "extensibility"]));
+    expect(modals.at(-1)!.isOpen).toBe(false);
+  });
+
+  it("accepts a full name typed in any case, and drops the choice when the text changes", async () => {
+    const { env, search, add, description } = await openAddDialog();
+    search.change("  security ");
+    expect(add.disabled).toBe(false);
+    expect(description().textContent).toContain(characteristicById("security")!.definition);
+    search.change("securit");
+    expect(add.disabled).toBe(true);
+    expect(description().textContent).toBe("");
+    search.change("Security");
+    await add.click();
+    await vi.waitFor(() => expect(saved(env)).toEqual(["performance", "security"]));
+  });
+
+  it("cannot add a characteristic the project already has", async () => {
+    const { search, suggest, add } = await openAddDialog();
+    search.change("Performance");
+    expect(names(suggest.shown())).not.toContain("Performance");
+    expect(add.disabled).toBe(true);
+    await add.click();
+    expect(modals.at(-1)!.isOpen).toBe(true);
+  });
+
+  it("shows the whole list again, with nothing chosen, after the clear button", async () => {
+    const { search, suggest, add, description } = await openAddDialog();
+    search.change("secu");
+    suggest.choose("Security");
+    search.clearButtonEl.click();
+    expect(search.getValue()).toBe("");
+    expect(add.disabled).toBe(true);
+    expect(description().textContent).toBe("");
+    expect(suggest.shown().length).toBeGreaterThan(30);
+  });
+
+  it("closes the dropdown with the dialog", async () => {
+    const { search, suggest } = await openAddDialog();
+    search.change("secu");
+    modals.at(-1)!.close();
+    expect(suggest.isOpen).toBe(false);
   });
 
   it("opens on the Attributes tab, without the trade-offs", async () => {

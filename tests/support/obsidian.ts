@@ -59,6 +59,7 @@ export function resetObsidianStandIn(): void {
   notices.length = 0;
   modals.length = 0;
   createdSettings.length = 0;
+  inputSuggests.length = 0;
   markdownRenders.length = 0;
 }
 
@@ -317,7 +318,92 @@ export class DropdownComponent extends ValueComponent<string> {
   }
 }
 
+export class SearchComponent extends TextComponent {
+  inputEl: HTMLInputElement = typeof document === "undefined" ? ({} as any) : document.createElement("input");
+  clearButtonEl: HTMLElement = typeof document === "undefined" ? ({} as any) : document.createElement("div");
+  constructor() {
+    super();
+    if (typeof document === "undefined") return;
+    this.inputEl.type = "search";
+    this.inputEl.addEventListener("input", () => void this.changeHandler?.(this.inputEl.value));
+    // As in Obsidian: empties the box and reports the change, but fires no input event.
+    this.clearButtonEl.addEventListener("click", () => {
+      this.inputEl.value = "";
+      void this.changeHandler?.("");
+      this.inputEl.focus();
+    });
+  }
+  getValue(): string {
+    return this.inputEl.value;
+  }
+  setValue(value: string): this {
+    this.inputEl.value = value;
+    return this;
+  }
+  /** Test helper: simulate the user typing. */
+  change(value: string): void {
+    this.inputEl.value = value;
+    this.inputEl.dispatchEvent(new Event("input"));
+  }
+}
+
+/** The input suggestions created so far (test helper). */
+export const inputSuggests: AbstractInputSuggest<any>[] = [];
+
+export abstract class AbstractInputSuggest<T> {
+  isOpen = false;
+  private items: T[] = [];
+  private selectHandler: ((value: T, evt: unknown) => unknown) | null = null;
+  constructor(public app: App, private readonly textInputEl: HTMLInputElement) {
+    const show = () => {
+      this.items = this.getSuggestions(this.textInputEl.value);
+      this.isOpen = this.items.length > 0;
+    };
+    textInputEl.addEventListener("input", show);
+    textInputEl.addEventListener("focus", show);
+    textInputEl.addEventListener("blur", () => this.close());
+    inputSuggests.push(this);
+  }
+  protected abstract getSuggestions(query: string): T[];
+  abstract renderSuggestion(value: T, el: HTMLElement): void;
+  onSelect(handler: (value: T, evt: unknown) => unknown): this {
+    this.selectHandler = handler;
+    return this;
+  }
+  selectSuggestion(value: T, evt: unknown): void {
+    this.selectHandler?.(value, evt);
+  }
+  close(): void {
+    this.isOpen = false;
+  }
+  private rows(): { item: T; el: HTMLElement }[] {
+    if (!this.isOpen) return [];
+    return this.items.map((item) => {
+      const el = document.createElement("div");
+      this.renderSuggestion(item, el);
+      return { item, el };
+    });
+  }
+  /** Test helper: what the open dropdown shows, one string per row with its parts joined by " | ". */
+  shown(): string[] {
+    return this.rows().map(({ el }) => [...el.children].map((child) => child.textContent).join(" | "));
+  }
+  /** Test helper: pick the row whose first line is `text`. */
+  choose(text: string): void {
+    const row = this.rows().find(({ el }) => el.firstElementChild?.textContent === text);
+    if (!row) throw new Error(`No suggestion "${text}"`);
+    this.selectSuggestion(row.item, null);
+  }
+}
+
 export class ButtonComponent {
+  buttonEl: HTMLButtonElement = typeof document === "undefined" ? ({} as any) : document.createElement("button");
+  disabled = false;
+  setDisabled(disabled: boolean): this {
+    this.disabled = disabled;
+    this.buttonEl.disabled = disabled;
+    return this;
+  }
   text = "";
   cta = false;
   warning = false;
@@ -338,8 +424,9 @@ export class ButtonComponent {
     this.clickHandler = handler;
     return this;
   }
-  /** Test helper. */
+  /** Test helper. As in Obsidian, a disabled button does nothing. */
   async click(): Promise<void> {
+    if (this.disabled) return;
     await this.clickHandler?.();
   }
 }
@@ -351,6 +438,7 @@ export class Setting {
   settingEl: HTMLElement = typeof document === "undefined" ? ({ classList: new Set() } as any) : document.createElement("div");
   nameEl: HTMLElement = typeof document === "undefined" ? ({} as any) : this.settingEl.appendChild(document.createElement("div"));
   texts: TextComponent[] = [];
+  searches: SearchComponent[] = [];
   textAreas: TextAreaComponent[] = [];
   toggles: ToggleComponent[] = [];
   dropdowns: DropdownComponent[] = [];
@@ -375,6 +463,12 @@ export class Setting {
   addText(cb: (text: TextComponent) => unknown): this {
     const component = new TextComponent();
     this.texts.push(component);
+    cb(component);
+    return this;
+  }
+  addSearch(cb: (search: SearchComponent) => unknown): this {
+    const component = new SearchComponent();
+    this.searches.push(component);
     cb(component);
     return this;
   }
