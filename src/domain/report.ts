@@ -5,8 +5,9 @@ import type { DiagramDoc } from "./diagrams";
 import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
 import { fence } from "./markdown";
+import { ADM_PHASES } from "./adm";
 import {
-  ADM_PHASES, CATEGORIES, RISK_STATUSES, classificationMeta, impactMeta, initialImpact, isOpen, labelOf,
+  CATEGORIES, RISK_STATUSES, classificationMeta, impactMeta, initialImpact, isOpen, labelOf,
   residualClass, residualImpact, sortedRisks,
 } from "./risks";
 import { referencesTo } from "./traceability";

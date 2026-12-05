@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ADM_GUIDE, ADM_PHASES, CLASSIFICATIONS, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../domain/risks";
-  import AdmCycle from "./AdmCycle.svelte";
+  import { ADM_GUIDE, ADM_PHASES } from "../../domain/adm";
+  import { ADM_RISK_WORK, CLASSIFICATIONS, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../domain/risks";
+  import AdmCycle from "../components/AdmCycle.svelte";
   import ProcessLoop from "./ProcessLoop.svelte";
 </script>
 
@@ -77,7 +78,7 @@
         <strong>{ADM_PHASES[i].label}</strong>
         <div class="ac-muted">{guide.purpose}</div>
         <div class="ac-hint ac-process-adm-outputs">Key outputs: {guide.outputs}</div>
-        <div class="ac-process-adm-risk">Risk work: {guide.risk}</div>
+        <div class="ac-process-adm-risk">Risk work: {ADM_RISK_WORK[guide.id]}</div>
       </li>
     {/each}
   </ul>

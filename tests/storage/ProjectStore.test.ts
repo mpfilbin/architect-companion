@@ -1,6 +1,6 @@
 // tests/storage/ProjectStore.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ProjectStore } from "../../src/storage/ProjectStore";
+import { NEWER_FORMAT, ProjectStore } from "../../src/storage/ProjectStore";
 import { blankAdr } from "../../src/domain/adr";
 import { makeApp, seedProject } from "../support/vault";
 
@@ -216,5 +216,76 @@ describe("watch", () => {
     env.vault.emit("rename", { path: "Elsewhere/a.md" }, "P/decisions/a.md");
     vi.advanceTimersByTime(10);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("data a newer version stored", () => {
+  const read = (path: string) => JSON.parse(env.vault.text(path)!);
+  const seed = (path: string, value: unknown) => env.vault.seed(path, `${JSON.stringify(value, null, 2)}\n`);
+
+  async function open(schemaVersion = 1) {
+    await seedProject(env.vault, "P");
+    await seed("P/architect.json", { ...read("P/architect.json"), schemaVersion, method: "togaf" });
+    await seed("P/architecture/system.json", { primaryStyleId: "", integrationPattern: "", states: ["baseline"], blocks: [{ id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], state: "retire" }, { id: "b2", name: "DB", kind: "Layer", responsibility: "", technology: "", dependsOn: ["b1"], state: "new" }] });
+    await seed("P/quality/characteristics.json", { items: [{ id: "q1", catalogId: "security", name: "Security", scenario: { measure: "m", artifact: "gateway" }, principleIds: ["p1"] }, { id: "q2", catalogId: "cost", name: "Cost", weight: 2 }], tradeoffs: [{ id: "t1", leftId: "security", rightId: "cost", decision: "", adrFileName: "", reviewed: "2027" }] });
+    await seed("P/requirements/requirements.json", { items: [{ id: "REQ-001", statement: "Old", stakeholderIds: ["s1"] }], baseline: 3 });
+    await seed("P/risks/risks.json", { items: [{ id: "RSK-001", name: "Risk", workPackage: "wp1" }] });
+    const store = await ProjectStore.open(env.app, "P");
+    return { store, snapshot: await store.loadAll() };
+  }
+
+  it("survives edits to every structured document, including drafts that never saw it", async () => {
+    const { store, snapshot } = await open();
+    // Built afresh, as a form or dialog may do, without the unknown fields.
+    await store.upsertBlock({ id: "b1", name: "Gateway", kind: "Layer", responsibility: "", technology: "", dependsOn: [] });
+    await store.upsertQualityItem({ ...snapshot.quality.items[0], notes: "edited" });
+    await store.moveQualityItem("q2", 0);
+    await store.upsertTradeoff({ id: "other", leftId: "security", rightId: "cost", decision: "lean", adrFileName: "" });
+    await store.upsertRequirement({ ...snapshot.requirements.items[0], statement: "New" });
+    await store.upsertRisk({ ...snapshot.risks.items[0], name: "Renamed" });
+    await store.updateMeta("Renamed", "");
+
+    expect(read("P/architect.json")).toMatchObject({ name: "Renamed", method: "togaf" });
+    const architecture = read("P/architecture/system.json");
+    expect(architecture.states).toEqual(["baseline"]);
+    expect(architecture.blocks.map((b: any) => [b.name, b.state])).toEqual([["Gateway", "retire"], ["DB", "new"]]);
+    const quality = read("P/quality/characteristics.json");
+    expect(quality.items.map((i: any) => i.id)).toEqual(["q2", "q1"]);
+    expect(quality.items[0].weight).toBe(2);
+    expect(quality.items[1]).toMatchObject({ notes: "edited", principleIds: ["p1"], scenario: { measure: "m", artifact: "gateway" } });
+    expect(quality.tradeoffs).toEqual([expect.objectContaining({ id: "t1", decision: "lean", reviewed: "2027" })]);
+    expect(read("P/requirements/requirements.json")).toMatchObject({ baseline: 3, items: [{ statement: "New", stakeholderIds: ["s1"] }] });
+    expect(read("P/risks/risks.json").items[0]).toMatchObject({ name: "Renamed", workPackage: "wp1" });
+  });
+
+  it("goes with the item when the item is deleted", async () => {
+    const { store } = await open();
+    await store.removeBlock("b1");
+    expect(read("P/architecture/system.json").blocks).toEqual([expect.objectContaining({ id: "b2", state: "new", dependsOn: [] })]);
+  });
+
+  it("is not edited at all when the project's format is newer, and the project says so", async () => {
+    const { store, snapshot } = await open(2);
+    expect(store.problems()).toEqual([{ file: "architect.json", message: NEWER_FORMAT }]);
+    const before = ["architect.json", "architecture/system.json", "quality/characteristics.json", "requirements/requirements.json", "risks/risks.json"].map((f) => env.vault.text(`P/${f}`));
+    await expect(store.upsertBlock(snapshot.architecture.blocks[0])).rejects.toThrow(NEWER_FORMAT);
+    await expect(store.upsertQualityItem(snapshot.quality.items[0])).rejects.toThrow(NEWER_FORMAT);
+    await expect(store.upsertRequirement(snapshot.requirements.items[0])).rejects.toThrow(NEWER_FORMAT);
+    await expect(store.deleteRisk("RSK-001")).rejects.toThrow(NEWER_FORMAT);
+    await expect(store.updateMeta("Renamed", "")).rejects.toThrow(NEWER_FORMAT);
+    await expect(store.saveAdr({ ...blankAdr(), title: "Choose" })).rejects.toThrow(NEWER_FORMAT);
+    await env.vault.seed("P/decisions/0001-a.md", "# a\n");
+    await expect(store.deleteAdr("0001-a.md")).rejects.toThrow(NEWER_FORMAT);
+    expect(env.vault.text("P/decisions/0001-a.md")).toBe("# a\n");
+    expect(["architect.json", "architecture/system.json", "quality/characteristics.json", "requirements/requirements.json", "risks/risks.json"].map((f) => env.vault.text(`P/${f}`))).toEqual(before);
+  });
+
+  it("can be edited again once the format is one this version knows", async () => {
+    const { store } = await open(2);
+    await seed("P/architect.json", { ...read("P/architect.json"), schemaVersion: 1 });
+    await store.loadAll();
+    expect(store.problems()).toEqual([]);
+    await store.updateMeta("Renamed", "");
+    expect(read("P/architect.json").name).toBe("Renamed");
   });
 });

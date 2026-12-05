@@ -2,6 +2,7 @@ import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, 
 import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
+import { keepUnknownFields } from "../domain/preserve";
 import {
   diagramFileName,
   diagramTitle,
@@ -107,6 +108,32 @@ export type FolderModule = "diagrams" | "sketches";
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+export const NEWER_FORMAT = "This project uses a newer format than this version of Architect Companion. Update the plugin before editing it.";
+
+/** Whether architect.json says a newer version of the format wrote this project. */
+function isNewerFormat(meta: unknown): boolean {
+  return isRecord(meta) && typeof meta.schemaVersion === "number" && meta.schemaVersion > SCHEMA_VERSION;
+}
+
+/** Fields this plugin once stored and removed on purpose, by file. Saving drops them, unlike fields it never knew. */
+const RETIRED_FIELDS: Record<string, string[]> = {
+  [PROJECT_FILES.architecture]: ["rationale"],
+};
+
+function withoutRetired(relative: string, parsed: unknown): unknown {
+  const retired = RETIRED_FIELDS[relative];
+  if (!retired || !isRecord(parsed)) return parsed;
+  return Object.fromEntries(Object.entries(parsed).filter(([key]) => !retired.includes(key)));
+}
+
+function parsedOr(text: string, fallback: unknown): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return fallback;
+  }
 }
 
 function cannotSave(relative: string): string {
@@ -220,6 +247,8 @@ export class ProjectStore {
 
   async loadAll(): Promise<ProjectSnapshot> {
     const meta = await this.readMeta();
+    if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
+    else this.problemMap.delete(PROJECT_FILES.meta);
     const [architecture, quality, requirements, risks, adrs] = await Promise.all([
       this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
       this.readJson(PROJECT_FILES.quality, normalizeQuality),
@@ -282,6 +311,7 @@ export class ProjectStore {
   }
 
   private async doSaveAdr(input: Adr): Promise<Adr> {
+    await this.assertKnownFormat();
     const title = input.title.trim();
     if (!title) throw new Error("Decision title is required");
     const existing = await this.listAdrs();
@@ -316,6 +346,7 @@ export class ProjectStore {
   }
 
   private async doDeleteAdr(fileName: string): Promise<void> {
+    await this.assertKnownFormat();
     const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
     await this.app.fileManager.trashFile(file);
@@ -327,7 +358,7 @@ export class ProjectStore {
     if (!trimmed) throw new Error("Project name is required");
     const current = await this.readMeta();
     const next: ProjectMeta = { ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() };
-    await this.writeJson(PROJECT_FILES.meta, next);
+    await this.writeMeta(next);
     return next;
   }
 
@@ -864,6 +895,7 @@ export class ProjectStore {
    */
   private async updateDoc<T>(relative: string, normalize: (value: unknown) => T, mutate: (doc: T) => T): Promise<T> {
     if (this.unreadable.has(relative)) throw new Error(cannotSave(relative));
+    await this.assertKnownFormat();
     const existing = this.file(relative);
     let result: T | undefined;
     if (!existing) {
@@ -886,7 +918,7 @@ export class ProjectStore {
           throw new Error(cannotSave(relative));
         }
         result = mutate(normalized);
-        return json(result);
+        return json(keepUnknownFields(withoutRetired(relative, parsed), result));
       });
     }
     await this.touchMeta();
@@ -1020,11 +1052,24 @@ export class ProjectStore {
     return this.updateDoc<ArchitectureDoc>(PROJECT_FILES.architecture, normalizeArchitecture, mutate);
   }
 
-  private async writeJson(relative: string, value: unknown): Promise<void> {
-    if (this.unreadable.has(relative)) {
-      throw new Error(cannotSave(relative));
+  /** Refuses to edit a project a newer format wrote: this version may not understand what it would be changing. */
+  private async assertKnownFormat(): Promise<void> {
+    const file = this.file(PROJECT_FILES.meta);
+    if (file && isNewerFormat(parsedOr(await this.app.vault.cachedRead(file), null))) throw new Error(NEWER_FORMAT);
+  }
+
+  /** Rewrites architect.json, keeping fields this version does not know. */
+  private async writeMeta(meta: ProjectMeta): Promise<void> {
+    if (this.unreadable.has(PROJECT_FILES.meta)) {
+      throw new Error(cannotSave(PROJECT_FILES.meta));
     }
-    await this.writeText(relative, json(value));
+    const file = this.file(PROJECT_FILES.meta);
+    if (!file) throw new Error(NOT_A_PROJECT);
+    await this.app.vault.process(file, (data) => {
+      const onDisk = parsedOr(data, null);
+      if (isNewerFormat(onDisk)) throw new Error(NEWER_FORMAT);
+      return json(keepUnknownFields(onDisk, meta));
+    });
   }
 
   private async writeText(relative: string, text: string): Promise<void> {
@@ -1046,7 +1091,7 @@ export class ProjectStore {
   private async touchMeta(): Promise<void> {
     try {
       const meta = await this.readMeta();
-      await this.writeJson(PROJECT_FILES.meta, { ...meta, updated: new Date().toISOString() });
+      await this.writeMeta({ ...meta, updated: new Date().toISOString() });
     } catch {
       // architect.json is unreadable or couldn't be written; the next load reports it.
     }

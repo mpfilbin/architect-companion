@@ -69,19 +69,6 @@ export const CATEGORIES: { id: RiskCategory; label: string; detail: string }[] =
   { id: "external", label: "External", detail: "A supplier, partner, or outside event may intervene" },
 ];
 
-export const ADM_PHASES: { id: string; label: string; detail: string }[] = [
-  { id: "preliminary", label: "Preliminary", detail: "Framework and principles" },
-  { id: "A", label: "A · Vision", detail: "Scope, stakeholders, and approval" },
-  { id: "B", label: "B · Business", detail: "Business architecture" },
-  { id: "C", label: "C · Information", detail: "Data and application architecture" },
-  { id: "D", label: "D · Technology", detail: "Technology architecture" },
-  { id: "E", label: "E · Solutions", detail: "Opportunities and solutions" },
-  { id: "F", label: "F · Migration", detail: "Migration planning" },
-  { id: "G", label: "G · Governance", detail: "Implementation governance" },
-  { id: "H", label: "H · Change", detail: "Architecture change management" },
-  { id: "requirements", label: "Requirements", detail: "Ongoing, across every phase" },
-];
-
 export const RISK_STATUSES: { id: RiskStatus; label: string }[] = [
   { id: "identified", label: "Identified" },
   { id: "assessed", label: "Assessed" },
@@ -161,72 +148,19 @@ export const PROCESS_STEPS: ProcessStep[] = [
   },
 ];
 
-/**
- * What each ADM phase is for, what it produces, and the risk work that belongs there, in this app's words.
- * Keyed by the ADM_PHASES ids, in the same order.
- */
-export const ADM_GUIDE: { id: string; purpose: string; outputs: string; risk: string }[] = [
-  {
-    id: "preliminary",
-    purpose: "Prepare the organization for architecture work: who does it, which principles guide it, and how the framework is tailored.",
-    outputs: "Architecture principles, a tailored framework, and the organizational model for architecture.",
-    risk: "Agree the categories, the rating scales, and where Acceptable ends, in line with the organization's own risk policy.",
-  },
-  {
-    id: "A",
-    purpose: "Set the scope, identify the stakeholders, describe the target in outline, and get approval to proceed.",
-    outputs: "The Architecture Vision and the Statement of Architecture Work.",
-    risk: "Identify the first risks to the transformation and how each will be handled, before the work is approved.",
-  },
-  {
-    id: "B",
-    purpose: "Describe the business as it is and as it should be: capabilities, processes, organization, and the gaps between them.",
-    outputs: "The baseline and target business architecture, and its gap analysis.",
-    risk: "Look for risks in the business change itself: new processes, changed roles, and capabilities the organization lacks.",
-  },
-  {
-    id: "C",
-    purpose: "Describe the data and the applications, as they are and as they should be, and the gaps between them.",
-    outputs: "The baseline and target data and application architectures, and their gap analysis.",
-    risk: "Look for risks in data quality, data migration, and dependencies between applications.",
-  },
-  {
-    id: "D",
-    purpose: "Describe the technology that will host the applications and data, as it is and as it should be.",
-    outputs: "The baseline and target technology architecture, and its gap analysis.",
-    risk: "Look for risks in platforms, capacity, suppliers, and technology nearing end of life.",
-  },
-  {
-    id: "E",
-    purpose: "Consolidate the gaps from B to D into work packages, and define the transition architectures on the way to the target.",
-    outputs: "Work packages, transition architectures, and a first implementation and migration plan.",
-    risk: "Weigh risk when choosing and grouping the work, and check the organization is ready for the change.",
-  },
-  {
-    id: "F",
-    purpose: "Order the work packages by value, cost, and risk, and finalize the plan for moving to the target.",
-    outputs: "The finalized implementation and migration plan.",
-    risk: "Turn mitigations into planned work, and rate the residual risk each step of the plan leaves behind.",
-  },
-  {
-    id: "G",
-    purpose: "Oversee the implementation so that what is built conforms to the architecture.",
-    outputs: "Architecture contracts and compliance assessments.",
-    risk: "Monitor: check that mitigations are delivered, and re-rate risks as the implementation goes on.",
-  },
-  {
-    id: "H",
-    purpose: "Manage changes to the architecture once it is in place, and decide when a change needs a new cycle.",
-    outputs: "Change requests, and updates to the architecture or a new cycle of the ADM.",
-    risk: "Re-assess the risks a change touches, and look for new ones it brings.",
-  },
-  {
-    id: "requirements",
-    purpose: "Keep the architecture requirements current throughout. It sits at the centre and feeds every phase.",
-    outputs: "The architecture requirements specification and the requirements repository.",
-    risk: "A changed requirement can create or retire a risk. Review the register when requirements move.",
-  },
-];
+/** The risk work that belongs in each ADM phase, keyed by the ADM_PHASES ids. */
+export const ADM_RISK_WORK: Record<string, string> = {
+  preliminary: "Agree the categories, the rating scales, and where Acceptable ends, in line with the organization's own risk policy.",
+  A: "Identify the first risks to the transformation and how each will be handled, before the work is approved.",
+  B: "Look for risks in the business change itself: new processes, changed roles, and capabilities the organization lacks.",
+  C: "Look for risks in data quality, data migration, and dependencies between applications.",
+  D: "Look for risks in platforms, capacity, suppliers, and technology nearing end of life.",
+  E: "Weigh risk when choosing and grouping the work, and check the organization is ready for the change.",
+  F: "Turn mitigations into planned work, and rate the residual risk each step of the plan leaves behind.",
+  G: "Monitor: check that mitigations are delivered, and re-rate risks as the implementation goes on.",
+  H: "Re-assess the risks a change touches, and look for new ones it brings.",
+  requirements: "A changed requirement can create or retire a risk. Review the register when requirements move.",
+};
 
 /** Practical habits for keeping the register useful. */
 export const RISK_TIPS: string[] = [

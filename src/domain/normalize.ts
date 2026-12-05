@@ -10,6 +10,7 @@ import type {
   RisksDoc,
   TradeoffNote,
 } from "./types";
+import { ADM_PHASES } from "./adm";
 import { SCHEMA_VERSION } from "./types";
 
 // Ported from $APP/main/services/project-store.ts and fs-utils.ts. Behavior must not change:
@@ -167,7 +168,7 @@ const RISK_CATEGORIES = [
   "external",
 ] as const;
 const RISK_STATUSES = ["identified", "assessed", "mitigating", "monitoring", "closed"] as const;
-const ADM_PHASES = ["preliminary", "A", "B", "C", "D", "E", "F", "G", "H", "requirements"] as const;
+const ADM_PHASE_IDS = ADM_PHASES.map((phase) => phase.id);
 
 function normalizeRisk(value: unknown): ArchitectureRisk | null {
   if (!isRecord(value) || typeof value.id !== "string") return null;
@@ -178,7 +179,7 @@ function normalizeRisk(value: unknown): ArchitectureRisk | null {
     name: asString(value.name),
     description: asString(value.description),
     category: oneOf(value.category, RISK_CATEGORIES, "technical"),
-    admPhase: oneOf(value.admPhase, ADM_PHASES, "G"),
+    admPhase: oneOf(value.admPhase, ADM_PHASE_IDS, "G"),
     initialEffect,
     initialFrequency,
     mitigation: asString(value.mitigation),
