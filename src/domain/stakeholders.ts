@@ -20,10 +20,10 @@ export function blankStakeholder(items: Stakeholder[]): Stakeholder {
   return { id: `STK-${String(next).padStart(3, "0")}`, name: "", role: "", concerns: "", influence: "medium", interest: "medium", links: [], notes: "" };
 }
 
-/** Most influential first, then most interested, then in the order they were added. */
+/** Most influential first, then most interested, then by id (numerically, so STK-1000 follows STK-999). */
 export function sortedStakeholders(items: Stakeholder[]): Stakeholder[] {
   return [...items].sort(
-    (a, b) => RANK[b.influence] - RANK[a.influence] || RANK[b.interest] - RANK[a.interest] || a.id.localeCompare(b.id),
+    (a, b) => RANK[b.influence] - RANK[a.influence] || RANK[b.interest] - RANK[a.interest] || a.id.localeCompare(b.id, undefined, { numeric: true }),
   );
 }
 

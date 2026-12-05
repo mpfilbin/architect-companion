@@ -29,6 +29,8 @@ describe("stakeholders", () => {
     ];
     expect(sortedStakeholders(items).map((item) => item.id)).toEqual(["STK-003", "STK-002", "STK-004", "STK-001"]);
     expect(items[0].id).toBe("STK-001");
+    const many = [stakeholder({ id: "STK-1000" }), stakeholder({ id: "STK-999" })];
+    expect(sortedStakeholders(many).map((item) => item.id)).toEqual(["STK-999", "STK-1000"]);
   });
 
   it("matches a grid cell, and calls only a high-influence stakeholder without concerns unheard", () => {
