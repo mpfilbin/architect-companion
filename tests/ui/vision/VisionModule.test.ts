@@ -114,13 +114,42 @@ describe("the vision and scope tab", () => {
   const mountTab = async (files = {}) => {
     const env = await project(files);
     const target = render(VisionModule, { host: env.host, project: env.state, item: null, tab: "vision", onroute: vi.fn() });
-    return { ...env, target, save: () => target.querySelector<HTMLButtonElement>(".ac-save")! };
+    const button = (selector: string) => target.querySelector<HTMLButtonElement>(selector)!;
+    return {
+      ...env,
+      target,
+      save: () => button(".ac-save"),
+      edit: () => click(button(".ac-edit")),
+      /** The form's field labels, in the order it shows them. */
+      order: () => [...target.querySelectorAll(".ac-form .ac-field-label")].map((label) => label.childNodes[0].textContent),
+    };
   };
+  const written = { ...blankVision(), vision: "One ledger for all.", goals: ["Close in a day", "Retire two systems"], inScope: ["Finance"], status: "approved" as const, approvedBy: "The board", approvedOn: "2026-03-01" };
 
-  it("saves the vision, creating the file", async () => {
-    const { target, save, read, env } = await mountTab();
-    expect(save().disabled).toBe(true);
+  it("opens ready to write when nothing is written, with Status first", async () => {
+    const { target, save, order } = await mountTab();
+    expect(target.querySelector(".ac-edit")).toBeNull();
+    expect(save().textContent).toBe("Save");
     expectFieldsHelped(target, 6);
+    expect(order()).toEqual(["Status", "Vision", "Drivers", "Goals", "In scope", "Out of scope"]);
+  });
+
+  it("opens to read when written: status, the vision and numbered lists, with no form", async () => {
+    const { target } = await mountTab({ vision: written });
+    expect(target.querySelector(".ac-save")).toBeNull();
+    expect(target.querySelector(".ac-edit")?.textContent).toBe("Edit");
+    expect(target.querySelector("input, textarea, select")).toBeNull();
+    const view = target.querySelector(".ac-vision-view")!;
+    expect(view.firstElementChild?.textContent).toContain("Approved");
+    expect(view.firstElementChild?.textContent).toContain("Approved by The board on 2026-03-01");
+    expect(view.textContent).toContain("One ledger for all.");
+    const lists = [...view.querySelectorAll("section")].map((section) => [section.querySelector("h3")!.textContent, section.querySelector("ol") ? [...section.querySelectorAll("li")].map((li) => li.textContent) : "none"]);
+    expect(lists).toEqual([["Vision", "none"], ["Drivers", "none"], ["Goals", ["Close in a day", "Retire two systems"]], ["In scope", ["Finance"]], ["Out of scope", "none"]]);
+    expect(view.querySelectorAll("ol")).toHaveLength(2);
+  });
+
+  it("saves, creating the file, and goes back to reading", async () => {
+    const { target, save, read, env } = await mountTab();
     typeInto(target, "textarea[name=vision]", "One ledger for all.");
     click(target.querySelector<HTMLButtonElement>('button[aria-label="Add in-scope item"]')!);
     typeInto(target, "input[name=inScope]", "Finance systems");
@@ -128,11 +157,39 @@ describe("the vision and scope tab", () => {
     await vi.waitFor(() => expect(notices).toContain("Vision saved"));
     expect(read(VISION)).toMatchObject({ vision: "One ledger for all.", inScope: ["Finance systems"], goals: [], status: "draft" });
     expect(env.vault.text(VISION)).toBeDefined();
-    expect(save().disabled).toBe(true);
+    flushSync();
+    expect(target.querySelector(".ac-save")).toBeNull();
+    expect(target.querySelector(".ac-vision-view li")?.textContent).toBe("Finance systems");
+  });
+
+  it("goes back to reading without writing when nothing changed, and Edit returns to the form with Status first", async () => {
+    const { target, save, edit, env, order } = await mountTab({ vision: written });
+    const before = env.vault.text(VISION);
+    edit();
+    expect(target.querySelector(".ac-vision-view")).toBeNull();
+    expect(order()).toEqual(["Status", "Approved by", "Approved on", "Vision", "Drivers", "Goals", "In scope", "Out of scope"]);
+    expectFieldsHelped(target, 8);
+    click(save());
+    await vi.waitFor(() => expect(target.querySelector(".ac-vision-view")).not.toBeNull());
+    expect(env.vault.text(VISION)).toBe(before);
+    expect(notices).not.toContain("Vision saved");
+  });
+
+  it("stays in the form when the save fails", async () => {
+    const { target, save, edit, env, state } = await mountTab({ vision: written });
+    edit();
+    typeInto(target, "textarea[name=vision]", "Changed");
+    await env.vault.seed(VISION, "{ broken");
+    await state.reload();
+    click(save());
+    await vi.waitFor(() => expect(save().disabled).toBe(false));
+    expect(target.querySelector(".ac-vision-view")).toBeNull();
+    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=vision]")!.value).toBe("Changed");
   });
 
   it("asks who approved it, and records today when no date is given", async () => {
-    const { target, save, read } = await mountTab({ vision: { ...blankVision(), vision: "V" } });
+    const { target, save, edit, read } = await mountTab({ vision: { ...blankVision(), vision: "V" } });
+    edit();
     expect(target.querySelector("input[name=approvedBy]")).toBeNull();
     choose(target, "select[name=status]", "approved");
     expectFieldsHelped(target, 8);
@@ -141,7 +198,8 @@ describe("the vision and scope tab", () => {
     await vi.waitFor(() => expect(read(VISION).status).toBe("approved"));
     expect(read(VISION).approvedBy).toBe("The board");
     expect(read(VISION).approvedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(target.querySelector<HTMLInputElement>("input[name=approvedOn]")!.value).toBe(read(VISION).approvedOn);
+    flushSync();
+    expect(target.querySelector(".ac-vision-status")?.textContent).toContain(`on ${read(VISION).approvedOn}`);
   });
 
   it("keeps a date that was entered", async () => {
@@ -153,7 +211,8 @@ describe("the vision and scope tab", () => {
   });
 
   it("offers a reload when the file changes on disk under unsaved edits", async () => {
-    const { target, env, state } = await mountTab({ vision: { ...blankVision(), vision: "Old" } });
+    const { target, env, state, edit } = await mountTab({ vision: { ...blankVision(), vision: "Old" } });
+    edit();
     click(target.querySelector<HTMLButtonElement>('button[aria-label="Add goal"]')!);
     typeInto(target, "input[name=goals]", "Mine");
     await env.vault.seed(VISION, JSON.stringify({ ...blankVision(), vision: "Changed elsewhere" }));
@@ -163,6 +222,14 @@ describe("the vision and scope tab", () => {
     click(target.querySelector<HTMLButtonElement>(".ac-reload")!);
     expect(target.querySelector<HTMLTextAreaElement>("textarea[name=vision]")!.value).toBe("Changed elsewhere");
     expect(target.querySelector("input[name=goals]")).toBeNull();
+  });
+
+  it("shows a change made on disk while reading", async () => {
+    const { target, env, state } = await mountTab({ vision: written });
+    await env.vault.seed(VISION, JSON.stringify({ ...written, goals: ["Changed elsewhere"] }));
+    await state.reload();
+    flushSync();
+    expect(target.querySelector(".ac-vision-view")!.textContent).toContain("Changed elsewhere");
   });
 });
 

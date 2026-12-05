@@ -108,6 +108,11 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-entry input { flex: 1; min-width: 0; }
 .ac-add-entry { align-self: flex-start; }
 .ac-scope-row { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+.ac-vision-status { display: flex; align-items: center; gap: var(--size-4-2); margin: 0 0 var(--size-4-3); }
+.ac-vision-section h3 { margin: var(--size-4-3) 0 var(--size-2-2); }
+.ac-vision-text { margin: 0; white-space: pre-wrap; }
+.ac-vision-list { margin: 0; padding-left: var(--size-4-6); }
+.ac-vision-list li { margin: var(--size-2-1) 0; }
 .ac-vision-actions { justify-content: flex-end; margin-bottom: var(--size-4-3); }
 .ac-banner { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); display: flex; align-items: center; gap: var(--size-4-3); flex-wrap: wrap; }
 .ac-warning { color: var(--text-warning); }
