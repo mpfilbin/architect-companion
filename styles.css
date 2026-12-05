@@ -286,7 +286,8 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-stencil-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .ac-stencil-cell-actions { position: absolute; top: 0; right: 0; display: none; }
 .ac-stencil-cell:hover .ac-stencil-cell-actions, .ac-stencil-cell:focus-within .ac-stencil-cell-actions { display: flex; }
-.ac-stencil-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
+.ac-stencil-actions { display: flex; gap: var(--size-4-2); padding-top: var(--size-4-2); border-top: var(--border-width) solid var(--background-modifier-border); }
+.ac-stencil-actions button:disabled { opacity: 0.35; cursor: default; background-color: transparent; }
 .ac-sketch-host { position: relative; flex: 1; min-height: 320px; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); overflow: hidden; }
 /* Obsidian gives every <button> a background and shadow that outrank tldraw's own (transparent) button
    styles, so the style panel and toolbars showed a grey tile behind each button. Undo just those two. */
