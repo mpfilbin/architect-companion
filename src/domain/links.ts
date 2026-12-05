@@ -47,3 +47,13 @@ export function resolveLink(link: ItemLink, data: LinkData): LinkTarget | null {
 export function linkedIds(links: ItemLink[], kind: LinkKind): string[] {
   return links.filter((link) => link.kind === kind).map((link) => link.id);
 }
+
+/** Links of a kind this version knows whose target is gone. Links of other kinds are not reported: it cannot tell. */
+export function brokenLinks(links: ItemLink[], data: LinkData): ItemLink[] {
+  return links.filter((link) => isLinkKind(link.kind) && !resolveLink(link, data));
+}
+
+/** The titles of the items the links point at, leaving out those that are gone or unknown. */
+export function linkTitles(links: ItemLink[], data: LinkData): string[] {
+  return links.flatMap((link) => resolveLink(link, data)?.title ?? []);
+}

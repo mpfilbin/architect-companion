@@ -4,8 +4,10 @@ import {
 import type { DiagramDoc } from "./diagrams";
 import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
-import { linkedIds } from "./links";
+import { linkTitles, linkedIds } from "./links";
 import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
+import { LEVELS, sortedStakeholders } from "./stakeholders";
+import { VISION_STATUSES, hasVisionContent } from "./vision";
 import { fence } from "./markdown";
 import { ADM_PHASES } from "./adm";
 import {
@@ -103,7 +105,7 @@ function buildBlocks(
   sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
-  const { principles, architecture, adrs, quality, requirements, risks } = data;
+  const { vision, stakeholders, principles, architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
   if (summary.description) blocks.push({ kind: "p", text: summary.description });
@@ -121,6 +123,47 @@ function buildBlocks(
       ? { kind: "list", items: issues.map((issue) => `${issue.title}. ${issue.detail}`) }
       : { kind: "p", text: "Nothing needs attention." },
   );
+
+  // Vision and scope
+  if (hasVisionContent(vision)) {
+    blocks.push({ kind: "h2", text: "Vision and scope" });
+    const meta = [`Status: ${labelOfValue(VISION_STATUSES, vision.status)}`];
+    if (vision.status === "approved") {
+      if (vision.approvedBy) meta.push(`Approved by ${vision.approvedBy}`);
+      if (vision.approvedOn) meta.push(`on ${vision.approvedOn}`);
+    }
+    blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
+    if (vision.vision.trim()) blocks.push({ kind: "labeled", label: "Vision", text: vision.vision });
+    const lists: [string, string[]][] = [
+      ["Drivers", vision.drivers],
+      ["Goals", vision.goals],
+      ["In scope", vision.inScope],
+      ["Out of scope", vision.outOfScope],
+    ];
+    for (const [label, items] of lists) {
+      if (!items.length) continue;
+      blocks.push({ kind: "labeled", label, text: "" });
+      blocks.push({ kind: "list", items });
+    }
+  }
+
+  // Stakeholders
+  if (stakeholders.items.length) {
+    blocks.push({ kind: "h2", text: "Stakeholders" });
+    blocks.push({
+      kind: "table",
+      head: ["ID", "Stakeholder", "Role", "Influence", "Interest", "Concerns", "Linked"],
+      rows: sortedStakeholders(stakeholders.items).map((item) => [
+        item.id,
+        item.name,
+        item.role,
+        labelOfValue(LEVELS, item.influence),
+        labelOfValue(LEVELS, item.interest),
+        item.concerns,
+        linkTitles(item.links, data).join("; "),
+      ]),
+    });
+  }
 
   // Principles
   if (principles.items.length) {

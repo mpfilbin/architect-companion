@@ -19,11 +19,11 @@ describe("buildTiles", () => {
     snapshot.architecture.primaryStyleId = "layered";
     const tiles = buildTiles(summarize("P", snapshot));
     expect(tiles.map((tile) => tile.label)).toEqual([
-      "Principles", "Architecture", "Risks", "Decisions", "Quality", "Requirements", "Diagrams", "Sketches", "Notes",
+      "Vision", "Principles", "Architecture", "Risks", "Decisions", "Quality", "Requirements", "Diagrams", "Sketches", "Notes",
     ]);
-    expect(tiles[1].detail).toBe("Layered / N-tier");
+    expect(tiles[2].detail).toBe("Layered / N-tier");
     for (const tile of tiles) expect(tile.enabled, tile.module).toBe(isModuleEnabled(tile.module));
-    expect(tiles[4].detail).toBe("No driving characteristics");
+    expect(tiles[5].detail).toBe("No driving characteristics");
   });
 
   it("includes a Notes tile", () => {
@@ -52,7 +52,7 @@ describe("Overview", () => {
     expect(target.querySelector("h2")?.textContent).toBe("Payments");
     expect(target.textContent).toContain("No architecture style chosen");
     expect(target.textContent).toContain("risks/risks.json could not be read");
-    expect(target.querySelectorAll(".ac-tile")).toHaveLength(9);
+    expect(target.querySelectorAll(".ac-tile")).toHaveLength(10);
     expect(target.textContent).toContain("0001");
     expect(target.textContent).toContain("First");
   });
@@ -64,6 +64,23 @@ describe("Overview", () => {
     expect(onnavigate).toHaveBeenCalledWith("decisions");
     click(target.querySelector<HTMLButtonElement>(".ac-recent-adr")!);
     expect(onnavigate).toHaveBeenCalledWith("decisions", "0001-a.md");
+  });
+
+  it("opens the Stakeholders tab from a stakeholder issue, and the Vision module from its tile", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Payments");
+    await env.vault.seed("P/stakeholders/stakeholders.json", JSON.stringify({ items: [{ id: "STK-001", name: "CFO", influence: "high", interest: "low" }] }));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const onnavigate = vi.fn();
+    const target = render(Overview, { host: { app: env.app, plugin: { rememberProject: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() }, project, onnavigate });
+    const issue = [...target.querySelectorAll<HTMLButtonElement>(".ac-link")].find((b) => b.textContent?.includes("no concerns recorded"))!;
+    click(issue);
+    expect(onnavigate).toHaveBeenLastCalledWith("vision", null, "stakeholders");
+    const tile = [...target.querySelectorAll<HTMLButtonElement>(".ac-tile")].find((t) => t.textContent?.includes("Vision"))!;
+    expect(tile.textContent).toContain("stakeholders · vision not written");
+    click(tile);
+    expect(onnavigate).toHaveBeenLastCalledWith("vision");
   });
 
   it("navigates from the Architecture tile and the architecture health issue", async () => {

@@ -1,13 +1,14 @@
 import { styleById } from "./catalog";
 import { qualifyRequirement } from "./checks";
-import { linkedIds } from "./links";
+import { brokenLinks, linkedIds } from "./links";
 import { isUnexplained } from "./principles";
+import { isUnheard } from "./stakeholders";
 import type { ProjectData } from "./types";
 import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders";
 
 export interface HealthIssue {
   id: string;
@@ -112,6 +113,30 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: unexplained.map((item) => `${item.id} ${item.name}`).join(", "),
       count: unexplained.length,
       to: "/principles",
+    });
+  }
+
+  const unheard = data.stakeholders.items.filter(isUnheard);
+  if (unheard.length) {
+    issues.push({
+      id: "stakeholders-unheard",
+      tone: "yellow",
+      title: `${unheard.length} high-influence ${plural(unheard.length, "stakeholder has", "stakeholders have")} no concerns recorded`,
+      detail: unheard.map((item) => `${item.id} ${item.name}`).join(", "),
+      count: unheard.length,
+      to: "/vision/stakeholders",
+    });
+  }
+
+  const brokenStakeholderLinks = data.stakeholders.items.flatMap((item) => brokenLinks(item.links, data).map((link) => `${item.id} to ${link.id}`));
+  if (brokenStakeholderLinks.length) {
+    issues.push({
+      id: "stakeholder-links-broken",
+      tone: "orange",
+      title: `${brokenStakeholderLinks.length} stakeholder ${plural(brokenStakeholderLinks.length, "link points", "links point")} to something that no longer exists`,
+      detail: `${brokenStakeholderLinks.join(", ")}. Relink or remove ${plural(brokenStakeholderLinks.length, "it", "them")}.`,
+      count: brokenStakeholderLinks.length,
+      to: "/vision/stakeholders",
     });
   }
 

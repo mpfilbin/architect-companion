@@ -56,6 +56,25 @@ export const FIELD_HELP = {
   "quality.tradeoffAdr": "An architecture decision that records this trade-off. Record as decision creates one from your note.",
   "quality.characteristic": "The quality characteristic to add, from the ISO 25010 model, such as performance efficiency or security.",
 
+  // Vision and scope
+  "vision.vision": "What the architecture is meant to achieve, in a few sentences that a sponsor and an engineer would both recognise.",
+  "vision.drivers": "One pressure behind the work per entry, such as a market change, a regulation, an ageing platform or a business strategy.",
+  "vision.goals": "One outcome per entry that would show the work succeeded. Measurable ones are best.",
+  "vision.inScope": "One thing per entry that this architecture work covers: a business area, a system or a capability.",
+  "vision.outOfScope": "One thing per entry that it deliberately leaves out, so nobody assumes it is covered.",
+  "vision.status": "Draft while the vision is being shaped, Approved once the people who must agree have done so.",
+  "vision.approvedBy": "The person or group who approved the vision.",
+  "vision.approvedOn": "The date the vision was approved. Saving an approval without one records today's date.",
+
+  // Stakeholders
+  "stakeholder.name": "A person or a group with a stake in the architecture, such as \"Head of Finance\" or \"Operations team\".",
+  "stakeholder.role": "Their role or relationship to the project, such as sponsor, user, regulator or supplier.",
+  "stakeholder.concerns": "What they care about, in their terms: risks they fear, outcomes they need, constraints they impose.",
+  "stakeholder.influence": "How much they can affect the project's direction or its success. High means they can stop or redirect it.",
+  "stakeholder.interest": "How much the project affects them, and so how much attention they pay to it.",
+  "stakeholder.links": "Requirements and quality characteristics that answer this stakeholder's concerns.",
+  "stakeholder.notes": "How to engage them, how they prefer to be kept informed, or anything else worth remembering.",
+
   // Principles
   "principle.name": "A short title for the principle, such as \"Buy before build\" or \"Data has one owner\".",
   "principle.category": "The part of the architecture the principle governs. General covers those that apply across all of it.",
@@ -94,7 +113,7 @@ export const FIELD_HELP = {
   "folder.parent": "The folder the new one goes in. Top level puts it directly in the module's own folder.",
   "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
   "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
-  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the principles, style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 
 export type FieldHelpKey = keyof typeof FIELD_HELP;

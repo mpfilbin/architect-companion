@@ -1,17 +1,23 @@
 import type { ModuleId } from "./host";
 
-const BY_PATH: Record<string, ModuleId> = {
-  "/architecture": "architecture",
-  "/risks": "risks",
-  "/requirements": "requirements",
-  "/quality": "quality",
-  "/decisions": "decisions",
-  "/principles": "principles",
+const BY_PATH: Record<string, { module: ModuleId; tab: string | null }> = {
+  "/architecture": { module: "architecture", tab: null },
+  "/risks": { module: "risks", tab: null },
+  "/requirements": { module: "requirements", tab: null },
+  "/quality": { module: "quality", tab: null },
+  "/decisions": { module: "decisions", tab: null },
+  "/principles": { module: "principles", tab: null },
+  "/vision/stakeholders": { module: "vision", tab: "stakeholders" },
 };
 
-/** Health issue `to` paths (domain/health.ts) → module, or null when the module isn't part of the port yet. */
-export function healthTarget(to: string): ModuleId | null {
+/** Where a health issue's `to` path (domain/health.ts) leads, or null when it leads nowhere. */
+export function healthRoute(to: string): { module: ModuleId; tab: string | null } | null {
   return BY_PATH[to] ?? null;
+}
+
+/** The module a health issue's `to` path leads to. */
+export function healthTarget(to: string): ModuleId | null {
+  return healthRoute(to)?.module ?? null;
 }
 
 /**

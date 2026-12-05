@@ -5,6 +5,9 @@ import type {
   ItemLink,
   Principle,
   PrinciplesDoc,
+  Stakeholder,
+  StakeholdersDoc,
+  VisionDoc,
   ProjectMeta,
   QualityDoc,
   QualityItem,
@@ -227,4 +230,45 @@ function normalizePrinciple(value: unknown): Principle | null {
 export function normalizePrinciples(value: unknown): PrinciplesDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizePrinciple) };
+}
+
+const LEVEL_IDS = ["high", "medium", "low"] as const;
+
+function normalizeStakeholder(value: unknown): Stakeholder | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    role: asString(value.role),
+    concerns: asString(value.concerns),
+    influence: oneOf(value.influence, LEVEL_IDS, "medium"),
+    interest: oneOf(value.interest, LEVEL_IDS, "medium"),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeStakeholders(value: unknown): StakeholdersDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeStakeholder) };
+}
+
+/** A list of short entries: trimmed, with blanks dropped. Text from an earlier form becomes one entry per line. */
+function asEntries(value: unknown): string[] {
+  const entries = typeof value === "string" ? value.split(/\r?\n/) : asStringList(value);
+  return entries.map((entry) => entry.trim()).filter(Boolean);
+}
+
+export function normalizeVision(value: unknown): VisionDoc {
+  const record = isRecord(value) ? value : {};
+  return {
+    vision: asString(record.vision),
+    drivers: asEntries(record.drivers),
+    goals: asEntries(record.goals),
+    inScope: asEntries(record.inScope),
+    outOfScope: asEntries(record.outOfScope),
+    status: oneOf(record.status, ["draft", "approved"] as const, "draft"),
+    approvedBy: asString(record.approvedBy),
+    approvedOn: asString(record.approvedOn),
+  };
 }

@@ -35,7 +35,8 @@
   );
   let available = $derived(groups.reduce((count, group) => count + group.targets.length, 0));
   let noun = $derived(kinds.length === 1 ? LINK_KINDS[kinds[0]].noun : "item");
-  let placeholder = $derived(available > 0 ? `Link a ${noun}…` : "Nothing left to link");
+  let what = $derived(kinds.length === 1 ? `a ${noun}` : "an item");
+  let placeholder = $derived(available > 0 ? `Link ${what}…` : "Nothing left to link");
 
   function link(event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
@@ -70,7 +71,7 @@
       {/each}
     </ul>
   {/if}
-  <select class="dropdown" aria-label={`Link a ${noun}`} disabled={available === 0} onchange={link}>
+  <select class="dropdown" aria-label={`Link ${what}`} disabled={available === 0} onchange={link}>
     <option value="">{placeholder}</option>
     {#each groups as group (group.kind)}
       {#if kinds.length === 1}

@@ -13,6 +13,7 @@ export interface Tile {
 /** The app's Overview "Workspace" rows (overview-view.tsx), in its order. */
 export function buildTiles(summary: ProjectSummary): Tile[] {
   const rows: Omit<Tile, "enabled">[] = [
+    { label: "Vision", detail: `stakeholders · vision ${summary.visionState === "none" ? "not written" : summary.visionState}`, module: "vision", count: summary.counts.stakeholders },
     { label: "Principles", detail: "Rules that guide the architecture", module: "principles", count: summary.counts.principles },
     { label: "Architecture", detail: styleById(summary.primaryStyleId)?.name ?? "No style chosen", module: "architecture", count: summary.counts.blocks },
     { label: "Risks", detail: "TOGAF effect, frequency, and residual impact", module: "risks", count: summary.counts.risks },

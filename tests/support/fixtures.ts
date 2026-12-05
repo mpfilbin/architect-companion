@@ -1,7 +1,10 @@
 import type { Adr, ProjectData, ProjectSnapshot } from "../../src/domain/types";
+import { blankVision } from "../../src/domain/vision";
 
 export function emptyData(): ProjectData {
   return {
+    vision: blankVision(),
+    stakeholders: { items: [] },
     principles: { items: [] },
     architecture: { primaryStyleId: "", integrationPattern: "", blocks: [] },
     adrs: [],
