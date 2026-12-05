@@ -4,7 +4,8 @@
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { warningsFor } from "../../domain/risk-rules";
-  import { ADM_PHASES, CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES, blankRisk, classificationMeta, residualClass } from "../../domain/risks";
+  import { ADM_PHASES } from "../../domain/adm";
+  import { CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES, blankRisk, classificationMeta, residualClass } from "../../domain/risks";
   import type { ArchitectureRisk } from "../../domain/types";
   import AdrLinksField from "../components/AdrLinksField.svelte";
   import ChoiceField from "../components/ChoiceField.svelte";

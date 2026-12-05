@@ -1,6 +1,7 @@
 <script lang="ts">
   import { matchesCell, riskSubtitle, type CellFilter } from "../../domain/risk-rules";
-  import { ADM_PHASES, EFFECTS, FREQUENCIES, RISK_STATUSES, classificationMeta, isOpen, labelOf, residualClass, sortedRisks } from "../../domain/risks";
+  import { ADM_PHASES } from "../../domain/adm";
+  import { EFFECTS, FREQUENCIES, RISK_STATUSES, classificationMeta, isOpen, labelOf, residualClass, sortedRisks } from "../../domain/risks";
   import Tabs from "../components/Tabs.svelte";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";

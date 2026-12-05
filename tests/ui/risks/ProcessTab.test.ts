@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { ADM_GUIDE, ADM_PHASES, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../../src/domain/risks";
+import { ADM_GUIDE, ADM_PHASES } from "../../../src/domain/adm";
+import { ADM_RISK_WORK, EFFECTS, FREQUENCIES, PROCESS_STEPS, RISK_TIPS } from "../../../src/domain/risks";
 import ProcessTab from "../../../src/ui/risks/ProcessTab.svelte";
 import { render } from "../../support/svelte";
 
@@ -72,10 +73,11 @@ describe("ProcessTab", () => {
     expect(items.map((li) => li.querySelector("strong")?.textContent)).toEqual(ADM_PHASES.map((p) => p.label));
     items.forEach((li, i) => {
       const guide = ADM_GUIDE[i];
-      for (const text of [guide.purpose, guide.outputs, guide.risk]) expect(text.length, guide.id).toBeGreaterThan(10);
+      const risk = ADM_RISK_WORK[guide.id];
+      for (const text of [guide.purpose, guide.outputs, risk]) expect(text.length, guide.id).toBeGreaterThan(10);
       expect(li.textContent).toContain(guide.purpose);
       expect(li.querySelector(".ac-process-adm-outputs")?.textContent).toBe(`Key outputs: ${guide.outputs}`);
-      expect(li.querySelector(".ac-process-adm-risk")?.textContent).toBe(`Risk work: ${guide.risk}`);
+      expect(li.querySelector(".ac-process-adm-risk")?.textContent).toBe(`Risk work: ${risk}`);
     });
   });
 

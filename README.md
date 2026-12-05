@@ -63,7 +63,7 @@ The screenshots use a sample project, "Payment Platform".
 
 ## Features
 
-A **project** is any vault folder containing an `architect.json` file, in the same format as the standalone Architect Companion app, so existing project folders can be copied into a vault and opened directly.
+A **project** is any vault folder containing an `architect.json` file, in the same format as the standalone Architect Companion app, so existing project folders can be copied into a vault and opened directly. Saving keeps fields in those files that the plugin does not recognise, and a project saved in a newer format than your version understands opens with a warning and refuses changes to its details, decisions, requirements, risks, quality attributes and architecture.
 
 - **Workspace view**: one tab per project, with the module navigation on the left. It reopens on the same project and module after a restart.
 - **Projects**: create a new project, turn an existing folder into one, or open any project found in the vault. Recent projects are remembered.
