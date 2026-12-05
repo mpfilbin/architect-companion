@@ -5,6 +5,7 @@ export interface ProjectSummary {
   created: string;
   updated: string;
   counts: {
+    principles: number;
     decisions: number;
     characteristics: number;
     requirements: number;
@@ -128,6 +129,34 @@ export interface RequirementsDoc {
   items: Requirement[];
 }
 
+export type LinkKind = "decision" | "requirement" | "quality";
+
+/** A reference from one item to another in the same project. `kind` is a LinkKind, or one a newer version added. */
+export interface ItemLink {
+  kind: string;
+  id: string;
+}
+
+export type PrincipleCategory = "general" | "business" | "data" | "application" | "technology";
+export type PrincipleStatus = "proposed" | "accepted" | "retired";
+
+export interface Principle {
+  id: string;
+  name: string;
+  category: PrincipleCategory;
+  statement: string;
+  rationale: string;
+  implications: string;
+  status: PrincipleStatus;
+  owner: string;
+  links: ItemLink[];
+  notes: string;
+}
+
+export interface PrinciplesDoc {
+  items: Principle[];
+}
+
 export type RiskEffect = "catastrophic" | "critical" | "marginal" | "negligible";
 export type RiskFrequency = "frequent" | "likely" | "occasional" | "seldom" | "unlikely";
 export type RiskImpact = "extremely-high" | "high" | "moderate" | "low";
@@ -202,6 +231,7 @@ export interface ProjectMeta {
 
 /** Every structured document in a project; input to health and traceability. */
 export interface ProjectData {
+  principles: PrinciplesDoc;
   architecture: ArchitectureDoc;
   adrs: Adr[];
   quality: QualityDoc;

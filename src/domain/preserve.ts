@@ -3,8 +3,8 @@
  * The normalizers build documents out of known fields only, so without this a save would delete the rest.
  *
  * `next` is the document about to be written, `onDisk` the parsed file it replaces. Known fields come from `next`;
- * object keys only `onDisk` has are kept. Entries of a list are matched by `id`, so one removed from `next` stays
- * removed. This cannot protect a new value in a known field; such a change needs a higher SCHEMA_VERSION.
+ * object keys only `onDisk` has are kept. Entries of a list are matched by `id` (with `kind`, for links), so one
+ * removed from `next` stays removed. This cannot protect a new value in a known field; such a change needs a higher SCHEMA_VERSION.
  */
 export function keepUnknownFields(onDisk: unknown, next: unknown): unknown {
   if (Array.isArray(next)) {
@@ -35,5 +35,6 @@ function own(record: Record<string, unknown>, key: string): unknown {
 }
 
 function idOf(value: unknown): string | null {
-  return isObject(value) && typeof value.id === "string" ? value.id : null;
+  if (!isObject(value) || typeof value.id !== "string") return null;
+  return typeof value.kind === "string" ? `${value.kind}\u0000${value.id}` : value.id;
 }

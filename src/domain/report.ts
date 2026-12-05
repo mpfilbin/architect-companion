@@ -4,6 +4,8 @@ import {
 import type { DiagramDoc } from "./diagrams";
 import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
+import { linkedIds } from "./links";
+import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
 import { fence } from "./markdown";
 import { ADM_PHASES } from "./adm";
 import {
@@ -84,6 +86,10 @@ function adrLabel(id: string, adrs: Adr[]): string {
   return adr ? `ADR ${adr.id}` : `ADR ${id} (missing)`;
 }
 
+function labelOfValue(options: { value: string; label: string }[], value: string): string {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
 function linksCell(ids: string[], adrs: Adr[]): string {
   return ids.length ? ids.map((id) => adrLabel(id, adrs)).join(", ") : "None";
 }
@@ -97,7 +103,7 @@ function buildBlocks(
   sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
-  const { architecture, adrs, quality, requirements, risks } = data;
+  const { principles, architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
   if (summary.description) blocks.push({ kind: "p", text: summary.description });
@@ -115,6 +121,28 @@ function buildBlocks(
       ? { kind: "list", items: issues.map((issue) => `${issue.title}. ${issue.detail}`) }
       : { kind: "p", text: "Nothing needs attention." },
   );
+
+  // Principles
+  if (principles.items.length) {
+    blocks.push({ kind: "h2", text: "Principles" });
+    for (const item of principles.items) {
+      blocks.push({ kind: "h3", text: `${item.id} ${item.name}` });
+      const meta = [`Category: ${labelOfValue(PRINCIPLE_CATEGORIES, item.category)}`, `Status: ${labelOfValue(PRINCIPLE_STATUSES, item.status)}`];
+      if (item.owner) meta.push(`Owner: ${item.owner}`);
+      const decisions = linkedIds(item.links, "decision");
+      if (decisions.length) meta.push(`Decisions: ${linksCell(decisions, adrs)}`);
+      blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
+      const sections: [string, string][] = [
+        ["Statement", item.statement],
+        ["Rationale", item.rationale],
+        ["Implications", item.implications],
+        ["Notes", item.notes],
+      ];
+      for (const [label, text] of sections) {
+        if (text.trim()) blocks.push({ kind: "labeled", label, text });
+      }
+    }
+  }
 
   // Architecture
   blocks.push({ kind: "h2", text: "Architecture" });

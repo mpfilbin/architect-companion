@@ -8,6 +8,7 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
     created: snapshot.meta.created,
     updated: snapshot.meta.updated,
     counts: {
+      principles: snapshot.principles.items.length,
       decisions: snapshot.adrs.length,
       characteristics: snapshot.quality.items.length,
       requirements: snapshot.requirements.items.length,

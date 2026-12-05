@@ -18,6 +18,11 @@ describe("keepUnknownFields", () => {
     expect(keepUnknownFields(onDisk, next)).toEqual({ items: [{ id: "c", mine: 3 }, { id: "a", mine: 1 }, { id: "d" }] });
   });
 
+  it("tells links of different kinds apart when they name the same id", () => {
+    const onDisk = [{ kind: "decision", id: "1", why: "d" }, { kind: "requirement", id: "1", why: "r" }];
+    expect(keepUnknownFields(onDisk, [{ kind: "requirement", id: "1" }])).toEqual([{ kind: "requirement", id: "1", why: "r" }]);
+  });
+
   it("gives entries that share an id their own fields, in order", () => {
     expect(keepUnknownFields([{ id: "a", n: 1 }, { id: "a", n: 2 }], [{ id: "a" }, { id: "a" }])).toEqual([{ id: "a", n: 1 }, { id: "a", n: 2 }]);
   });

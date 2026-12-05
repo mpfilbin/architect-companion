@@ -56,6 +56,17 @@ export const FIELD_HELP = {
   "quality.tradeoffAdr": "An architecture decision that records this trade-off. Record as decision creates one from your note.",
   "quality.characteristic": "The quality characteristic to add, from the ISO 25010 model, such as performance efficiency or security.",
 
+  // Principles
+  "principle.name": "A short title for the principle, such as \"Buy before build\" or \"Data has one owner\".",
+  "principle.category": "The part of the architecture the principle governs. General covers those that apply across all of it.",
+  "principle.statement": "The rule itself, in a sentence or two that someone could disagree with.",
+  "principle.rationale": "Why the principle holds: the benefit it protects, or the harm it avoids.",
+  "principle.implications": "What following the principle costs or requires, such as skills, spending or work you must stop doing.",
+  "principle.status": "Proposed while it is being discussed, Accepted once it applies, Retired when it no longer does.",
+  "principle.owner": "The person or group who answers questions about the principle and keeps it current.",
+  "principle.links": "Architecture decisions that apply this principle.",
+  "principle.notes": "Exceptions, history, or open questions about this principle.",
+
   // Architecture
   "style.integrationPattern": "How the services coordinate a business workflow: one service directs the others (orchestration), or each reacts to events (choreography). It changes the fit profile scores below.",
   "block.name": "The name of this building block, such as \"Billing service\" or \"Orders module\".",
@@ -83,7 +94,7 @@ export const FIELD_HELP = {
   "folder.parent": "The folder the new one goes in. Top level puts it directly in the module's own folder.",
   "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
   "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
-  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the principles, style, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 
 export type FieldHelpKey = keyof typeof FIELD_HELP;
