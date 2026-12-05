@@ -79,6 +79,7 @@ describe("DiagramEditor", () => {
     await vi.advanceTimersByTimeAsync(0);
     flushSync();
     expect(message()).toBe("Valid. Already formatted.");
+    expect(target.querySelector(".ac-check-result")?.getAttribute("role")).toBe("status");
     await vi.advanceTimersByTimeAsync(4000);
     flushSync();
     expect(message()).toBeUndefined();
@@ -92,6 +93,7 @@ describe("DiagramEditor", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     flushSync();
     expect(message()).toContain("syntax error");
+    expect(target.querySelector(".ac-check-result")?.getAttribute("role")).toBe("alert");
   });
 
   it("exports SVG into diagrams/exports, confirming a replace", async () => {

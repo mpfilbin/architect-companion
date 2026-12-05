@@ -119,7 +119,7 @@
 {/if}
 
 {#if checked && checked.text === $source}
-  <div class="ac-callout ac-callout-{checked.tone} ac-check-result" role="status">{checked.message}</div>
+  <div class="ac-callout ac-callout-{checked.tone} ac-check-result" role={checked.tone === "red" ? "alert" : "status"}>{checked.message}</div>
 {/if}
 
 <div class="ac-diagram-editor">
