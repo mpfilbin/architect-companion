@@ -1,6 +1,6 @@
 # Principles, vision and stakeholders (ADM roadmap step 2)
 
-Status: draft, awaiting approval.
+Status: approved 2026-12-05.
 
 ## Goal
 
