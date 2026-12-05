@@ -426,6 +426,7 @@ export class MarkdownRenderer {
 }
 
 export const mermaidStub = {
+  parse: async (_source: string): Promise<unknown> => true,
   render: async (id: string, _source: string): Promise<{ svg: string }> => ({ svg: `<svg data-id="${id}"></svg>` }),
 };
 

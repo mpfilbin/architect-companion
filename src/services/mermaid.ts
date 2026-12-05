@@ -13,6 +13,12 @@ export async function renderMermaidPreview(app: App, source: string, el: HTMLEle
   await MarkdownRenderer.render(app, mermaidMarkdown(source), el, "", owner);
 }
 
+/** Parses the source with Obsidian's bundled Mermaid; throws its error when the source is invalid. */
+export async function checkMermaid(source: string): Promise<void> {
+  const mermaid = (await loadMermaid()) as { parse(text: string): Promise<unknown> };
+  await mermaid.parse(source);
+}
+
 let renderCount = 0;
 
 /** SVG markup from Obsidian's bundled Mermaid, for export and the PDF report. */

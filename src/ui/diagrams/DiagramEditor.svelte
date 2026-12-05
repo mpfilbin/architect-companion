@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
+  import { get } from "svelte/store";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
@@ -14,6 +15,7 @@
   import { ExportDiagramModal } from "./ExportDiagramModal";
   import SourceEditor from "./SourceEditor.svelte";
   import { excalidrawPluginInstalled } from "./excalidraw";
+  import { validateAndFormat, type ValidateFormatResult } from "./validate-format";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
 
@@ -23,8 +25,40 @@
   // svelte-ignore state_referenced_locally -- fixed for the life of the editor
   const canOpenExcalidraw = doc.type === "excalidraw" && excalidrawPluginInstalled(host.app);
 
+  /** How long a success message stays; warnings and errors stay until the source changes. */
+  const SUCCESS_MESSAGE_MS = 4000;
+  let checking = $state(false);
+  let checked = $state<ValidateFormatResult | null>(null);
+  let destroyed = false;
+
+  $effect(() => {
+    if (checked?.tone !== "green") return;
+    const timer = setTimeout(() => (checked = null), SUCCESS_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  });
+
   onMount(() => model.start());
-  onDestroy(() => model.stop());
+  onDestroy(() => {
+    destroyed = true;
+    model.stop();
+  });
+
+  async function validate(): Promise<void> {
+    const text = get(model.source);
+    checking = true;
+    checked = null;
+    try {
+      const result = await validateAndFormat(host.plugin.kroki, doc.type, text);
+      // The result describes the text that was checked: drop it if the user has typed since.
+      if (destroyed || get(model.source) !== text) return;
+      if (result.text !== text) model.edit(result.text);
+      checked = result;
+    } catch (error) {
+      new Notice(errorText(error));
+    } finally {
+      checking = false;
+    }
+  }
 
   async function exportAs(format: DiagramFormat): Promise<boolean> {
     model.flush();
@@ -70,6 +104,7 @@
   <span class="ac-spacer"></span>
   <div class="ac-actions">
     {#if canOpenExcalidraw}<button class="ac-open-excalidraw" onclick={openExcalidraw}>Open in Excalidraw</button>{/if}
+    <button class="ac-validate" disabled={checking} onclick={() => void validate()}>{checking ? "Validating…" : "Validate & format"}</button>
     <button class="ac-export" onclick={openExport}>Export</button>
     <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
   </div>
@@ -81,6 +116,10 @@
     <button class="ac-reload" onclick={() => model.reloadFromDisk()}>Reload (discard my edits)</button>
     <button class="ac-keep" onclick={() => model.keepEditing()}>Keep editing</button>
   </div>
+{/if}
+
+{#if checked && checked.text === $source}
+  <div class="ac-callout ac-callout-{checked.tone} ac-check-result" role={checked.tone === "red" ? "alert" : "status"}>{checked.message}</div>
 {/if}
 
 <div class="ac-diagram-editor">
