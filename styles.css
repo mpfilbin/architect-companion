@@ -107,6 +107,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-entry { display: flex; align-items: center; gap: var(--size-2-2); }
 .ac-entry input { flex: 1; min-width: 0; }
 .ac-add-entry { align-self: flex-start; }
+.ac-scope-row { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 .ac-vision-actions { justify-content: flex-end; margin-bottom: var(--size-4-3); }
 .ac-banner { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); display: flex; align-items: center; gap: var(--size-4-3); flex-wrap: wrap; }
 .ac-warning { color: var(--text-warning); }
