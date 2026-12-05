@@ -58,7 +58,7 @@ The Stakeholders tab has a register and an influence and interest grid that filt
 
 ### `vision/vision.json`
 
-One document: `vision`, `drivers`, `goals`, `inScope`, `outOfScope`, `status` (Draft or Approved), `approvedBy`,
+One document: `vision` (text), `drivers`, `goals`, `inScope` and `outOfScope` (each a list of short entries, added one at a time and edited in place), `status` (Draft or Approved), `approvedBy`,
 `approvedOn`.
 
 ## Links

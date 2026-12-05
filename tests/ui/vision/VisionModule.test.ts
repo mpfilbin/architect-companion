@@ -122,10 +122,11 @@ describe("the vision and scope tab", () => {
     expect(save().disabled).toBe(true);
     expectFieldsHelped(target, 6);
     typeInto(target, "textarea[name=vision]", "One ledger for all.");
-    typeInto(target, "textarea[name=inScope]", "Finance systems");
+    click(target.querySelector<HTMLButtonElement>('button[aria-label="Add in-scope item"]')!);
+    typeInto(target, "input[name=inScope]", "Finance systems");
     click(save());
     await vi.waitFor(() => expect(notices).toContain("Vision saved"));
-    expect(read(VISION)).toMatchObject({ vision: "One ledger for all.", inScope: "Finance systems", status: "draft" });
+    expect(read(VISION)).toMatchObject({ vision: "One ledger for all.", inScope: ["Finance systems"], goals: [], status: "draft" });
     expect(env.vault.text(VISION)).toBeDefined();
     expect(save().disabled).toBe(true);
   });
@@ -153,14 +154,15 @@ describe("the vision and scope tab", () => {
 
   it("offers a reload when the file changes on disk under unsaved edits", async () => {
     const { target, env, state } = await mountTab({ vision: { ...blankVision(), vision: "Old" } });
-    typeInto(target, "textarea[name=goals]", "Mine");
+    click(target.querySelector<HTMLButtonElement>('button[aria-label="Add goal"]')!);
+    typeInto(target, "input[name=goals]", "Mine");
     await env.vault.seed(VISION, JSON.stringify({ ...blankVision(), vision: "Changed elsewhere" }));
     await state.reload();
     flushSync();
     expect(target.querySelector(".ac-banner")?.textContent).toContain("changed on disk");
     click(target.querySelector<HTMLButtonElement>(".ac-reload")!);
     expect(target.querySelector<HTMLTextAreaElement>("textarea[name=vision]")!.value).toBe("Changed elsewhere");
-    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=goals]")!.value).toBe("");
+    expect(target.querySelector("input[name=goals]")).toBeNull();
   });
 });
 

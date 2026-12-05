@@ -5,6 +5,7 @@
   import type { VisionDoc } from "../../domain/types";
   import ChoiceField from "../components/ChoiceField.svelte";
   import FieldLabel from "../components/FieldLabel.svelte";
+  import ListField from "../components/ListField.svelte";
   import { ItemEditor } from "../components/item-editor";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
@@ -55,24 +56,10 @@
     <FieldLabel label="Vision" help="vision.vision" />
     <textarea name="vision" placeholder="What this architecture is meant to achieve" bind:value={$draft.vision}></textarea>
   </label>
-  <label class="ac-field">
-    <FieldLabel label="Drivers" help="vision.drivers" />
-    <textarea name="drivers" bind:value={$draft.drivers}></textarea>
-  </label>
-  <label class="ac-field">
-    <FieldLabel label="Goals" help="vision.goals" />
-    <textarea name="goals" bind:value={$draft.goals}></textarea>
-  </label>
-  <div class="ac-form-row">
-    <label class="ac-field">
-      <FieldLabel label="In scope" help="vision.inScope" />
-      <textarea name="inScope" bind:value={$draft.inScope}></textarea>
-    </label>
-    <label class="ac-field">
-      <FieldLabel label="Out of scope" help="vision.outOfScope" />
-      <textarea name="outOfScope" bind:value={$draft.outOfScope}></textarea>
-    </label>
-  </div>
+  <ListField label="Drivers" name="drivers" noun="driver" help="vision.drivers" value={$draft.drivers} onchange={(entries) => ($draft.drivers = entries)} />
+  <ListField label="Goals" name="goals" noun="goal" help="vision.goals" value={$draft.goals} onchange={(entries) => ($draft.goals = entries)} />
+  <ListField label="In scope" name="inScope" noun="in-scope item" help="vision.inScope" value={$draft.inScope} onchange={(entries) => ($draft.inScope = entries)} />
+  <ListField label="Out of scope" name="outOfScope" noun="out-of-scope item" help="vision.outOfScope" value={$draft.outOfScope} onchange={(entries) => ($draft.outOfScope = entries)} />
   <ChoiceField label="Status" name="status" help="vision.status" bind:value={$draft.status} options={VISION_STATUSES.map((s) => ({ id: s.value, label: s.label }))} />
   {#if $draft.status === "approved"}
     <div class="ac-form-row">

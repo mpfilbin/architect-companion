@@ -4,7 +4,7 @@ Build and install into a test vault, reload the plugin and open a project that h
 
 - [ ] **1. Navigation.** **Vision** sits between Overview and Principles, with a telescope icon, and has a tile on the Overview that shows the stakeholder count and the vision's state ("not written", "draft" or "approved").
 - [ ] **2. Empty state.** A project without these has no `vision/` or `stakeholders/` folder. The Vision and scope tab shows an empty form, and the Stakeholders tab explains what it is for.
-- [ ] **3. Vision.** Fill in the vision, drivers, goals and scope and **Save**. `vision/vision.json` is created. Save stays disabled until something changes.
+- [ ] **3. Vision.** Write the vision. Add drivers, goals, in-scope and out-of-scope items with **+**, edit existing ones in place, press Enter to add the next entry below, and remove one with **×**. **Save**: `vision/vision.json` is created with each list as an array, and blank entries are dropped. Save stays disabled until something changes.
 - [ ] **4. Approval.** Setting Status to Approved shows **Approved by** and **Approved on**. Saving without a date records today's date.
 - [ ] **5. Unsaved changes and disk edits.** Leaving the tab or the project with unsaved vision text asks first. Editing `vision.json` while the tab is open and unchanged updates it; with unsaved edits it shows the changed-on-disk banner.
 - [ ] **6. Add stakeholders.** **Add** on the Stakeholders tab opens a new stakeholder. **Save** stays disabled until it has a name. The first is `STK-001`.

@@ -6,12 +6,12 @@ export const VISION_STATUSES: { value: VisionStatus; label: string }[] = [
 ];
 
 export function blankVision(): VisionDoc {
-  return { vision: "", drivers: "", goals: "", inScope: "", outOfScope: "", status: "draft", approvedBy: "", approvedOn: "" };
+  return { vision: "", drivers: [], goals: [], inScope: [], outOfScope: [], status: "draft", approvedBy: "", approvedOn: "" };
 }
 
 /** Whether anything has been written about the vision or its scope. */
 export function hasVisionContent(doc: VisionDoc): boolean {
-  return [doc.vision, doc.drivers, doc.goals, doc.inScope, doc.outOfScope].some((text) => text.trim() !== "");
+  return doc.vision.trim() !== "" || [doc.drivers, doc.goals, doc.inScope, doc.outOfScope].some((entries) => entries.length > 0);
 }
 
 export function visionState(doc: VisionDoc): VisionState {

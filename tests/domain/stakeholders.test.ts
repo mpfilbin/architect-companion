@@ -55,9 +55,18 @@ describe("stakeholders", () => {
 describe("vision", () => {
   it("is empty and a draft until something is written", () => {
     expect(visionState(blankVision())).toBe("none");
-    expect(hasVisionContent({ ...blankVision(), goals: "  " })).toBe(false);
-    expect(visionState({ ...blankVision(), goals: "Faster" })).toBe("draft");
+    expect(hasVisionContent({ ...blankVision(), vision: "  " })).toBe(false);
+    expect(visionState({ ...blankVision(), goals: ["Faster"] })).toBe("draft");
+    expect(visionState({ ...blankVision(), vision: "V" })).toBe("draft");
     expect(visionState({ ...blankVision(), status: "approved" })).toBe("approved");
+  });
+
+  it("loads each list trimmed and without blank entries, and text from an earlier form as one entry per line", () => {
+    const doc = normalizeVision({ drivers: [" Ageing tools ", "", 3, "Regulation"], goals: "Close in a day.\r\n\n Retire two systems ", inScope: 7 });
+    expect(doc.drivers).toEqual(["Ageing tools", "Regulation"]);
+    expect(doc.goals).toEqual(["Close in a day.", "Retire two systems"]);
+    expect(doc.inScope).toEqual([]);
+    expect(doc.outOfScope).toEqual([]);
   });
 
   it("loads with defaults, and a status it does not know becomes draft", () => {
@@ -123,7 +132,7 @@ describe("stakeholders and vision elsewhere in the project", () => {
     expect(empty).not.toContain("## Stakeholders");
 
     snapshot.requirements.items = [{ ...blankRequirement("functional", []), statement: "Export CSV" }];
-    snapshot.vision = { ...blankVision(), vision: "One ledger for all.", goals: "Close in one day.", status: "approved", approvedBy: "The board", approvedOn: "2026-03-01" };
+    snapshot.vision = { ...blankVision(), vision: "One ledger for all.", goals: ["Close in one day.", "Retire two systems."], outOfScope: [], status: "approved", approvedBy: "The board", approvedOn: "2026-03-01" };
     snapshot.stakeholders.items = [
       stakeholder({ id: "STK-001", name: "Clerk", influence: "low", interest: "high" }),
       stakeholder({ id: "STK-002", name: "CFO", role: "Sponsor", influence: "high", concerns: "Audit trail", links: [{ kind: "requirement", id: "REQ-001" }] }),
@@ -133,7 +142,7 @@ describe("stakeholders and vision elsewhere in the project", () => {
     expect(markdown).toContain("## Vision and scope");
     expect(markdown).toContain("Status: Approved · Approved by The board · on 2026-03-01");
     expect(markdown).toContain("One ledger for all.");
-    expect(markdown).toContain("Close in one day.");
+    expect(markdown).toContain("**Goals**\n\n- Close in one day.\n- Retire two systems.");
     expect(markdown).not.toContain("Out of scope");
     expect(markdown).toContain("## Stakeholders");
     expect(markdown.indexOf("CFO")).toBeLessThan(markdown.indexOf("Clerk"));

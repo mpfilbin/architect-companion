@@ -103,6 +103,10 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-characteristic-search .search-input-clear-button { inset-inline-end: 30px; }
 .ac-characteristic-search button.ac-characteristic-toggle { position: absolute; inset-inline-end: 2px; top: 0; bottom: 0; margin: auto; height: fit-content; }
 .ac-actions { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }
+.ac-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
+.ac-entry { display: flex; align-items: center; gap: var(--size-2-2); }
+.ac-entry input { flex: 1; min-width: 0; }
+.ac-add-entry { align-self: flex-start; }
 .ac-vision-actions { justify-content: flex-end; margin-bottom: var(--size-4-3); }
 .ac-banner { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); display: flex; align-items: center; gap: var(--size-4-3); flex-wrap: wrap; }
 .ac-warning { color: var(--text-warning); }

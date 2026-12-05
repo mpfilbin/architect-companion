@@ -58,10 +58,10 @@ export const FIELD_HELP = {
 
   // Vision and scope
   "vision.vision": "What the architecture is meant to achieve, in a few sentences that a sponsor and an engineer would both recognise.",
-  "vision.drivers": "The pressures behind the work, such as a market change, a regulation, an ageing platform or a business strategy.",
-  "vision.goals": "The outcomes that would show the work succeeded. Measurable ones are best.",
-  "vision.inScope": "What this architecture work covers: the business areas, systems and capabilities it addresses.",
-  "vision.outOfScope": "What it deliberately leaves out, so nobody assumes it is covered.",
+  "vision.drivers": "One pressure behind the work per entry, such as a market change, a regulation, an ageing platform or a business strategy.",
+  "vision.goals": "One outcome per entry that would show the work succeeded. Measurable ones are best.",
+  "vision.inScope": "One thing per entry that this architecture work covers: a business area, a system or a capability.",
+  "vision.outOfScope": "One thing per entry that it deliberately leaves out, so nobody assumes it is covered.",
   "vision.status": "Draft while the vision is being shaped, Approved once the people who must agree have done so.",
   "vision.approvedBy": "The person or group who approved the vision.",
   "vision.approvedOn": "The date the vision was approved. Saving an approval without one records today's date.",

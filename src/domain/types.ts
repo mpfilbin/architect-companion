@@ -182,10 +182,11 @@ export type VisionState = "none" | VisionStatus;
 
 export interface VisionDoc {
   vision: string;
-  drivers: string;
-  goals: string;
-  inScope: string;
-  outOfScope: string;
+  /** Short entries, one per driver, goal or scope item. */
+  drivers: string[];
+  goals: string[];
+  inScope: string[];
+  outOfScope: string[];
   status: VisionStatus;
   approvedBy: string;
   approvedOn: string;

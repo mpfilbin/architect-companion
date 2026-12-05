@@ -133,15 +133,17 @@ function buildBlocks(
       if (vision.approvedOn) meta.push(`on ${vision.approvedOn}`);
     }
     blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
-    const sections: [string, string][] = [
-      ["Vision", vision.vision],
+    if (vision.vision.trim()) blocks.push({ kind: "labeled", label: "Vision", text: vision.vision });
+    const lists: [string, string[]][] = [
       ["Drivers", vision.drivers],
       ["Goals", vision.goals],
       ["In scope", vision.inScope],
       ["Out of scope", vision.outOfScope],
     ];
-    for (const [label, text] of sections) {
-      if (text.trim()) blocks.push({ kind: "labeled", label, text });
+    for (const [label, items] of lists) {
+      if (!items.length) continue;
+      blocks.push({ kind: "labeled", label, text: "" });
+      blocks.push({ kind: "list", items });
     }
   }
 

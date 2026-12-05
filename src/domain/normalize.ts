@@ -253,14 +253,20 @@ export function normalizeStakeholders(value: unknown): StakeholdersDoc {
   return { items: list(record.items, normalizeStakeholder) };
 }
 
+/** A list of short entries: trimmed, with blanks dropped. Text from an earlier form becomes one entry per line. */
+function asEntries(value: unknown): string[] {
+  const entries = typeof value === "string" ? value.split(/\r?\n/) : asStringList(value);
+  return entries.map((entry) => entry.trim()).filter(Boolean);
+}
+
 export function normalizeVision(value: unknown): VisionDoc {
   const record = isRecord(value) ? value : {};
   return {
     vision: asString(record.vision),
-    drivers: asString(record.drivers),
-    goals: asString(record.goals),
-    inScope: asString(record.inScope),
-    outOfScope: asString(record.outOfScope),
+    drivers: asEntries(record.drivers),
+    goals: asEntries(record.goals),
+    inScope: asEntries(record.inScope),
+    outOfScope: asEntries(record.outOfScope),
     status: oneOf(record.status, ["draft", "approved"] as const, "draft"),
     approvedBy: asString(record.approvedBy),
     approvedOn: asString(record.approvedOn),

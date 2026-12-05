@@ -53,8 +53,17 @@ describe("vision", () => {
     expect(env.vault.text(VISION)).toBeUndefined();
     const saved = await store.saveVision({ ...blankVision(), vision: "One ledger", status: "approved", approvedBy: "Board", approvedOn: "2026-03-01" });
     expect(saved.vision).toBe("One ledger");
-    expect(read(VISION)).toEqual({ vision: "One ledger", drivers: "", goals: "", inScope: "", outOfScope: "", status: "approved", approvedBy: "Board", approvedOn: "2026-03-01" });
+    expect(read(VISION)).toEqual({ vision: "One ledger", drivers: [], goals: [], inScope: [], outOfScope: [], status: "approved", approvedBy: "Board", approvedOn: "2026-03-01" });
     expect((await store.loadAll()).vision.status).toBe("approved");
+  });
+
+  it("saves lists without blank entries, and reads text an earlier form saved as entries", async () => {
+    await store.saveVision({ ...blankVision(), goals: ["Close in a day", "  ", " Retire two systems "] });
+    expect(read(VISION).goals).toEqual(["Close in a day", "Retire two systems"]);
+    await env.vault.seed(VISION, JSON.stringify({ vision: "V", drivers: "Ageing tools\nRegulation" }));
+    expect((await store.loadAll()).vision.drivers).toEqual(["Ageing tools", "Regulation"]);
+    await store.saveVision({ ...(await store.loadAll()).vision, vision: "W" });
+    expect(read(VISION).drivers).toEqual(["Ageing tools", "Regulation"]);
   });
 
   it("keeps unknown fields, and leaves a newer project alone", async () => {
