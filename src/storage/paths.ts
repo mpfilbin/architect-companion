@@ -8,6 +8,8 @@ export const PROJECT_FILES = {
   requirements: "requirements/requirements.json",
   risks: "risks/risks.json",
   principles: "principles/principles.json",
+  stakeholders: "stakeholders/stakeholders.json",
+  vision: "vision/vision.json",
 } as const;
 
 export const PROJECT_FOLDERS = [

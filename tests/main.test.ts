@@ -126,7 +126,7 @@ describe("ArchitectCompanionPlugin", () => {
   it("adds New … commands that open an item in the active project", async () => {
     const { plugin, workspace } = await load();
     expect(plugin.commands.map((c: any) => c.id)).toEqual(
-      expect.arrayContaining(["new-principle", "new-requirement", "new-risk", "new-decision", "add-quality-characteristic"]),
+      expect.arrayContaining(["new-principle", "new-stakeholder", "new-requirement", "new-risk", "new-decision", "add-quality-characteristic"]),
     );
     plugin.commands.find((c: any) => c.id === "new-risk").callback();
     await Promise.resolve();
@@ -138,6 +138,12 @@ describe("ArchitectCompanionPlugin", () => {
     expect(leaf.setViewState).toHaveBeenCalledWith({
       type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "requirements", item: "", tab: null },
     });
+    plugin.commands.find((c: any) => c.id === "new-stakeholder").callback();
+    await vi.waitFor(() =>
+      expect(leaf.setViewState).toHaveBeenLastCalledWith({
+        type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "vision", item: "", tab: "stakeholders" },
+      }),
+    );
   });
 
   it("openRoute keeps the view when the user cancels the discard prompt", async () => {

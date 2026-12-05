@@ -4,6 +4,7 @@ Architect Companion is an Obsidian plugin for software architects. It gives each
 
 Everything is stored as ordinary Markdown and JSON files in your vault. You can search it, link to it, version it and keep working with it outside the plugin.
 
+- **Capture the vision and the stakeholders.** Record why the work exists and what it covers, then list who has a stake in it and how much influence and interest each has.
 - **Set guiding principles.** Write down the rules that should guide a project, why each holds and what it asks of you, and link the decisions that apply them.
 - **Make trade-off decisions.** Pick the quality characteristics that drive your system, such as scalability, availability or testability, and write a measurable scenario for each. The plugin lists the known tensions between the characteristics you chose, like scalability against simplicity, and asks how you will lean and what you are giving up. You can compare architecture styles against your driving characteristics, then turn a trade-off into a recorded decision in one step.
 - **Identify key risks.** Keep a TOGAF-style risk register. Rate each risk before and after mitigation by effect and frequency, see both on heat maps, and filter the register from them. A guided process helps you write risks that are specific and owned.
@@ -69,6 +70,7 @@ A **project** is any vault folder containing an `architect.json` file, in the sa
 - **Workspace view**: one tab per project, with the module navigation on the left. It reopens on the same project and module after a restart.
 - **Projects**: create a new project, turn an existing folder into one, or open any project found in the vault. Recent projects are remembered.
 - **Overview**: project details, a "Needs attention" list (unacceptable risks, missing style, unmeasured driving characteristics, broken decision links, vague requirements, stale proposals), counts for every module and recent decisions.
+- **Vision**: two tabs. *Vision and scope* holds the vision, drivers, goals, what is in and out of scope, and whether it is approved (by whom, and when). *Stakeholders* is a register with an influence and interest grid that filters it. Each stakeholder has a role, concerns and links to the requirements and quality characteristics that answer them. A high-influence stakeholder with no concerns, and a link to something that no longer exists, are listed under "Needs attention". The report has sections for the vision and for the stakeholders.
 - **Principles**: a register of the project's guiding principles, each with a category (general, business, data, application or technology), a statement, rationale, implications, status, owner and the decisions that apply it. An accepted principle with no rationale or implications is listed under "Needs attention", and principles have their own section in the report. A linked decision lists them under "Referenced by".
 - **Decisions (ADRs)**: list with status filter and search; a structured editor (title, status, date, supersedes, tags, Context, Decision, Consequences, Alternatives, Compliance, Notes); automatic numbering; superseding marks the older decision; "Open as note" and "Reveal in file explorer". ADRs are ordinary Markdown notes in `decisions/`. Editing them as notes is fine: extra sections and properties are kept when the form saves, and the form notices external edits.
 - **Requirements**: a register (ID, statement, type, MoSCoW priority, status), an **Elicit** tab with question prompts that capture a draft, and a **Qualify** tab that flags vague wording, missing sources and missing measures. A requirement that passes the checks is marked qualified when saved.
@@ -92,6 +94,7 @@ Moving to another screen within the workspace while an editor has unsaved change
 | --- | --- |
 | Open workspace | Shows the Architect Companion tab (or opens one on the welcome screen). |
 | Open project… | Picks a project in this vault and opens it. |
+| New stakeholder | Opens a blank stakeholder editor in the active project. |
 | New principle | Opens a blank principle editor in the active project. |
 | New requirement | Opens a blank requirement editor in the active project. |
 | New risk | Opens a blank risk editor in the active project. |
@@ -111,6 +114,8 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 <Project>/
   architect.json
   architecture/system.json
+  vision/vision.json
+  stakeholders/stakeholders.json
   principles/principles.json
   decisions/0001-<slug>.md
   quality/characteristics.json

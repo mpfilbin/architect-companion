@@ -10,6 +10,7 @@
   import { provideNavigation } from "./navigation";
   import Overview from "./overview/Overview.svelte";
   import PrinciplesModule from "./principles/PrinciplesModule.svelte";
+  import VisionModule from "./vision/VisionModule.svelte";
   import RisksModule from "./risks/RisksModule.svelte";
   import QualityModule from "./quality/QualityModule.svelte";
   import RequirementsModule from "./requirements/RequirementsModule.svelte";
@@ -69,6 +70,8 @@
     {/if}
     {#if route.module === "overview"}
       <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+    {:else if route.module === "vision"}
+      <VisionModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("vision", item, tab)} />
     {:else if route.module === "principles"}
       <PrinciplesModule {host} {project} item={route.item} onroute={(item) => go("principles", item)} />
     {:else if route.module === "architecture"}

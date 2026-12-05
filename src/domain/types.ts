@@ -5,6 +5,7 @@ export interface ProjectSummary {
   created: string;
   updated: string;
   counts: {
+    stakeholders: number;
     principles: number;
     decisions: number;
     characteristics: number;
@@ -17,6 +18,7 @@ export interface ProjectSummary {
   };
   primaryStyleId: string;
   drivingCharacteristics: string[];
+  visionState: VisionState;
 }
 
 export interface RecentProject {
@@ -157,6 +159,38 @@ export interface PrinciplesDoc {
   items: Principle[];
 }
 
+export type Level = "high" | "medium" | "low";
+
+export interface Stakeholder {
+  id: string;
+  name: string;
+  role: string;
+  concerns: string;
+  influence: Level;
+  interest: Level;
+  links: ItemLink[];
+  notes: string;
+}
+
+export interface StakeholdersDoc {
+  items: Stakeholder[];
+}
+
+export type VisionStatus = "draft" | "approved";
+/** `none` is a vision nobody has written anything in yet. */
+export type VisionState = "none" | VisionStatus;
+
+export interface VisionDoc {
+  vision: string;
+  drivers: string;
+  goals: string;
+  inScope: string;
+  outOfScope: string;
+  status: VisionStatus;
+  approvedBy: string;
+  approvedOn: string;
+}
+
 export type RiskEffect = "catastrophic" | "critical" | "marginal" | "negligible";
 export type RiskFrequency = "frequent" | "likely" | "occasional" | "seldom" | "unlikely";
 export type RiskImpact = "extremely-high" | "high" | "moderate" | "low";
@@ -231,6 +265,8 @@ export interface ProjectMeta {
 
 /** Every structured document in a project; input to health and traceability. */
 export interface ProjectData {
+  vision: VisionDoc;
+  stakeholders: StakeholdersDoc;
   principles: PrinciplesDoc;
   architecture: ArchitectureDoc;
   adrs: Adr[];

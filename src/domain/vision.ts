@@ -1,0 +1,20 @@
+import type { VisionDoc, VisionState, VisionStatus } from "./types";
+
+export const VISION_STATUSES: { value: VisionStatus; label: string }[] = [
+  { value: "draft", label: "Draft" },
+  { value: "approved", label: "Approved" },
+];
+
+export function blankVision(): VisionDoc {
+  return { vision: "", drivers: "", goals: "", inScope: "", outOfScope: "", status: "draft", approvedBy: "", approvedOn: "" };
+}
+
+/** Whether anything has been written about the vision or its scope. */
+export function hasVisionContent(doc: VisionDoc): boolean {
+  return [doc.vision, doc.drivers, doc.goals, doc.inScope, doc.outOfScope].some((text) => text.trim() !== "");
+}
+
+export function visionState(doc: VisionDoc): VisionState {
+  if (doc.status === "approved") return "approved";
+  return hasVisionContent(doc) ? "draft" : "none";
+}

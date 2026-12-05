@@ -4,7 +4,7 @@
   import type { ModuleId, WorkspaceHost } from "../host";
   import { EditDetailsModal } from "../modals/EditDetailsModal";
   import { isModuleEnabled } from "../modules";
-  import { healthTarget } from "../references";
+  import { healthRoute } from "../references";
   import { openExportReport } from "../report/export-report";
   import type { ProjectState } from "../state";
   import { buildTiles } from "./tiles";
@@ -16,7 +16,7 @@
   }: {
     host: WorkspaceHost;
     project: ProjectState;
-    onnavigate: (module: ModuleId, item?: string | null) => void;
+    onnavigate: (module: ModuleId, item?: string | null, tab?: string | null) => void;
   } = $props();
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
@@ -61,10 +61,10 @@
     {:else}
       <ul class="ac-issues">
         {#each issues as issue (issue.id)}
-          {@const target = healthTarget(issue.to)}
+          {@const target = healthRoute(issue.to)}
           <li class="ac-issue ac-issue-{issue.tone}">
-            {#if target && isModuleEnabled(target)}
-              <button class="ac-link" onclick={() => onnavigate(target)}>
+            {#if target && isModuleEnabled(target.module)}
+              <button class="ac-link" onclick={() => (target.tab ? onnavigate(target.module, null, target.tab) : onnavigate(target.module))}>
                 <span class="ac-issue-title">{issue.title}</span>
               </button>
             {:else}

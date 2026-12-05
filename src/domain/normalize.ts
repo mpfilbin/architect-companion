@@ -5,6 +5,9 @@ import type {
   ItemLink,
   Principle,
   PrinciplesDoc,
+  Stakeholder,
+  StakeholdersDoc,
+  VisionDoc,
   ProjectMeta,
   QualityDoc,
   QualityItem,
@@ -227,4 +230,39 @@ function normalizePrinciple(value: unknown): Principle | null {
 export function normalizePrinciples(value: unknown): PrinciplesDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizePrinciple) };
+}
+
+const LEVEL_IDS = ["high", "medium", "low"] as const;
+
+function normalizeStakeholder(value: unknown): Stakeholder | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    role: asString(value.role),
+    concerns: asString(value.concerns),
+    influence: oneOf(value.influence, LEVEL_IDS, "medium"),
+    interest: oneOf(value.interest, LEVEL_IDS, "medium"),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeStakeholders(value: unknown): StakeholdersDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeStakeholder) };
+}
+
+export function normalizeVision(value: unknown): VisionDoc {
+  const record = isRecord(value) ? value : {};
+  return {
+    vision: asString(record.vision),
+    drivers: asString(record.drivers),
+    goals: asString(record.goals),
+    inScope: asString(record.inScope),
+    outOfScope: asString(record.outOfScope),
+    status: oneOf(record.status, ["draft", "approved"] as const, "draft"),
+    approvedBy: asString(record.approvedBy),
+    approvedOn: asString(record.approvedOn),
+  };
 }

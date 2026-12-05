@@ -4,6 +4,7 @@ import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
+import { blankStakeholder } from "../domain/stakeholders";
 import {
   diagramFileName,
   diagramTitle,
@@ -46,6 +47,8 @@ import {
   normalizeArchitecture,
   normalizeMeta,
   normalizePrinciples,
+  normalizeStakeholders,
+  normalizeVision,
   normalizeQuality,
   normalizeRequirements,
   normalizeRisks,
@@ -61,6 +64,9 @@ import {
   type BuildingBlock,
   type Principle,
   type PrinciplesDoc,
+  type Stakeholder,
+  type StakeholdersDoc,
+  type VisionDoc,
   type ProjectMeta,
   type ProjectSnapshot,
   type QualityDoc,
@@ -151,6 +157,7 @@ const COLLECTIONS: Record<string, string[]> = {
   [PROJECT_FILES.requirements]: ["items"],
   [PROJECT_FILES.risks]: ["items"],
   [PROJECT_FILES.principles]: ["items"],
+  [PROJECT_FILES.stakeholders]: ["items"],
 };
 
 /**
@@ -254,7 +261,9 @@ export class ProjectStore {
     const meta = await this.readMeta();
     if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
     else this.problemMap.delete(PROJECT_FILES.meta);
-    const [principles, architecture, quality, requirements, risks, adrs] = await Promise.all([
+    const [vision, stakeholders, principles, architecture, quality, requirements, risks, adrs] = await Promise.all([
+      this.readJson(PROJECT_FILES.vision, normalizeVision),
+      this.readJson(PROJECT_FILES.stakeholders, normalizeStakeholders),
       this.readJson(PROJECT_FILES.principles, normalizePrinciples),
       this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
       this.readJson(PROJECT_FILES.quality, normalizeQuality),
@@ -265,6 +274,8 @@ export class ProjectStore {
     const noteCount = await this.countNotes();
     return {
       meta,
+      vision,
+      stakeholders,
       principles,
       architecture,
       quality,
@@ -944,6 +955,30 @@ export class ProjectStore {
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
     });
+  }
+
+  /** Saves a stakeholder by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertStakeholder(item: Stakeholder, options: { isNew?: boolean } = {}): Promise<Stakeholder> {
+    return this.serialize(async () => {
+      if (!item.name.trim()) throw new Error("Stakeholder name is required");
+      let saved = item;
+      const doc = await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => {
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankStakeholder(items).id) };
+        return { items: replaceById(d.items, saved) };
+      });
+      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  deleteStakeholder(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
+    });
+  }
+
+  /** Saves the project's vision and scope, the one document in vision/vision.json. */
+  saveVision(doc: VisionDoc): Promise<VisionDoc> {
+    return this.serialize(() => this.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
   }
 
   deletePrinciple(id: string): Promise<void> {

@@ -1,4 +1,5 @@
 import type { ProjectSnapshot, ProjectSummary } from "./types";
+import { visionState } from "./vision";
 
 export function summarize(folderPath: string, snapshot: ProjectSnapshot): ProjectSummary {
   return {
@@ -8,6 +9,7 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
     created: snapshot.meta.created,
     updated: snapshot.meta.updated,
     counts: {
+      stakeholders: snapshot.stakeholders.items.length,
       principles: snapshot.principles.items.length,
       decisions: snapshot.adrs.length,
       characteristics: snapshot.quality.items.length,
@@ -20,5 +22,6 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
     },
     primaryStyleId: snapshot.architecture.primaryStyleId,
     drivingCharacteristics: snapshot.quality.items.filter((item) => item.driving).map((item) => item.name),
+    visionState: visionState(snapshot.vision),
   };
 }
