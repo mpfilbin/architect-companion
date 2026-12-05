@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../src/domain/quality";
+import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions, searchCharacteristics } from "../../src/domain/quality";
 
 describe("quality rules", () => {
   it("creates items from the catalog", () => {
@@ -43,5 +43,32 @@ describe("indexAfterDrop", () => {
   it("is a no-op for the gaps on either side of the item", () => {
     expect(indexAfterDrop(2, 2)).toBe(2);
     expect(indexAfterDrop(2, 3)).toBe(2);
+  });
+});
+
+describe("searchCharacteristics", () => {
+  const def = (name: string, category: "Operational" | "Structural" | "Cross-cutting" = "Structural") => ({ id: name, name, category, definition: "d" });
+  const catalog = [def("Auditability", "Cross-cutting"), def("Data durability", "Operational"), def("Durability", "Operational"), def("Fault-tolerance", "Operational"), def("Security", "Cross-cutting"), def("Testability")];
+  const found = (query: string) => searchCharacteristics(catalog, query).map((d) => d.name);
+
+  it("returns everything, in order, for a blank query", () => {
+    expect(found("   ")).toEqual(catalog.map((d) => d.name));
+  });
+
+  it("ignores case and ranks a name's start, then a word's start, then anywhere", () => {
+    expect(found(" DURA")).toEqual(["Durability", "Data durability"]);
+    expect(found("tab")).toEqual(["Auditability", "Testability"]); // neither starts a word with it
+    expect(found("tol")).toEqual(["Fault-tolerance"]);
+    expect(found("t")[0]).toBe("Testability");
+  });
+
+  it("matches the category, and needs every word typed", () => {
+    expect(found("cross")).toEqual(["Auditability", "Security"]);
+    expect(found("dura oper")).toEqual(["Data durability", "Durability"]);
+    expect(found("dura cross")).toEqual([]);
+  });
+
+  it("does not search definitions", () => {
+    expect(searchCharacteristics([{ ...def("Security"), definition: "latency" }], "latency")).toEqual([]);
   });
 });

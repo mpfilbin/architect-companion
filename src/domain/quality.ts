@@ -20,6 +20,23 @@ export function relevantTensions(items: QualityItem[]): { tension: Tension; both
   }));
 }
 
+/**
+ * The characteristics matching `query`, best first. Every word typed must appear in the name or the category; a name
+ * that starts with the query comes first, then one with a word that does, then any other match, each in the given order.
+ */
+export function searchCharacteristics(defs: CharacteristicDef[], query: string): CharacteristicDef[] {
+  const wanted = query.trim().toLowerCase();
+  const terms = wanted.split(/\s+/);
+  const rank = (name: string): number => {
+    if (name.startsWith(wanted)) return 0;
+    if (name.split(/[\s-]+/).some((word) => word.startsWith(wanted))) return 1;
+    return name.includes(wanted) ? 2 : 3;
+  };
+  return defs
+    .filter((def) => terms.every((term) => `${def.name} ${def.category}`.toLowerCase().includes(term)))
+    .sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()));
+}
+
 export function newQualityItem(catalogId: string, id: string): QualityItem {
   const def = characteristicById(catalogId);
   if (!def) throw new Error("Choose a characteristic from the catalog");

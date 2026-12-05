@@ -97,6 +97,11 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-field textarea { min-height: 6em; resize: vertical; }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .ac-characteristic-description { margin-bottom: var(--size-4-3); }
+/* The dropdown button sits at the end of the search box, with Obsidian's clear button moved in beside it. */
+.ac-characteristic-search.search-input-container input { padding-inline-end: 30px; }
+.ac-characteristic-search.search-input-container input:not(:placeholder-shown) { padding-inline-end: 58px; }
+.ac-characteristic-search .search-input-clear-button { inset-inline-end: 30px; }
+.ac-characteristic-search button.ac-characteristic-toggle { position: absolute; inset-inline-end: 2px; top: 0; bottom: 0; margin: auto; height: fit-content; }
 .ac-actions { display: flex; gap: var(--size-4-2); flex-wrap: wrap; }
 .ac-banner { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); display: flex; align-items: center; gap: var(--size-4-3); flex-wrap: wrap; }
 .ac-warning { color: var(--text-warning); }
