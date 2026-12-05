@@ -81,6 +81,8 @@ const EXPORT_PADDING = 32;
 const LICENSE_GATE = '[data-testid="tl-license-expired"]';
 /** Well past tldraw's 5 s delay; after this the license was accepted and there is nothing left to watch for. */
 const LICENSE_WATCH_MS = 30_000;
+/** Polled, not observed: tldraw changes its DOM constantly while it is used. */
+const LICENSE_POLL_MS = 250;
 const mounted = new Set<() => void>();
 
 /** The only bridge from Svelte to React/tldraw (spec §4). */
@@ -91,18 +93,14 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   let editor: Editor | null = null;
   let markReady: () => void = () => {};
   const ready = new Promise<void>((resolve) => (markReady = resolve));
-  const gate = new MutationObserver(() => {
-    if (!el.querySelector(LICENSE_GATE)) return;
-    stopWatching();
+  const watchUntil = Date.now() + LICENSE_WATCH_MS;
+  const gateWatch = setInterval(() => {
+    const blocked = el.querySelector(LICENSE_GATE) !== null;
+    if (blocked || Date.now() >= watchUntil) clearInterval(gateWatch);
+    if (!blocked) return;
     editor = null; // tldraw disposed it along with the canvas
     props.onLicenseBlocked?.();
-  });
-  gate.observe(el, { childList: true, subtree: true });
-  const watchTimer = setTimeout(() => stopWatching(), LICENSE_WATCH_MS);
-  const stopWatching = () => {
-    gate.disconnect();
-    clearTimeout(watchTimer);
-  };
+  }, LICENSE_POLL_MS);
   root.render(
     <SketchCanvas
       snapshot={props.snapshot}
@@ -120,7 +118,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
 
   const teardown = () => {
     if (!mounted.delete(teardown)) return;
-    stopWatching();
+    clearInterval(gateWatch);
     root.unmount();
     releaseTldrawCss();
   };

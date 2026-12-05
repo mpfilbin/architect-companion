@@ -117,11 +117,36 @@ describe("mountSketch license gate", () => {
     gate.dataset.testid = "tl-license-expired";
     el.appendChild(document.createElement("div")).appendChild(gate);
     await vi.waitFor(() => expect(onLicenseBlocked).toHaveBeenCalledTimes(1));
-    el.appendChild(document.createElement("div"));
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 600));
     expect(onLicenseBlocked).toHaveBeenCalledTimes(1);
     expect(island.isReady()).toBe(false);
     island.unmount();
+  });
+
+  it("stops looking for the gate after 30 seconds, and when unmounted", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const el = document.createElement("div");
+      const onLicenseBlocked = vi.fn();
+      const island = mountSketch(el, { snapshot: null, onChange: () => {}, onLoadError: () => {}, onLicenseBlocked });
+      await island.whenReady();
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(30_000);
+      expect(vi.getTimerCount()).toBe(0);
+      const gate = document.createElement("div");
+      gate.dataset.testid = "tl-license-expired";
+      el.appendChild(gate);
+      vi.advanceTimersByTime(1_000);
+      expect(onLicenseBlocked).not.toHaveBeenCalled();
+      island.unmount();
+
+      const second = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+      await second.whenReady();
+      second.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
