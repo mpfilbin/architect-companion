@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DefaultColorThemePalette } from "@tldraw/tlschema";
+import { DEFAULT_THEME } from "@tldraw/editor";
 import { TLDRAW_COLOR_HEX, TLDRAW_COLOR_NAMES, TLDRAW_PAGE_HEX, nearestTldrawColor, tldrawStyle } from "../../src/domain/tldraw-colors";
 
 it("holds tldraw's own light-theme value for each of its 13 colors", () => {
   expect(TLDRAW_COLOR_NAMES).toHaveLength(13);
-  for (const name of TLDRAW_COLOR_NAMES) expect(TLDRAW_COLOR_HEX[name].toLowerCase(), name).toBe(DefaultColorThemePalette.lightMode[name].solid.toLowerCase());
+  for (const name of TLDRAW_COLOR_NAMES) expect(TLDRAW_COLOR_HEX[name].toLowerCase(), name).toBe(DEFAULT_THEME.colors.light[name].solid.toLowerCase());
 });
 it("maps library colors to the nearest tldraw color", () => {
   const expected: Record<string, string> = {
@@ -21,7 +21,7 @@ it("returns every color name for its own value, ignores alpha, and handles non-c
 });
 
 it("pins the page color tldraw paints its semi fill with", () => {
-  expect(TLDRAW_PAGE_HEX.toLowerCase()).toBe(DefaultColorThemePalette.lightMode.solid.toLowerCase());
+  expect(TLDRAW_PAGE_HEX.toLowerCase()).toBe(DEFAULT_THEME.colors.light.solid.toLowerCase());
 });
 it("chooses a shape's color and fill the way tldraw paints them", () => {
   // a white box with a colored outline: the outline's color, filled with tldraw's page color ("semi")

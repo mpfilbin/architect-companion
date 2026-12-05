@@ -11,6 +11,7 @@
     onloaderror,
     onready,
     onselectionchange,
+    onlicenseblocked,
   }: {
     app: App;
     snapshot: unknown | null;
@@ -21,6 +22,8 @@
     onready: (island: SketchIsland) => void;
     /** Called when the canvas selection becomes empty or non-empty. */
     onselectionchange?: (hasSelection: boolean) => void;
+    /** Called when tldraw hides the editor for want of a valid license key. */
+    onlicenseblocked?: () => void;
   } = $props();
 
   let el: HTMLDivElement | null = null;
@@ -34,7 +37,7 @@
   onMount(() => {
     if (!el) return;
     // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has) });
+    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.() });
     onready(island);
     themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });

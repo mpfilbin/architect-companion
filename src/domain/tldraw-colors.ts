@@ -1,5 +1,5 @@
 /**
- * tldraw's fixed palette, and the nearest of its 13 colors to any library color. tldraw 4.5.12 accepts only these
+ * tldraw's fixed palette, and the nearest of its 13 colors to any library color. tldraw's default theme has only these
  * names for a shape's color, so editable imports map every color to one. Pure: no tldraw import.
  */
 

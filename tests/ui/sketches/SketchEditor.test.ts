@@ -8,7 +8,7 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
-let props: { onChange(s: unknown): void; onLoadError(): void; licenseKey?: string } | null = null;
+let props: { onChange(s: unknown): void; onLoadError(): void; licenseKey?: string; onLicenseBlocked(): void } | null = null;
 const island = {
   update: vi.fn(),
   exportSvg: vi.fn(async (): Promise<string | null> => "<svg/>"),
@@ -51,6 +51,14 @@ describe("SketchEditor", () => {
   it("mounts tldraw with the license key from the plugin settings", async () => {
     await setup("{}\n", "tldraw-key");
     expect(props!.licenseKey).toBe("tldraw-key");
+    unmountAll();
+  });
+
+  it("explains a canvas hidden for want of a valid license key", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-sketch-unlicensed")).toBeNull();
+    props!.onLicenseBlocked();
+    await vi.waitFor(() => expect(target.querySelector(".ac-sketch-unlicensed")?.textContent).toContain("valid license key"));
     unmountAll();
   });
 
