@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { TldrawUiButton, useEditor, useValue } from "tldraw";
+import { DefaultToolbar, DefaultToolbarContent, TldrawUiToolbarButton, useEditor, useValue } from "tldraw";
 
 /** Fills an element inside the editor with the stencil panel, which is not React; returns its teardown. */
 export type MountStencilPanel = (el: HTMLElement) => () => void;
@@ -28,16 +28,32 @@ const SHAPES_ICON = (
   </svg>
 );
 
-/** Sits in tldraw's top-right corner, above the style panel. */
+/**
+ * One item more than tldraw's toolbar defaults (8 items at 470 px, 40 px each), so on a wide editor the added
+ * button pushes no tool into the overflow menu.
+ */
+const TOOLBAR_MAX_ITEMS = 9;
+const TOOLBAR_MAX_SIZE_PX = 510;
+
+/** tldraw's toolbar with the Stencils button first, where no width pushes it into the overflow menu. */
+export function StencilsToolbar() {
+  return (
+    <DefaultToolbar maxItems={TOOLBAR_MAX_ITEMS} maxSizePx={TOOLBAR_MAX_SIZE_PX}>
+      <StencilsButton />
+      <DefaultToolbarContent />
+    </DefaultToolbar>
+  );
+}
+
+/** Wrapped in a div: tldraw gives the number keys to the toolbar's own buttons in order, and 1 must stay Select. */
 export function StencilsButton() {
   const stencils = useContext(StencilsContext);
   if (!stencils) return null;
   return (
-    <div className="ac-stencils-bar">
-      <TldrawUiButton type="normal" className="ac-stencils-toggle" aria-pressed={stencils.open} onClick={stencils.toggle}>
+    <div className="ac-stencils-tool">
+      <TldrawUiToolbarButton type="tool" className="ac-stencils-toggle" aria-label="Stencils" data-tooltip-position="top" aria-pressed={stencils.open} onClick={stencils.toggle}>
         {SHAPES_ICON}
-        Stencils
-      </TldrawUiButton>
+      </TldrawUiToolbarButton>
     </div>
   );
 }

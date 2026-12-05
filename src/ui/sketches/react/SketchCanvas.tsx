@@ -21,7 +21,7 @@ import {
 import { sanitizeSketchRecord } from "../../../domain/sketches";
 import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
 import { TLDRAW_ASSET_URLS } from "./assets";
-import { StencilsButton, StencilsPanel, StencilsProvider, type MountStencilPanel } from "./Stencils";
+import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "./Stencils";
 
 export type ColorScheme = "light" | "dark";
 
@@ -69,8 +69,7 @@ const OVERRIDES: TLUiOverrides = {
   },
 };
 
-/** tldraw's share slot is free (there is no collaboration), so the Stencils button takes it. */
-const STENCIL_COMPONENTS: TLComponents = { SharePanel: StencilsButton };
+const STENCIL_COMPONENTS: TLComponents = { Toolbar: StencilsToolbar };
 
 /**
  * Replaces the canvas content (or clears it for null) without it counting as a user edit. Undo history is

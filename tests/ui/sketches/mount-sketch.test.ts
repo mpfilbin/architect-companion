@@ -116,7 +116,7 @@ describe("mountSketch stencils", () => {
 
     const withPanel = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {}, mountStencilPanel: () => () => {} });
     await withPanel.whenReady();
-    expect(tldrawProps.last!.components).toHaveProperty("SharePanel");
+    expect(tldrawProps.last!.components).toHaveProperty("Toolbar");
     expect(tldrawProps.last!.children).toBeTruthy();
     withPanel.unmount();
   });

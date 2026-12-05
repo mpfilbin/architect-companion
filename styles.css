@@ -294,11 +294,13 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-sketch-host button { box-shadow: none; }
 .ac-sketch-host button.tlui-button:not(.tlui-button__low) { background-color: transparent; }
 .ac-sketch-host button.tlui-button__low { background-color: var(--tl-color-low); }
-/* The stencil button and floating panel inside tldraw, dressed in tldraw's colours (which can differ from Obsidian's). */
-.ac-stencils-bar { display: flex; margin: var(--tl-space-3) var(--tl-space-3) var(--tl-space-3) 0; background: var(--tl-color-panel); border-radius: var(--tl-radius-3); box-shadow: var(--tl-shadow-2); pointer-events: all; }
-.ac-sketch-host button.tlui-button.ac-stencils-toggle { gap: var(--tl-space-3); }
+/* The stencil button in tldraw's toolbar and the floating panel, dressed in tldraw's colours (which can differ from Obsidian's). */
+.ac-stencils-tool { display: flex; margin-right: 2px; border-right: 1px solid var(--tl-color-divider); }
+.ac-stencils-icon { width: 18px; height: 18px; flex-shrink: 0; }
+/* Open is shown by a blue icon: tldraw's solid blue fill would read as the selected tool. */
 .ac-sketch-host button.tlui-button.ac-stencils-toggle[aria-pressed="true"] { color: var(--tl-color-selected); }
-.ac-stencils-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.ac-sketch-host button.ac-stencils-toggle[aria-pressed="true"]::after { background: transparent; }
+.ac-sketch-host button.ac-stencils-toggle[aria-pressed="true"]:hover::after { background: var(--tl-color-muted-2); }
 .ac-stencil-slot {
   position: absolute; z-index: var(--tl-layer-panels); top: 52px; bottom: 64px; left: var(--tl-space-3); width: 260px; max-width: calc(100% - 2 * var(--tl-space-3));
   display: flex; padding: var(--tl-space-3); background: var(--tl-color-panel); border-radius: var(--tl-radius-4); box-shadow: var(--tl-shadow-2); pointer-events: all;
@@ -310,7 +312,7 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 /* Narrower editors stack an actions bar on the toolbar. */
 .tl-container:has(.tlui-main-toolbar__extras__controls) .ac-stencil-slot { bottom: 112px; }
 /* "Back to content" and its like appear under the menu, where the open panel is. */
-/* Offset, not pushed: a margin would shove the Stencils button off a narrow editor. */
+/* Offset, not pushed: a margin would shove the top-right panels off a narrow editor. */
 .tl-container:has(.ac-stencil-slot) .tlui-helper-buttons { left: calc(260px + 2 * var(--tl-space-3)); }
 /* Obsidian fills every button; tiles and headings in the panel stay flat until pointed at. */
 .ac-stencil-slot button.ac-stencil-item, .ac-stencil-slot button.ac-stencil-group-title, .ac-stencil-slot .ac-stencil-view button { background-color: transparent; box-shadow: none; }

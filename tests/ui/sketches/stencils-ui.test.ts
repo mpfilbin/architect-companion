@@ -9,11 +9,13 @@ vi.mock("tldraw", async () => {
   return {
     useEditor: () => ({ getInstanceState: () => ({ isFocusMode: focusMode.on }) }),
     useValue: (_name: string, read: () => unknown) => read(),
-    TldrawUiButton: ({ type: _type, ...props }: { type: string }) => createElement("button", props),
+    TldrawUiToolbarButton: ({ type: _type, ...props }: { type: string }) => createElement("button", props),
+    DefaultToolbar: ({ children, ...limits }: { children: unknown }) => createElement("div", { "data-toolbar": JSON.stringify(limits) }, children as never),
+    DefaultToolbarContent: () => createElement("button", { "data-tool": "select" }),
   };
 });
 
-import { StencilsButton, StencilsPanel, StencilsProvider, type MountStencilPanel } from "../../../src/ui/sketches/react/Stencils";
+import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "../../../src/ui/sketches/react/Stencils";
 
 let el: HTMLDivElement;
 let root: Root;
@@ -37,7 +39,7 @@ afterEach(() => {
 });
 
 const show = (mount?: MountStencilPanel) =>
-  act(() => root.render(createElement(StencilsProvider, { mountPanel: mount, children: createElement(Fragment, null, createElement(StencilsButton), createElement(StencilsPanel)) })));
+  act(() => root.render(createElement(StencilsProvider, { mountPanel: mount, children: createElement(Fragment, null, createElement(StencilsToolbar), createElement(StencilsPanel)) })));
 const toggle = () => el.querySelector<HTMLButtonElement>(".ac-stencils-toggle")!;
 const click = () => act(() => void toggle().click());
 const slot = () => el.querySelector<HTMLElement>(".ac-stencil-slot");
@@ -45,13 +47,13 @@ const slot = () => el.querySelector<HTMLElement>(".ac-stencil-slot");
 describe("stencils inside the editor", () => {
   it("shows nothing when there is no panel to fill, as in the hidden export", () => {
     show();
-    expect(el.innerHTML).toBe("");
+    expect(el.querySelector(".ac-stencils-toggle, .ac-stencil-slot")).toBeNull();
   });
 
   it("opens the panel from the button, and tears it down on closing", () => {
     show(mountPanel);
-    expect(toggle().textContent).toBe("Stencils");
-    expect(toggle().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true"); // the word names the button
+    expect(toggle().getAttribute("aria-label")).toBe("Stencils");
+    expect(toggle().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true"); // the label names the button
     expect(slot()).toBeNull();
     expect(toggle().getAttribute("aria-pressed")).toBe("false");
     click();
@@ -63,6 +65,14 @@ describe("stencils inside the editor", () => {
     click();
     expect(slot()).toBeNull();
     expect(teardown).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the button first in tldraw's toolbar, outside the buttons that get number keys", () => {
+    show(mountPanel);
+    const toolbar = el.querySelector<HTMLElement>("[data-toolbar]")!;
+    expect([...toolbar.children].map((child) => child.tagName)).toEqual(["DIV", "BUTTON"]);
+    expect(toolbar.firstElementChild!.contains(toggle())).toBe(true);
+    expect(JSON.parse(toolbar.dataset.toolbar!)).toEqual({ maxItems: 9, maxSizePx: 510 });
   });
 
   it("tears the panel down with the editor", () => {
