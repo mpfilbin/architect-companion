@@ -19,10 +19,22 @@ Phases rated High or Medium value, in this order. Each step gets its own design 
 
 Deferred (rated Low to Medium or lower): business architecture (B), compliance reviews (G), change requests (H).
 
+## Decisions
+
+- **Principles and stakeholders belong to a project** (2026-12-05), like everything else. Sharing them across
+  projects is left to the copy feature below.
+
+## Later: copy between projects
+
+Copying chosen information from one project to another is wanted after these steps, with its own spec. So that
+later steps do not make it harder:
+
+- Each item should make sense on its own, and tolerate links that point at nothing.
+- A copied item gets a free id in the target project, and links to items not copied with it are dropped.
+- Quality characteristics are matched across projects by `catalogId`; their item ids are per project.
+
 ## Open questions
 
-- **Where do principles and stakeholders live?** Enterprise architects need them to span projects; today everything
-  belongs to one project folder. To be settled before step 2.
 - **Links between items.** Each relationship (`adrIds`, `linkedCharacteristics`) is wired by hand in
   `traceability.ts` and the editors. Step 2 adds several, so design a general reference with it.
 - **Later:** group the module navigation as it grows, and split `ProjectStore.ts` by document type.
