@@ -4,17 +4,10 @@ import { slugify } from "./slug";
 
 export const SKETCH_EXTENSION = ".tldr";
 
-export type SketchEngine = "tldraw" | "excalidraw";
-
-/** File names the Excalidraw plugin uses: its Markdown format and the legacy raw format. */
-export const EXCALIDRAW_EXTENSIONS = [".excalidraw.md", ".excalidraw"];
-
 export interface SketchInfo {
   /** The file's path under sketches/ ("payments/context.tldr"); just its name at the top level. */
   fileName: string;
   title: string;
-  /** Which editor owns the file, from its name. */
-  engine: SketchEngine;
   /** File modification time, ms. */
   updatedAt: number;
 }
@@ -39,43 +32,12 @@ export function isValidSketchFileName(name: string): boolean {
   );
 }
 
-function isSafeName(name: string): boolean {
-  return typeof name === "string" && name !== "" && !name.startsWith(".") && !name.includes("/") && !name.includes("\\");
-}
-
-export function isExcalidrawSketchName(name: string): boolean {
-  return isSafeName(name) && EXCALIDRAW_EXTENSIONS.some((ext) => name.endsWith(ext) && name.length > ext.length);
-}
-
-export function isAnySketchName(name: string): boolean {
-  return isValidSketchFileName(name) || isExcalidrawSketchName(name);
-}
-
-/** A sketch file name, optionally inside folders under sketches/. */
-export function isAnySketchPath(path: string): boolean {
-  return isValidItemPath(path, isAnySketchName);
-}
-
 export function isValidSketchPath(path: string): boolean {
   return isValidItemPath(path, isValidSketchFileName);
 }
 
-export function sketchEngine(path: string): SketchEngine {
-  return isExcalidrawSketchName(baseName(path)) ? "excalidraw" : "tldraw";
-}
-
 export function sketchTitle(path: string): string {
-  const fileName = baseName(path);
-  const ext = EXCALIDRAW_EXTENSIONS.find((candidate) => fileName.endsWith(candidate));
-  if (!ext) return diagramTitle(fileName);
-  const base = fileName.slice(0, -ext.length);
-  // Names the user typed in Excalidraw keep their spelling; our slugs become Title Case.
-  if (/\s/.test(base)) return base;
-  return base
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  return diagramTitle(baseName(path));
 }
 
 export function sketchFileName(title: string, taken: (name: string) => boolean): string {
@@ -85,17 +47,6 @@ export function sketchFileName(title: string, taken: (name: string) => boolean):
   let name = `${base}${SKETCH_EXTENSION}`;
   for (let suffix = 2; taken(name); suffix += 1) name = `${base}-${suffix}${SKETCH_EXTENSION}`;
   return name;
-}
-
-/** A slug base name that no sketch file uses with any extension (.tldr, .excalidraw.md, .excalidraw). */
-export function uniqueSketchBase(title: string, taken: (fileName: string) => boolean): string {
-  const trimmed = title.trim();
-  if (!trimmed) throw new Error("Sketch name is required");
-  const base = slugify(trimmed);
-  const used = (candidate: string) => [SKETCH_EXTENSION, ...EXCALIDRAW_EXTENSIONS].some((ext) => taken(`${candidate}${ext}`));
-  let candidate = base;
-  for (let suffix = 2; used(candidate); suffix += 1) candidate = `${base}-${suffix}`;
-  return candidate;
 }
 
 /** The app's writeJsonAtomic format. */

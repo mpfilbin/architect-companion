@@ -8,13 +8,11 @@
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
-  import { openInNewTab } from "../obsidian-actions";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
   import { ExportDiagramModal } from "./ExportDiagramModal";
   import SourceEditor from "./SourceEditor.svelte";
-  import { excalidrawPluginInstalled } from "./excalidraw";
   import { validateAndFormat, type ValidateFormatResult } from "./validate-format";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
@@ -22,8 +20,6 @@
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard });
   const { source, conflict } = model;
-  // svelte-ignore state_referenced_locally -- fixed for the life of the editor
-  const canOpenExcalidraw = doc.type === "excalidraw" && excalidrawPluginInstalled(host.app);
 
   /** How long a success message stays; warnings and errors stay until the source changes. */
   const SUCCESS_MESSAGE_MS = 4000;
@@ -91,10 +87,6 @@
     ).open();
   }
 
-  function openExcalidraw(): void {
-    const file = project.store.diagramFile(doc.fileName);
-    if (file) void openInNewTab(host.app, file);
-  }
 </script>
 
 <div class="ac-module-header">
@@ -103,7 +95,6 @@
   <span class="ac-muted">{diagramTypeLabel(doc.type)}</span>
   <span class="ac-spacer"></span>
   <div class="ac-actions">
-    {#if canOpenExcalidraw}<button class="ac-open-excalidraw" onclick={openExcalidraw}>Open in Excalidraw</button>{/if}
     <button class="ac-validate" disabled={checking} onclick={() => void validate()}>{checking ? "Validating…" : "Validate & format"}</button>
     <button class="ac-export" onclick={openExport}>Export</button>
     <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>

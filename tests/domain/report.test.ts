@@ -170,10 +170,10 @@ describe("sketches section", () => {
     const snapshot = fixture();
     const sketches = [
       { title: "Context", url: null, embed: "P/report-assets/context.tldr.svg" },
-      { title: "Map", url: null, embed: "P/sketches/map.excalidraw.md" },
+      { title: "Map", url: null, embed: "P/report-assets/map.tldr.svg" },
     ];
     const md = buildReport("md", summarize("P", snapshot), snapshot, [diagram("mermaid", "graph TD\nA-->B\n")], AT, notes, sketches);
-    expect(md).toContain("## Sketches\n\n### Context\n\n![[P/report-assets/context.tldr.svg]]\n\n### Map\n\n![[P/sketches/map.excalidraw.md]]");
+    expect(md).toContain("## Sketches\n\n### Context\n\n![[P/report-assets/context.tldr.svg]]\n\n### Map\n\n![[P/report-assets/map.tldr.svg]]");
     expect(md.indexOf("## Diagrams")).toBeLessThan(md.indexOf("## Sketches"));
     expect(md.indexOf("## Sketches")).toBeLessThan(md.indexOf("## Notes"));
   });

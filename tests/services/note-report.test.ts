@@ -23,6 +23,7 @@ function ctx(overrides: Partial<NoteRenderContext> = {}): NoteRenderContext {
     "big.png": file("P/notes/big.png", IMAGE_MAX_BYTES + 1),
     "sketch.tldr": file("P/sketches/sketch.tldr"),
     "draw.excalidraw.md": file("P/sketches/draw.excalidraw.md"),
+    "board.excalidraw": file("P/diagrams/board.excalidraw"),
     "Other": file("P/notes/Other.md"),
   };
   return {
@@ -31,7 +32,6 @@ function ctx(overrides: Partial<NoteRenderContext> = {}): NoteRenderContext {
     readBinary: async () => new Uint8Array([137, 80, 78, 71]).buffer,
     mermaidSvg: async (source) => `<svg>${source}</svg>`,
     kroki: { enabled: true, svg: async (type, source) => `<svg>${type}:${source}</svg>` },
-    excalidrawSvg: async () => "<svg>excalidraw</svg>",
     tldrawPng: async () => new Uint8Array([1, 2, 3]).buffer,
     ...overrides,
   };
@@ -71,10 +71,17 @@ describe("renderNoteBlocks", () => {
     expect(big).toEqual({ kind: "picture", alt: "big.png", url: null, placeholder: "Image too large for the PDF (over 512 KB): big.png" });
   });
 
-  it("renders tldraw sketches as PNG and Excalidraw drawings as SVG, or placeholders without a renderer", async () => {
-    const embeds = [{ kind: "embed" as const, target: "sketch.tldr", name: "sketch.tldr" }, { kind: "embed" as const, target: "draw.excalidraw.md", name: "draw.excalidraw.md" }];
-    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx())).map((b) => b.kind === "picture" && b.url)).toEqual(["data:image/png;base64,AQID", url("<svg>excalidraw</svg>")]);
-    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx({ tldrawPng: null, excalidrawSvg: null }))).map((b) => b.kind === "picture" && b.url)).toEqual([null, null]);
+  it("renders tldraw sketches as PNG, or a placeholder without a renderer", async () => {
+    const embeds = [{ kind: "embed" as const, target: "sketch.tldr", name: "sketch.tldr" }];
+    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx())).map((b) => b.kind === "picture" && b.url)).toEqual(["data:image/png;base64,AQID"]);
+    expect((await renderNoteBlocks(embeds, "P/notes/N.md", ctx({ tldrawPng: null }))).map((b) => b.kind === "picture" && b.url)).toEqual([null]);
+  });
+
+  it("draws an .excalidraw diagram file through Kroki only, and leaves plugin drawings as placeholders", async () => {
+    const embeds = ["board.excalidraw", "draw.excalidraw.md"].map((name) => ({ kind: "embed" as const, target: name, name }));
+    const pictures = async (overrides?: Partial<NoteRenderContext>) => (await renderNoteBlocks(embeds, "P/notes/N.md", ctx(overrides))).map((b) => b.kind === "picture" && b.url);
+    expect(await pictures()).toEqual([url("<svg>excalidraw:source of board.excalidraw</svg>"), null]);
+    expect(await pictures({ kroki: { enabled: false, svg: vi.fn() } })).toEqual([null, null]);
   });
 
   it("sizes a tldraw PNG at the sketch's 1x size (half its pixels)", async () => {
