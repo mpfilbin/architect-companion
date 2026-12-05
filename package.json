@@ -1,6 +1,6 @@
 {
   "name": "architect-companion",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "private": true,
   "description": "Manage software architecture projects: weigh quality trade-offs, track risks, record architecture decisions and requirements, and export an architecture report.",
   "license": "MIT",
