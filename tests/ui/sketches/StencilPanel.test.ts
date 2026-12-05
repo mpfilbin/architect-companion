@@ -288,6 +288,17 @@ describe("StencilPanel flows", () => {
     expect(env.vault.getFiles()).toHaveLength(0);
   });
 
+  it("offers import, SVG files and saving as icon buttons, each named for its tooltip", async () => {
+    const { target } = await setup({ groups: {} });
+    const actions = [...target.querySelectorAll<HTMLButtonElement>(".ac-stencil-actions button")];
+    expect(actions.map((b) => [b.getAttribute("aria-label"), b.querySelector("[data-icon]")?.getAttribute("data-icon"), b.textContent?.trim()])).toEqual([
+      ["Import library…", "folder-input", ""],
+      ["Add SVG files…", "image-plus", ""],
+      ["Save selection…", "bookmark-plus", ""],
+    ]);
+    expect(actions.every((b) => b.classList.contains("clickable-icon"))).toBe(true);
+  });
+
   it("disables Save selection without a selection or an editor", async () => {
     expect(button((await setup({ groups: {}, hasSelection: false })).target, ".ac-stencil-save").disabled).toBe(true);
     expect(button((await setup({ groups: {}, hasSelection: true, island: null })).target, ".ac-stencil-save").disabled).toBe(true);

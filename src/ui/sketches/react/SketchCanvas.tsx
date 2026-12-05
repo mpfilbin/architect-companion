@@ -11,6 +11,7 @@ import {
   toRichText,
   type Editor,
   type TLAssetStore,
+  type TLComponents,
   type TLBookmarkAsset,
   type TLEditorSnapshot,
   type TLUiOverrides,
@@ -20,6 +21,7 @@ import {
 import { sanitizeSketchRecord } from "../../../domain/sketches";
 import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
 import { TLDRAW_ASSET_URLS } from "./assets";
+import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "./Stencils";
 
 export type ColorScheme = "light" | "dark";
 
@@ -37,6 +39,8 @@ export interface SketchCanvasProps {
   onLoadError(): void;
   /** Called when the selection becomes empty or non-empty. */
   onSelectionChange?(hasSelection: boolean): void;
+  /** Given, the editor has a Stencils button that opens a panel filled by this. Read when the editor mounts. */
+  mountStencilPanel?: MountStencilPanel;
 }
 
 /**
@@ -65,6 +69,8 @@ const OVERRIDES: TLUiOverrides = {
   },
 };
 
+const STENCIL_COMPONENTS: TLComponents = { Toolbar: StencilsToolbar };
+
 /**
  * Replaces the canvas content (or clears it for null) without it counting as a user edit. Undo history is
  * cleared too: undoing an edit made before the reload would replay it over the file's new content.
@@ -76,8 +82,9 @@ export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean
 }
 
 export function SketchCanvas(props: SketchCanvasProps) {
-  return (
+  const tldraw = (
     <Tldraw
+      components={props.mountStencilPanel ? STENCIL_COMPONENTS : undefined}
       licenseKey={props.licenseKey || undefined}
       assetUrls={TLDRAW_ASSET_URLS}
       shapeUtils={SHAPE_UTILS}
@@ -124,6 +131,9 @@ export function SketchCanvas(props: SketchCanvasProps) {
           stopSelection();
         };
       }}
-    />
+    >
+      {props.mountStencilPanel ? <StencilsPanel /> : null}
+    </Tldraw>
   );
+  return <StencilsProvider mountPanel={props.mountStencilPanel}>{tldraw}</StencilsProvider>;
 }

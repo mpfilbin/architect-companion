@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { flushSync } from "svelte";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { StencilStore } from "../../../src/storage/StencilStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
@@ -8,7 +9,14 @@ import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
-let props: { onChange(s: unknown): void; onLoadError(): void; licenseKey?: string; onLicenseBlocked(): void } | null = null;
+let props: {
+  onChange(s: unknown): void;
+  onLoadError(): void;
+  licenseKey?: string;
+  onLicenseBlocked(): void;
+  onSelectionChange(has: boolean): void;
+  mountStencilPanel(el: HTMLElement): () => void;
+} | null = null;
 const island = {
   update: vi.fn(),
   exportSvg: vi.fn(async (): Promise<string | null> => "<svg/>"),
@@ -133,14 +141,56 @@ describe("SketchEditor", () => {
     await vi.waitFor(() => expect(island.update).toHaveBeenCalledWith({ snapshot: { document: { n: 5 } } }));
   });
 
-  it("shows the stencil panel only after Stencils is clicked", async () => {
-    const { target } = await setup();
-    expect(target.querySelector(".ac-stencil-panel")).toBeNull();
-    const toggle = target.querySelector<HTMLButtonElement>(".ac-stencils-toggle")!;
-    click(toggle);
-    expect(target.querySelector(".ac-stencil-panel")).not.toBeNull();
-    click(toggle);
-    expect(target.querySelector(".ac-stencil-panel")).toBeNull();
+  /** The element the editor offers for the panel, as react/Stencils.tsx makes it inside tldraw. */
+  const stencilSlot = (target: HTMLElement) => {
+    const slot = target.querySelector(".ac-sketch-canvas")!.appendChild(document.createElement("div"));
+    slot.className = "ac-stencil-slot";
+    return slot;
+  };
+
+  it("fills the editor's stencil slot with a live panel, and empties it again", async () => {
+    const { target, stencils } = await setup();
+    await stencils.addItems("G", [{ name: "Lambda", kind: "picture", svg: "<svg/>", width: 10, height: 10 }]);
+    expect(target.querySelector(".ac-stencils-toggle")).toBeNull(); // the button is tldraw's now
+    const slot = stencilSlot(target);
+    // Nothing above the slot may be needed for the panel's clicks: the editor is free to stop them there.
+    slot.parentElement!.addEventListener("click", (event) => event.stopPropagation());
+    const teardown = props!.mountStencilPanel(slot);
+    flushSync();
+    await vi.waitFor(() => expect(slot.querySelector(".ac-stencil-item")).not.toBeNull());
+    const save = slot.querySelector<HTMLButtonElement>(".ac-stencil-save")!;
+    expect(save.disabled).toBe(true);
+    props!.onSelectionChange(true);
+    flushSync();
+    expect(save.disabled).toBe(false);
+    click(slot.querySelector(".ac-stencil-item")!);
+    await vi.waitFor(() => expect(island.placePicture).toHaveBeenCalled());
+    teardown();
+    flushSync();
+    expect(slot.querySelector(".ac-stencil-panel")).toBeNull();
+    unmountAll();
+  });
+
+  it("takes no drop on the stencil panel, and keeps tldraw from accepting one there", async () => {
+    const { target, stencils } = await setup();
+    const [added] = await stencils.addItems("G", [{ name: "Lambda", kind: "picture", svg: "<svg/>", width: 10, height: 10 }]);
+    const slot = stencilSlot(target);
+    const reachedEditor = vi.fn();
+    slot.addEventListener("dragover", reachedEditor);
+    slot.addEventListener("drop", reachedEditor);
+    const drag = (type: string, on: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "dataTransfer", { value: { types: ["application/x-ac-stencil"], getData: () => JSON.stringify({ group: "G", id: added.id }) } });
+      on.dispatchEvent(event);
+      return event;
+    };
+    expect(drag("dragover", slot).defaultPrevented).toBe(false); // so the browser refuses the drop
+    drag("drop", slot);
+    expect(drag("dragover", slot.parentElement!).defaultPrevented).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(reachedEditor).not.toHaveBeenCalled();
+    expect(island.placePicture).not.toHaveBeenCalled();
+    unmountAll();
   });
 
   it("places a dropped stencil at the drop point, and ignores other drops", async () => {

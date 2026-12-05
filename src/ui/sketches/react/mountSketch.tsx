@@ -6,6 +6,7 @@ import { fitPicture } from "../../../domain/stencils";
 import { buildStencilContent } from "./build-stencil-content";
 import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../../services/tldraw-css";
 import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
+import type { MountStencilPanel } from "./Stencils";
 import { TLDRAW_CSS } from "./tldraw-css-text";
 
 export type { ColorScheme };
@@ -38,6 +39,8 @@ export interface SketchIslandProps {
   onSelectionChange?(hasSelection: boolean): void;
   /** Called when tldraw removes the editor because it has no valid license key. */
   onLicenseBlocked?(): void;
+  /** Given, the editor has a Stencils button that opens a panel filled by this. */
+  mountStencilPanel?: MountStencilPanel;
 }
 
 export interface SketchIsland {
@@ -106,6 +109,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       snapshot={props.snapshot}
       colorScheme={props.colorScheme}
       licenseKey={props.licenseKey}
+      mountStencilPanel={props.mountStencilPanel}
       onReady={(next) => {
         editor = next;
         markReady();

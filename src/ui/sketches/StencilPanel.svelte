@@ -273,8 +273,8 @@
     {/if}
   </div>
   <div class="ac-stencil-actions">
-    <button class="ac-stencil-import" onclick={() => void importLibrary()}>Import library…</button>
-    <button class="ac-stencil-add-svg" onclick={() => void addSvg()}>Add SVG files…</button>
-    <button class="ac-stencil-save" disabled={!hasSelection || island === null} onclick={() => void saveSelection()}>Save selection…</button>
+    <button class="clickable-icon ac-stencil-import" aria-label="Import library…" data-tooltip-position="top" onclick={() => void importLibrary()}><Icon name="folder-input" /></button>
+    <button class="clickable-icon ac-stencil-add-svg" aria-label="Add SVG files…" data-tooltip-position="top" onclick={() => void addSvg()}><Icon name="image-plus" /></button>
+    <button class="clickable-icon ac-stencil-save" aria-label="Save selection…" data-tooltip-position="top" disabled={!hasSelection || island === null} onclick={() => void saveSelection()}><Icon name="bookmark-plus" /></button>
   </div>
 </aside>

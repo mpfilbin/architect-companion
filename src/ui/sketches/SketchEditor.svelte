@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Notice } from "obsidian";
-  import { onDestroy, onMount } from "svelte";
+  import { mount, onDestroy, onMount, unmount } from "svelte";
   import type { SketchDoc } from "../../domain/sketches";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
@@ -17,7 +17,6 @@
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: SketchDoc; onclose: () => void } = $props();
 
   let island = $state.raw<SketchIsland | null>(null);
-  let stencilsOpen = $state(false);
   let hasSelection = $state(false);
   let unlicensed = $state(false);
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
@@ -53,11 +52,32 @@
     return result.ok;
   }
 
-  /** A stencil dragged from the panel and dropped on the canvas area; anything else is left to tldraw. */
+  /** The stencil panel lives inside tldraw: the editor gives an element there, and Svelte fills it. */
+  function mountStencilPanel(target: HTMLElement): () => void {
+    const panel = mount(StencilPanel, {
+      target,
+      props: {
+        app: host.app,
+        store: host.plugin.stencils,
+        get island() {
+          return island;
+        },
+        get hasSelection() {
+          return hasSelection;
+        },
+      },
+    });
+    return () => void unmount(panel);
+  }
+
+  const overStencilPanel = (event: DragEvent): boolean => event.target instanceof Element && event.target.closest(".ac-stencil-slot") !== null;
+
+  /** A stencil dragged from the panel and dropped on the editor; anything else is left to tldraw. */
   async function dropStencil(event: DragEvent): Promise<void> {
     if (!event.dataTransfer?.types.includes(STENCIL_DRAG_TYPE)) return;
     event.preventDefault();
     event.stopPropagation();
+    if (overStencilPanel(event)) return;
     let reference: unknown;
     try {
       reference = JSON.parse(event.dataTransfer.getData(STENCIL_DRAG_TYPE));
@@ -72,8 +92,9 @@
 
   function allowStencilDrop(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes(STENCIL_DRAG_TYPE)) return;
-    event.preventDefault();
+    // Stopped even over the panel, or tldraw would accept the drop and pass it to the canvas underneath.
     event.stopPropagation();
+    if (!overStencilPanel(event)) event.preventDefault();
   }
 
   function openExport(): void {
@@ -104,7 +125,6 @@
     <h2>{doc.title}</h2>
     <span class="ac-spacer"></span>
     <div class="ac-actions">
-      <button class="ac-stencils-toggle" aria-pressed={stencilsOpen} onclick={() => (stencilsOpen = !stencilsOpen)}>Stencils</button>
       <button class="ac-export" onclick={openExport}>Export</button>
       <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
     </div>
@@ -130,21 +150,17 @@
     </div>
   {/if}
 
-  <div class="ac-sketch-body">
-    <div class="ac-sketch-canvas" ondragovercapture={allowStencilDrop} ondropcapture={dropStencil} role="presentation">
-      <SketchHost
-        app={host.app}
-        snapshot={doc.snapshot}
-        licenseKey={host.plugin.settings.tldrawLicenseKey}
-        onchange={(snapshot) => model.changed(snapshot)}
-        onloaderror={() => model.loadFailed()}
-        onready={(ready) => (island = ready)}
-        onselectionchange={(has) => (hasSelection = has)}
-        onlicenseblocked={() => (unlicensed = true)}
-      />
-    </div>
-    {#if stencilsOpen}
-      <StencilPanel app={host.app} store={host.plugin.stencils} {island} {hasSelection} />
-    {/if}
+  <div class="ac-sketch-canvas" ondragovercapture={allowStencilDrop} ondropcapture={dropStencil} role="presentation">
+    <SketchHost
+      app={host.app}
+      snapshot={doc.snapshot}
+      licenseKey={host.plugin.settings.tldrawLicenseKey}
+      onchange={(snapshot) => model.changed(snapshot)}
+      onloaderror={() => model.loadFailed()}
+      onready={(ready) => (island = ready)}
+      onselectionchange={(has) => (hasSelection = has)}
+      onlicenseblocked={() => (unlicensed = true)}
+      mountstencilpanel={mountStencilPanel}
+    />
   </div>
 </div>

@@ -107,6 +107,21 @@ describe("mountSketch attribution", () => {
   });
 });
 
+describe("mountSketch stencils", () => {
+  it("gives the editor stencil UI only when there is a panel to fill", async () => {
+    const without = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await without.whenReady();
+    expect([tldrawProps.last!.components, tldrawProps.last!.children]).toEqual([undefined, null]);
+    without.unmount();
+
+    const withPanel = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {}, mountStencilPanel: () => () => {} });
+    await withPanel.whenReady();
+    expect(tldrawProps.last!.components).toHaveProperty("Toolbar");
+    expect(tldrawProps.last!.children).toBeTruthy();
+    withPanel.unmount();
+  });
+});
+
 describe("mountSketch license gate", () => {
   it("reports once when tldraw replaces the editor with its license gate", async () => {
     const el = document.createElement("div");
