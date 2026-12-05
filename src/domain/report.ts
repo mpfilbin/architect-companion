@@ -6,6 +6,7 @@ import { base64Bytes, base64Utf8 } from "./encoding";
 import { projectHealth } from "./health";
 import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel } from "./gaps";
 import { linkTitles, linkedIds } from "./links";
+import { ratingLabel, roadmapColumns, statusLabel } from "./roadmap";
 import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
 import { VISION_STATUSES, hasVisionContent } from "./vision";
@@ -106,7 +107,7 @@ function buildBlocks(
   sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
-  const { vision, stakeholders, principles, architecture, adrs, quality, requirements, risks } = data;
+  const { vision, stakeholders, principles, roadmap, architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
   if (summary.description) blocks.push({ kind: "p", text: summary.description });
@@ -247,6 +248,37 @@ function buildBlocks(
             block.change,
           ]),
         ),
+      });
+    }
+  }
+
+  // Roadmap
+  if (roadmap.workPackages.length || roadmap.transitions.length) {
+    blocks.push({ kind: "h2", text: "Roadmap" });
+    const blockName = (id: string) => architecture.blocks.find((block) => block.id === id)?.name ?? "(missing block)";
+    for (const column of roadmapColumns(roadmap)) {
+      if (!column.transition && column.packages.length === 0) continue;
+      blocks.push({ kind: "h3", text: column.transition ? column.transition.name : "Unscheduled" });
+      if (column.transition) {
+        const meta = [column.transition.timing ? `Timing: ${column.transition.timing}` : "", column.transition.description].filter(Boolean);
+        if (meta.length) blocks.push({ kind: "p", text: meta.join(". ") });
+      }
+      if (column.packages.length === 0) {
+        blocks.push({ kind: "p", muted: true, text: "No work packages." });
+        continue;
+      }
+      blocks.push({
+        kind: "table",
+        head: ["ID", "Work package", "Status", "Building blocks", "Value", "Effort", "Risk"],
+        rows: column.packages.map((item) => [
+          item.id,
+          item.name,
+          statusLabel(item.status),
+          item.blockIds.length ? item.blockIds.map(blockName).join(", ") : "None",
+          ratingLabel(item.value),
+          ratingLabel(item.effort),
+          ratingLabel(item.risk),
+        ]),
       });
     }
   }

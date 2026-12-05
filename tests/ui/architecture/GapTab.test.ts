@@ -13,10 +13,11 @@ beforeEach(() => resetObsidianStandIn());
 const FILE = "P/architecture/system.json";
 const block = (id: string, name: string, extra: object = {}) => ({ id, name, kind: "Service", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "", ...extra });
 
-async function setup(doc: object) {
+async function setup(doc: object, roadmap?: object) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "microservices", integrationPattern: "", blocks: [], ...doc }, null, 2)}\n`);
+  if (roadmap) await env.vault.seed("P/roadmap/roadmap.json", JSON.stringify(roadmap));
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
@@ -59,10 +60,10 @@ describe("the Gap analysis tab", () => {
     expect([...target.querySelectorAll(".ac-gap-group")].map((row) => row.textContent)).toEqual(["Application", "Technology", "No domain"]);
     const rows = [...target.querySelectorAll("tbody tr:not(.ac-gap-group)")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()));
     expect(rows).toEqual([
-      ["LedgerService", "✓", "✓", "Changed", "Split by tenant"],
-      ["Old queueService", "✓", "–", "Retired", "Replaced by Kafka"],
-      ["KafkaService", "–", "✓", "New", "Event backbone"],
-      ["ReportsService", "–", "✓", "New", ""],
+      ["LedgerService", "✓", "✓", "Changed", "Split by tenant", "None"],
+      ["Old queueService", "✓", "–", "Retired", "Replaced by Kafka", "None"],
+      ["KafkaService", "–", "✓", "New", "Event backbone", "None"],
+      ["ReportsService", "–", "✓", "New", "", "None"],
     ]);
     expect([...target.querySelectorAll(".ac-gap-counts li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Retained 1", "Changed 1", "Retired 1", "New 2"]);
     const second = target.querySelectorAll("tbody tr:not(.ac-gap-group)")[1];
@@ -79,6 +80,15 @@ describe("the Gap analysis tab", () => {
     await settingNamed("Save").buttons[0].click();
     await vi.waitFor(() => expect(read().blocks[0].state).toBe("retained"));
     await vi.waitFor(() => expect(target.textContent).toContain("No gaps"));
+  });
+
+  it("names the work packages that cover a gap, and says None for one without or only a dropped one", async () => {
+    const { target } = await setup(
+      { blocks: [block("c", "Kafka", { state: "new", domain: "technology" }), block("d", "Ledger", { state: "changed", domain: "application" }), block("e", "Bus", { state: "new", domain: "technology" })] },
+      { transitions: [], workPackages: [{ id: "WP-001", name: "Stand up Kafka", blockIds: ["c", "e"], status: "planned" }, { id: "WP-002", name: "Second", blockIds: ["c"] }, { id: "WP-003", name: "Dropped plan", blockIds: ["d"], status: "dropped" }] },
+    );
+    const cells = [...target.querySelectorAll("tbody tr:not(.ac-gap-group)")].map((row) => [row.querySelector("td")?.textContent?.replace(/\s+/g, " ").trim().slice(0, 6), row.querySelector("td:last-child")?.textContent?.trim()]);
+    expect(cells).toEqual([["Ledger", "None"], ["KafkaS", "Stand up Kafka, Second"], ["BusSer", "Stand up Kafka"]]);
   });
 
   it("shows the target style, and records the style today", async () => {

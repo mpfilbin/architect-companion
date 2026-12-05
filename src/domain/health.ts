@@ -2,6 +2,7 @@ import { styleById } from "./catalog";
 import { qualifyRequirement } from "./checks";
 import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
+import { brokenReferences, plannedTooEarly, uncoveredGaps } from "./roadmap";
 import { isUnexplained } from "./principles";
 import { isUnheard } from "./stakeholders";
 import type { ProjectData } from "./types";
@@ -9,7 +10,7 @@ import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps" | "/roadmap";
 
 export interface HealthIssue {
   id: string;
@@ -138,6 +139,42 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: losingBlocks.map((entry) => `${entry.block.name} needs ${entry.retired.map((block) => block.name).join(", ")}`).join("; "),
       count: losingBlocks.length,
       to: "/architecture/gaps",
+    });
+  }
+
+  const uncovered = uncoveredGaps(data.architecture.blocks, data.roadmap);
+  if (uncovered.length) {
+    issues.push({
+      id: "gaps-uncovered",
+      tone: "yellow",
+      title: `${uncovered.length} ${plural(uncovered.length, "gap has", "gaps have")} no work package`,
+      detail: uncovered.map((block) => block.name).join(", "),
+      count: uncovered.length,
+      to: "/roadmap",
+    });
+  }
+
+  const tooEarly = plannedTooEarly(data.roadmap);
+  if (tooEarly.length) {
+    issues.push({
+      id: "roadmap-order",
+      tone: "orange",
+      title: `${tooEarly.length} ${plural(tooEarly.length, "work package is", "work packages are")} planned before ${plural(tooEarly.length, "one", "ones")} they depend on`,
+      detail: tooEarly.map((entry) => `${entry.item.name} needs ${entry.after.map((other) => other.name).join(", ")}`).join("; "),
+      count: tooEarly.length,
+      to: "/roadmap",
+    });
+  }
+
+  const gone = brokenReferences(data.roadmap, data.architecture.blocks, data);
+  if (gone.length) {
+    issues.push({
+      id: "roadmap-broken",
+      tone: "orange",
+      title: `${gone.length} ${plural(gone.length, "work package points", "work packages point")} at something that no longer exists`,
+      detail: `${gone.map((entry) => `${entry.item.id} to ${entry.missing.join(", ")}`).join("; ")}. Open ${plural(gone.length, "it", "them")} to fix the reference.`,
+      count: gone.length,
+      to: "/roadmap",
     });
   }
 

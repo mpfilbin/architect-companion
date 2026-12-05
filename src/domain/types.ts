@@ -6,6 +6,9 @@ export interface ProjectSummary {
   updated: string;
   counts: {
     gaps: number;
+    workPackages: number;
+    transitions: number;
+    workPackagesDone: number;
     stakeholders: number;
     principles: number;
     decisions: number;
@@ -189,6 +192,43 @@ export interface StakeholdersDoc {
   items: Stakeholder[];
 }
 
+export type WorkPackageStatus = "proposed" | "planned" | "in-progress" | "done" | "dropped";
+
+/** A stage on the way from today's architecture to the target. */
+export interface Transition {
+  id: string;
+  name: string;
+  /** Free text, such as "Q2 2027". */
+  timing: string;
+  description: string;
+}
+
+/** A piece of work that closes one or more gaps. */
+export interface WorkPackage {
+  id: string;
+  name: string;
+  description: string;
+  status: WorkPackageStatus;
+  /** The transition it belongs to, or empty for none. */
+  transitionId: string;
+  /** The building blocks it changes, retires or creates. */
+  blockIds: string[];
+  /** Work packages that must finish first. */
+  dependsOn: string[];
+  value: Level | "";
+  effort: Level | "";
+  risk: Level | "";
+  owner: string;
+  links: ItemLink[];
+  notes: string;
+}
+
+export interface RoadmapDoc {
+  /** In order, earliest first. */
+  transitions: Transition[];
+  workPackages: WorkPackage[];
+}
+
 export type VisionStatus = "draft" | "approved";
 /** `none` is a vision nobody has written anything in yet. */
 export type VisionState = "none" | VisionStatus;
@@ -282,6 +322,7 @@ export interface ProjectData {
   vision: VisionDoc;
   stakeholders: StakeholdersDoc;
   principles: PrinciplesDoc;
+  roadmap: RoadmapDoc;
   architecture: ArchitectureDoc;
   adrs: Adr[];
   quality: QualityDoc;

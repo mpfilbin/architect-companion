@@ -4,6 +4,8 @@ import { createdSettings, resetObsidianStandIn, Setting, settingNamed } from "ob
 import { ADR_SECTIONS } from "../../src/domain/adr";
 import { CHARACTERISTICS } from "../../src/domain/catalog";
 import { newBlock } from "../../src/domain/architecture";
+import { blankTransition } from "../../src/domain/roadmap";
+import { TransitionModal } from "../../src/ui/roadmap/TransitionModal";
 import { BlockModal } from "../../src/ui/architecture/BlockModal";
 import { addHelpIcon, fieldHelp } from "../../src/ui/components/help";
 import { ExportDiagramModal } from "../../src/ui/diagrams/ExportDiagramModal";
@@ -79,6 +81,12 @@ describe("dialogs", () => {
     modal.open();
     expectDialog(["Name", "Kind", "Domain", "State", "What changes", "Responsibility", "Technology"], ["Save", "DB"]);
     expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help-icon"));
+  });
+
+  it("transition", () => {
+    const { app } = makeApp();
+    new TransitionModal(app, { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open();
+    expectDialog(["Name", "Timing", "Description"], ["Add"]);
   });
 
   it("add characteristic, new diagram and new sketch", () => {

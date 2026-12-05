@@ -5,8 +5,11 @@ import type {
   ItemLink,
   Principle,
   PrinciplesDoc,
+  RoadmapDoc,
   Stakeholder,
   StakeholdersDoc,
+  Transition,
+  WorkPackage,
   VisionDoc,
   ProjectMeta,
   QualityDoc,
@@ -255,6 +258,38 @@ function normalizeStakeholder(value: unknown): Stakeholder | null {
 export function normalizeStakeholders(value: unknown): StakeholdersDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizeStakeholder) };
+}
+
+const RATING_IDS = ["high", "medium", "low", ""] as const;
+const WORK_PACKAGE_STATUS_IDS = ["proposed", "planned", "in-progress", "done", "dropped"] as const;
+
+function normalizeTransition(value: unknown): Transition | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return { id: value.id, name: asString(value.name), timing: asString(value.timing), description: asString(value.description) };
+}
+
+function normalizeWorkPackage(value: unknown): WorkPackage | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    description: asString(value.description),
+    status: oneOf(value.status, WORK_PACKAGE_STATUS_IDS, "proposed"),
+    transitionId: asString(value.transitionId),
+    blockIds: asStringList(value.blockIds),
+    dependsOn: asStringList(value.dependsOn),
+    value: oneOf(value.value, RATING_IDS, ""),
+    effort: oneOf(value.effort, RATING_IDS, ""),
+    risk: oneOf(value.risk, RATING_IDS, ""),
+    owner: asString(value.owner),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeRoadmap(value: unknown): RoadmapDoc {
+  const record = isRecord(value) ? value : {};
+  return { transitions: list(record.transitions, normalizeTransition), workPackages: list(record.workPackages, normalizeWorkPackage) };
 }
 
 /** A list of short entries: trimmed, with blanks dropped. Text from an earlier form becomes one entry per line. */

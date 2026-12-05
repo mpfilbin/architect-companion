@@ -4,6 +4,7 @@ import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
+import { blankTransition, blankWorkPackage } from "../domain/roadmap";
 import { blankStakeholder } from "../domain/stakeholders";
 import {
   diagramFileName,
@@ -47,6 +48,7 @@ import {
   normalizeArchitecture,
   normalizeMeta,
   normalizePrinciples,
+  normalizeRoadmap,
   normalizeStakeholders,
   normalizeVision,
   normalizeQuality,
@@ -64,8 +66,11 @@ import {
   type BuildingBlock,
   type Principle,
   type PrinciplesDoc,
+  type RoadmapDoc,
   type Stakeholder,
   type StakeholdersDoc,
+  type Transition,
+  type WorkPackage,
   type VisionDoc,
   type ProjectMeta,
   type ProjectSnapshot,
@@ -158,6 +163,7 @@ const COLLECTIONS: Record<string, string[]> = {
   [PROJECT_FILES.risks]: ["items"],
   [PROJECT_FILES.principles]: ["items"],
   [PROJECT_FILES.stakeholders]: ["items"],
+  [PROJECT_FILES.roadmap]: ["transitions", "workPackages"],
 };
 
 /**
@@ -261,10 +267,11 @@ export class ProjectStore {
     const meta = await this.readMeta();
     if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
     else this.problemMap.delete(PROJECT_FILES.meta);
-    const [vision, stakeholders, principles, architecture, quality, requirements, risks, adrs] = await Promise.all([
+    const [vision, stakeholders, principles, roadmap, architecture, quality, requirements, risks, adrs] = await Promise.all([
       this.readJson(PROJECT_FILES.vision, normalizeVision),
       this.readJson(PROJECT_FILES.stakeholders, normalizeStakeholders),
       this.readJson(PROJECT_FILES.principles, normalizePrinciples),
+      this.readJson(PROJECT_FILES.roadmap, normalizeRoadmap),
       this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
       this.readJson(PROJECT_FILES.quality, normalizeQuality),
       this.readJson(PROJECT_FILES.requirements, normalizeRequirements),
@@ -277,6 +284,7 @@ export class ProjectStore {
       vision,
       stakeholders,
       principles,
+      roadmap,
       architecture,
       quality,
       requirements,
@@ -973,6 +981,60 @@ export class ProjectStore {
   deleteStakeholder(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
+    });
+  }
+
+  /** Saves a work package by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertWorkPackage(item: WorkPackage, options: { isNew?: boolean } = {}): Promise<WorkPackage> {
+    return this.serialize(async () => {
+      if (!item.name.trim()) throw new Error("Work package name is required");
+      let saved = item;
+      const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.workPackages, (items) => blankWorkPackage(items).id) };
+        saved = {
+          ...saved,
+          name: saved.name.trim(),
+          owner: saved.owner.trim(),
+          dependsOn: saved.dependsOn.filter((id) => id !== saved.id),
+        };
+        return { ...d, workPackages: replaceById(d.workPackages, saved) };
+      });
+      return doc.workPackages.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  deleteWorkPackage(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, workPackages: removeById(d.workPackages, id) }));
+    });
+  }
+
+  /** Saves a transition by id; a new one goes last in the order. */
+  upsertTransition(item: Transition, options: { isNew?: boolean } = {}): Promise<Transition> {
+    return this.serialize(async () => {
+      if (!item.name.trim()) throw new Error("Transition name is required");
+      let saved = { ...item, name: item.name.trim(), timing: item.timing.trim() };
+      const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
+        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.transitions, (items) => blankTransition(items).id) };
+        return { ...d, transitions: replaceById(d.transitions, saved) };
+      });
+      return doc.transitions.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  /** Removes a transition; its work packages become unscheduled. */
+  deleteTransition(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({
+        transitions: removeById(d.transitions, id),
+        workPackages: d.workPackages.map((item) => (item.transitionId === id ? { ...item, transitionId: "" } : item)),
+      }));
+    });
+  }
+
+  moveTransition(id: string, toIndex: number): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, transitions: moveById(d.transitions, id, toIndex) }));
     });
   }
 

@@ -10,6 +10,7 @@ export const PROJECT_FILES = {
   principles: "principles/principles.json",
   stakeholders: "stakeholders/stakeholders.json",
   vision: "vision/vision.json",
+  roadmap: "roadmap/roadmap.json",
 } as const;
 
 export const PROJECT_FOLDERS = [
