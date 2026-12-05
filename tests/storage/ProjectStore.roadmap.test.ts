@@ -83,6 +83,16 @@ describe("the roadmap file", () => {
     await expect(store.upsertTransition(stage())).rejects.toThrow("roadmap/roadmap.json could not be read");
   });
 
+  it("keeps unknown top-level fields when a transition or work package is deleted or moved", async () => {
+    await env.vault.seed(FILE, JSON.stringify({ transitions: [{ ...stage("One"), id: "TR-001" }, { ...stage("Two"), id: "TR-002" }], workPackages: [{ ...pack(), id: "WP-001", transitionId: "TR-001" }], horizon: "2028" }));
+    await store.moveTransition("TR-002", 0);
+    expect(read().horizon).toBe("2028");
+    await store.deleteTransition("TR-001");
+    expect(read()).toMatchObject({ horizon: "2028", transitions: [{ id: "TR-002" }], workPackages: [{ id: "WP-001", transitionId: "" }] });
+    await store.deleteWorkPackage("WP-001");
+    expect(read()).toMatchObject({ horizon: "2028", workPackages: [] });
+  });
+
   it("is left alone by a project from a newer version", async () => {
     await env.vault.seed("P/architect.json", JSON.stringify({ ...JSON.parse(env.vault.text("P/architect.json")!), schemaVersion: 2 }));
     for (const write of [

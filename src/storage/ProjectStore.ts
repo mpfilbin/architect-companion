@@ -1026,6 +1026,7 @@ export class ProjectStore {
   deleteTransition(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({
+        ...d,
         transitions: removeById(d.transitions, id),
         workPackages: d.workPackages.map((item) => (item.transitionId === id ? { ...item, transitionId: "" } : item)),
       }));
