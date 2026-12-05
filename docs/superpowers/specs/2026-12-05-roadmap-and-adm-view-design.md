@@ -1,6 +1,6 @@
 # Work packages, transitions, roadmap and the ADM view (ADM roadmap step 4)
 
-Status: draft 2026-12-05, awaiting review of the three choices under "Decisions".
+Status: approved 2026-12-05, with the three choices under "Decisions".
 
 ## Goal
 
@@ -142,7 +142,7 @@ Two pull requests: Roadmap (0.36.0), then the ADM view (0.37.0).
 
 ## Decisions
 
-Three choices for review:
+The three choices put to review were all taken as drafted (2026-12-05):
 
 1. **Transitions are their own ordered list**, and a work package belongs to one, rather than a free "stage" label on
    each work package. This gives an enterprise architect a place to describe each transition architecture, and the
