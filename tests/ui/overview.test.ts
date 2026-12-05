@@ -19,11 +19,12 @@ describe("buildTiles", () => {
     snapshot.architecture.primaryStyleId = "layered";
     const tiles = buildTiles(summarize("P", snapshot));
     expect(tiles.map((tile) => tile.label)).toEqual([
-      "Vision", "Principles", "Architecture", "Risks", "Decisions", "Quality", "Requirements", "Diagrams", "Sketches", "Notes",
+      "Vision", "Principles", "Architecture", "Roadmap", "Risks", "Decisions", "Quality", "Requirements", "Diagrams", "Sketches", "Notes",
     ]);
     expect(tiles[2].detail).toBe("Layered / N-tier");
     for (const tile of tiles) expect(tile.enabled, tile.module).toBe(isModuleEnabled(tile.module));
-    expect(tiles[5].detail).toBe("No driving characteristics");
+    expect(tiles[6].detail).toBe("No driving characteristics");
+    expect(tiles[3].detail).toBe("Work packages and transitions");
   });
 
   it("includes a Notes tile", () => {
@@ -52,7 +53,7 @@ describe("Overview", () => {
     expect(target.querySelector("h2")?.textContent).toBe("Payments");
     expect(target.textContent).toContain("No architecture style chosen");
     expect(target.textContent).toContain("risks/risks.json could not be read");
-    expect(target.querySelectorAll(".ac-tile")).toHaveLength(10);
+    expect(target.querySelectorAll(".ac-tile")).toHaveLength(11);
     expect(target.textContent).toContain("0001");
     expect(target.textContent).toContain("First");
   });

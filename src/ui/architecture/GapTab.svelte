@@ -6,10 +6,14 @@
   import FieldLabel from "../components/FieldLabel.svelte";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
+  import { packagesCovering } from "../../domain/roadmap";
   import { editBlock } from "./block-editor";
 
   let { host, project, doc, kinds }: { host: WorkspaceHost; project: ProjectState; doc: ArchitectureDoc; kinds: string[] } = $props();
 
+  // svelte-ignore state_referenced_locally -- the tab is remounted when the project changes
+  const current = project.current;
+  let roadmap = $derived($current?.snapshot.roadmap ?? { transitions: [], workPackages: [] });
   let counts = $derived(gapCounts(doc.blocks));
   let groups = $derived(gapsByDomain(doc.blocks));
   let target = $derived(styleById(doc.primaryStyleId));
@@ -55,10 +59,10 @@
     </div>
   {:else}
     <table class="ac-table ac-gap-table">
-      <thead><tr><th>Block</th><th>Baseline</th><th>Target</th><th>Change</th><th>What changes</th></tr></thead>
+      <thead><tr><th>Block</th><th>Baseline</th><th>Target</th><th>Change</th><th>What changes</th><th>Work package</th></tr></thead>
       {#each groups as group (group.domain)}
         <tbody>
-          <tr class="ac-gap-group"><th colspan="5">{group.label}</th></tr>
+          <tr class="ac-gap-group"><th colspan="6">{group.label}</th></tr>
           {#each group.blocks as block, index (`${index}-${block.id}`)}
             <tr onclick={() => open(block)}>
               <td><button class="ac-link">{block.name}</button>{#if block.kind}<div class="ac-muted">{block.kind}</div>{/if}</td>
@@ -66,6 +70,7 @@
               <td aria-label={inTarget(block) ? "In the target" : "Not in the target"}>{inTarget(block) ? "✓" : "–"}</td>
               <td><span class="ac-badge ac-badge-{stateTone(block.state)} ac-badge-plain">{stateLabel(block.state)}</span></td>
               <td>{block.change}</td>
+              <td>{#each packagesCovering(roadmap, block.id) as item, i (item.id)}{i > 0 ? ", " : ""}{item.name}{:else}<span class="ac-muted">None</span>{/each}</td>
             </tr>
           {/each}
         </tbody>

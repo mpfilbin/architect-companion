@@ -5,6 +5,7 @@ export function emptyData(): ProjectData {
   return {
     vision: blankVision(),
     stakeholders: { items: [] },
+    roadmap: { transitions: [], workPackages: [] },
     principles: { items: [] },
     architecture: { primaryStyleId: "", integrationPattern: "", blocks: [] },
     adrs: [],

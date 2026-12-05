@@ -1,0 +1,46 @@
+import { Modal, Setting, type App } from "obsidian";
+import type { Transition } from "../../domain/types";
+import { fieldHelp } from "../components/help";
+
+export interface TransitionModalOptions {
+  mode: "add" | "edit";
+  transition: Transition;
+  onsubmit: (transition: Transition) => Promise<boolean>;
+}
+
+/** The dialog for a transition architecture: a stage on the way to the target. */
+export class TransitionModal extends Modal {
+  private draft: Transition;
+
+  constructor(app: App, private readonly options: TransitionModalOptions) {
+    super(app);
+    this.draft = { ...options.transition };
+  }
+
+  onOpen(): void {
+    const { mode } = this.options;
+    const { contentEl } = this;
+    this.titleEl.setText(mode === "add" ? "Add transition" : "Edit transition");
+    fieldHelp(new Setting(contentEl).setName("Name"), "transition.name").addText((text) =>
+      text.setPlaceholder("Orders split out").setValue(this.draft.name).onChange((value) => (this.draft.name = value)),
+    );
+    fieldHelp(new Setting(contentEl).setName("Timing"), "transition.timing").addText((text) =>
+      text.setPlaceholder("Q2 2027").setValue(this.draft.timing).onChange((value) => (this.draft.timing = value)),
+    );
+    const description = fieldHelp(new Setting(contentEl).setName("Description"), "transition.description").addTextArea((text) => {
+      text.inputEl.rows = 4;
+      text.setValue(this.draft.description).onChange((value) => (this.draft.description = value));
+    });
+    description.settingEl.classList.add("ac-setting-stacked");
+    const confirm = mode === "add" ? "Add" : "Save";
+    new Setting(contentEl).setName(confirm).addButton((button) => button.setButtonText(confirm).setCta().onClick(() => this.submit()));
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+
+  private async submit(): Promise<void> {
+    if (await this.options.onsubmit({ ...this.draft })) this.close();
+  }
+}

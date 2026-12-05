@@ -98,6 +98,23 @@ export const FIELD_HELP = {
   "gap.styleToday": "The architecture style the system has today, if it is moving to another. The style you chose as primary is the target.",
   "block.dependsOn": "The other blocks this one calls or needs in order to work. Switch on each dependency.",
 
+  // Roadmap: work packages and transition architectures
+  "workPackage.name": "A short name for the piece of work, such as \"Move orders to their own database\". It identifies the work package on the roadmap.",
+  "workPackage.status": "Proposed while it is an idea, planned once agreed, in progress while under way, done when finished, dropped if it will not go ahead.",
+  "workPackage.transition": "The stage on the way to the target that delivers this work. Leave it unscheduled until the order is decided.",
+  "workPackage.description": "What is done and why, in a few sentences, so someone can estimate or start it.",
+  "workPackage.blocks": "The building blocks this work changes, retires or creates. Every gap on the Gap analysis tab should end up on a work package.",
+  "workPackage.dependsOn": "Work packages that must finish before this one can start. A package placed in an earlier stage than one it needs is flagged.",
+  "workPackage.value": "How much the business gains from this work: high, medium or low. It helps order the work; nothing is calculated from it.",
+  "workPackage.effort": "How much work it is to deliver: high, medium or low. Use it for relative size, not a precise estimate.",
+  "workPackage.risk": "How likely it is to go wrong or cause harm while being delivered: high, medium or low.",
+  "workPackage.owner": "The person or team accountable for delivering this work package.",
+  "workPackage.links": "Decisions that shape this work and requirements it satisfies.",
+  "workPackage.notes": "Assumptions, constraints, or anything else worth remembering about this work.",
+  "transition.name": "A short name for this stage, such as \"Orders split out\". The stages run in the order listed, earliest first.",
+  "transition.timing": "When the stage is expected, in your own words, such as \"Q2 2027\" or \"after the data migration\".",
+  "transition.description": "What the architecture looks like at the end of this stage: what exists, what has gone, and what still runs the old way.",
+
   // Projects
   "project.name": "The project's display name. It names the project folder when the project is created.",
   "project.description": "What the system is for, in a sentence. It appears on the overview and in the report.",
@@ -117,7 +134,7 @@ export const FIELD_HELP = {
   "folder.parent": "The folder the new one goes in. Top level puts it directly in the module's own folder.",
   "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
   "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
-  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style and gap analysis, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
+  "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style, gap analysis and roadmap, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 
 export type FieldHelpKey = keyof typeof FIELD_HELP;

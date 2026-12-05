@@ -11,6 +11,7 @@
   import Overview from "./overview/Overview.svelte";
   import PrinciplesModule from "./principles/PrinciplesModule.svelte";
   import VisionModule from "./vision/VisionModule.svelte";
+  import RoadmapModule from "./roadmap/RoadmapModule.svelte";
   import RisksModule from "./risks/RisksModule.svelte";
   import QualityModule from "./quality/QualityModule.svelte";
   import RequirementsModule from "./requirements/RequirementsModule.svelte";
@@ -76,6 +77,8 @@
       <PrinciplesModule {host} {project} item={route.item} onroute={(item) => go("principles", item)} />
     {:else if route.module === "architecture"}
       <ArchitectureModule {host} {project} tab={route.tab} onroute={(item, tab) => go("architecture", item, tab)} onopenadr={(file) => go("decisions", file)} />
+    {:else if route.module === "roadmap"}
+      <RoadmapModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("roadmap", item, tab)} />
     {:else if route.module === "requirements"}
       <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "risks"}
