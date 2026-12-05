@@ -1,0 +1,62 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { TldrawUiButton, useEditor, useValue } from "tldraw";
+
+/** Fills an element inside the editor with the stencil panel, which is not React; returns its teardown. */
+export type MountStencilPanel = (el: HTMLElement) => () => void;
+
+interface Stencils {
+  open: boolean;
+  toggle(): void;
+  mountPanel: MountStencilPanel;
+}
+
+const StencilsContext = createContext<Stencils | null>(null);
+
+/** Holds whether the panel is open. Without `mountPanel` (the hidden export) the editor has no stencil UI. */
+export function StencilsProvider({ mountPanel, children }: { mountPanel?: MountStencilPanel; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const stencils = mountPanel ? { open, toggle: () => setOpen((was) => !was), mountPanel } : null;
+  return <StencilsContext.Provider value={stencils}>{children}</StencilsContext.Provider>;
+}
+
+/** Sits in tldraw's top-right corner, above the style panel. */
+export function StencilsButton() {
+  const stencils = useContext(StencilsContext);
+  if (!stencils) return null;
+  return (
+    <div className="ac-stencils-bar">
+      <TldrawUiButton type="normal" className="ac-stencils-toggle" aria-pressed={stencils.open} onClick={stencils.toggle}>
+        Stencils
+      </TldrawUiButton>
+    </div>
+  );
+}
+
+/** The floating panel's container: a child of the editor, so it hides with tldraw's own UI in focus mode. */
+export function StencilsPanel() {
+  const stencils = useContext(StencilsContext);
+  const editor = useEditor();
+  const focusMode = useValue("ac-focus-mode", () => editor.getInstanceState().isFocusMode, [editor]);
+  const ref = useRef<HTMLDivElement>(null);
+  const shown = stencils !== null && stencils.open && !focusMode;
+  const mountPanel = stencils?.mountPanel;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!shown || !el || !mountPanel) return;
+    // tldraw takes Escape to cancel on the canvas, which would pull focus out of the panel.
+    const keepEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") event.stopPropagation();
+    };
+    el.addEventListener("keydown", keepEscape);
+    el.addEventListener("keyup", keepEscape);
+    const teardown = mountPanel(el);
+    return () => {
+      el.removeEventListener("keydown", keepEscape);
+      el.removeEventListener("keyup", keepEscape);
+      teardown();
+    };
+  }, [shown, mountPanel]);
+
+  return shown ? <div className="ac-stencil-slot" ref={ref} /> : null;
+}

@@ -265,10 +265,9 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-file-list.is-drop-target .ac-drop-top { border-color: var(--interactive-accent); color: var(--text-normal); }
 .ac-drop-top { position: sticky; bottom: 0; flex-shrink: 0; padding: var(--size-4-3) var(--size-4-2); text-align: center; font-size: var(--font-ui-small); color: var(--text-muted); background: var(--background-primary); border: 2px dashed var(--background-modifier-border); border-radius: var(--radius-s); }
 .ac-sketch-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ac-sketch-body { display: flex; flex: 1; min-height: 0; gap: var(--size-4-3); }
-.ac-sketch-canvas { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ac-sketch-canvas { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 /* The stencil panel beside the sketch canvas. */
-.ac-stencil-panel { display: flex; flex-direction: column; flex-shrink: 0; width: 260px; min-height: 0; gap: var(--size-4-2); }
+.ac-stencil-panel { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; gap: var(--size-4-2); }
 .ac-stencil-search { width: 100%; }
 .ac-stencil-groups { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-4-2); }
 .ac-stencil-group-header { display: flex; align-items: center; gap: var(--size-2-1); }
@@ -294,6 +293,27 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-sketch-host button { box-shadow: none; }
 .ac-sketch-host button.tlui-button:not(.tlui-button__low) { background-color: transparent; }
 .ac-sketch-host button.tlui-button__low { background-color: var(--tl-color-low); }
+/* The stencil button and floating panel inside tldraw, dressed in tldraw's colours (which can differ from Obsidian's). */
+.ac-stencils-bar { display: flex; margin: var(--tl-space-3) var(--tl-space-3) 0 0; background: var(--tl-color-low); border-radius: var(--tl-radius-3); box-shadow: var(--tl-shadow-2); pointer-events: all; }
+.ac-sketch-host button.tlui-button.ac-stencils-toggle[aria-pressed="true"] { background-color: var(--tl-color-muted-2); font-weight: var(--font-semibold); }
+.ac-stencil-slot {
+  position: absolute; z-index: var(--tl-layer-panels); top: 52px; bottom: 64px; left: var(--tl-space-3); width: 260px; max-width: calc(100% - 2 * var(--tl-space-3));
+  display: flex; padding: var(--tl-space-3); background: var(--tl-color-panel); border-radius: var(--tl-radius-4); box-shadow: var(--tl-shadow-2); pointer-events: all;
+  color: var(--tl-color-text); font-size: var(--font-ui-small);
+  --text-normal: var(--tl-color-text); --text-muted: var(--tl-color-text-3); --icon-color: var(--tl-color-text-3);
+  --background-modifier-hover: var(--tl-color-muted-2); --background-modifier-border: var(--tl-color-divider);
+  --background-modifier-form-field: var(--tl-color-low); --interactive-normal: var(--tl-color-low); --interactive-hover: var(--tl-color-muted-2);
+}
+/* Narrower editors stack an actions bar on the toolbar. */
+.tl-container:has(.tlui-main-toolbar__extras__controls) .ac-stencil-slot { bottom: 112px; }
+/* "Back to content" and its like appear under the menu, where the open panel is. */
+/* Offset, not pushed: a margin would shove the Stencils button off a narrow editor. */
+.tl-container:has(.ac-stencil-slot) .tlui-helper-buttons { left: calc(260px + 2 * var(--tl-space-3)); }
+/* Obsidian fills every button; tiles and headings in the panel stay flat until pointed at. */
+.ac-stencil-slot button.ac-stencil-item, .ac-stencil-slot button.ac-stencil-group-title, .ac-stencil-slot .ac-stencil-view button { background-color: transparent; box-shadow: none; }
+.ac-stencil-slot button.ac-stencil-item:hover:not(:disabled), .ac-stencil-slot button.ac-stencil-group-title:hover, .ac-stencil-slot .ac-stencil-view button:hover { background-color: var(--tl-color-muted-2); }
+/* tldraw turns text selection off for everything inside the editor. */
+.ac-stencil-slot input { -webkit-user-select: text; user-select: text; }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
 /* The hidden tldraw editor that renders sketches for the PDF report (spec §5.4). */
 .ac-offscreen-sketch { position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; pointer-events: none; }

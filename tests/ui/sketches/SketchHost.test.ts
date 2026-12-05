@@ -42,6 +42,14 @@ describe("SketchHost", () => {
     unmountAll();
   });
 
+  it("offers the editor's stencil panel to whoever fills it", () => {
+    const env = makeApp();
+    const mountstencilpanel = vi.fn();
+    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), mountstencilpanel });
+    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ mountStencilPanel: mountstencilpanel });
+    unmountAll();
+  });
+
   it("mounts the island with the tldraw license key", () => {
     const env = makeApp();
     render(SketchHost, { app: env.app, snapshot: null, licenseKey: "tldraw-key", onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn() });
