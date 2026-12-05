@@ -280,6 +280,13 @@ describe("data a newer version stored", () => {
     expect(["architect.json", "architecture/system.json", "quality/characteristics.json", "requirements/requirements.json", "risks/risks.json"].map((f) => env.vault.text(`P/${f}`))).toEqual(before);
   });
 
+  it("does not overwrite architect.json if it stops parsing between the read and the write", async () => {
+    const { store } = await open();
+    env.vault.onBeforeProcess = () => env.vault.poke("P/architect.json", '{"schemaVersion": 2, "na');
+    await expect(store.updateMeta("Renamed", "")).rejects.toThrow("architect.json could not be read; fix or remove it before saving");
+    expect(env.vault.text("P/architect.json")).toBe('{"schemaVersion": 2, "na');
+  });
+
   it("can be edited again once the format is one this version knows", async () => {
     const { store } = await open(2);
     await seed("P/architect.json", { ...read("P/architect.json"), schemaVersion: 1 });

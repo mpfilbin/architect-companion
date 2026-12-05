@@ -1058,7 +1058,7 @@ export class ProjectStore {
     if (file && isNewerFormat(parsedOr(await this.app.vault.cachedRead(file), null))) throw new Error(NEWER_FORMAT);
   }
 
-  /** Rewrites architect.json, keeping fields this version does not know. */
+  /** Rewrites architect.json, keeping fields this version does not know. Refuses a file that doesn't parse. */
   private async writeMeta(meta: ProjectMeta): Promise<void> {
     if (this.unreadable.has(PROJECT_FILES.meta)) {
       throw new Error(cannotSave(PROJECT_FILES.meta));
@@ -1066,7 +1066,13 @@ export class ProjectStore {
     const file = this.file(PROJECT_FILES.meta);
     if (!file) throw new Error(NOT_A_PROJECT);
     await this.app.vault.process(file, (data) => {
-      const onDisk = parsedOr(data, null);
+      let onDisk: unknown;
+      try {
+        onDisk = JSON.parse(data);
+      } catch {
+        this.unreadable.add(PROJECT_FILES.meta);
+        throw new Error(cannotSave(PROJECT_FILES.meta));
+      }
       if (isNewerFormat(onDisk)) throw new Error(NEWER_FORMAT);
       return json(keepUnknownFields(onDisk, meta));
     });
