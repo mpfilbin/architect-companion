@@ -226,7 +226,7 @@ describe("data a newer version stored", () => {
   async function open(schemaVersion = 1) {
     await seedProject(env.vault, "P");
     await seed("P/architect.json", { ...read("P/architect.json"), schemaVersion, method: "togaf" });
-    await seed("P/architecture/system.json", { primaryStyleId: "", integrationPattern: "", states: ["baseline"], blocks: [{ id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], state: "retire" }, { id: "b2", name: "DB", kind: "Layer", responsibility: "", technology: "", dependsOn: ["b1"], state: "new" }] });
+    await seed("P/architecture/system.json", { primaryStyleId: "", integrationPattern: "", phases: ["baseline"], blocks: [{ id: "b1", name: "API", kind: "Layer", responsibility: "", technology: "", dependsOn: [], lifecycle: "retire" }, { id: "b2", name: "DB", kind: "Layer", responsibility: "", technology: "", dependsOn: ["b1"], lifecycle: "new" }] });
     await seed("P/quality/characteristics.json", { items: [{ id: "q1", catalogId: "security", name: "Security", scenario: { measure: "m", artifact: "gateway" }, principleIds: ["p1"] }, { id: "q2", catalogId: "cost", name: "Cost", weight: 2 }], tradeoffs: [{ id: "t1", leftId: "security", rightId: "cost", decision: "", adrFileName: "", reviewed: "2027" }] });
     await seed("P/requirements/requirements.json", { items: [{ id: "REQ-001", statement: "Old", stakeholderIds: ["s1"] }], baseline: 3 });
     await seed("P/risks/risks.json", { items: [{ id: "RSK-001", name: "Risk", workPackage: "wp1" }] });
@@ -237,7 +237,7 @@ describe("data a newer version stored", () => {
   it("survives edits to every structured document, including drafts that never saw it", async () => {
     const { store, snapshot } = await open();
     // Built afresh, as a form or dialog may do, without the unknown fields.
-    await store.upsertBlock({ id: "b1", name: "Gateway", kind: "Layer", responsibility: "", technology: "", dependsOn: [] });
+    await store.upsertBlock({ id: "b1", name: "Gateway", kind: "Layer", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" });
     await store.upsertQualityItem({ ...snapshot.quality.items[0], notes: "edited" });
     await store.moveQualityItem("q2", 0);
     await store.upsertTradeoff({ id: "other", leftId: "security", rightId: "cost", decision: "lean", adrFileName: "" });
@@ -247,8 +247,8 @@ describe("data a newer version stored", () => {
 
     expect(read("P/architect.json")).toMatchObject({ name: "Renamed", method: "togaf" });
     const architecture = read("P/architecture/system.json");
-    expect(architecture.states).toEqual(["baseline"]);
-    expect(architecture.blocks.map((b: any) => [b.name, b.state])).toEqual([["Gateway", "retire"], ["DB", "new"]]);
+    expect(architecture.phases).toEqual(["baseline"]);
+    expect(architecture.blocks.map((b: any) => [b.name, b.lifecycle])).toEqual([["Gateway", "retire"], ["DB", "new"]]);
     const quality = read("P/quality/characteristics.json");
     expect(quality.items.map((i: any) => i.id)).toEqual(["q2", "q1"]);
     expect(quality.items[0].weight).toBe(2);
@@ -261,7 +261,7 @@ describe("data a newer version stored", () => {
   it("goes with the item when the item is deleted", async () => {
     const { store } = await open();
     await store.removeBlock("b1");
-    expect(read("P/architecture/system.json").blocks).toEqual([expect.objectContaining({ id: "b2", state: "new", dependsOn: [] })]);
+    expect(read("P/architecture/system.json").blocks).toEqual([expect.objectContaining({ id: "b2", lifecycle: "new", dependsOn: [] })]);
   });
 
   it("is not edited at all when the project's format is newer, and the project says so", async () => {

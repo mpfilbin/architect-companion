@@ -71,6 +71,9 @@ function normalizeBlock(value: unknown): BuildingBlock | null {
     responsibility: asString(value.responsibility),
     technology: asString(value.technology),
     dependsOn: asStringList(value.dependsOn),
+    state: oneOf(value.state, ["retained", "changed", "retired", "new"] as const, "retained"),
+    domain: oneOf(value.domain, ["application", "data", "technology", ""] as const, ""),
+    change: asString(value.change),
   };
 }
 
@@ -80,6 +83,7 @@ export function normalizeArchitecture(value: unknown): ArchitectureDoc {
   const legacyOrchestration = record.primaryStyleId === "orchestration";
   return {
     primaryStyleId: legacyOrchestration ? "microservices" : asString(record.primaryStyleId),
+    baselineStyleId: asString(record.baselineStyleId),
     integrationPattern:
       asString(record.integrationPattern) || (legacyOrchestration ? "orchestration" : ""),
     blocks: list(record.blocks, normalizeBlock),

@@ -7,6 +7,7 @@
   import type { ProjectState } from "../state";
   import BlocksTab from "./BlocksTab.svelte";
   import CompareTab from "./CompareTab.svelte";
+  import GapTab from "./GapTab.svelte";
   import StyleDetail from "./StyleDetail.svelte";
   import StyleList from "./StyleList.svelte";
 
@@ -27,6 +28,7 @@
   const TABS = [
     { id: "styles", label: "Styles" },
     { id: "blocks", label: "Building blocks" },
+    { id: "gaps", label: "Gap analysis" },
     { id: "compare", label: "Compare" },
   ];
 
@@ -55,6 +57,8 @@
     </div>
   {:else if active === "blocks"}
     <BlocksTab {host} {project} blocks={doc.blocks} kinds={selected.blockKinds} />
+  {:else if active === "gaps"}
+    <GapTab {host} {project} {doc} kinds={selected.blockKinds} />
   {:else}
     <CompareTab {doc} {items} />
   {/if}

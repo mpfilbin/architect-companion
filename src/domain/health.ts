@@ -1,5 +1,6 @@
 import { styleById } from "./catalog";
 import { qualifyRequirement } from "./checks";
+import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
 import { isUnexplained } from "./principles";
 import { isUnheard } from "./stakeholders";
@@ -8,7 +9,7 @@ import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps";
 
 export interface HealthIssue {
   id: string;
@@ -113,6 +114,30 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: unexplained.map((item) => `${item.id} ${item.name}`).join(", "),
       count: unexplained.length,
       to: "/principles",
+    });
+  }
+
+  const unexplainedBlocks = unexplainedGaps(data.architecture.blocks);
+  if (unexplainedBlocks.length) {
+    issues.push({
+      id: "gaps-unexplained",
+      tone: "yellow",
+      title: `${unexplainedBlocks.length} ${plural(unexplainedBlocks.length, "building block changes", "building blocks change")} without saying how`,
+      detail: unexplainedBlocks.map((block) => block.name).join(", "),
+      count: unexplainedBlocks.length,
+      to: "/architecture/gaps",
+    });
+  }
+
+  const losingBlocks = dependingOnRetired(data.architecture.blocks);
+  if (losingBlocks.length) {
+    issues.push({
+      id: "gaps-retired-dependency",
+      tone: "orange",
+      title: `${losingBlocks.length} target ${plural(losingBlocks.length, "block depends", "blocks depend")} on a retired block`,
+      detail: losingBlocks.map((entry) => `${entry.block.name} needs ${entry.retired.map((block) => block.name).join(", ")}`).join("; "),
+      count: losingBlocks.length,
+      to: "/architecture/gaps",
     });
   }
 

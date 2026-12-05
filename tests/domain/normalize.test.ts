@@ -23,14 +23,19 @@ describe("normalizeMeta", () => {
 
 describe("normalizeArchitecture", () => {
   it("returns an empty doc for garbage", () => {
-    expect(normalizeArchitecture(42)).toEqual({ primaryStyleId: "", integrationPattern: "", blocks: [] });
-    expect(normalizeArchitecture({ primaryStyleId: "layered", rationale: "old" })).toEqual({ primaryStyleId: "layered", integrationPattern: "", blocks: [] });
+    expect(normalizeArchitecture(42)).toEqual({ primaryStyleId: "", baselineStyleId: "", integrationPattern: "", blocks: [] });
+    expect(normalizeArchitecture({ primaryStyleId: "layered", rationale: "old" })).toEqual({ primaryStyleId: "layered", baselineStyleId: "", integrationPattern: "", blocks: [] });
   });
   it("drops blocks without an id and defaults fields", () => {
     const doc = normalizeArchitecture({ blocks: [{ id: "b1" }, { name: "no id" }, null] });
     expect(doc.blocks).toEqual([
-      { id: "b1", name: "Untitled", kind: "Component", responsibility: "", technology: "", dependsOn: [] },
+      { id: "b1", name: "Untitled", kind: "Component", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" },
     ]);
+  });
+  it("reads a block's state, domain and what changes, and falls back to the defaults for values it does not know", () => {
+    const doc = normalizeArchitecture({ baselineStyleId: "layered", blocks: [{ id: "b1", state: "new", domain: "data", change: "Build it" }, { id: "b2", state: "paused", domain: "people", change: 4 }] });
+    expect(doc.baselineStyleId).toBe("layered");
+    expect(doc.blocks.map((b) => [b.state, b.domain, b.change])).toEqual([["new", "data", "Build it"], ["retained", "", ""]]);
   });
   it("migrates the legacy orchestration style", () => {
     const doc = normalizeArchitecture({ primaryStyleId: "orchestration" });

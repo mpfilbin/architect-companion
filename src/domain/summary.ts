@@ -1,4 +1,5 @@
 import type { ProjectSnapshot, ProjectSummary } from "./types";
+import { isGap } from "./gaps";
 import { visionState } from "./vision";
 
 export function summarize(folderPath: string, snapshot: ProjectSnapshot): ProjectSummary {
@@ -9,6 +10,7 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
     created: snapshot.meta.created,
     updated: snapshot.meta.updated,
     counts: {
+      gaps: snapshot.architecture.blocks.filter(isGap).length,
       stakeholders: snapshot.stakeholders.items.length,
       principles: snapshot.principles.items.length,
       decisions: snapshot.adrs.length,

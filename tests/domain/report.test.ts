@@ -9,10 +9,10 @@ const AT = new Date("2026-11-29T12:00:00.000Z");
 function fixture() {
   const snapshot = emptySnapshot();
   snapshot.architecture = {
-    primaryStyleId: "microservices", integrationPattern: "choreography",
+    primaryStyleId: "microservices", baselineStyleId: "", integrationPattern: "choreography",
     blocks: [
-      { id: "b1", name: "Checkout", kind: "Service", responsibility: "Takes orders", technology: "Node", dependsOn: ["b2"] },
-      { id: "b2", name: "Payments | Gateway", kind: "Service", responsibility: "", technology: "", dependsOn: [] },
+      { id: "b1", name: "Checkout", kind: "Service", responsibility: "Takes orders", technology: "Node", dependsOn: ["b2"], state: "retained", domain: "", change: "" },
+      { id: "b2", name: "Payments | Gateway", kind: "Service", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" },
     ],
   };
   snapshot.adrs = [sampleAdr({ id: "0001", fileName: "0001-a.md", title: "Use <script>alert(1)</script> & \"quotes\"" })];

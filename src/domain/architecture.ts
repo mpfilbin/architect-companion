@@ -42,6 +42,9 @@ export function newBlock(input: { name: string; kind: string; responsibility: st
     responsibility: input.responsibility.trim(),
     technology: "",
     dependsOn: [],
+    state: "retained",
+    domain: "",
+    change: "",
   };
 }
 

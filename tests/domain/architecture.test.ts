@@ -46,7 +46,7 @@ describe("architecture rules", () => {
 
   it("builds a new block with trimmed fields and empty extras", () => {
     expect(newBlock({ name: " API ", kind: "Layer", responsibility: " Requests " }, "b1")).toEqual({
-      id: "b1", name: "API", kind: "Layer", responsibility: "Requests", technology: "", dependsOn: [],
+      id: "b1", name: "API", kind: "Layer", responsibility: "Requests", technology: "", dependsOn: [], state: "retained", domain: "", change: "",
     });
   });
 });

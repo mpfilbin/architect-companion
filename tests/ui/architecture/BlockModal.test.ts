@@ -18,8 +18,25 @@ describe("BlockModal", () => {
     settingNamed("Kind").dropdowns[0].change("Tier");
     settingNamed("Responsibility").textAreas[0].change("Requests");
     await settingNamed("Add").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith({ id: "b1", name: "API", kind: "Tier", responsibility: "Requests", technology: "", dependsOn: [] });
+    expect(onsubmit).toHaveBeenCalledWith({ id: "b1", name: "API", kind: "Tier", responsibility: "Requests", technology: "", dependsOn: [], state: "retained", domain: "", change: "" });
     expect(modals[0].isOpen).toBe(false);
+  });
+
+  it("asks for a domain and a state, and for what changes only once the block is not retained", async () => {
+    const onsubmit = vi.fn(async () => true);
+    new BlockModal(makeApp().app, { mode: "add", block: newBlock({ name: "API", kind: "Tier", responsibility: "" }, "b1"), kinds: ["Tier"], others: [], onsubmit }).open();
+    expect([...settingNamed("Domain").dropdowns[0].options.keys()]).toEqual(["", "application", "data", "technology"]);
+    expect([...settingNamed("State").dropdowns[0].options.keys()]).toEqual(["retained", "changed", "retired", "new"]);
+    expect(settingNamed("State").dropdowns[0].getValue()).toBe("retained");
+    expect(settingNamed("What changes").settingEl.classList.contains("ac-hidden")).toBe(true);
+    settingNamed("State").dropdowns[0].change("new");
+    expect(settingNamed("What changes").settingEl.classList.contains("ac-hidden")).toBe(false);
+    settingNamed("Domain").dropdowns[0].change("data");
+    settingNamed("What changes").textAreas[0].change("Build the ledger store");
+    await settingNamed("Add").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith(expect.objectContaining({ state: "new", domain: "data", change: "Build the ledger store" }));
+    settingNamed("State").dropdowns[0].change("retained");
+    expect(settingNamed("What changes").settingEl.classList.contains("ac-hidden")).toBe(true);
   });
 
   it("stays open when the save fails", async () => {
@@ -31,8 +48,8 @@ describe("BlockModal", () => {
 
   it("edits every field, including dependencies, and keeps an off-list kind", async () => {
     const onsubmit = vi.fn(async () => true);
-    const block = { id: "b1", name: "API", kind: "Gateway", responsibility: "", technology: "", dependsOn: [] };
-    const other = { id: "b2", name: "Worker", kind: "Service", responsibility: "", technology: "", dependsOn: [] };
+    const block = { id: "b1", name: "API", kind: "Gateway", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" };
+    const other = { id: "b2", name: "Worker", kind: "Service", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" };
     new BlockModal(makeApp().app, { mode: "edit", block, kinds: ["Service"], others: [other], onsubmit }).open();
     expect(modals[0].titleEl.textContent).toBe("Edit building block");
     expect([...settingNamed("Kind").dropdowns[0].options.keys()]).toEqual(["Service", "Gateway", "__divider__", ...COMMON_BLOCK_KINDS]);
@@ -45,7 +62,7 @@ describe("BlockModal", () => {
 
   it("submits the first kind when the block has no kind", async () => {
     const onsubmit = vi.fn(async () => true);
-    const block = { id: "b1", name: "API", kind: "", responsibility: "", technology: "", dependsOn: [] };
+    const block = { id: "b1", name: "API", kind: "", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" };
     new BlockModal(makeApp().app, { mode: "edit", block, kinds: ["Service", "Gateway"], others: [], onsubmit }).open();
     expect([...settingNamed("Kind").dropdowns[0].options.keys()]).toEqual(["Service", "Gateway", "__divider__", ...COMMON_BLOCK_KINDS]);
     expect(settingNamed("Kind").dropdowns[0].getValue()).toBe("Service");

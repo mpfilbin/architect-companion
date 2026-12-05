@@ -5,6 +5,7 @@ export interface ProjectSummary {
   created: string;
   updated: string;
   counts: {
+    gaps: number;
     stakeholders: number;
     principles: number;
     decisions: number;
@@ -28,6 +29,11 @@ export interface RecentProject {
   missing: boolean;
 }
 
+/** What happens to a block between today (the baseline) and the target. */
+export type BlockState = "retained" | "changed" | "retired" | "new";
+/** The part of the architecture a block belongs to; empty when not set. */
+export type BlockDomain = "application" | "data" | "technology" | "";
+
 export interface BuildingBlock {
   id: string;
   name: string;
@@ -35,10 +41,17 @@ export interface BuildingBlock {
   responsibility: string;
   technology: string;
   dependsOn: string[];
+  state: BlockState;
+  domain: BlockDomain;
+  /** What happens to the block and why. Expected for every state but retained. */
+  change: string;
 }
 
 export interface ArchitectureDoc {
+  /** The chosen style, which is the target. */
   primaryStyleId: string;
+  /** The style the system has today, when it is moving to another. */
+  baselineStyleId: string;
   integrationPattern: string;
   blocks: BuildingBlock[];
 }
