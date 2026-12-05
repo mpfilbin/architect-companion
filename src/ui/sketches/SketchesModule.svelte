@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { isValidSketchPath } from "../../domain/sketches";
   import FileList from "../components/FileList.svelte";
   import { moveToFolder, openNewFolder } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
@@ -76,7 +77,7 @@
         {#await project.store.readSketch(item) then doc}
           <SketchEditor {host} {project} {doc} onclose={() => onroute(null)} />
         {:catch}
-          <p class="ac-warning">That sketch no longer exists</p>
+          <p class="ac-warning">{isValidSketchPath(item) ? "That sketch no longer exists" : "Only .tldr sketches can be opened here."}</p>
         {/await}
       {/key}
     {:else if !item}

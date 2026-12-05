@@ -44,6 +44,11 @@ describe("SketchesModule", () => {
     expect(onroute).toHaveBeenCalledWith("old.tldr");
   });
 
+  it("does not call a file that isn't a .tldr sketch missing, such as a drawing a restored view still points at", async () => {
+    const { target } = await setup("map.excalidraw.md");
+    await vi.waitFor(() => expect(target.querySelector(".ac-warning")?.textContent).toBe("Only .tldr sketches can be opened here."));
+  });
+
   it("says No sketches when there are none", async () => {
     const { target } = await setup(null, false);
     expect(target.textContent).toContain("No sketches");
