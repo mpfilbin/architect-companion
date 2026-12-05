@@ -229,7 +229,7 @@ function buildBlocks(
       const counts = gapCounts(architecture.blocks);
       blocks.push({ kind: "h3", text: "Gap analysis" });
       const today = styleById(architecture.baselineStyleId);
-      if (today) blocks.push({ kind: "p", text: `Style today: ${today.name}. Target style: ${style?.name ?? "not chosen"}.` });
+      blocks.push({ kind: "p", text: `Style today: ${today?.name ?? "not recorded"}. Target style: ${style?.name ?? "not chosen"}.` });
       blocks.push({
         kind: "p",
         text: `${counts.retained} retained, ${counts.changed} changed, ${counts.retired} retired, ${counts.new} new.`,

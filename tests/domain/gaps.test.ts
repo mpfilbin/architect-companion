@@ -125,6 +125,9 @@ describe("gaps elsewhere in the project", () => {
     expect(markdown).toContain("1 retained, 0 changed, 1 retired, 1 new.");
     expect(markdown).toContain("| DB | Data | Yes | No | Retired | Replaced by the managed service |");
     expect(markdown).toContain("| KAFKA | Technology | No | Yes | New | Needed for events |");
+    snapshot.architecture.baselineStyleId = "";
+    snapshot.architecture.primaryStyleId = "";
+    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).toContain("Style today: not recorded. Target style: not chosen.");
     expect(markdown.indexOf("### Building blocks")).toBeLessThan(markdown.indexOf("### Gap analysis"));
     expect(markdown.indexOf("### Gap analysis")).toBeLessThan(markdown.indexOf("## Quality"));
   });
