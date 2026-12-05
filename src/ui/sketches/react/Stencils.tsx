@@ -19,6 +19,15 @@ export function StencilsProvider({ mountPanel, children }: { mountPanel?: MountS
   return <StencilsContext.Provider value={stencils}>{children}</StencilsContext.Provider>;
 }
 
+/** Lucide's "shapes" (ISC), drawn here because nothing under react/ may use Obsidian's icons. */
+const SHAPES_ICON = (
+  <svg className="ac-stencils-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <circle cx="17.5" cy="17.5" r="3.5" />
+  </svg>
+);
+
 /** Sits in tldraw's top-right corner, above the style panel. */
 export function StencilsButton() {
   const stencils = useContext(StencilsContext);
@@ -26,6 +35,7 @@ export function StencilsButton() {
   return (
     <div className="ac-stencils-bar">
       <TldrawUiButton type="normal" className="ac-stencils-toggle" aria-pressed={stencils.open} onClick={stencils.toggle}>
+        {SHAPES_ICON}
         Stencils
       </TldrawUiButton>
     </div>

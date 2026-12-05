@@ -50,6 +50,8 @@ describe("stencils inside the editor", () => {
 
   it("opens the panel from the button, and tears it down on closing", () => {
     show(mountPanel);
+    expect(toggle().textContent).toBe("Stencils");
+    expect(toggle().querySelector("svg")?.getAttribute("aria-hidden")).toBe("true"); // the word names the button
     expect(slot()).toBeNull();
     expect(toggle().getAttribute("aria-pressed")).toBe("false");
     click();
