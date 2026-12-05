@@ -29,7 +29,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    setupFiles: ["tests/support/match-media.ts"],
+    setupFiles: ["tests/support/match-media.ts", "tests/support/range-rects.ts"],
     include: ["tests/**/*.test.ts"],
     coverage: {
       provider: "v8",

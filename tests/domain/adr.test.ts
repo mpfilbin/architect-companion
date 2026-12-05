@@ -88,7 +88,8 @@ describe("parseAdr", () => {
     const hostile = "---\n" + "a: b\n".repeat(50_000) + "x".repeat(200_000) + "\n## \n".repeat(100_000);
     const start = performance.now();
     parseAdr("0001-x.md", hostile, () => ({}));
-    expect(performance.now() - start).toBeLessThan(200);
+    // Generous because CI runs this about five times slower than a laptop; a quadratic parse takes far longer still.
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
 
