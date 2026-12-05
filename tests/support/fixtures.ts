@@ -2,6 +2,7 @@ import type { Adr, ProjectData, ProjectSnapshot } from "../../src/domain/types";
 
 export function emptyData(): ProjectData {
   return {
+    principles: { items: [] },
     architecture: { primaryStyleId: "", integrationPattern: "", blocks: [] },
     adrs: [],
     quality: { items: [], tradeoffs: [] },

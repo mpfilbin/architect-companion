@@ -70,7 +70,7 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-references .ac-list-row { grid-template-columns: 9em 1fr; align-items: baseline; padding: var(--size-4-2) var(--size-4-1); }
 .ac-references .ac-list-row:hover { background: none; }
 .ac-references .ac-list-row > .ac-muted { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.04em; }
-.ac-adr-id { font-family: var(--font-monospace); color: var(--text-muted); }
+.ac-adr-id { font-family: var(--font-monospace); color: var(--text-muted); white-space: nowrap; }
 
 .ac-badge { white-space: nowrap; font-size: var(--font-ui-smaller); padding: 0 var(--size-4-2); border-radius: var(--radius-l); text-transform: capitalize; background: var(--background-modifier-border); color: var(--text-muted); }
 .ac-badge-green { background: rgba(var(--color-green-rgb), 0.2); color: var(--color-green); }

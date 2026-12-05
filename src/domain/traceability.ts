@@ -1,11 +1,12 @@
 import { characteristicById } from "./catalog";
+import { linkedIds } from "./links";
 import type { Adr, ProjectData } from "./types";
 
-export type TraceTarget = "/risks" | "/requirements" | "/quality";
+export type TraceTarget = "/risks" | "/requirements" | "/quality" | "/principles";
 
 export interface AdrReference {
   key: string;
-  kind: "Risk" | "Requirement" | "Quality attribute" | "Trade-off";
+  kind: "Principle" | "Risk" | "Requirement" | "Quality attribute" | "Trade-off";
   title: string;
   to: TraceTarget;
 }
@@ -13,6 +14,11 @@ export interface AdrReference {
 /** Everything in the project that links to the given decision. */
 export function referencesTo(adr: Pick<Adr, "id" | "fileName">, data: Omit<ProjectData, "architecture" | "adrs">): AdrReference[] {
   const refs: AdrReference[] = [];
+  for (const item of data.principles.items) {
+    if (linkedIds(item.links, "decision").includes(adr.id)) {
+      refs.push({ key: `prn-${item.id}`, kind: "Principle", title: `${item.id} ${item.name || "Untitled principle"}`, to: "/principles" });
+    }
+  }
   for (const risk of data.risks.items) {
     if (risk.adrIds.includes(adr.id)) {
       refs.push({ key: `risk-${risk.id}`, kind: "Risk", title: `${risk.id} ${risk.name || "Untitled risk"}`, to: "/risks" });

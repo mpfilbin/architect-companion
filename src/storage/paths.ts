@@ -7,6 +7,7 @@ export const PROJECT_FILES = {
   quality: "quality/characteristics.json",
   requirements: "requirements/requirements.json",
   risks: "risks/risks.json",
+  principles: "principles/principles.json",
 } as const;
 
 export const PROJECT_FOLDERS = [

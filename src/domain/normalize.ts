@@ -2,6 +2,9 @@ import type {
   ArchitectureDoc,
   ArchitectureRisk,
   BuildingBlock,
+  ItemLink,
+  Principle,
+  PrinciplesDoc,
   ProjectMeta,
   QualityDoc,
   QualityItem,
@@ -195,4 +198,33 @@ function normalizeRisk(value: unknown): ArchitectureRisk | null {
 export function normalizeRisks(value: unknown): RisksDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizeRisk) };
+}
+
+const PRINCIPLE_CATEGORY_IDS = ["general", "business", "data", "application", "technology"] as const;
+const PRINCIPLE_STATUS_IDS = ["proposed", "accepted", "retired"] as const;
+
+/** Keeps a link of any kind, so one a newer version added is not lost. */
+function normalizeLink(value: unknown): ItemLink | null {
+  return isRecord(value) && typeof value.kind === "string" && typeof value.id === "string" ? { kind: value.kind, id: value.id } : null;
+}
+
+function normalizePrinciple(value: unknown): Principle | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    category: oneOf(value.category, PRINCIPLE_CATEGORY_IDS, "general"),
+    statement: asString(value.statement),
+    rationale: asString(value.rationale),
+    implications: asString(value.implications),
+    status: oneOf(value.status, PRINCIPLE_STATUS_IDS, "proposed"),
+    owner: asString(value.owner),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizePrinciples(value: unknown): PrinciplesDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizePrinciple) };
 }

@@ -34,6 +34,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.openWorkspace());
     this.addCommand({ id: "open-workspace", name: "Open workspace", callback: () => void this.openWorkspace() });
     this.addCommand({ id: "open-project", name: "Open project…", callback: () => void this.chooseProject() });
+    this.addCommand({ id: "new-principle", name: "New principle", callback: () => void this.openRoute({ module: "principles", item: "", tab: null }) });
     this.addCommand({ id: "new-requirement", name: "New requirement", callback: () => void this.openRoute({ module: "requirements", item: "", tab: null }) });
     this.addCommand({ id: "new-risk", name: "New risk", callback: () => void this.openRoute({ module: "risks", item: "", tab: null }) });
     this.addCommand({ id: "new-decision", name: "New decision", callback: () => void this.openRoute({ module: "decisions", item: "", tab: null }) });

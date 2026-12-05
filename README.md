@@ -4,6 +4,7 @@ Architect Companion is an Obsidian plugin for software architects. It gives each
 
 Everything is stored as ordinary Markdown and JSON files in your vault. You can search it, link to it, version it and keep working with it outside the plugin.
 
+- **Set guiding principles.** Write down the rules that should guide a project, why each holds and what it asks of you, and link the decisions that apply them.
 - **Make trade-off decisions.** Pick the quality characteristics that drive your system, such as scalability, availability or testability, and write a measurable scenario for each. The plugin lists the known tensions between the characteristics you chose, like scalability against simplicity, and asks how you will lean and what you are giving up. You can compare architecture styles against your driving characteristics, then turn a trade-off into a recorded decision in one step.
 - **Identify key risks.** Keep a TOGAF-style risk register. Rate each risk before and after mitigation by effect and frequency, see both on heat maps, and filter the register from them. A guided process helps you write risks that are specific and owned.
 - **Manage architecture decisions.** Record decisions as ADRs (Context, Decision, Consequences, Alternatives), with automatic numbering, statuses, and superseding. They are ordinary Markdown notes, and each one shows the requirements, characteristics and risks that refer to it.
@@ -68,6 +69,7 @@ A **project** is any vault folder containing an `architect.json` file, in the sa
 - **Workspace view**: one tab per project, with the module navigation on the left. It reopens on the same project and module after a restart.
 - **Projects**: create a new project, turn an existing folder into one, or open any project found in the vault. Recent projects are remembered.
 - **Overview**: project details, a "Needs attention" list (unacceptable risks, missing style, unmeasured driving characteristics, broken decision links, vague requirements, stale proposals), counts for every module and recent decisions.
+- **Principles**: a register of the project's guiding principles, each with a category (general, business, data, application or technology), a statement, rationale, implications, status, owner and the decisions that apply it. An accepted principle with no rationale or implications is listed under "Needs attention", and principles have their own section in the report. A linked decision lists them under "Referenced by".
 - **Decisions (ADRs)**: list with status filter and search; a structured editor (title, status, date, supersedes, tags, Context, Decision, Consequences, Alternatives, Compliance, Notes); automatic numbering; superseding marks the older decision; "Open as note" and "Reveal in file explorer". ADRs are ordinary Markdown notes in `decisions/`. Editing them as notes is fine: extra sections and properties are kept when the form saves, and the form notices external edits.
 - **Requirements**: a register (ID, statement, type, MoSCoW priority, status), an **Elicit** tab with question prompts that capture a draft, and a **Qualify** tab that flags vague wording, missing sources and missing measures. A requirement that passes the checks is marked qualified when saved.
 - **Quality attributes**: an **Attributes** tab to add characteristics by typing to search a catalog of 48 (reliability, extensibility, portability, auditability and more), rank them by dragging (or Alt+Up and Alt+Down on a row's handle), set priority, mark up to three as driving, write a measurable quality scenario, and link decisions. A **Trade-offs** tab lists the known tensions between your characteristics, with your lean and a "Record as decision" shortcut. Each trade-off collapses to its "x vs y" heading, and the plugin remembers which ones you collapsed.
@@ -90,6 +92,7 @@ Moving to another screen within the workspace while an editor has unsaved change
 | --- | --- |
 | Open workspace | Shows the Architect Companion tab (or opens one on the welcome screen). |
 | Open project… | Picks a project in this vault and opens it. |
+| New principle | Opens a blank principle editor in the active project. |
 | New requirement | Opens a blank requirement editor in the active project. |
 | New risk | Opens a blank risk editor in the active project. |
 | New decision | Opens a blank decision editor in the active project. |
@@ -108,6 +111,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 <Project>/
   architect.json
   architecture/system.json
+  principles/principles.json
   decisions/0001-<slug>.md
   quality/characteristics.json
   requirements/requirements.json

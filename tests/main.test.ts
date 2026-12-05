@@ -126,7 +126,7 @@ describe("ArchitectCompanionPlugin", () => {
   it("adds New … commands that open an item in the active project", async () => {
     const { plugin, workspace } = await load();
     expect(plugin.commands.map((c: any) => c.id)).toEqual(
-      expect.arrayContaining(["new-requirement", "new-risk", "new-decision", "add-quality-characteristic"]),
+      expect.arrayContaining(["new-principle", "new-requirement", "new-risk", "new-decision", "add-quality-characteristic"]),
     );
     plugin.commands.find((c: any) => c.id === "new-risk").callback();
     await Promise.resolve();

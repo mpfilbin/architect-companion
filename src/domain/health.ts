@@ -1,11 +1,13 @@
 import { styleById } from "./catalog";
 import { qualifyRequirement } from "./checks";
+import { linkedIds } from "./links";
+import { isUnexplained } from "./principles";
 import type { ProjectData } from "./types";
 import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles";
 
 export interface HealthIssue {
   id: string;
@@ -87,6 +89,7 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
     ...data.risks.items.flatMap((item) => item.adrIds),
     ...data.requirements.items.flatMap((item) => item.adrIds),
     ...data.quality.items.flatMap((item) => item.adrIds),
+    ...data.principles.items.flatMap((item) => linkedIds(item.links, "decision")),
   ];
   const dangling = danglingLinks(allLinks, data.adrs);
   if (dangling.length) {
@@ -97,6 +100,18 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: `Decision ${[...new Set(dangling)].join(", ")} no longer exists. Relink or remove it.`,
       count: dangling.length,
       to: "/decisions",
+    });
+  }
+
+  const unexplained = data.principles.items.filter(isUnexplained);
+  if (unexplained.length) {
+    issues.push({
+      id: "principles-unexplained",
+      tone: "yellow",
+      title: `${unexplained.length} accepted ${plural(unexplained.length, "principle lacks", "principles lack")} a rationale or implications`,
+      detail: unexplained.map((item) => `${item.id} ${item.name}`).join(", "),
+      count: unexplained.length,
+      to: "/principles",
     });
   }
 

@@ -3,6 +3,7 @@ import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, seriali
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { keepUnknownFields } from "../domain/preserve";
+import { blankPrinciple } from "../domain/principles";
 import {
   diagramFileName,
   diagramTitle,
@@ -44,6 +45,7 @@ import {
   isRecord,
   normalizeArchitecture,
   normalizeMeta,
+  normalizePrinciples,
   normalizeQuality,
   normalizeRequirements,
   normalizeRisks,
@@ -57,6 +59,8 @@ import {
   type ArchitectureDoc,
   type ArchitectureRisk,
   type BuildingBlock,
+  type Principle,
+  type PrinciplesDoc,
   type ProjectMeta,
   type ProjectSnapshot,
   type QualityDoc,
@@ -146,6 +150,7 @@ const COLLECTIONS: Record<string, string[]> = {
   [PROJECT_FILES.quality]: ["items", "tradeoffs"],
   [PROJECT_FILES.requirements]: ["items"],
   [PROJECT_FILES.risks]: ["items"],
+  [PROJECT_FILES.principles]: ["items"],
 };
 
 /**
@@ -249,7 +254,8 @@ export class ProjectStore {
     const meta = await this.readMeta();
     if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
     else this.problemMap.delete(PROJECT_FILES.meta);
-    const [architecture, quality, requirements, risks, adrs] = await Promise.all([
+    const [principles, architecture, quality, requirements, risks, adrs] = await Promise.all([
+      this.readJson(PROJECT_FILES.principles, normalizePrinciples),
       this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
       this.readJson(PROJECT_FILES.quality, normalizeQuality),
       this.readJson(PROJECT_FILES.requirements, normalizeRequirements),
@@ -259,6 +265,7 @@ export class ProjectStore {
     const noteCount = await this.countNotes();
     return {
       meta,
+      principles,
       architecture,
       quality,
       requirements,
@@ -923,6 +930,26 @@ export class ProjectStore {
     }
     await this.touchMeta();
     return result as T;
+  }
+
+  /** Saves a principle by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertPrinciple(item: Principle, options: { isNew?: boolean } = {}): Promise<Principle> {
+    return this.serialize(async () => {
+      if (!item.name.trim()) throw new Error("Principle name is required");
+      if (!item.statement.trim()) throw new Error("Principle statement is required");
+      let saved = item;
+      const doc = await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => {
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankPrinciple(items).id) };
+        return { items: replaceById(d.items, saved) };
+      });
+      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  deletePrinciple(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => ({ items: removeById(d.items, id) }));
+    });
   }
 
   /**
