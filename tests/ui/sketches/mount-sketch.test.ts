@@ -59,6 +59,7 @@ vi.mock("tldraw", async () => {
     inlineBase64AssetStore: { upload: vi.fn() },
     defaultHandleExternalTldrawContent: vi.fn(),
     getHashForString: (s: string) => s,
+    atom: (_name: string, value: unknown) => ({ get: () => value }),
     getSnapshot: vi.fn(),
     loadSnapshot: vi.fn(),
     toRichText: (s: string) => s,
@@ -97,6 +98,33 @@ describe("mountSketch license key", () => {
   });
 });
 
+describe("mountSketch attribution", () => {
+  it("gives tldraw no current user, so opening a sketch writes no user record into it", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await island.whenReady();
+    expect((tldrawProps.last!.users as { currentUser: { get(): unknown } }).currentUser.get()).toBeNull();
+    island.unmount();
+  });
+});
+
+describe("mountSketch license gate", () => {
+  it("reports once when tldraw replaces the editor with its license gate", async () => {
+    const el = document.createElement("div");
+    const onLicenseBlocked = vi.fn();
+    const island = mountSketch(el, { snapshot: null, onChange: () => {}, onLoadError: () => {}, onLicenseBlocked });
+    await island.whenReady();
+    const gate = document.createElement("div");
+    gate.dataset.testid = "tl-license-expired";
+    el.appendChild(document.createElement("div")).appendChild(gate);
+    await vi.waitFor(() => expect(onLicenseBlocked).toHaveBeenCalledTimes(1));
+    el.appendChild(document.createElement("div"));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onLicenseBlocked).toHaveBeenCalledTimes(1);
+    expect(island.isReady()).toBe(false);
+    island.unmount();
+  });
+});
+
 describe("mountSketch colour scheme", () => {
   it("applies the colour scheme to tldraw's user preferences for an editor mount", async () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, colorScheme: "dark", onChange: () => {}, onLoadError: () => {} });
@@ -113,7 +141,7 @@ describe("mountSketch colour scheme", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(editor.user.updateUserPreferences).not.toHaveBeenCalled();
     expect(await island.exportSvg({ darkMode: false })).toBe("<svg/>");
-    expect(editor.getSvgString).toHaveBeenCalledWith(["shape:a"], { darkMode: false });
+    expect(editor.getSvgString).toHaveBeenCalledWith(["shape:a"], { padding: 32, darkMode: false });
     island.unmount();
   });
 
@@ -121,9 +149,9 @@ describe("mountSketch colour scheme", () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
     await island.whenReady();
     expect(new Uint8Array((await island.exportPng(false, { darkMode: false, scale: 1, pixelRatio: 2 }))!)).toEqual(new Uint8Array([137, 80]));
-    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { darkMode: false, format: "png", background: true, scale: 1, pixelRatio: 2 });
+    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { padding: 32, darkMode: false, format: "png", background: true, scale: 1, pixelRatio: 2 });
     await island.exportPng(true);
-    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { format: "png", background: false, scale: 2 });
+    expect(editor.toImage).toHaveBeenLastCalledWith(["shape:a"], { padding: 32, format: "png", background: false, scale: 2 });
     island.unmount();
   });
 });

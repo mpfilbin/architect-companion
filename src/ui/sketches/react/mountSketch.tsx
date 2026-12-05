@@ -36,6 +36,8 @@ export interface SketchIslandProps {
   onLoadError(): void;
   /** Called when the selection becomes empty or non-empty. */
   onSelectionChange?(hasSelection: boolean): void;
+  /** Called when tldraw removes the editor because it has no valid license key. */
+  onLicenseBlocked?(): void;
 }
 
 export interface SketchIsland {
@@ -73,6 +75,12 @@ export interface SketchIsland {
 
 const EXPORT_SCALE = 2;
 const THUMBNAIL_SIDE = 96;
+/** tldraw's default until 5.0, which trims to the drawing unless a number is given. */
+const EXPORT_PADDING = 32;
+/** What tldraw renders instead of the editor, a few seconds after rejecting the license (LicenseProvider). */
+const LICENSE_GATE = '[data-testid="tl-license-expired"]';
+/** Well past tldraw's 5 s delay; after this the license was accepted and there is nothing left to watch for. */
+const LICENSE_WATCH_MS = 30_000;
 const mounted = new Set<() => void>();
 
 /** The only bridge from Svelte to React/tldraw (spec §4). */
@@ -83,6 +91,18 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   let editor: Editor | null = null;
   let markReady: () => void = () => {};
   const ready = new Promise<void>((resolve) => (markReady = resolve));
+  const gate = new MutationObserver(() => {
+    if (!el.querySelector(LICENSE_GATE)) return;
+    stopWatching();
+    editor = null; // tldraw disposed it along with the canvas
+    props.onLicenseBlocked?.();
+  });
+  gate.observe(el, { childList: true, subtree: true });
+  const watchTimer = setTimeout(() => stopWatching(), LICENSE_WATCH_MS);
+  const stopWatching = () => {
+    gate.disconnect();
+    clearTimeout(watchTimer);
+  };
   root.render(
     <SketchCanvas
       snapshot={props.snapshot}
@@ -100,6 +120,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
 
   const teardown = () => {
     if (!mounted.delete(teardown)) return;
+    stopWatching();
     root.unmount();
     releaseTldrawCss();
   };
@@ -116,13 +137,13 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
     async exportSvg(options) {
       const ids = shapeIds();
       if (!editor || ids.length === 0) return null;
-      const result = await (options ? editor.getSvgString(ids, options) : editor.getSvgString(ids));
+      const result = await editor.getSvgString(ids, { padding: EXPORT_PADDING, ...options });
       return result?.svg ?? null;
     },
     async exportPng(transparent, options) {
       const ids = shapeIds();
       if (!editor || ids.length === 0) return null;
-      const image = await editor.toImage(ids, { scale: EXPORT_SCALE, ...options, format: "png", background: !transparent });
+      const image = await editor.toImage(ids, { padding: EXPORT_PADDING, scale: EXPORT_SCALE, ...options, format: "png", background: !transparent });
       return image.blob.arrayBuffer();
     },
     placePicture(picture, at) {
@@ -172,7 +193,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       const bounds = editor.getSelectionPageBounds();
       if (!content || !bounds) return null;
       const scale = Math.min(1, THUMBNAIL_SIDE / Math.max(bounds.w, bounds.h, 1));
-      const image = await editor.toImage(ids, { format: "png", background: false, scale, pixelRatio: 1 });
+      const image = await editor.toImage(ids, { format: "png", background: false, padding: EXPORT_PADDING, scale, pixelRatio: 1 });
       const round = (n: number) => Math.round(n * 100) / 100;
       return { content, thumbnail: `data:image/png;base64,${base64Bytes(await image.blob.arrayBuffer())}`, width: round(bounds.w), height: round(bounds.h) };
     },

@@ -19,6 +19,7 @@
   let island = $state.raw<SketchIsland | null>(null);
   let stencilsOpen = $state(false);
   let hasSelection = $state(false);
+  let unlicensed = $state(false);
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new SketchEditorModel({
     project,
@@ -110,6 +111,11 @@
   </div>
 
   {#if $problem}<div class="ac-callout ac-callout-orange ac-sketch-problem">{$problem}</div>{/if}
+  {#if unlicensed}
+    <div class="ac-callout ac-callout-red ac-sketch-unlicensed" role="alert">
+      tldraw hid the canvas because it has no valid license key. Add one under Settings → Architect Companion → Sketches, then reopen this sketch. The sketch is still saved in its file.
+    </div>
+  {/if}
   {#if $blocked}
     <div class="ac-callout ac-callout-red ac-sketch-blocked">
       <span>Changes to this sketch aren't being saved.</span>
@@ -134,6 +140,7 @@
         onloaderror={() => model.loadFailed()}
         onready={(ready) => (island = ready)}
         onselectionchange={(has) => (hasSelection = has)}
+        onlicenseblocked={() => (unlicensed = true)}
       />
     </div>
     {#if stencilsOpen}

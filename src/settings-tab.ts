@@ -36,7 +36,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("tldraw license key")
       .setDesc(
-        "Sketches are drawn with tldraw, which needs a license key for production use. It is used for sketches and the PDF report, and applies the next time a sketch opens. Stored in this plugin's data.json in your vault.",
+        "Sketches are drawn with tldraw, which needs your own license key: without a valid one the canvas is hidden after a few seconds. It is used for sketches and the PDF report, and applies the next time a sketch opens. Stored in this plugin's data.json in your vault.",
       )
       .addText((text) => {
         field = text;

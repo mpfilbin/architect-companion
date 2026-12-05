@@ -2,6 +2,7 @@ import {
   AssetRecordType,
   EmbedShapeUtil,
   Tldraw,
+  atom,
   defaultHandleExternalTldrawContent,
   getHashForString,
   getSnapshot,
@@ -13,6 +14,8 @@ import {
   type TLBookmarkAsset,
   type TLEditorSnapshot,
   type TLUiOverrides,
+  type TLUser,
+  type TLUserStore,
 } from "tldraw";
 import { sanitizeSketchRecord } from "../../../domain/sketches";
 import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
@@ -48,6 +51,12 @@ const INLINE_ASSETS: TLAssetStore = {
   resolve: (asset) => resolveInlineAsset(asset),
 };
 
+/**
+ * No attribution: with a current user, tldraw writes a `user` record into the document as soon as the editor
+ * mounts, so merely opening a sketch would rewrite (and upgrade) its file.
+ */
+const NO_USERS: TLUserStore = { currentUser: atom<TLUser | null>("ac-no-user", null) };
+
 /** No "Insert embed…" (cmd+i / ctrl+i, main menu): embeds are off. */
 const OVERRIDES: TLUiOverrides = {
   actions(_editor, actions) {
@@ -73,6 +82,7 @@ export function SketchCanvas(props: SketchCanvasProps) {
       assetUrls={TLDRAW_ASSET_URLS}
       shapeUtils={SHAPE_UTILS}
       assets={INLINE_ASSETS}
+      users={NO_USERS}
       overrides={OVERRIDES}
       onMount={(editor) => {
         props.onReady(editor);
