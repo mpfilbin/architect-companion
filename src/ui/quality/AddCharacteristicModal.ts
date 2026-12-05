@@ -59,7 +59,7 @@ export class AddCharacteristicModal extends Modal {
     });
     this.suggest = suggest;
     // Obsidian's clear button empties the box without an input event, which would leave the old list showing.
-    search.clearButtonEl.addEventListener("click", () => search.inputEl.dispatchEvent(new Event("input")));
+    search.clearButtonEl.addEventListener("click", () => suggest.close());
     refresh();
     // After Obsidian's own initial focus, which would land on the help icon.
     window.setTimeout(() => search.inputEl.focus(), 0);

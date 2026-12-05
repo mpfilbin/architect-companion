@@ -62,11 +62,12 @@ describe("QualityModule", () => {
     const env = await setup(items);
     click(env.target.querySelector<HTMLButtonElement>(".ac-add")!);
     const search = settingNamed("Characteristic").searches[0];
-    const focus = vi.spyOn(search.inputEl, "focus");
+    document.body.replaceChildren(search.containerEl); // so it can really take focus
+    const toggle = search.containerEl.querySelector<HTMLButtonElement>(".ac-characteristic-toggle")!;
     return {
       ...env,
       search,
-      focus,
+      toggle,
       suggest: inputSuggests.at(-1) as InstanceType<typeof AbstractInputSuggest> & { shown(): string[]; choose(text: string): void },
       add: settingNamed("Add").buttons[0],
       description: () => modals.at(-1)!.contentEl.querySelector(".ac-characteristic-description")!,
@@ -76,24 +77,60 @@ describe("QualityModule", () => {
   const saved = (env: { vault: { text(path: string): string | undefined } }) =>
     JSON.parse(env.vault.text("P/quality/characteristics.json")!).items.map((i: { catalogId: string }) => i.catalogId);
 
-  it("starts with an empty search box, focused, and nothing to add", async () => {
-    const { search, focus, add, description } = await openAddDialog();
+  it("starts with an empty, focused search box, the list closed and nothing to add", async () => {
+    const { search, suggest, toggle, add, description } = await openAddDialog();
     expect(search.getValue()).toBe("");
     expect(search.placeholder).toBe("Type to search");
     expect(add.disabled).toBe(true);
     expect(description().textContent).toBe("");
     expect(description().getAttribute("aria-live")).toBe("polite");
-    await vi.waitFor(() => expect(focus).toHaveBeenCalled());
+    await vi.waitFor(() => expect(document.activeElement).toBe(search.inputEl));
+    expect(suggest.isOpen).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("lists the characteristics not yet in the project alphabetically, each with its category", async () => {
-    const { search, suggest } = await openAddDialog();
-    search.change("");
+  it("opens the whole list from the dropdown button, alphabetically, and closes it from there too", async () => {
+    const { search, suggest, toggle } = await openAddDialog();
+    expect(search.containerEl.classList.contains("ac-characteristic-search")).toBe(true);
+    expect(toggle.type).toBe("button");
+    expect(toggle.getAttribute("aria-label")).toBe("Show all characteristics");
+    click(toggle);
     const rows = suggest.shown();
     expect(names(rows)).toEqual([...names(rows)].sort((a, b) => a.localeCompare(b)));
     expect(rows[0]).toMatch(/^Abstraction \| /);
     expect(rows).toContain("Security | Cross-cutting");
     expect(names(rows)).not.toContain("Performance");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const press = new MouseEvent("mousedown", { cancelable: true });
+    toggle.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true); // or the box would blur and close the list before the click
+    click(toggle);
+    expect(suggest.isOpen).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("lists everything from the button even when the box already holds a choice", async () => {
+    const { search, suggest, toggle } = await openAddDialog();
+    search.inputEl.focus();
+    search.change("secu");
+    suggest.choose("Security");
+    click(toggle);
+    expect(suggest.shown().length).toBeGreaterThan(30);
+    suggest.choose("Extensibility");
+    expect(search.getValue()).toBe("Extensibility");
+  });
+
+  it("does not open just because the box gains focus", async () => {
+    const { search, suggest } = await openAddDialog();
+    search.inputEl.focus();
+    expect(suggest.isOpen).toBe(false);
+    search.change("secu");
+    expect(suggest.isOpen).toBe(true);
+    search.inputEl.blur();
+    search.inputEl.focus();
+    expect(suggest.isOpen).toBe(false);
+    search.change("secur");
+    expect(suggest.isOpen).toBe(true);
   });
 
   it("filters the dropdown as you type, and says when nothing matches", async () => {
@@ -147,7 +184,7 @@ describe("QualityModule", () => {
     expect(modals.at(-1)!.isOpen).toBe(true);
   });
 
-  it("shows the whole list again, with nothing chosen, after the clear button", async () => {
+  it("empties the box and leaves the list closed after the clear button", async () => {
     const { search, suggest, add, description } = await openAddDialog();
     search.change("secu");
     suggest.choose("Security");
@@ -155,7 +192,10 @@ describe("QualityModule", () => {
     expect(search.getValue()).toBe("");
     expect(add.disabled).toBe(true);
     expect(description().textContent).toBe("");
-    expect(suggest.shown().length).toBeGreaterThan(30);
+    expect(suggest.isOpen).toBe(false);
+    search.change("secu");
+    search.clearButtonEl.click(); // with the list open
+    expect(suggest.isOpen).toBe(false);
   });
 
   it("closes the dropdown with the dialog", async () => {

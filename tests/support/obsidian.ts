@@ -321,9 +321,13 @@ export class DropdownComponent extends ValueComponent<string> {
 export class SearchComponent extends TextComponent {
   inputEl: HTMLInputElement = typeof document === "undefined" ? ({} as any) : document.createElement("input");
   clearButtonEl: HTMLElement = typeof document === "undefined" ? ({} as any) : document.createElement("div");
+  /** The box holding both, as Obsidian builds it. */
+  containerEl: HTMLElement = typeof document === "undefined" ? ({} as any) : document.createElement("div");
   constructor() {
     super();
     if (typeof document === "undefined") return;
+    this.containerEl.className = "search-input-container";
+    this.containerEl.append(this.inputEl, this.clearButtonEl);
     this.inputEl.type = "search";
     this.inputEl.addEventListener("input", () => void this.changeHandler?.(this.inputEl.value));
     // As in Obsidian: empties the box and reports the change, but fires no input event.
@@ -355,9 +359,11 @@ export abstract class AbstractInputSuggest<T> {
   private items: T[] = [];
   private selectHandler: ((value: T, evt: unknown) => unknown) | null = null;
   constructor(public app: App, private readonly textInputEl: HTMLInputElement) {
+    // As in Obsidian: asks on input and on focus, and an empty answer closes the list.
     const show = () => {
       this.items = this.getSuggestions(this.textInputEl.value);
-      this.isOpen = this.items.length > 0;
+      if (this.items.length > 0) this.open();
+      else this.close();
     };
     textInputEl.addEventListener("input", show);
     textInputEl.addEventListener("focus", show);
@@ -372,6 +378,9 @@ export abstract class AbstractInputSuggest<T> {
   }
   selectSuggestion(value: T, evt: unknown): void {
     this.selectHandler?.(value, evt);
+  }
+  open(): void {
+    this.isOpen = true;
   }
   close(): void {
     this.isOpen = false;
@@ -469,6 +478,7 @@ export class Setting {
   addSearch(cb: (search: SearchComponent) => unknown): this {
     const component = new SearchComponent();
     this.searches.push(component);
+    if (typeof document !== "undefined") this.settingEl.appendChild(component.containerEl);
     cb(component);
     return this;
   }
