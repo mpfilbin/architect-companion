@@ -2,6 +2,7 @@ import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } fr
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
 import { normalizeStencilFolder } from "./domain/stencils";
 import { MAX_LICENSE_KEY_LENGTH } from "./settings";
+import { accepts, markRequired } from "./ui/components/required";
 import { confirmAction } from "./ui/modals/ConfirmModal";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 
@@ -62,7 +63,10 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
       .setDesc(
         "Where the stencil library lives, relative to your vault root. Changing it moves nothing: stencils in the previous folder stay there and stop appearing in the panel.",
       )
-      .addText((text) => text.setPlaceholder("Stencils").setValue(draft).onChange((value) => (draft = value)))
+      .addText((text) => {
+        text.setPlaceholder("Stencils").setValue(draft).onChange((value) => (draft = value));
+        markRequired(text.inputEl, (value) => normalizeStencilFolder(value) !== null);
+      })
       .addButton((button) => button.setButtonText("Save").onClick(() => this.saveStencilFolder(draft)));
   }
 
@@ -115,6 +119,8 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
       .addText((text) => {
         field = text;
         text.setPlaceholder(DEFAULT_KROKI_URL).setValue(kroki.url).onChange((value) => (draft = value));
+        // Empty is allowed (it means the default); anything else has to be an http(s) address.
+        markRequired(text.inputEl, (value) => accepts(() => normalizeKrokiUrl(value)));
       })
       .addButton((button) =>
         button.setButtonText("Save").onClick(() =>
@@ -122,6 +128,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
             // Declined: show the stored URL again so the field doesn't look saved.
             draft = this.plugin.settings.kroki.url;
             field?.setValue(draft);
+            field?.inputEl.dispatchEvent(new Event("input"));
           }),
         ),
       );

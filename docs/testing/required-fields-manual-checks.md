@@ -10,3 +10,10 @@ Build and install into a test vault, reload the plugin and open a project. In ea
 - [ ] **6. Not on optional fields.** Description, Owner, Notes, Group, Source, Reviewer and similar fields never turn red.
 - [ ] **7. Both themes.** Check the border is clearly red, and the focus ring too, in the light and dark themes and with a community theme if you use one.
 - [ ] **8. No messages.** The editors no longer show "… is required" text under an empty field (the red border is the only cue). The disabled Save buttons and the error notice a dialog shows when you submit it empty ("Project name is required") are unchanged.
+- [ ] **9. Values that must be valid.** Each of these is red while its value would be refused and plain once it would be accepted:
+  - **New folder → Name:** red for `a/b`, `a:b`, `#tag`, `.hidden`, `trailing.` and spaces only. `exports` is red at the top level only: pick another folder in **Inside** and it goes plain, pick the top level again and it is red.
+  - **New note → Name:** red when only characters a file name cannot have are typed (`/:*`), or the name starts with a dot.
+  - **Save as stencil / Rename stencil / Rename group → Name**, and **Group**: red when blank or over 80 characters. In the group dialog, choosing an **Existing group** makes **Group** plain.
+  - **Settings → Kroki server:** plain when empty or an `http://` or `https://` address, red for `kroki.io` or `ftp://…`. Save still works as before.
+  - **Settings → Stencil folder:** red when blank, starting with `/`, or with a part that starts with a dot.
+  - **Dates** (decision date, vision approved on, review date, raised on) use the browser's date picker, which only accepts a real date or nothing, so they need no red state.

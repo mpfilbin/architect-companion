@@ -1,6 +1,7 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
 import { markRequired } from "../components/required";
+import { cleanName } from "../../domain/stencils";
 
 /** A dialog with one name field. `onsubmit` returns true to close it, false to keep it open (after showing why). */
 export class StencilNameModal extends FormModal {
@@ -18,7 +19,7 @@ export class StencilNameModal extends FormModal {
     this.titleEl.setText(this.options.title);
     new Setting(this.contentEl).setName(this.options.label).addText((text) => {
       text.setValue(this.value).onChange((value) => (this.value = value));
-      markRequired(text.inputEl);
+      markRequired(text.inputEl, (value) => cleanName(value) !== null);
     });
     new Setting(this.contentEl).setName(this.options.submitText).addButton((button) =>
       button

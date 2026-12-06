@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { markRequired } from "../../../src/ui/components/required";
+import { accepts, markRequired } from "../../../src/ui/components/required";
 
 function field(value = "", tag: "input" | "textarea" = "input") {
   const el = document.createElement(tag);
@@ -56,5 +56,25 @@ describe("markRequired", () => {
     expect(invalid(el)).toEqual([true, "true"]);
     type(el, "abc");
     expect(invalid(el)).toEqual([false, "false"]);
+  });
+
+  it("returns a function that checks the field again when the rule has changed", () => {
+    const el = field("exports");
+    let top = true;
+    const recheck = markRequired(el, (value) => !(top && value === "exports"));
+    expect(invalid(el)).toEqual([true, "true"]);
+    top = false;
+    expect(invalid(el)).toEqual([true, "true"]);
+    recheck();
+    expect(invalid(el)).toEqual([false, "false"]);
+  });
+});
+
+describe("accepts", () => {
+  it("is true when the check returns, even with a falsy result, and false when it throws", () => {
+    expect(accepts(() => "x")).toBe(true);
+    expect(accepts(() => "")).toBe(true);
+    expect(accepts(() => undefined)).toBe(true);
+    expect(accepts(() => { throw new Error("no"); })).toBe(false);
   });
 });

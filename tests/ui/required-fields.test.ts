@@ -27,6 +27,7 @@ import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
 import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";
 import { StencilNameModal } from "../../src/ui/sketches/StencilNameModal";
 import { ProjectState } from "../../src/ui/state";
+import { ArchitectCompanionSettingTab } from "../../src/settings-tab";
 import StakeholderEditor from "../../src/ui/vision/StakeholderEditor.svelte";
 import { render } from "../support/svelte";
 import { makeApp, seedProject } from "../support/vault";
@@ -185,5 +186,104 @@ describe("required fields in the dialogs", () => {
         resolve();
       }, 5),
     );
+  });
+});
+
+describe("fields that must hold a valid value, not just some value", () => {
+  const app = (): App => makeApp().app;
+  const input = (name: string, index = 0) => settingNamed(name).texts[index].inputEl as HTMLInputElement;
+  const typeInto = (name: string, value: string, index = 0) => settingNamed(name).texts[index].change(value);
+
+  it("a folder name is red for characters a folder cannot have, a leading or trailing dot, and the reserved name", () => {
+    new NewFolderModal(app(), [], vi.fn()).open();
+    for (const bad of ["a/b", "a:b", "a?", "#tag", ".hidden", "trailing.", "exports", "  "]) {
+      typeInto("Name", bad);
+      expect(state(input("Name")), bad).toEqual(RED);
+    }
+    for (const good of ["Payments", "Release 2.0", "Q2 plan"]) {
+      typeInto("Name", good);
+      expect(state(input("Name")), good).toEqual(PLAIN);
+    }
+  });
+
+  it("the reserved folder name is only red at the top level, and the field re-checks when the parent changes", () => {
+    new NewFolderModal(app(), ["Payments"], vi.fn()).open();
+    typeInto("Name", "exports");
+    expect(state(input("Name"))).toEqual(RED);
+    settingNamed("Inside").dropdowns[0].change("Payments");
+    expect(state(input("Name"))).toEqual(PLAIN);
+    settingNamed("Inside").dropdowns[0].change("");
+    expect(state(input("Name"))).toEqual(RED);
+  });
+
+  it("a note name is red when nothing is left after the characters a file name cannot have, or it starts with a dot", () => {
+    new NewNoteModal(app(), vi.fn()).open();
+    for (const bad of ["", "/:*", "?#^", ".draft"]) {
+      typeInto("Name", bad);
+      expect(state(input("Name")), JSON.stringify(bad)).toEqual(RED);
+    }
+    for (const good of ["Platform sync", "a/b"]) {
+      typeInto("Name", good);
+      expect(state(input("Name")), good).toEqual(PLAIN);
+    }
+  });
+
+  it("a stencil name is red when blank or longer than 80 characters", () => {
+    new StencilNameModal(app(), { title: "Save", label: "Name", value: "", submitText: "Save", onsubmit: vi.fn() }).open();
+    typeInto("Name", "x".repeat(81));
+    expect(state(input("Name"))).toEqual(RED);
+    typeInto("Name", "x".repeat(80));
+    expect(state(input("Name"))).toEqual(PLAIN);
+  });
+
+  it("a stencil group is required too, and choosing an existing one makes it valid", () => {
+    new StencilGroupModal(app(), { title: "Add", groups: ["Cloud"], defaultGroup: "", askName: false, submitText: "Add", onsubmit: vi.fn() }).open();
+    expect(state(input("Group"))).toEqual(RED);
+    settingNamed("Existing group").dropdowns[0].change("Cloud");
+    expect(state(input("Group"))).toEqual(PLAIN);
+    typeInto("Group", " ");
+    expect(state(input("Group"))).toEqual(RED);
+  });
+
+  describe("in the settings", () => {
+    function open() {
+      const plugin: any = {
+        settings: { recentProjects: [], stencilFolder: "Stencils", tldrawLicenseKey: "", kroki: { enabled: false, url: "https://kroki.io" } },
+        saveSettings: vi.fn(async () => {}),
+        clearRecentProjects: vi.fn(async () => {}),
+      };
+      new ArchitectCompanionSettingTab(makeApp().app as never, plugin).display();
+    }
+
+    it("the Kroki server accepts an empty value (the default) and an http or https address, and is red for anything else", () => {
+      open();
+      expect(state(input("Kroki server"))).toEqual(PLAIN);
+      for (const bad of ["not a url", "ftp://kroki.io", "kroki.io"]) {
+        typeInto("Kroki server", bad);
+        expect(state(input("Kroki server")), bad).toEqual(RED);
+      }
+      for (const good of ["", "http://localhost:8000", "https://kroki.example.com/path/"]) {
+        typeInto("Kroki server", good);
+        expect(state(input("Kroki server")), JSON.stringify(good)).toEqual(PLAIN);
+      }
+    });
+
+    it("the stencil folder is red when blank, absolute or holding a hidden or backslash part", () => {
+      open();
+      expect(state(input("Stencil folder"))).toEqual(PLAIN);
+      for (const bad of ["", "/Stencils", ".hidden", "a/.b", "a\\b", "a//b"]) {
+        typeInto("Stencil folder", bad);
+        expect(state(input("Stencil folder")), JSON.stringify(bad)).toEqual(RED);
+      }
+      for (const good of ["Stencils", "Design/Stencils", "Stencils/"]) {
+        typeInto("Stencil folder", good);
+        expect(state(input("Stencil folder")), good).toEqual(PLAIN);
+      }
+    });
+
+    it("the optional license key is never red", () => {
+      open();
+      expect(input("tldraw license key").classList.contains("ac-invalid")).toBe(false);
+    });
   });
 });
