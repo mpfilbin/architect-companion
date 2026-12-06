@@ -172,6 +172,20 @@ describe("the layer list", () => {
     expect(names()).toEqual(["Floor plan"]);
   });
 
+  it("marks the name box red while it is blank, and plain again once there is a name", () => {
+    open();
+    click(el.querySelector(".ac-layer-rename"));
+    const input = el.querySelector<HTMLInputElement>(".ac-layer-name-input")!;
+    expect(input.classList.contains("ac-invalid")).toBe(false);
+    expect(input.getAttribute("aria-invalid")).toBe("false");
+    type(input, "  ");
+    expect(input.classList.contains("ac-invalid")).toBe(true);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    type(input, "Floor plan");
+    expect(input.classList.contains("ac-invalid")).toBe(false);
+    expect(input.getAttribute("aria-invalid")).toBe("false");
+  });
+
   it("renames on a double-click of the name, which starts from the current name", () => {
     open();
     act(() => void el.querySelector(".ac-layer-name")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));

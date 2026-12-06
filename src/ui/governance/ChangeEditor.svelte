@@ -116,7 +116,7 @@
   {#if isUnassessed($draft)}<div class="ac-callout ac-callout-orange">A request that has been assessed or decided should say how big the change is: choose an assessment.</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Name" help="change.name" />
-    <input name="name" type="text" placeholder="Add a second payment provider" bind:value={$draft.name} />
+    <input name="name" type="text" placeholder="Add a second payment provider" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
   {#if !$draft.name.trim()}<div class="ac-hint ac-required">Change request name is required</div>{/if}
   <div class="ac-form-row">

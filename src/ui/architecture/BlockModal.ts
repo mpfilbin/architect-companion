@@ -1,5 +1,6 @@
 import { Setting, type App, type DropdownComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
 import { BUSINESS_BLOCK_KINDS, blockKindGroups, businessKindGroups } from "../../domain/architecture";
@@ -30,7 +31,10 @@ export class BlockModal extends FormModal {
     const { mode, kinds, others } = this.options;
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add building block" : "Edit building block");
-    fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
+    fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => {
+      text.setValue(this.draft.name).onChange((value) => (this.draft.name = value));
+      markRequired(text.inputEl);
+    });
     // The domain decides which kinds are offered, so it comes first. A business block has its own kinds.
     const business = () => this.draft.domain === "business";
     const firstKind = () => (business() ? BUSINESS_BLOCK_KINDS[0] : kinds[0] ?? "");

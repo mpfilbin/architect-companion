@@ -215,8 +215,9 @@ function LayerRow(props: RowProps) {
       </button>
       {props.editing ? (
         <input
-          className="ac-layer-name-input"
+          className={`ac-layer-name-input${draft.trim() === "" ? " ac-invalid" : ""}`}
           aria-label={`Name of ${layer.name}`}
+          aria-invalid={draft.trim() === ""}
           autoFocus
           value={draft}
           onFocus={(event) => event.currentTarget.select()}

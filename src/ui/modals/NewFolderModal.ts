@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
+import { markRequired } from "../components/required";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 
@@ -18,7 +19,10 @@ export class NewFolderModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText("New folder");
-    fieldHelp(new Setting(this.contentEl).setName("Name"), "folder.name").addText((text) => text.setPlaceholder("Payments").onChange((value) => (this.name = value)));
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "folder.name").addText((text) => {
+      text.setPlaceholder("Payments").onChange((value) => (this.name = value));
+      markRequired(text.inputEl);
+    });
     addFolderField(this.contentEl, { name: "Inside", help: "folder.parent", folders: this.folders, value: this.parent, onchange: (value) => (this.parent = value) });
     new Setting(this.contentEl).setName("Create").addButton((button) =>
       button

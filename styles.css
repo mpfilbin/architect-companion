@@ -95,6 +95,9 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-setting-stacked .setting-item-control { width: 100%; }
 .ac-setting-stacked textarea { width: 100%; min-height: 8em; resize: vertical; }
 .ac-field textarea { min-height: 6em; resize: vertical; }
+/* A required field that is empty or otherwise not valid yet; the class goes as soon as it is. */
+input.ac-invalid.ac-invalid, textarea.ac-invalid.ac-invalid, select.ac-invalid.ac-invalid { border-color: var(--background-modifier-error); }
+input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.ac-invalid.ac-invalid:focus { border-color: var(--background-modifier-error); box-shadow: 0 0 0 2px var(--background-modifier-error); }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .ac-characteristic-description { margin-bottom: var(--size-4-3); }
 /* The dropdown button sits at the end of the search box, with Obsidian's clear button moved in beside it. */

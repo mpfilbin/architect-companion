@@ -1,6 +1,7 @@
 // src/ui/notes/NewNoteModal.ts
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import { NOTE_TEMPLATES } from "../../domain/notes";
 import { fieldHelp } from "../components/help";
 
@@ -15,9 +16,10 @@ export class NewNoteModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText("New note");
-    fieldHelp(new Setting(this.contentEl).setName("Name"), "note.name").addText((text) =>
-      text.setPlaceholder("Platform sync").onChange((value) => (this.title = value)),
-    );
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "note.name").addText((text) => {
+      text.setPlaceholder("Platform sync").onChange((value) => (this.title = value));
+      markRequired(text.inputEl);
+    });
     fieldHelp(new Setting(this.contentEl).setName("Template"), "note.template").addDropdown((dropdown) => {
       for (const template of NOTE_TEMPLATES) dropdown.addOption(template.id, template.label);
       dropdown.setValue(this.templateId).onChange((value) => (this.templateId = value));

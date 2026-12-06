@@ -290,6 +290,20 @@ export class TextComponent extends ValueComponent<string> {
   constructor() {
     super("");
   }
+  setValue(value: string): this {
+    super.setValue(value);
+    if (typeof document !== "undefined") this.inputEl.value = value;
+    return this;
+  }
+  /** Test helper: as typing does, sets the field and tells anything listening to it. */
+  change(value: string): void {
+    this.value = value;
+    if (typeof document !== "undefined") {
+      this.inputEl.value = value;
+      this.inputEl.dispatchEvent(new Event("input"));
+    }
+    void this.changeHandler?.(value);
+  }
   setPlaceholder(placeholder: string): this {
     this.placeholder = placeholder;
     return this;

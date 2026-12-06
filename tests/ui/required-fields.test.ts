@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+import { flushSync } from "svelte";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetObsidianStandIn, settingNamed, type App } from "obsidian";
+import { newBlock } from "../../src/domain/architecture";
+import { CHARACTERISTICS } from "../../src/domain/catalog";
+import { blankTransition } from "../../src/domain/roadmap";
+import { ProjectStore } from "../../src/storage/ProjectStore";
+import { BlockModal } from "../../src/ui/architecture/BlockModal";
+import { NewDiagramModal } from "../../src/ui/diagrams/NewDiagramModal";
+import DecisionEditor from "../../src/ui/decisions/DecisionEditor.svelte";
+import ChangeEditor from "../../src/ui/governance/ChangeEditor.svelte";
+import ReviewEditor from "../../src/ui/governance/ReviewEditor.svelte";
+import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
+import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
+import { NewFolderModal } from "../../src/ui/modals/NewFolderModal";
+import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
+import { navigationContext } from "../../src/ui/navigation";
+import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
+import PrincipleEditor from "../../src/ui/principles/PrincipleEditor.svelte";
+import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
+import RequirementEditor from "../../src/ui/requirements/RequirementEditor.svelte";
+import RiskEditor from "../../src/ui/risks/RiskEditor.svelte";
+import { TransitionModal } from "../../src/ui/roadmap/TransitionModal";
+import WorkPackageEditor from "../../src/ui/roadmap/WorkPackageEditor.svelte";
+import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
+import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";
+import { StencilNameModal } from "../../src/ui/sketches/StencilNameModal";
+import { ProjectState } from "../../src/ui/state";
+import StakeholderEditor from "../../src/ui/vision/StakeholderEditor.svelte";
+import { render } from "../support/svelte";
+import { makeApp, seedProject } from "../support/vault";
+
+beforeEach(() => resetObsidianStandIn());
+
+/** What a field shows: whether it is marked red, and what a screen reader is told. */
+const state = (el: Element) => [el.classList.contains("ac-invalid"), el.getAttribute("aria-invalid")];
+const RED = [true, "true"];
+const PLAIN = [false, "false"];
+
+function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+}
+
+async function project() {
+  const env = makeApp();
+  await seedProject(env.vault, "P");
+  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  await state.reload();
+  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: undefined as never };
+  return { env, state, host };
+}
+
+describe("required fields in the editors", () => {
+  const editors: { label: string; component: unknown; props: (id: string) => Record<string, unknown>; fields: string[] }[] = [
+    { label: "work package name", component: WorkPackageEditor, props: (id) => ({ id }), fields: ["input[name=name]"] },
+    { label: "stakeholder name", component: StakeholderEditor, props: (id) => ({ id }), fields: ["input[name=name]"] },
+    { label: "requirement statement", component: RequirementEditor, props: (id) => ({ id }), fields: ["textarea[name=statement]"] },
+    { label: "risk name", component: RiskEditor, props: (id) => ({ id }), fields: ["input[name=name]"] },
+    { label: "change request name", component: ChangeEditor, props: (id) => ({ id }), fields: ["input[name=name]"] },
+    { label: "review name", component: ReviewEditor, props: (id) => ({ id }), fields: ["input[name=name]"] },
+    { label: "principle name and statement", component: PrincipleEditor, props: (id) => ({ id }), fields: ["input[name=name]", "textarea[name=statement]"] },
+    { label: "decision title", component: DecisionEditor, props: () => ({ fileName: "" }), fields: ["input[name=title]"] },
+  ];
+
+  for (const { label, component, props, fields } of editors) {
+    it(`marks the ${label} red while it is empty, and plain once it has a value`, async () => {
+      const { state: current, host } = await project();
+      const target = render(component as never, { host, project: current, onclose: vi.fn(), onsaved: vi.fn(), ...props("") }, navigationContext(vi.fn()));
+      for (const selector of fields) {
+        const field = target.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+        expect(state(field), `${selector} when empty`).toEqual(RED);
+        type(field, "Something");
+        expect(state(field), `${selector} when filled`).toEqual(PLAIN);
+        type(field, "   ");
+        expect(state(field), `${selector} when only blanks`).toEqual(RED);
+        type(field, "Something else");
+        expect(state(field), `${selector} when filled again`).toEqual(PLAIN);
+      }
+    });
+  }
+
+  it("marks only the required field: an optional one never turns red", async () => {
+    const { state: current, host } = await project();
+    const target = render(PrincipleEditor, { host, project: current, id: "", onclose: vi.fn(), onsaved: vi.fn() }, navigationContext(vi.fn()));
+    for (const selector of ["input[name=owner]", "textarea[name=rationale]", "textarea[name=notes]"]) {
+      expect(target.querySelector(selector)!.classList.contains("ac-invalid"), selector).toBe(false);
+    }
+  });
+
+  it("shows the field plain when an existing item already has its value", async () => {
+    const { env, state: current, host } = await project();
+    await env.vault.seed("P/principles/principles.json", JSON.stringify({ items: [{ id: "PRN-001", name: "Buy before build", statement: "Prefer products." }] }));
+    await current.reload();
+    const target = render(PrincipleEditor, { host, project: current, id: "PRN-001", onclose: vi.fn(), onsaved: vi.fn() }, navigationContext(vi.fn()));
+    expect(state(target.querySelector("input[name=name]")!)).toEqual(PLAIN);
+    expect(state(target.querySelector("textarea[name=statement]")!)).toEqual(PLAIN);
+  });
+});
+
+describe("required fields in the dialogs", () => {
+  const app = (): App => makeApp().app;
+  const input = (name: string) => settingNamed(name).texts[0].inputEl as HTMLInputElement;
+  const typeInto = (name: string, value: string) => settingNamed(name).texts[0].change(value);
+
+  /** Opens a dialog, and checks that its Name field is red when empty, plain when filled, and red when cleared again. */
+  function checkName(open: () => unknown, empty = true, label = "Name") {
+    open();
+    expect(state(input(label)), "at the start").toEqual(empty ? RED : PLAIN);
+    typeInto(label, "Payments");
+    expect(state(input(label)), "when filled").toEqual(PLAIN);
+    typeInto(label, "");
+    expect(state(input(label)), "when cleared").toEqual(RED);
+    typeInto(label, "  ");
+    expect(state(input(label)), "when only blanks").toEqual(RED);
+    typeInto(label, "Orders");
+    expect(state(input(label)), "when filled again").toEqual(PLAIN);
+  }
+
+  it("a new project, folder, diagram, sketch and note", () => {
+    checkName(() => new NewProjectModal(app(), vi.fn()).open());
+    resetObsidianStandIn();
+    checkName(() => new NewFolderModal(app(), [], vi.fn()).open());
+    resetObsidianStandIn();
+    checkName(() => new NewDiagramModal(app(), vi.fn()).open());
+    resetObsidianStandIn();
+    checkName(() => new NewSketchModal(app(), vi.fn()).open());
+    resetObsidianStandIn();
+    checkName(() => new NewNoteModal(app(), vi.fn()).open());
+  });
+
+  it("the details of a project, which start filled in", () => {
+    checkName(() => new EditDetailsModal(app(), { name: "Ledger", description: "" }, vi.fn()).open(), false);
+    resetObsidianStandIn();
+    checkName(() => new InitProjectModal(app(), "Systems/Billing", vi.fn()).open(), false);
+  });
+
+  it("a project whose name starts empty is red until a name is typed, and a prefilled one is plain", () => {
+    new EditDetailsModal(app(), { name: "", description: "" }, vi.fn()).open();
+    expect(state(input("Name"))).toEqual(RED);
+    resetObsidianStandIn();
+    new EditDetailsModal(app(), { name: "Ledger", description: "" }, vi.fn()).open();
+    expect(state(input("Name"))).toEqual(PLAIN);
+  });
+
+  it("a building block and a transition", () => {
+    checkName(() => new BlockModal(app(), { mode: "add", block: newBlock({ name: "", kind: "Tier", responsibility: "" }, "b1"), kinds: ["Tier"], others: [], onsubmit: vi.fn() }).open());
+    resetObsidianStandIn();
+    checkName(() => new TransitionModal(app(), { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open());
+  });
+
+  it("a stencil's name and a named stencil group", () => {
+    checkName(() => new StencilNameModal(app(), { title: "Save", label: "Name", value: "", submitText: "Save", onsubmit: vi.fn() }).open());
+    resetObsidianStandIn();
+    new StencilNameModal(app(), { title: "Rename", label: "Name", value: "Box", submitText: "Rename", onsubmit: vi.fn() }).open();
+    expect(state(input("Name"))).toEqual(PLAIN);
+    resetObsidianStandIn();
+    checkName(() => new StencilGroupModal(app(), { title: "Add", groups: [], defaultGroup: "Shapes", askName: true, submitText: "Add", onsubmit: vi.fn() }).open());
+  });
+
+  it("leaves optional fields alone", () => {
+    new NewProjectModal(app(), vi.fn()).open();
+    expect(settingNamed("Description").textAreas[0].inputEl.classList.contains("ac-invalid")).toBe(false);
+    resetObsidianStandIn();
+    new StencilGroupModal(app(), { title: "Add", groups: [], defaultGroup: "Shapes", askName: true, submitText: "Add", onsubmit: vi.fn() }).open();
+    expect(input("Group").classList.contains("ac-invalid")).toBe(false);
+  });
+
+  it("the characteristic search is red until a whole characteristic name is chosen or typed", () => {
+    new AddCharacteristicModal(app(), CHARACTERISTICS.slice(0, 3), vi.fn()).open();
+    const search = settingNamed("Characteristic").searches[0];
+    expect(state(search.inputEl)).toEqual(RED);
+    search.change(CHARACTERISTICS[0].name.slice(0, 3));
+    expect(state(search.inputEl)).toEqual(RED);
+    search.change(CHARACTERISTICS[0].name);
+    expect(state(search.inputEl)).toEqual(PLAIN);
+    search.clearButtonEl.click();
+    return new Promise<void>((resolve) =>
+      window.setTimeout(() => {
+        expect(state(search.inputEl)).toEqual(RED);
+        resolve();
+      }, 5),
+    );
+  });
+});

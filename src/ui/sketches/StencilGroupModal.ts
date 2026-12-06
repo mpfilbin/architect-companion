@@ -1,5 +1,6 @@
 import { Setting, type App, type TextComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 
 /**
  * Asks for a group (typed, or chosen from the existing ones) and, when `askName`, a name. `onsubmit` returns
@@ -27,7 +28,10 @@ export class StencilGroupModal extends FormModal {
   onOpen(): void {
     this.titleEl.setText(this.options.title);
     if (this.options.askName) {
-      new Setting(this.contentEl).setName("Name").addText((text) => text.setPlaceholder("Order service").onChange((value) => (this.name = value)));
+      new Setting(this.contentEl).setName("Name").addText((text) => {
+        text.setPlaceholder("Order service").onChange((value) => (this.name = value));
+        markRequired(text.inputEl);
+      });
     }
     let groupField: TextComponent | null = null;
     new Setting(this.contentEl).setName("Group").addText((text) => {

@@ -1,5 +1,6 @@
 import { Notice, Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
+import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
 import { ProjectStore } from "../../storage/ProjectStore";
@@ -17,7 +18,10 @@ export class InitProjectModal extends FormModal {
     this.titleEl.setText("Make Architect project");
     const { contentEl } = this;
     contentEl.createEl("p", { text: `Adds the Architect Companion files to ${this.folderPath}. Existing notes are left alone.` });
-    fieldHelp(new Setting(contentEl).setName("Name"), "project.name").addText((text) => text.setValue(this.name).onChange((value) => (this.name = value)));
+    fieldHelp(new Setting(contentEl).setName("Name"), "project.name").addText((text) => {
+      text.setValue(this.name).onChange((value) => (this.name = value));
+      markRequired(text.inputEl);
+    });
     fieldHelp(new Setting(contentEl).setName("Description"), "project.description")
       .addTextArea((text) => text.setPlaceholder("What this system is for").onChange((value) => (this.description = value)));
     new Setting(contentEl)

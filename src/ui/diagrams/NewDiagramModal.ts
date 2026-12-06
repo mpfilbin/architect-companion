@@ -1,5 +1,6 @@
 import { Setting, type App, type DropdownComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 import { DIAGRAM_SYNTAXES, startersFor } from "../../domain/catalog";
@@ -22,7 +23,10 @@ export class NewDiagramModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText("New diagram");
-    fieldHelp(new Setting(this.contentEl).setName("Name"), "diagram.name").addText((text) => text.setPlaceholder("Checkout flow").onChange((value) => (this.title = value)));
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "diagram.name").addText((text) => {
+      text.setPlaceholder("Checkout flow").onChange((value) => (this.title = value));
+      markRequired(text.inputEl);
+    });
     addFolderField(this.contentEl, { name: "Folder", help: "diagram.folder", folders: this.options.folders ?? [], value: this.folder, onchange: (value) => (this.folder = value) });
     let starterDropdown: DropdownComponent | null = null;
     fieldHelp(new Setting(this.contentEl).setName("Syntax"), "diagram.syntax").addDropdown((dropdown) => {

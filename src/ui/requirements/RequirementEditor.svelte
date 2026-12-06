@@ -117,7 +117,7 @@
   {#if issues.length > 0}<div class="ac-callout ac-callout-orange">{issues[0]}</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Statement" help="requirement.statement" />
-    <textarea name="statement" bind:value={$draft.statement}></textarea>
+    <textarea name="statement" class:ac-invalid={!$draft.statement.trim()} aria-invalid={!$draft.statement.trim()} bind:value={$draft.statement}></textarea>
   </label>
   {#if !$draft.statement.trim()}<div class="ac-hint ac-required">Requirement statement is required</div>{/if}
   <div class="ac-form-row">

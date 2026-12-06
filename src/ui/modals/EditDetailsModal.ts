@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
+import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 
 export class EditDetailsModal extends FormModal {
@@ -19,7 +20,10 @@ export class EditDetailsModal extends FormModal {
   onOpen(): void {
     this.titleEl.setText("Project details");
     const { contentEl } = this;
-    fieldHelp(new Setting(contentEl).setName("Name"), "project.name").addText((text) => text.setValue(this.name).onChange((value) => (this.name = value)));
+    fieldHelp(new Setting(contentEl).setName("Name"), "project.name").addText((text) => {
+      text.setValue(this.name).onChange((value) => (this.name = value));
+      markRequired(text.inputEl);
+    });
     fieldHelp(new Setting(contentEl).setName("Description"), "project.description")
       .addTextArea((text) => text.setValue(this.description).onChange((value) => (this.description = value)));
     new Setting(contentEl).setName("Save").addButton((button) =>

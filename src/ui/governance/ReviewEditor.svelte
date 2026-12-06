@@ -112,7 +112,7 @@
   {#if isUnjudged($draft)}<div class="ac-callout ac-callout-orange">A review that is done should say what it found: choose an outcome.</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Name" help="review.name" />
-    <input name="name" type="text" placeholder="Payments split, release 1" bind:value={$draft.name} />
+    <input name="name" type="text" placeholder="Payments split, release 1" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
   {#if !$draft.name.trim()}<div class="ac-hint ac-required">Review name is required</div>{/if}
   <div class="ac-form-row">

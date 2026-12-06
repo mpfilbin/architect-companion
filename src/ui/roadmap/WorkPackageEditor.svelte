@@ -136,7 +136,7 @@
   {/if}
   <label class="ac-field">
     <FieldLabel label="Name" help="workPackage.name" />
-    <input name="name" type="text" placeholder="Move orders to their own database" bind:value={$draft.name} />
+    <input name="name" type="text" placeholder="Move orders to their own database" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
   {#if !$draft.name.trim()}<div class="ac-hint ac-required">Work package name is required</div>{/if}
   <div class="ac-form-row">
