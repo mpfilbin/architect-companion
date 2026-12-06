@@ -17,7 +17,7 @@
   import { DiagramEditorModel } from "./diagram-editor";
   import { ExportDiagramModal } from "./ExportDiagramModal";
   import SourceEditor from "./SourceEditor.svelte";
-  import { validateAndFormat, type ValidateFormatResult } from "./validate-format";
+  import { formatSource, validateDiagram, type DiagramToolResult } from "./validate-format";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
 
@@ -28,12 +28,12 @@
   /** How long a success message stays; warnings and errors stay until the source changes. */
   const SUCCESS_MESSAGE_MS = 4000;
   let checking = $state(false);
-  let checked = $state<ValidateFormatResult | null>(null);
+  let outcome = $state<DiagramToolResult | null>(null);
   let destroyed = false;
 
   $effect(() => {
-    if (checked?.tone !== "green") return;
-    const timer = setTimeout(() => (checked = null), SUCCESS_MESSAGE_MS);
+    if (outcome?.tone !== "green") return;
+    const timer = setTimeout(() => (outcome = null), SUCCESS_MESSAGE_MS);
     return () => clearTimeout(timer);
   });
 
@@ -46,18 +46,25 @@
   async function validate(): Promise<void> {
     const text = get(model.source);
     checking = true;
-    checked = null;
+    outcome = null;
     try {
-      const result = await validateAndFormat(host.plugin.kroki, doc.type, text);
+      const result = await validateDiagram(host.plugin.kroki, doc.type, text);
       // The result describes the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
-      if (result.text !== text) model.edit(result.text);
-      checked = result;
+      outcome = result;
     } catch (error) {
       new Notice(errorText(error));
     } finally {
       checking = false;
     }
+  }
+
+  /** Lays the source out again; the message shows until the source changes. */
+  function format(): void {
+    const text = get(model.source);
+    const result = formatSource(doc.type, text);
+    if (result.text !== text) model.edit(result.text);
+    outcome = result;
   }
 
   const saveOutside = resolveSaveOutside();
@@ -108,7 +115,10 @@
     {
       id: "tools",
       label: "Tools",
-      entries: [{ label: "Validate & format", icon: "check", disabled: checking, onselect: () => void validate() }],
+      entries: [
+        { label: "Validate", icon: "check", disabled: checking, onselect: () => void validate() },
+        { label: "Format", icon: "align-left", onselect: format },
+      ],
     },
   ]);
 </script>
@@ -131,8 +141,8 @@
   </div>
 {/if}
 
-{#if checked && checked.text === $source}
-  <div class="ac-callout ac-callout-{checked.tone} ac-check-result" role={checked.tone === "red" ? "alert" : "status"}>{checked.message}</div>
+{#if outcome && outcome.text === $source}
+  <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}>{outcome.message}</div>
 {/if}
 
 <div class="ac-diagram-editor">

@@ -67,10 +67,21 @@ describe("DiagramEditor", () => {
     expect(env.vault.text("P/diagrams/flow.puml")).toBe("@startuml\nactor A\n@enduml\n");
   });
 
-  it("validates and formats on request, saving the result until the source changes again", async () => {
+  it("validates on request without changing the source, and the message goes when the source changes", async () => {
     const { env, target } = await setup("flow.dot", "digraph {\na\n}\n");
-    choose(target, "tools", "Validate & format");
-    await vi.waitFor(() => expect(target.querySelector(".ac-check-result")?.textContent).toBe("Valid. Source formatted."));
+    choose(target, "tools", "Validate");
+    await vi.waitFor(() => expect(target.querySelector(".ac-check-result")?.textContent).toBe("Valid."));
+    expect(target.querySelector(".ac-source .cm-content")!.textContent).toBe("digraph {a}");
+    expect(env.vault.text("P/diagrams/flow.dot")).toBe("digraph {\na\n}\n");
+    target.querySelector<HTMLElement>(".ac-source .cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(target.querySelector(".ac-check-result")).toBeNull();
+  });
+
+  it("formats on request, saving the result, and the message goes when the source changes again", async () => {
+    const { env, target } = await setup("flow.dot", "digraph {\na\n}\n");
+    choose(target, "tools", "Format");
+    await vi.waitFor(() => expect(target.querySelector(".ac-check-result")?.textContent).toBe("Source formatted."));
     expect(target.querySelector(".ac-source .cm-content")!.textContent).toBe("digraph {  a}");
     await vi.waitFor(() => expect(env.vault.text("P/diagrams/flow.dot")).toBe("digraph {\n  a\n}\n"));
 
@@ -84,10 +95,10 @@ describe("DiagramEditor", () => {
     const message = () => target.querySelector(".ac-check-result")?.textContent;
     vi.useFakeTimers();
 
-    choose(target, "tools", "Validate & format");
+    choose(target, "tools", "Validate");
     await vi.advanceTimersByTimeAsync(0);
     flushSync();
-    expect(message()).toBe("Valid. Already formatted.");
+    expect(message()).toBe("Valid.");
     expect(target.querySelector(".ac-check-result")?.getAttribute("role")).toBe("status");
     await vi.advanceTimersByTimeAsync(4000);
     flushSync();
@@ -97,7 +108,7 @@ describe("DiagramEditor", () => {
     // The Kroki client caches good renders, so only changed source reaches the server again.
     target.querySelector<HTMLElement>(".ac-source .cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
     flushSync();
-    choose(target, "tools", "Validate & format");
+    choose(target, "tools", "Validate");
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(10_000);
     flushSync();
@@ -209,7 +220,7 @@ describe("DiagramEditor", () => {
     flushSync();
     expect(diagram.getAttribute("aria-expanded")).toBe("false");
     click(target.querySelector<HTMLButtonElement>(".ac-menu-tools")!);
-    expect(menus.at(-1)!.titles).toEqual(["Validate & format"]);
+    expect(menus.at(-1)!.titles).toEqual(["Validate", "Format"]);
   });
 
   it("shows the delete entry as a warning, with icons on the entries", async () => {
@@ -224,7 +235,7 @@ describe("DiagramEditor", () => {
     const { target, request } = await setup("flow.dot", "digraph {\n}\n");
     let release: (value: { status: number; text: string; arrayBuffer: ArrayBuffer }) => void = () => {};
     request.mockImplementation(() => new Promise((resolve) => (release = resolve)));
-    choose(target, "tools", "Validate & format");
+    choose(target, "tools", "Validate");
     await vi.waitFor(() => expect(target.querySelector(".ac-menubar-status")?.textContent).toBe("Validating…"));
     expect(target.querySelector(".ac-menubar-status")?.getAttribute("role")).toBe("status");
     click(target.querySelector<HTMLButtonElement>(".ac-menu-tools")!);
