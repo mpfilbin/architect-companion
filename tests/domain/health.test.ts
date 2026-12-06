@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { blankChangeRequest } from "../../src/domain/change-requests";
 import { projectHealth } from "../../src/domain/health";
+import { blankPrinciple } from "../../src/domain/principles";
+import { blankReview } from "../../src/domain/reviews";
 import type { ArchitectureRisk, Requirement } from "../../src/domain/types";
 import { emptyData, sampleAdr } from "../support/fixtures";
 
@@ -78,5 +81,46 @@ describe("projectHealth", () => {
     const issues = projectHealth(data, NOW);
     expect(issues.map((issue) => issue.id)).toEqual(["adrs-stale"]);
     expect(issues[0].detail).toBe("0001 Use a modular monolith");
+  });
+
+  describe("governance and principle references that lead nowhere", () => {
+    const base = () => {
+      const data = emptyData();
+      data.architecture.primaryStyleId = "layered";
+      return data;
+    };
+
+    it("reports a review that names a deleted work package or block", () => {
+      const data = base();
+      data.reviews.items = [{ ...blankReview([]), id: "REV-001", name: "Gate", workPackageIds: ["WP-002"], blockIds: ["b9"] }];
+      const issue = projectHealth(data, NOW).find((entry) => entry.id === "reviews-broken")!;
+      expect(issue).toMatchObject({ tone: "orange", count: 2, to: "/governance" });
+      expect(issue.detail).toContain("REV-001 to WP-002, REV-001 to b9");
+    });
+
+    it("reports a change request that names a deleted review", () => {
+      const data = base();
+      data.changeRequests.items = [{ ...blankChangeRequest([]), id: "CR-001", name: "Move", reviewIds: ["REV-009"] }];
+      const issue = projectHealth(data, NOW).find((entry) => entry.id === "changes-broken")!;
+      expect(issue).toMatchObject({ tone: "orange", count: 1, to: "/governance/changes" });
+      expect(issue.detail).toContain("CR-001 to REV-009");
+    });
+
+    it("reports a principle linked to a deleted requirement, but a missing decision only once", () => {
+      const data = base();
+      data.principles.items = [{ ...blankPrinciple([]), id: "PRN-001", name: "P", links: [{ kind: "requirement", id: "REQ-009" }, { kind: "decision", id: "0009" }] }];
+      const ids = projectHealth(data, NOW).map((entry) => entry.id);
+      expect(ids.filter((id) => id === "principle-links-broken")).toHaveLength(1);
+      expect(ids.filter((id) => id === "links-dangling")).toHaveLength(1);
+      expect(projectHealth(data, NOW).find((entry) => entry.id === "principle-links-broken")!.detail).toContain("PRN-001 to REQ-009");
+    });
+
+    it("does not count a link to a deleted decision as recording a finding", () => {
+      const data = base();
+      data.reviews.items = [{ ...blankReview([]), id: "REV-001", name: "Gate", status: "done", outcome: "departure", departure: "x", links: [{ kind: "decision", id: "0009" }] }];
+      const ids = projectHealth(data, NOW).map((entry) => entry.id);
+      expect(ids).toContain("reviews-unrecorded");
+      expect(ids.filter((id) => id === "reviews-broken")).toHaveLength(0);
+    });
   });
 });

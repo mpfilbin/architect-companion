@@ -2,11 +2,11 @@ import { characteristicById } from "./catalog";
 import { linkedIds } from "./links";
 import type { Adr, ProjectData } from "./types";
 
-export type TraceTarget = "/risks" | "/requirements" | "/quality" | "/principles";
+export type TraceTarget = "/risks" | "/requirements" | "/quality" | "/principles" | "/governance" | "/governance/changes" | "/vision/stakeholders" | "/roadmap";
 
 export interface AdrReference {
   key: string;
-  kind: "Principle" | "Risk" | "Requirement" | "Quality attribute" | "Trade-off";
+  kind: "Principle" | "Risk" | "Requirement" | "Quality attribute" | "Trade-off" | "Compliance review" | "Change request" | "Stakeholder" | "Work package";
   title: string;
   to: TraceTarget;
 }
@@ -37,6 +37,26 @@ export function referencesTo(adr: Pick<Adr, "id" | "fileName">, data: Omit<Proje
   for (const item of data.quality.items) {
     if (item.adrIds.includes(adr.id)) {
       refs.push({ key: `qa-${item.id}`, kind: "Quality attribute", title: item.name, to: "/quality" });
+    }
+  }
+  for (const item of data.reviews.items) {
+    if (linkedIds(item.links, "decision").includes(adr.id)) {
+      refs.push({ key: `rev-${item.id}`, kind: "Compliance review", title: `${item.id} ${item.name || "Untitled review"}`, to: "/governance" });
+    }
+  }
+  for (const item of data.changeRequests.items) {
+    if (linkedIds(item.links, "decision").includes(adr.id)) {
+      refs.push({ key: `chg-${item.id}`, kind: "Change request", title: `${item.id} ${item.name || "Untitled change request"}`, to: "/governance/changes" });
+    }
+  }
+  for (const item of data.stakeholders.items) {
+    if (linkedIds(item.links, "decision").includes(adr.id)) {
+      refs.push({ key: `stk-${item.id}`, kind: "Stakeholder", title: `${item.id} ${item.name || "Unnamed stakeholder"}`, to: "/vision/stakeholders" });
+    }
+  }
+  for (const item of data.roadmap.workPackages) {
+    if (linkedIds(item.links, "decision").includes(adr.id)) {
+      refs.push({ key: `wp-${item.id}`, kind: "Work package", title: `${item.id} ${item.name || "Untitled work package"}`, to: "/roadmap" });
     }
   }
   for (const note of data.quality.tradeoffs) {
