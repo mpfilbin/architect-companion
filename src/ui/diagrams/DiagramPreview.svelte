@@ -6,6 +6,7 @@
   import { svgToDataUrl } from "../../domain/report";
   import { renderMermaidPreview } from "../../services/mermaid";
   import type { WorkspaceHost } from "../host";
+  import { containedSize } from "./pan-zoom";
   import ZoomableImage from "./ZoomableImage.svelte";
 
   let { host, type, source }: { host: WorkspaceHost; type: string; source: string } = $props();
@@ -68,6 +69,7 @@
         dropChild();
         mermaidEl.replaceChildren(...Array.from(scratch.childNodes));
         child = owner;
+        fitMermaid();
       } else {
         const svg = await host.plugin.kroki.svg(kind, text);
         if (mine === ticket) imageUrl = svgToDataUrl(svg);
@@ -78,6 +80,36 @@
       if (mine === ticket) rendering = false;
     }
   }
+
+  /**
+   * Sizes the rendered Mermaid diagram to fill its room, uncropped, from its own viewBox. Left to CSS percentages,
+   * its size followed the pane's height but not its width; explicit sizes follow both.
+   */
+  function fitMermaid(): void {
+    const box = mermaidEl;
+    const svg = box?.querySelector<SVGSVGElement>(".mermaid > svg") ?? box?.querySelector<SVGSVGElement>("svg");
+    const view = svg?.viewBox?.baseVal;
+    if (!box || !svg || !view || !(view.width > 0 && view.height > 0)) return;
+    const size = containedSize(view.width / view.height, { width: box.clientWidth, height: box.clientHeight });
+    if (!(size.width > 0 && size.height > 0)) return;
+    svg.style.setProperty("width", `${Math.floor(size.width)}px`, "important");
+    svg.style.setProperty("height", `${Math.floor(size.height)}px`, "important");
+  }
+
+  // Refit when the pane is resized and when the diagram is (re)drawn, which Obsidian may finish after rendering.
+  $effect(() => {
+    const box = mermaidEl;
+    if (!box) return;
+    fitMermaid();
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fitMermaid);
+    resize?.observe(box);
+    const redraw = typeof MutationObserver === "undefined" ? null : new MutationObserver(fitMermaid);
+    redraw?.observe(box, { childList: true, subtree: true });
+    return () => {
+      resize?.disconnect();
+      redraw?.disconnect();
+    };
+  });
 
   function schedule(text: string, kind: string): void {
     if (timer !== null) clearTimeout(timer);
