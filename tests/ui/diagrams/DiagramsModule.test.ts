@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { menus, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { EditorView } from "@codemirror/view";
 import { BLANK_STARTER_ID, DIAGRAM_STARTERS } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -293,5 +293,175 @@ describe("DiagramsModule icons and folder renaming", () => {
     expect(input.classList.contains("ac-invalid")).toBe(false);
     modals[0].scope.press("Enter", { target: input });
     await vi.waitFor(() => expect(env.vault.text("P/diagrams/Billing/in.puml")).toBeDefined());
+  });
+});
+
+describe("DiagramsModule renaming and deleting from the list", () => {
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-diagram-row")].find((r) => r.textContent?.includes(title))!;
+  const seeds = { "P/diagrams/Payments/in.puml": "@startuml\n@enduml\n", "P/diagrams/Payments/Refunds/deep.mmd": "graph TD\n", "P/diagrams/Payments2/keep.mmd": "graph TD\n" };
+  /** Right-clicks `el` and chooses an entry of the menu that opens. */
+  function choose(el: Element, entry: string): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+  const editorShown = (target: HTMLElement) => target.querySelector(".ac-source .cm-content") !== null;
+
+  it("renames a diagram from its right-click menu, keeping its type and folder", async () => {
+    const { env, target, onroute } = await setup(null);
+    choose(row(target, "Old"), "Rename…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Rename diagram");
+    expect(settingNamed("Name").texts[0].getValue()).toBe("Old");
+    settingNamed("Name").texts[0].change("Checkout Flow");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/checkout-flow.puml")).toBe("@startuml\n@enduml\n"));
+    expect(env.vault.text("P/diagrams/old.puml")).toBeUndefined();
+    await vi.waitFor(() => expect(row(target, "Checkout Flow")).toBeDefined());
+    expect(modals.at(-1)!.isOpen).toBe(false);
+    expect(onroute).not.toHaveBeenCalled();
+    expect(notices).toEqual([]);
+  });
+
+  it("keeps the dialog open, with a reason, when the name is taken or blank", async () => {
+    const { env, target } = await setup(null, false, undefined, { "P/diagrams/taken.puml": "x" });
+    choose(row(target, "Old"), "Rename…");
+    const input = settingNamed("Name").texts[0];
+    input.change("Taken");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(notices).toContain("A diagram named taken.puml already exists in that folder"));
+    expect(modals.at(-1)!.isOpen).toBe(true);
+    input.change("  ");
+    expect((input.inputEl as HTMLInputElement).classList.contains("ac-invalid")).toBe(true);
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(notices).toContain("Diagram name is required"));
+    expect(env.vault.text("P/diagrams/old.puml")).toBe("@startuml\n@enduml\n");
+  });
+
+  it("keeps the open diagram open and its latest edit when it is renamed: it follows to the new path", async () => {
+    const { env, target, onroute } = await setup("old.puml");
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-editor")!)!;
+    view.dispatch({ changes: { from: 0, insert: "' edited\n" } });
+    choose(row(target, "Old"), "Rename…");
+    settingNamed("Name").texts[0].change("Checkout");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("checkout.puml"));
+    expect(env.vault.text("P/diagrams/checkout.puml")).toBe("' edited\n@startuml\n@enduml\n");
+    expect(env.vault.text("P/diagrams/old.puml")).toBeUndefined();
+  });
+
+  it("puts the open diagram back when the rename fails, and when the name is unchanged", async () => {
+    const { target, onroute } = await setup("old.puml", false, undefined, { "P/diagrams/taken.puml": "x" });
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    choose(row(target, "Old"), "Rename…");
+    settingNamed("Name").texts[0].change("Taken");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(notices).toContain("A diagram named taken.puml already exists in that folder"));
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    expect(onroute).not.toHaveBeenCalled();
+    resetObsidianStandIn();
+    choose(row(target, "Old"), "Rename…");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(modals.at(-1)!.isOpen).toBe(false));
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    expect(onroute).not.toHaveBeenCalled();
+  });
+
+  it("deletes a diagram after asking, and leaves the open one alone", async () => {
+    const { env, target, onroute } = await setup("new-flow.mmd");
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    choose(row(target, "Old"), "Delete diagram…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this diagram?");
+    expect(modals.at(-1)!.contentEl.textContent).toContain('"Old" will be removed from the project folder.');
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/old.puml")).toBeUndefined());
+    await vi.waitFor(() => expect(row(target, "Old")).toBeUndefined());
+    expect(env.vault.text("P/diagrams/new-flow.mmd")).toBe("graph TD\n");
+    expect(onroute).not.toHaveBeenCalled();
+    expect(editorShown(target)).toBe(true);
+  });
+
+  it("deletes nothing when the question is cancelled", async () => {
+    const { env, target } = await setup(null);
+    choose(row(target, "Old"), "Delete diagram…");
+    await settingNamed("Delete").buttons[0].click();
+    expect(env.vault.text("P/diagrams/old.puml")).toBe("@startuml\n@enduml\n");
+    expect(row(target, "Old")).toBeDefined();
+  });
+
+  it("closes the open diagram when it is the one deleted, without saving it back", async () => {
+    const { env, target, onroute } = await setup("old.puml");
+    await vi.waitFor(() => expect(editorShown(target)).toBe(true));
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-editor")!)!;
+    view.dispatch({ changes: { from: 0, insert: "' edited\n" } });
+    choose(row(target, "Old"), "Delete diagram…");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith(null));
+    expect(env.vault.text("P/diagrams/old.puml")).toBeUndefined();
+    expect(notices).toEqual([]);
+  });
+
+  it("deletes a folder with everything in it after saying how much that is, and nothing outside it", async () => {
+    const { env, target, onroute } = await setup(null, false, undefined, seeds);
+    choose(folder(target, "Payments")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Delete Payments?");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 2 diagrams, and any folders inside it, will be deleted too.");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(target, "Payments")).toBeNull());
+    expect(env.vault.getFolderByPath("P/diagrams/Payments")).toBeNull();
+    expect(env.vault.text("P/diagrams/Payments/Refunds/deep.mmd")).toBeUndefined();
+    expect(env.vault.text("P/diagrams/Payments2/keep.mmd")).toBe("graph TD\n");
+    expect(env.vault.text("P/diagrams/old.puml")).toBe("@startuml\n@enduml\n");
+    expect(folder(target, "Payments2")).not.toBeNull();
+    expect(onroute).not.toHaveBeenCalled();
+  });
+
+  it("deletes a nested folder only, and says so for an empty one and for one diagram", async () => {
+    const { env, target } = await setup(null, false, undefined, { ...seeds, "P/diagrams/Empty/.keep": "" });
+    await env.vault.createFolder("P/diagrams/Blank");
+    resetObsidianStandIn();
+    choose(folder(target, "Payments / Refunds")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 1 diagram, and any folders inside it, will be deleted too.");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(target, "Payments / Refunds")).toBeNull());
+    expect(folder(target, "Payments")).not.toBeNull();
+    expect(env.vault.text("P/diagrams/Payments/in.puml")).toBe("@startuml\n@enduml\n");
+    choose(folder(target, "Blank")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("It is empty.");
+  });
+
+  it("closes the open diagram when its folder is deleted, and leaves one outside the folder open", async () => {
+    const inside = await setup("Payments/Refunds/deep.mmd", false, undefined, seeds);
+    await vi.waitFor(() => expect(editorShown(inside.target)).toBe(true));
+    choose(folder(inside.target, "Payments")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(inside.onroute).toHaveBeenCalledWith(null));
+    expect(inside.env.vault.text("P/diagrams/Payments/Refunds/deep.mmd")).toBeUndefined();
+    expect(notices).toEqual([]);
+
+    const outside = await setup("old.puml", false, undefined, seeds);
+    await vi.waitFor(() => expect(editorShown(outside.target)).toBe(true));
+    choose(folder(outside.target, "Payments")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(outside.target, "Payments")).toBeNull());
+    expect(outside.onroute).not.toHaveBeenCalled();
+    expect(editorShown(outside.target)).toBe(true);
+  });
+
+  it("forgets that a deleted folder was closed, so a new folder of the same name starts open", async () => {
+    const { target } = await setup(null, false, undefined, seeds);
+    click(folder(target, "Payments")!.querySelector<HTMLButtonElement>(".ac-folder-toggle")!);
+    choose(folder(target, "Payments")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(target, "Payments")).toBeNull());
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New folder']")!);
+    settingNamed("Name").texts[0].change("Payments");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, "Payments")).not.toBeNull());
+    expect(folder(target, "Payments")!.querySelector(".ac-folder-toggle")!.getAttribute("aria-expanded")).toBe("true");
   });
 });

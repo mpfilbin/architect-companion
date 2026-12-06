@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Menu } from "obsidian";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
@@ -20,6 +21,9 @@
     onnew,
     onnewfolder,
     onrenamefolder,
+    onrenameitem,
+    ondeleteitem,
+    ondeletefolder,
     onmove,
   }: {
     heading: string;
@@ -40,6 +44,11 @@
     onnewfolder?: () => void;
     /** Renaming a folder, given its path; folders can't be renamed without it. */
     onrenamefolder?: (folder: string) => void;
+    /** Renaming or deleting an item, given its path; right-click an item for these. */
+    onrenameitem?: (fileName: string) => void;
+    ondeleteitem?: (fileName: string) => void;
+    /** Deleting a folder, with everything in it, given its path; right-click a folder for this. */
+    ondeletefolder?: (folder: string) => void;
     /** Moving an item by dragging it; items can't be dragged without it. */
     onmove?: (fileName: string, folder: string) => void;
   } = $props();
@@ -59,6 +68,37 @@
   function toggle(folder: string): void {
     if (closed.has(folder)) closed.delete(folder);
     else closed.add(folder);
+  }
+
+  /** Shows Obsidian's menu where the mouse is, or where the context-menu key was pressed. */
+  function showMenu(event: MouseEvent, entries: { label: string; icon: string; warning?: boolean; run?: () => void }[]): void {
+    const available = entries.filter((entry) => entry.run);
+    if (available.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const menu = new Menu();
+    for (const entry of available) {
+      menu.addItem((item) => {
+        item.setTitle(entry.label).setIcon(entry.icon);
+        if (entry.warning) item.setWarning(true);
+        item.onClick(() => entry.run?.());
+      });
+    }
+    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+  }
+
+  function itemMenu(event: MouseEvent, fileName: string): void {
+    showMenu(event, [
+      { label: "Rename…", icon: "pencil", run: onrenameitem && (() => onrenameitem(fileName)) },
+      { label: `Delete ${noun}…`, icon: "trash-2", warning: true, run: ondeleteitem && (() => ondeleteitem(fileName)) },
+    ]);
+  }
+
+  function folderMenu(event: MouseEvent, folder: string): void {
+    showMenu(event, [
+      { label: "Rename…", icon: "pencil", run: onrenamefolder && (() => onrenamefolder(folder)) },
+      { label: "Delete folder…", icon: "trash-2", warning: true, run: ondeletefolder && (() => ondeletefolder(folder)) },
+    ]);
   }
 
   function dragStart(event: DragEvent, fileName: string): void {
@@ -113,7 +153,7 @@
       ondragover={(event) => dragOver(event, folder.path)}
       ondrop={(event) => drop(event, folder.path)}
     >
-      <div class="ac-folder-header">
+      <div class="ac-folder-header" role="presentation" oncontextmenu={(event) => folderMenu(event, folder.path)}>
         <button class="ac-folder-toggle" aria-expanded={open} title={folderLabel(folder.path)} onclick={() => toggle(folder.path)}>
           <Icon name={open ? "chevron-down" : "chevron-right"} />
           <span class="ac-folder-icon"><Icon name={open ? "folder-open" : "folder"} /></span>
@@ -147,6 +187,7 @@
       ondragstart={onmove ? (event) => dragStart(event, item.fileName) : undefined}
       ondragend={dragEnd}
       onclick={() => onopen(item.fileName)}
+      oncontextmenu={(event) => itemMenu(event, item.fileName)}
     >
       {#if itemIcon}<span class="ac-item-icon"><Icon name={itemIcon} /></span>{/if}
       <span class="ac-style-text">

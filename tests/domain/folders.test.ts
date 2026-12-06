@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidDiagramPath } from "../../src/domain/diagrams";
-import { folderTree, isValidFolderPath, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/domain/folders";
+import { folderTree, isValidFolderPath, isUnder, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/domain/folders";
 import { sketchTitle } from "../../src/domain/sketches";
 
 describe("folder paths", () => {
@@ -51,5 +51,18 @@ describe("renamedPath", () => {
     expect(renamedPath("AB/x.puml", "A", "B")).toBe("AB/x.puml");
     expect(renamedPath("other", "A", "B")).toBe("other");
     expect(renamedPath("x.puml", "A", "B")).toBe("x.puml");
+  });
+});
+
+describe("isUnder", () => {
+  it("is true for the folder itself and for anything inside it, at any depth", () => {
+    expect(isUnder("A", "A")).toBe(true);
+    expect(isUnder("A/x.mmd", "A")).toBe(true);
+    expect(isUnder("A/B/x.mmd", "A")).toBe(true);
+  });
+  it("is false for a sibling that merely starts with the same letters, and for the parent", () => {
+    expect(isUnder("AB/x.mmd", "A")).toBe(false);
+    expect(isUnder("A", "A/B")).toBe(false);
+    expect(isUnder("x.mmd", "A")).toBe(false);
   });
 });

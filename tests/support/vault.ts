@@ -93,6 +93,15 @@ export class FakeVault {
     return folder;
   }
   async delete(file: TAbstractFile): Promise<void> {
+    if (file instanceof TFolder) {
+      // A folder takes everything below it along, as Obsidian's trash does.
+      const under = (p: string) => p === file.path || p.startsWith(`${file.path}/`);
+      for (const key of [...this.files.keys()].filter(under)) await this.delete(this.files.get(key)!);
+      for (const key of [...this.folders.keys()].filter((p) => p !== file.path && under(p))) this.folders.delete(key);
+      this.folders.delete(file.path);
+      this.emit("delete", file);
+      return;
+    }
     this.files.delete(file.path);
     this.contents.delete(file.path);
     this.binaries.delete(file.path);

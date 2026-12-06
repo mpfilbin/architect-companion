@@ -38,6 +38,11 @@ export function renamedPath(path: string, from: string, to: string): string {
   return path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
 }
 
+/** Whether `path` is `folder` or inside it, however deep. */
+export function isUnder(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(`${folder}/`);
+}
+
 /** Opens `folder` and every folder above it, given the set of closed folders. */
 export function revealFolder(closed: Set<string>, folder: string): void {
   for (let path = folder; path; path = folderOf(path)) closed.delete(path);

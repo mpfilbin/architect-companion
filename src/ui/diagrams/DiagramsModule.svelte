@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
-  import { moveToFolder, openNewFolder, openRenameFolder } from "../components/folder-actions";
+  import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
+  import { isUnder } from "../../domain/folders";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
@@ -37,6 +38,23 @@
 
   function renameFolder(folder: string): void {
     openRenameFolder({ host, project, module: "diagrams", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
+  }
+
+  /** What renaming and deleting need to know about this module's open item. */
+  const opening = () => ({ host, project, active: () => item, setMoving: (next: string | null) => (moving = next), onroute });
+  const titleOf = (fileName: string) => diagrams.find((d) => d.fileName === fileName)?.title ?? fileName;
+
+  function renameItem(fileName: string): void {
+    openRenameItem({ ...opening(), noun: "diagram", fileName, title: titleOf(fileName), rename: (store, title) => store.renameDiagram(fileName, title) });
+  }
+
+  function deleteOne(fileName: string): void {
+    void deleteItem({ ...opening(), noun: "diagram", fileName, title: titleOf(fileName), remove: (store) => store.deleteDiagram(fileName) });
+  }
+
+  function deleteFolderWithItems(folder: string): void {
+    const count = diagrams.filter((d) => isUnder(d.fileName, folder)).length;
+    void deleteFolder({ ...opening(), module: "diagrams", noun: "diagram", folder, count });
   }
 
   // The setting is a plain getter, not reactive; re-read it when the window regains focus (after settings).
@@ -84,6 +102,9 @@
     onnew={openNew}
     onnewfolder={() => openNewFolder(host, project, "diagrams")}
     onrenamefolder={renameFolder}
+    onrenameitem={renameItem}
+    ondeleteitem={deleteOne}
+    ondeletefolder={deleteFolderWithItems}
     onmove={move}
   />
   <div class="ac-diagram-main">

@@ -9,6 +9,7 @@ import { blankReview } from "../domain/reviews";
 import { blankTransition, blankWorkPackage } from "../domain/roadmap";
 import { blankStakeholder } from "../domain/stakeholders";
 import {
+  diagramExtension,
   diagramFileName,
   diagramTitle,
   diagramTypeForFile,
@@ -61,7 +62,7 @@ import {
 } from "../domain/normalize";
 import { blankRequirement } from "../domain/requirements";
 import { blankRisk } from "../domain/risks";
-import { slugify } from "../domain/slug";
+import { renamedFileName, slugify } from "../domain/slug";
 import {
   BASE_SCHEMA_VERSION,
   BUSINESS_FORMAT,
@@ -450,6 +451,14 @@ export class ProjectStore {
     });
   }
 
+  /** Renames a diagram to `title`, keeping its folder and type, and returns its new path. */
+  renameDiagram(fileName: string, title: string): Promise<string> {
+    return this.serialize(() => {
+      const file = this.existingDiagram(fileName);
+      return this.renameItem("diagrams", file, fileName, diagramExtension(diagramTypeForFile(file.name)!), "diagram", title);
+    });
+  }
+
   /** Moves a diagram into `folder` ("" for the top level) and returns its new path. */
   moveDiagram(fileName: string, folder: string): Promise<string> {
     return this.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
@@ -507,6 +516,21 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Deletes a folder and everything in it, to the trash as the user's Obsidian setting says. Every diagram or
+   * sketch inside it, at any depth, goes with it.
+   */
+  deleteFolder(module: FolderModule, folder: string): Promise<void> {
+    return this.serialize(async () => {
+      if (!folder) throw new Error(FOLDER_GONE);
+      this.requireFolder(module, folder);
+      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
+      if (!target) throw new Error(FOLDER_GONE);
+      await this.app.fileManager.trashFile(target);
+      await this.touchMeta();
+    });
+  }
+
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
   folderPath(module: FolderModule, folder = ""): string {
     if (!isValidFolderPath(folder)) throw new Error(FOLDER_GONE);
@@ -517,6 +541,18 @@ export class ProjectStore {
   requireFolder(module: FolderModule, folder: string): void {
     const path = this.folderPath(module, folder);
     if (folder && !this.app.vault.getFolderByPath(path)) throw new Error(FOLDER_GONE);
+  }
+
+  /** Renames within the folder, to the slug of `title`. renameFile rather than vault.rename, so Obsidian updates links. */
+  private async renameItem(module: FolderModule, file: TFile, fileName: string, extension: string, noun: string, title: string): Promise<string> {
+    const name = renamedFileName(title, extension, noun);
+    if (name === baseName(fileName)) return fileName;
+    const target = joinPath(folderOf(fileName), name);
+    const path = projectPath(this.root, `${module}/${target}`);
+    if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
+    await this.app.fileManager.renameFile(file, path);
+    await this.touchMeta();
+    return target;
   }
 
   /** Moves without renaming. renameFile rather than vault.rename, so Obsidian updates links to the file. */
@@ -571,6 +607,11 @@ export class ProjectStore {
       await this.app.fileManager.trashFile(file);
       await this.touchMeta();
     });
+  }
+
+  /** Renames a sketch to `title`, keeping its folder, and returns its new path. */
+  renameSketch(fileName: string, title: string): Promise<string> {
+    return this.serialize(() => this.renameItem("sketches", this.existingSketch(fileName), fileName, SKETCH_EXTENSION, "sketch", title));
   }
 
   /** Moves a sketch into `folder` ("" for the top level) and returns its new path. */

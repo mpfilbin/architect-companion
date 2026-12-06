@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { menus, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
@@ -19,13 +19,14 @@ const { default: SketchesModule } = await import("../../../src/ui/sketches/Sketc
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(item: string | null, seed = true) {
+async function setup(item: string | null, seed = true, extra: Record<string, string> = {}) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   if (seed) {
     await env.vault.seed("P/sketches/old.tldr", "{}\n");
     await env.vault.seed("P/sketches/new-board.tldr", "{}\n");
   }
+  for (const [path, text] of Object.entries(extra)) await env.vault.seed(path, text);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
@@ -165,5 +166,86 @@ describe("SketchesModule icons and folder renaming", () => {
     await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Plans/a.tldr"));
     expect(env.vault.text("P/sketches/Plans/a.tldr")).toContain('"drawn": true');
     expect(notices).toEqual([]);
+  });
+});
+
+describe("SketchesModule renaming and deleting from the list", () => {
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-sketch-row")].find((r) => r.textContent?.includes(title));
+  function choose(el: Element, entry: string): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+  const canvasShown = (target: HTMLElement) => target.querySelector(".ac-sketch-host") !== null;
+
+  it("renames a sketch from its right-click menu", async () => {
+    canvas.changed = null;
+    const { env, target } = await setup(null);
+    choose(row(target, "Old")!, "Rename…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Rename sketch");
+    expect(settingNamed("Name").texts[0].getValue()).toBe("Old");
+    settingNamed("Name").texts[0].change("Context Map");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(env.vault.text("P/sketches/context-map.tldr")).toBe("{}\n"));
+    expect(env.vault.text("P/sketches/old.tldr")).toBeUndefined();
+    await vi.waitFor(() => expect(row(target, "Context Map")).toBeDefined());
+    expect(notices).toEqual([]);
+  });
+
+  it("keeps the dialog open, with a reason, when the name is taken", async () => {
+    const { env, target } = await setup(null);
+    choose(row(target, "Old")!, "Rename…");
+    settingNamed("Name").texts[0].change("New Board");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(notices).toContain("A sketch named new-board.tldr already exists in that folder"));
+    expect(modals.at(-1)!.isOpen).toBe(true);
+    expect(env.vault.text("P/sketches/old.tldr")).toBe("{}\n");
+  });
+
+  it("follows the open sketch to its new path", async () => {
+    const { target, onroute } = await setup("old.tldr");
+    await vi.waitFor(() => expect(canvasShown(target)).toBe(true));
+    choose(row(target, "Old")!, "Rename…");
+    settingNamed("Name").texts[0].change("Context Map");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("context-map.tldr"));
+  });
+
+  it("deletes a sketch after asking, and closes it when it is the open one", async () => {
+    const { env, target, onroute } = await setup("old.tldr");
+    await vi.waitFor(() => expect(canvasShown(target)).toBe(true));
+    choose(row(target, "Old")!, "Delete sketch…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this sketch?");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith(null));
+    expect(env.vault.text("P/sketches/old.tldr")).toBeUndefined();
+    expect(env.vault.text("P/sketches/new-board.tldr")).toBe("{}\n");
+  });
+
+  it("deletes a folder and every sketch inside it, and closes the open one that was in it", async () => {
+    const files = { "P/sketches/Plans/Q1/a.tldr": "{}\n", "P/sketches/Plans/b.tldr": "{}\n", "P/sketches/Keep/c.tldr": "{}\n" };
+    const { env, target, onroute } = await setup("Plans/Q1/a.tldr", false, files);
+    await vi.waitFor(() => expect(canvasShown(target)).toBe(true));
+    choose(folder(target, "Plans")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 2 sketches, and any folders inside it, will be deleted too.");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith(null));
+    expect(env.vault.getFolderByPath("P/sketches/Plans")).toBeNull();
+    expect(env.vault.text("P/sketches/Plans/Q1/a.tldr")).toBeUndefined();
+    expect(env.vault.text("P/sketches/Keep/c.tldr")).toBe("{}\n");
+    expect(notices).toEqual([]);
+  });
+
+  it("leaves an open sketch outside the deleted folder open", async () => {
+    const { target, onroute } = await setup("Keep/c.tldr", false, { "P/sketches/Plans/b.tldr": "{}\n", "P/sketches/Keep/c.tldr": "{}\n" });
+    await vi.waitFor(() => expect(canvasShown(target)).toBe(true));
+    choose(folder(target, "Plans")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(target, "Plans")).toBeNull());
+    expect(onroute).not.toHaveBeenCalled();
+    expect(canvasShown(target)).toBe(true);
   });
 });

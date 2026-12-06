@@ -154,3 +154,94 @@ describe("ProjectStore folders", () => {
     });
   });
 });
+
+describe("ProjectStore renaming and deleting", () => {
+  describe("renameDiagram and renameSketch", () => {
+    it("renames a diagram from its new title, keeping its folder and type, and returns the new path", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/old.puml", "@startuml\n@enduml\n");
+      expect(await store.renameDiagram("Payments/old.puml", " Refund Flow ")).toBe("Payments/refund-flow.puml");
+      expect(env.vault.text("P/diagrams/Payments/refund-flow.puml")).toBe("@startuml\n@enduml\n");
+      expect(env.vault.text("P/diagrams/Payments/old.puml")).toBeUndefined();
+      expect(store.listDiagrams().map((d) => [d.fileName, d.title, d.type])).toEqual([["Payments/refund-flow.puml", "Refund Flow", "plantuml"]]);
+    });
+
+    it("renames a sketch the same way", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/sketches/old.tldr", "{}\n");
+      expect(await store.renameSketch("old.tldr", "Context Map")).toBe("context-map.tldr");
+      expect(env.vault.text("P/sketches/context-map.tldr")).toBe("{}\n");
+      expect(store.listSketches().map((s) => s.fileName)).toEqual(["context-map.tldr"]);
+    });
+
+    it("changes nothing when the new title gives the same file name", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/old-flow.mmd", "graph TD\n");
+      expect(await store.renameDiagram("old-flow.mmd", "Old  Flow")).toBe("old-flow.mmd");
+      expect(env.vault.text("P/diagrams/old-flow.mmd")).toBe("graph TD\n");
+    });
+
+    it("refuses a name that is taken, a blank one, and a file that is gone", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/a.mmd", "a");
+      await env.vault.seed("P/diagrams/b.mmd", "b");
+      await env.vault.seed("P/sketches/a.tldr", "{}\n");
+      await env.vault.seed("P/sketches/b.tldr", "{}\n");
+      await expect(store.renameDiagram("a.mmd", "B")).rejects.toThrow("A diagram named b.mmd already exists in that folder");
+      await expect(store.renameSketch("a.tldr", "b")).rejects.toThrow("A sketch named b.tldr already exists in that folder");
+      await expect(store.renameDiagram("a.mmd", "  ")).rejects.toThrow("Diagram name is required");
+      await expect(store.renameSketch("a.tldr", "")).rejects.toThrow("Sketch name is required");
+      await expect(store.renameDiagram("gone.mmd", "x")).rejects.toThrow();
+      await expect(store.renameSketch("../x.tldr", "x")).rejects.toThrow();
+      expect(env.vault.text("P/diagrams/a.mmd")).toBe("a");
+    });
+
+    it("lets the same title be used in another folder", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/a.mmd", "a");
+      await env.vault.seed("P/diagrams/Other/b.mmd", "b");
+      expect(await store.renameDiagram("Other/b.mmd", "A")).toBe("Other/a.mmd");
+    });
+  });
+
+  describe("deleteFolder", () => {
+    it("deletes the folder with every diagram and folder inside it, and nothing else", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/a.mmd", "x");
+      await env.vault.seed("P/diagrams/Payments/Refunds/b.mmd", "x");
+      await env.vault.seed("P/diagrams/Payments/Refunds/Deep/c.puml", "x");
+      await env.vault.seed("P/diagrams/Payments2/d.mmd", "x");
+      await env.vault.seed("P/diagrams/top.mmd", "x");
+      await env.vault.seed("P/sketches/Payments/s.tldr", "{}\n");
+      await store.deleteFolder("diagrams", "Payments");
+      expect(store.listFolders("diagrams")).toEqual(["Payments2"]);
+      expect(store.listDiagrams().map((d) => d.fileName).sort()).toEqual(["Payments2/d.mmd", "top.mmd"]);
+      expect(env.vault.getFolderByPath("P/diagrams/Payments")).toBeNull();
+      expect(env.vault.text("P/diagrams/Payments/Refunds/Deep/c.puml")).toBeUndefined();
+      expect(store.listSketches().map((s) => s.fileName)).toEqual(["Payments/s.tldr"]);
+    });
+
+    it("deletes a nested folder and leaves its parent", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/sketches/Ideas/Old/a.tldr", "{}\n");
+      await env.vault.seed("P/sketches/Ideas/b.tldr", "{}\n");
+      await store.deleteFolder("sketches", "Ideas/Old");
+      expect(store.listFolders("sketches")).toEqual(["Ideas"]);
+      expect(store.listSketches().map((s) => s.fileName)).toEqual(["Ideas/b.tldr"]);
+    });
+
+    it("deletes an empty folder", async () => {
+      const { store } = await setup();
+      await store.createFolder("diagrams", "", "Empty");
+      await store.deleteFolder("diagrams", "Empty");
+      expect(store.listFolders("diagrams")).toEqual([]);
+    });
+
+    it("refuses the top level, a folder that is gone, and a bad path", async () => {
+      const { store } = await setup();
+      await expect(store.deleteFolder("diagrams", "")).rejects.toThrow("That folder no longer exists");
+      await expect(store.deleteFolder("diagrams", "Gone")).rejects.toThrow("That folder no longer exists");
+      await expect(store.deleteFolder("diagrams", "../x")).rejects.toThrow("That folder no longer exists");
+    });
+  });
+});

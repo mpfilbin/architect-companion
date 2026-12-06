@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
+import { menus, resetObsidianStandIn } from "obsidian";
 import { SvelteSet } from "svelte/reactivity";
 import FileList from "../../../src/ui/components/FileList.svelte";
 import { click, render } from "../../support/svelte";
@@ -236,5 +237,73 @@ describe("FileList as a file explorer", () => {
     expect(top).toHaveLength(2);
     expect(inA).toHaveLength(2);
     for (const row of [...top, ...inA]) expect(row.tagName).toBe("BUTTON");
+  });
+});
+
+describe("FileList context menus", () => {
+  const props = { heading: "Sketches", noun: "sketch", kind: "sketch", active: null, folders: ["A"], items: [{ fileName: "A/x.tldr", title: "X" }, { fileName: "y.tldr", title: "Y" }], onopen: vi.fn(), onnew: vi.fn() };
+  const contextmenu = (el: Element) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 30, clientY: 40 });
+    el.dispatchEvent(event);
+    flushSync();
+    return event;
+  };
+
+  it("opens a menu with Rename and Delete under the mouse when an item is right-clicked", () => {
+    resetObsidianStandIn();
+    const onrenameitem = vi.fn();
+    const ondeleteitem = vi.fn();
+    const onopen = vi.fn();
+    const target = render(FileList, { ...props, onopen, onrenameitem, ondeleteitem });
+    const row = [...target.querySelectorAll<HTMLElement>(".ac-sketch-row")].find((r) => r.textContent?.includes("Y"))!;
+    expect(contextmenu(row).defaultPrevented).toBe(true);
+    const menu = menus.at(-1)!;
+    expect(menu.titles).toEqual(["Rename…", "Delete sketch…"]);
+    expect(menu.position).toEqual({ x: 30, y: 40 });
+    expect(menu.items.map((i) => [i.icon, i.warning])).toEqual([["pencil", false], ["trash-2", true]]);
+    expect(onopen).not.toHaveBeenCalled();
+    menu.choose("Rename…");
+    expect(onrenameitem).toHaveBeenCalledWith("y.tldr");
+    contextmenu(row);
+    menus.at(-1)!.choose("Delete sketch…");
+    expect(ondeleteitem).toHaveBeenCalledWith("y.tldr");
+  });
+
+  it("opens a menu with Rename and Delete folder when a folder is right-clicked, even over its buttons", () => {
+    resetObsidianStandIn();
+    const onrenamefolder = vi.fn();
+    const ondeletefolder = vi.fn();
+    const target = render(FileList, { ...props, onrenamefolder, ondeletefolder });
+    contextmenu(target.querySelector(".ac-folder-new")!);
+    const menu = menus.at(-1)!;
+    expect(menu.titles).toEqual(["Rename…", "Delete folder…"]);
+    menu.choose("Rename…");
+    expect(onrenamefolder).toHaveBeenCalledWith("A");
+    contextmenu(target.querySelector(".ac-folder-toggle")!);
+    menus.at(-1)!.choose("Delete folder…");
+    expect(ondeletefolder).toHaveBeenCalledWith("A");
+  });
+
+  it("offers only what the list can do, and no menu at all when it can do nothing", () => {
+    resetObsidianStandIn();
+    const target = render(FileList, { ...props, onrenameitem: vi.fn() });
+    contextmenu(target.querySelector(".ac-sketch-row")!);
+    expect(menus.at(-1)!.titles).toEqual(["Rename…"]);
+    resetObsidianStandIn();
+    const bare = render(FileList, props);
+    const event = contextmenu(bare.querySelector(".ac-sketch-row")!);
+    expect(event.defaultPrevented).toBe(false);
+    contextmenu(bare.querySelector(".ac-folder-toggle")!);
+    expect(menus).toHaveLength(0);
+  });
+
+  it("a nested folder's menu is its own, not its parent's", () => {
+    resetObsidianStandIn();
+    const ondeletefolder = vi.fn();
+    const target = render(FileList, { ...props, folders: ["A", "A/inner"], items: [], ondeletefolder });
+    contextmenu(target.querySelector(".ac-folder[aria-label='A / inner'] .ac-folder-toggle")!);
+    expect(menus).toHaveLength(1);
+    menus[0].choose("Delete folder…");
+    expect(ondeletefolder).toHaveBeenCalledWith("A/inner");
   });
 });
