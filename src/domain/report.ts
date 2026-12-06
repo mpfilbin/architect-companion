@@ -19,6 +19,7 @@ import {
   CATEGORIES, RISK_STATUSES, classificationMeta, impactMeta, initialImpact, isOpen, labelOf,
   residualClass, residualImpact, sortedRisks,
 } from "./risks";
+import { REQUIREMENT_PRIORITIES, REQUIREMENT_TYPES } from "./requirements";
 import { referencesTo } from "./traceability";
 import type { Adr, ProjectData, ProjectSummary } from "./types";
 
@@ -69,20 +70,9 @@ export function sketchPlaceholder(title: string): string {
   return `Sketch could not be rendered: ${title}`;
 }
 
-const REQUIREMENT_TYPE_LABELS: Record<string, string> = {
-  functional: "Functional",
-  "non-functional": "Non-functional",
-  "business-constraint": "Business constraint",
-  "technical-constraint": "Technical constraint",
-  assumption: "Assumption",
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  must: "Must",
-  should: "Should",
-  could: "Could",
-  wont: "Won't",
-};
+// Built from the lists the screens use, so a type or priority added there is labelled here too.
+const REQUIREMENT_TYPE_LABELS: Record<string, string> = Object.fromEntries(REQUIREMENT_TYPES.map((entry) => [entry.value, entry.label]));
+const PRIORITY_LABELS: Record<string, string> = Object.fromEntries(REQUIREMENT_PRIORITIES.map((entry) => [entry.value, entry.label]));
 
 function capitalize(value: string): string {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : value;

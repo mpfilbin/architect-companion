@@ -6,6 +6,8 @@ import {
   normalizeRequirements,
   normalizeRisks,
 } from "../../src/domain/normalize";
+import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES } from "../../src/domain/requirements";
+import { CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES } from "../../src/domain/risks";
 
 describe("normalizeMeta", () => {
   it("requires a name", () => {
@@ -74,5 +76,21 @@ describe("normalizeRisks", () => {
       admPhase: "G",
       status: "identified",
     });
+  });
+});
+
+describe("every value the screens offer is kept, not reset to a default", () => {
+  it("for requirements: types, priorities and statuses", () => {
+    for (const { value } of REQUIREMENT_TYPES) expect(normalizeRequirements({ items: [{ id: "R", type: value }] }).items[0].type, value).toBe(value);
+    for (const { value } of REQUIREMENT_PRIORITIES) expect(normalizeRequirements({ items: [{ id: "R", priority: value }] }).items[0].priority, value).toBe(value);
+    for (const { value } of REQUIREMENT_STATUSES) expect(normalizeRequirements({ items: [{ id: "R", status: value }] }).items[0].status, value).toBe(value);
+  });
+
+  it("for risks: effects, frequencies, categories and statuses", () => {
+    const one = (field: string, value: string) => normalizeRisks({ items: [{ id: "K", [field]: value }] }).items[0] as unknown as Record<string, string>;
+    for (const { id } of EFFECTS) expect(one("initialEffect", id).initialEffect, id).toBe(id);
+    for (const { id } of FREQUENCIES) expect(one("initialFrequency", id).initialFrequency, id).toBe(id);
+    for (const { id } of CATEGORIES) expect(one("category", id).category, id).toBe(id);
+    for (const { id } of RISK_STATUSES) expect(one("status", id).status, id).toBe(id);
   });
 });

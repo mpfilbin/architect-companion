@@ -29,12 +29,13 @@ export interface MissingNote {
   inReport: boolean;
 }
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+// The properties block may be empty (`---` straight after `---`), as the decisions' reader also accepts.
+const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/;
 
 export function splitFrontmatter(text: string): { yaml: string | null; body: string } {
   const match = FRONTMATTER.exec(text);
   if (!match) return { yaml: null, body: text };
-  return { yaml: match[1], body: text.slice(match[0].length) };
+  return { yaml: match[1] ?? "", body: text.slice(match[0].length) };
 }
 
 const WIKILINK = /^\s*\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]\s*$/;

@@ -24,6 +24,8 @@ import type {
   TradeoffNote,
 } from "./types";
 import { ADM_PHASES } from "./adm";
+import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES } from "./requirements";
+import { CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES as RISK_STATUS_OPTIONS } from "./risks";
 import { BASE_SCHEMA_VERSION } from "./types";
 
 // Ported from $APP/main/services/project-store.ts and fs-utils.ts. Behavior must not change:
@@ -142,22 +144,17 @@ export function normalizeQuality(value: unknown): QualityDoc {
   };
 }
 
-const REQUIREMENT_TYPES = [
-  "functional",
-  "non-functional",
-  "business-constraint",
-  "technical-constraint",
-  "assumption",
-] as const;
-const PRIORITIES = ["must", "should", "could", "wont"] as const;
-const REQ_STATUSES = ["captured", "qualified", "accepted", "rejected"] as const;
+// The ids come from the lists the screens use, so a value added there is not quietly reset to the default here.
+const REQUIREMENT_TYPE_IDS = REQUIREMENT_TYPES.map((entry) => entry.value);
+const PRIORITIES = REQUIREMENT_PRIORITIES.map((entry) => entry.value);
+const REQ_STATUSES = REQUIREMENT_STATUSES.map((entry) => entry.value);
 
 function normalizeRequirement(value: unknown): Requirement | null {
   if (!isRecord(value) || typeof value.id !== "string") return null;
   return {
     id: value.id,
     statement: asString(value.statement),
-    type: oneOf(value.type, REQUIREMENT_TYPES, "functional"),
+    type: oneOf(value.type, REQUIREMENT_TYPE_IDS, "functional"),
     priority: oneOf(value.priority, PRIORITIES, "should"),
     source: asString(value.source),
     status: oneOf(value.status, REQ_STATUSES, "captured"),
@@ -173,19 +170,10 @@ export function normalizeRequirements(value: unknown): RequirementsDoc {
   return { items: list(record.items, normalizeRequirement) };
 }
 
-const RISK_EFFECTS = ["catastrophic", "critical", "marginal", "negligible"] as const;
-const RISK_FREQUENCIES = ["frequent", "likely", "occasional", "seldom", "unlikely"] as const;
-const RISK_CATEGORIES = [
-  "strategic",
-  "financial",
-  "organizational",
-  "technical",
-  "compliance",
-  "operational",
-  "schedule",
-  "external",
-] as const;
-const RISK_STATUSES = ["identified", "assessed", "mitigating", "monitoring", "closed"] as const;
+const RISK_EFFECTS = EFFECTS.map((entry) => entry.id);
+const RISK_FREQUENCIES = FREQUENCIES.map((entry) => entry.id);
+const RISK_CATEGORIES = CATEGORIES.map((entry) => entry.id);
+const RISK_STATUSES = RISK_STATUS_OPTIONS.map((entry) => entry.id);
 const ADM_PHASE_IDS = ADM_PHASES.map((phase) => phase.id);
 
 function normalizeRisk(value: unknown): ArchitectureRisk | null {

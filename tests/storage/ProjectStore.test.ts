@@ -153,6 +153,52 @@ describe("ADRs", () => {
     expect((await store.readAdr(second.fileName)).decision).toBe("Go");
   });
 
+  describe("undoing a supersede", () => {
+    async function superseding() {
+      const store = await openSeeded();
+      const first = await store.saveAdr({ ...blankAdr("2026-02-01"), title: "Old", status: "accepted" });
+      const second = await store.saveAdr({ ...blankAdr("2026-02-02"), title: "New", supersedes: first.id });
+      expect((await store.readAdr(first.fileName)).status).toBe("superseded");
+      return { store, first, second };
+    }
+
+    it("puts the old decision back, as accepted, when the new one no longer supersedes it", async () => {
+      const { store, first, second } = await superseding();
+      await store.saveAdr({ ...second, supersedes: "" });
+      const back = await store.readAdr(first.fileName);
+      expect([back.status, back.supersededBy]).toEqual(["accepted", ""]);
+    });
+
+    it("moves the supersede when the new decision names another one", async () => {
+      const { store, first, second } = await superseding();
+      const other = await store.saveAdr({ ...blankAdr("2026-02-03"), title: "Other", status: "accepted" });
+      await store.saveAdr({ ...second, supersedes: other.id });
+      expect((await store.readAdr(first.fileName)).status).toBe("accepted");
+      const taken = await store.readAdr(other.fileName);
+      expect([taken.status, taken.supersededBy]).toEqual(["superseded", second.id]);
+    });
+
+    it("puts the old decision back when the new one is deleted", async () => {
+      const { store, first, second } = await superseding();
+      await store.deleteAdr(second.fileName);
+      const back = await store.readAdr(first.fileName);
+      expect([back.status, back.supersededBy]).toEqual(["accepted", ""]);
+    });
+
+    it("leaves a decision alone that something else superseded, and one saved with the same link", async () => {
+      const { store, first, second } = await superseding();
+      await store.saveAdr({ ...second, decision: "Go" });
+      expect((await store.readAdr(first.fileName)).status).toBe("superseded");
+      const third = await store.saveAdr({ ...blankAdr("2026-02-04"), title: "Third" });
+      await store.saveAdr({ ...third, supersedes: first.id });
+      // `first` is already superseded (by `second`), so the third does not take it over...
+      expect((await store.readAdr(first.fileName)).supersededBy).toBe(second.id);
+      // ...and dropping the third's claim does not undo the second's.
+      await store.saveAdr({ ...third, supersedes: "" });
+      expect((await store.readAdr(first.fileName)).status).toBe("superseded");
+    });
+  });
+
   it("returns exactly what a re-read gives", async () => {
     const store = await openSeeded();
     const saved = await store.saveAdr({ ...blankAdr("2026-02-01"), title: "T", context: "  C  " });

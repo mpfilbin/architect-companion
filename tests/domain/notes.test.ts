@@ -13,6 +13,7 @@ describe("notes index", () => {
   it("splits frontmatter from the body", () => {
     expect(splitFrontmatter("---\na: 1\n---\nBody\n")).toEqual({ yaml: "a: 1", body: "Body\n" });
     expect(splitFrontmatter("No frontmatter")).toEqual({ yaml: null, body: "No frontmatter" });
+    expect(splitFrontmatter("---\n---\nBody\n")).toEqual({ yaml: "", body: "Body\n" });
     expect(splitFrontmatter("---\r\na: 1\r\n---\r\n")).toEqual({ yaml: "a: 1", body: "" });
   });
 

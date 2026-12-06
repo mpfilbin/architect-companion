@@ -16,6 +16,10 @@ it("maps library colors to the nearest tldraw color", () => {
 it("returns every color name for its own value, ignores alpha, and handles non-colors", () => {
   for (const name of TLDRAW_COLOR_NAMES) expect(nearestTldrawColor(TLDRAW_COLOR_HEX[name])).toBe(name);
   expect(nearestTldrawColor("#c92a2a80")).toBe("red");
+  // Alpha 00 paints nothing; any other alpha is still the color.
+  expect(nearestTldrawColor("#c92a2a00")).toBe("none");
+  expect(nearestTldrawColor("#f000")).toBe("none");
+  expect(nearestTldrawColor("#c92a2a01")).toBe("red");
   expect(nearestTldrawColor("transparent")).toBe("none");
   for (const junk of ["red", 'red" onload="x', "url(#a)", "#12", "", 5, null, undefined, {}]) expect(nearestTldrawColor(junk), String(junk)).toBe("black");
 });

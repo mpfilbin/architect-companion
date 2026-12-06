@@ -64,6 +64,8 @@ const PALETTE_LAB = TLDRAW_COLOR_NAMES.map((name) => [name, lab(TLDRAW_COLOR_HEX
 export function nearestTldrawColor(color: unknown): TldrawColorName | "none" {
   if (color === "transparent") return "none";
   if (typeof color !== "string" || !HEX_COLOR.test(color)) return "black";
+  // A fully transparent color (alpha 00) paints nothing, as "transparent" does.
+  if (/^#(?:[0-9a-fA-F]{3}0|[0-9a-fA-F]{6}00)$/.test(color)) return "none";
   const target = lab(color);
   let best: TldrawColorName = "black";
   let bestDistance = Number.POSITIVE_INFINITY;

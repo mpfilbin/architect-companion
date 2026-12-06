@@ -32,7 +32,8 @@ describe("reviews", () => {
   });
 
   it("finds the non-compliant ones, and a done review that was never judged", () => {
-    expect(nonCompliant([done("non-compliant"), done("compliant"), review({ outcome: "non-compliant" })]).length).toBe(2);
+    // A review still being done has no finding yet, as in the report.
+    expect(nonCompliant([done("non-compliant"), done("compliant"), review({ outcome: "non-compliant" })]).length).toBe(1);
     expect(isUnjudged(done("not-assessed"))).toBe(true);
     expect(isUnjudged(done("compliant"))).toBe(false);
     expect(isUnjudged(review())).toBe(false);

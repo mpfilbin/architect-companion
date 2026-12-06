@@ -1,5 +1,5 @@
 import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
-import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
+import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, releaseSupersede, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { parseJsonText } from "../domain/json-text";
@@ -425,27 +425,33 @@ export class ProjectStore {
     };
     const text = serializeAdr(adr, stringifyYaml);
     await this.writeText(`decisions/${fileName}`, text);
-    const superseded = applySupersede(adr, existing);
-    // Never rewrite a decision whose frontmatter could not be parsed: that would discard it.
-    // ...or one that was deleted meanwhile: writing it would bring it back.
-    if (
-      superseded &&
-      !this.problemMap.has(`decisions/${superseded.fileName}`) &&
-      this.app.vault.getFileByPath(decisionPath(this.root, superseded.fileName))
-    ) {
-      await this.writeText(`decisions/${superseded.fileName}`, serializeAdr(superseded, stringifyYaml));
-    }
+    const previous = existing.find((item) => item.fileName === fileName);
+    await this.rewriteDecision(releaseSupersede(previous, adr, existing));
+    await this.rewriteDecision(applySupersede(adr, existing));
     await this.touchMeta();
     return parseAdr(fileName, text, parseYaml).adr;
+  }
+
+  /**
+   * Writes another decision back after a supersede changed it. Never one whose frontmatter could not be parsed (that
+   * would discard it), nor one that was deleted meanwhile (writing it would bring it back).
+   */
+  private async rewriteDecision(adr: Adr | null): Promise<void> {
+    if (!adr || this.problemMap.has(`decisions/${adr.fileName}`)) return;
+    if (!this.app.vault.getFileByPath(decisionPath(this.root, adr.fileName))) return;
+    await this.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, stringifyYaml));
   }
 
   private async doDeleteAdr(fileName: string): Promise<void> {
     await this.assertKnownFormat();
     const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
-    const retiring = parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr.id;
+    const deleted = parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr;
+    const others = (await this.listAdrs()).filter((item) => item.fileName !== fileName);
     await this.app.fileManager.trashFile(file);
-    if (retiring) await this.retire(retiring);
+    // What it superseded is no longer superseded by it.
+    await this.rewriteDecision(releaseSupersede(deleted, null, others));
+    if (deleted.id) await this.retire(deleted.id);
     await this.touchMeta();
   }
 
