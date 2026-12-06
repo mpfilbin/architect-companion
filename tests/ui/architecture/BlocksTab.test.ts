@@ -30,26 +30,58 @@ describe("BlocksTab", () => {
     expect(target.textContent).toContain("Add the layers, modules, services, or processing units that make up the system.");
   });
 
-  it("explains what a building block is, and baseline and target, under the blocks", async () => {
-    const empty = await setup();
-    const help = empty.target.querySelector<HTMLElement>(".ac-block-help")!;
-    expect(help.querySelector("h4")?.textContent).toBe("About building blocks");
-    expect(help.textContent).toContain("A building block is a distinct part of the system");
-    expect(help.textContent).toContain("The baseline is the architecture as it is today. The target is the architecture you are moving to.");
-    expect([...help.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "Retained. Exists today and stays as it is. Shown in both Baseline and Target.",
-      "Changed. Exists today and will be modified. Shown in both Baseline and Target.",
-      "Retired. Exists today and will be removed. Shown in Baseline only.",
-      "New. Does not exist yet and will be built or bought. Shown in Target only.",
-    ]);
-    expect(help.textContent).toContain("Gap analysis");
-    expect(empty.target.querySelector(".ac-empty")!.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
+  describe("the help", () => {
+    const block = { id: "b1", name: "API", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "new", domain: "", change: "" };
+    const toggle = (target: HTMLElement) => target.querySelector<HTMLButtonElement>(".ac-block-help-toggle")!;
+    const panel = (target: HTMLElement) => target.querySelector<HTMLElement>(".ac-block-help");
 
-  it("keeps the explanation below the list once there are blocks", async () => {
-    const { target } = await setup([{ id: "b1", name: "API", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "new", domain: "", change: "" }]);
-    const list = target.querySelector(".ac-list")!;
-    expect(list.compareDocumentPosition(target.querySelector(".ac-block-help")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    it("is out of the way until it is asked for, with a button that says what it opens", async () => {
+      const { target } = await setup();
+      expect(panel(target)).toBeNull();
+      expect(toggle(target).textContent?.trim()).toBe("What are building blocks?");
+      expect(toggle(target).getAttribute("aria-expanded")).toBe("false");
+      expect(toggle(target).getAttribute("aria-controls")).toBe("ac-block-help");
+    });
+
+    it("explains what a building block is, and baseline and target, when the button is pressed", async () => {
+      const { target } = await setup();
+      click(toggle(target));
+      const help = panel(target)!;
+      expect(help.id).toBe("ac-block-help");
+      expect(toggle(target).getAttribute("aria-expanded")).toBe("true");
+      expect(toggle(target).textContent?.trim()).toBe("Hide help");
+      expect(help.querySelector("h4")?.textContent).toBe("About building blocks");
+      expect(help.textContent).toContain("A building block is a distinct part of the system");
+      expect(help.textContent).toContain("The baseline is the architecture as it is today. The target is the architecture you are moving to.");
+      expect([...help.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+        "Retained. Exists today and stays as it is. Shown in both Baseline and Target.",
+        "Changed. Exists today and will be modified. Shown in both Baseline and Target.",
+        "Retired. Exists today and will be removed. Shown in Baseline only.",
+        "New. Does not exist yet and will be built or bought. Shown in Target only.",
+      ]);
+      expect(help.textContent).toContain("Gap analysis");
+    });
+
+    it("is put away again by the same button or by Close", async () => {
+      const { target } = await setup();
+      click(toggle(target));
+      click(toggle(target));
+      expect(panel(target)).toBeNull();
+      expect(toggle(target).getAttribute("aria-expanded")).toBe("false");
+      click(toggle(target));
+      click(target.querySelector<HTMLButtonElement>(".ac-block-help-close")!);
+      expect(panel(target)).toBeNull();
+    });
+
+    it("opens above the list, and does not change which blocks are shown", async () => {
+      const { target } = await setup([block]);
+      click(toggle(target));
+      const list = target.querySelector(".ac-list")!;
+      expect(panel(target)!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(list.querySelectorAll("li")).toHaveLength(1);
+      click(target.querySelectorAll<HTMLButtonElement>(".ac-view-option")[1]);
+      expect(panel(target)).not.toBeNull();
+    });
   });
 
   it("adds a block with the first style kind preselected", async () => {
