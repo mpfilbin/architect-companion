@@ -71,7 +71,7 @@ describe("vision", () => {
     await store.saveVision({ ...blankVision(), vision: "New" });
     expect(read(VISION)).toMatchObject({ vision: "New", horizon: "2030" });
     const meta = read("P/architect.json");
-    await env.vault.seed("P/architect.json", JSON.stringify({ ...meta, schemaVersion: 2 }));
+    await env.vault.seed("P/architect.json", JSON.stringify({ ...meta, schemaVersion: 3 }));
     await expect(store.saveVision(blankVision())).rejects.toThrow(NEWER_FORMAT);
     await expect(store.upsertStakeholder(stakeholder())).rejects.toThrow(NEWER_FORMAT);
   });

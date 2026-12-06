@@ -53,7 +53,7 @@ describe("principles", () => {
 
   it("is not edited in a project of a newer format", async () => {
     const meta = JSON.parse(env.vault.text("P/architect.json")!);
-    await env.vault.seed("P/architect.json", JSON.stringify({ ...meta, schemaVersion: 2 }));
+    await env.vault.seed("P/architect.json", JSON.stringify({ ...meta, schemaVersion: 3 }));
     await expect(store.upsertPrinciple(principle())).rejects.toThrow(NEWER_FORMAT);
   });
 });

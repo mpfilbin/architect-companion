@@ -17,7 +17,8 @@ Phases rated High or Medium value, in this order. Each step gets its own design 
 | 3 | Baseline and target architecture, with gap analysis | C, D |
 | 4 | An optional ADM view; then work packages, transition architectures and a roadmap | E, F |
 
-Deferred (rated Low to Medium or lower): business architecture (B), compliance reviews (G), change requests (H).
+Deferred at first (rated Low to Medium or lower), and picked up afterwards (see "Phases B, G and H" below):
+business architecture (B), compliance reviews (G), change requests (H).
 
 ## Decisions
 
@@ -78,3 +79,26 @@ The advice on risk work in each phase stays with the risk domain (`ADM_RISK_WORK
 
 `tests/domain/preserve.test.ts` covers the merge. `tests/storage/ProjectStore.test.ts` covers every structured
 writer keeping unknown data, and every refused write on a newer format.
+
+## Phases B, G and H
+
+Picked up on 2026-12-05, once steps 1 to 4 and the ADM view had shipped. Three releases, in cycle order, each with its
+own spec, build, checklist and pull request, and the next one starts only after the user has checked the last:
+
+| Step | Work | ADM phase | Version |
+| --- | --- | --- | --- |
+| 5 | Business architecture as a fourth domain on building blocks | B | 0.41.0 |
+| 6 | Governance module, tab one: compliance reviews | G | 0.42.0 |
+| 7 | Governance module, tab two: change requests | H | 0.43.0 |
+
+Decisions (2026-12-05):
+
+- **B is a fourth `business` domain on the existing building blocks**, not a separate module, so business gaps reuse the
+  state, change text, gap analysis, work-package links and ADM row. It raises the project format version (step 5's
+  spec says how, and why it is stamped only when used).
+- **G and H share one new Governance module**, with one tab each: Compliance reviews and Change requests.
+- Steps 6 and 7 are specified when they start, not now. Their outline: a review records a work package or block
+  checked against the architecture, with an outcome, findings and any accepted departure (linked to a decision); a
+  change request records a source, an assessment (a small adjustment, an incremental change or a new architecture),
+  a status, and links to the work, requirements and decisions it affects.
+

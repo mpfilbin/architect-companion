@@ -89,10 +89,10 @@ export const FIELD_HELP = {
   // Architecture
   "style.integrationPattern": "How the services coordinate a business workflow: one service directs the others (orchestration), or each reacts to events (choreography). It changes the fit profile scores below.",
   "block.name": "The name of this building block, such as \"Billing service\" or \"Orders module\".",
-  "block.kind": "What sort of block this is. The selected style's own kinds come first, such as layer or service, then common kinds any architecture has, such as database, cache or external system.",
+  "block.kind": "What sort of block this is. The selected style's own kinds come first, such as layer or service, then common kinds any architecture has, such as database, cache or external system. A business block offers business kinds instead.",
   "block.responsibility": "What this block is responsible for, in a sentence or two. A clear responsibility keeps blocks from overlapping.",
-  "block.technology": "The main technology it is built with, such as Postgres, Spring Boot or a message queue.",
-  "block.domain": "Whether the block is part of the application, data or technology architecture. It groups the gap analysis; leave it empty if you do not need that.",
+  "block.technology": "The main technology it is built with, such as Postgres, Spring Boot or a message queue. Business blocks are not asked for one.",
+  "block.domain": "Whether the block is part of the business, application, data or technology architecture. Business means a capability, process, service, organization unit or role. It groups the gap analysis; leave it empty if you do not need that.",
   "block.state": "What happens to the block between today and the target: retained, changed, retired (removed) or new. Retained blocks are not gaps.",
   "block.change": "What happens to the block and why, such as \"Move from the old queue to Kafka to meet the throughput target\".",
   "gap.styleToday": "The architecture style the system has today, if it is moving to another. The style you chose as primary is the target.",

@@ -265,7 +265,7 @@ describe("data a newer version stored", () => {
   });
 
   it("is not edited at all when the project's format is newer, and the project says so", async () => {
-    const { store, snapshot } = await open(2);
+    const { store, snapshot } = await open(3);
     expect(store.problems()).toEqual([{ file: "architect.json", message: NEWER_FORMAT }]);
     const before = ["architect.json", "architecture/system.json", "quality/characteristics.json", "requirements/requirements.json", "risks/risks.json"].map((f) => env.vault.text(`P/${f}`));
     await expect(store.upsertBlock(snapshot.architecture.blocks[0])).rejects.toThrow(NEWER_FORMAT);
@@ -288,7 +288,7 @@ describe("data a newer version stored", () => {
   });
 
   it("can be edited again once the format is one this version knows", async () => {
-    const { store } = await open(2);
+    const { store } = await open(3);
     await seed("P/architect.json", { ...read("P/architect.json"), schemaVersion: 1 });
     await store.loadAll();
     expect(store.problems()).toEqual([]);

@@ -43,7 +43,9 @@ describe("baseline and target", () => {
       block("d", { state: "changed", domain: "application" }),
       block("e", { domain: "data" }),
     ];
+    blocks.push(block("f", { state: "new", domain: "business" }));
     expect(gapsByDomain(blocks).map((g) => [g.label, g.blocks.map((b) => b.id)])).toEqual([
+      ["Business", ["f"]],
       ["Application", ["c", "d"]],
       ["Technology", ["b"]],
       ["No domain", ["a"]],
@@ -54,6 +56,7 @@ describe("baseline and target", () => {
   it("labels states, domains and tones", () => {
     expect(stateLabel("retired")).toBe("Retired");
     expect(domainLabel("data")).toBe("Data");
+    expect(domainLabel("business")).toBe("Business");
     expect(domainLabel("")).toBe("No domain");
     expect(["retained", "changed", "retired", "new"].map((s) => stateTone(s as never))).toEqual(["plain", "yellow", "red", "green"]);
   });

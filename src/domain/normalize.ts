@@ -20,7 +20,7 @@ import type {
   TradeoffNote,
 } from "./types";
 import { ADM_PHASES } from "./adm";
-import { SCHEMA_VERSION } from "./types";
+import { BASE_SCHEMA_VERSION } from "./types";
 
 // Ported from $APP/main/services/project-store.ts and fs-utils.ts. Behavior must not change:
 // projects written by the app have to load identically.
@@ -57,7 +57,7 @@ export function normalizeMeta(value: unknown, folderPath: string): ProjectMeta {
     throw new Error(`architect.json in ${folderPath} is missing a project name`);
   }
   return {
-    schemaVersion: typeof value.schemaVersion === "number" ? value.schemaVersion : SCHEMA_VERSION,
+    schemaVersion: typeof value.schemaVersion === "number" ? value.schemaVersion : BASE_SCHEMA_VERSION,
     name: value.name,
     description: asString(value.description),
     created: asString(value.created, new Date().toISOString()),
@@ -75,7 +75,7 @@ function normalizeBlock(value: unknown): BuildingBlock | null {
     technology: asString(value.technology),
     dependsOn: asStringList(value.dependsOn),
     state: oneOf(value.state, ["retained", "changed", "retired", "new"] as const, "retained"),
-    domain: oneOf(value.domain, ["application", "data", "technology", ""] as const, ""),
+    domain: oneOf(value.domain, ["business", "application", "data", "technology", ""] as const, ""),
     change: asString(value.change),
   };
 }

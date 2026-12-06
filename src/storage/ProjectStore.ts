@@ -59,6 +59,8 @@ import { blankRequirement } from "../domain/requirements";
 import { blankRisk } from "../domain/risks";
 import { slugify } from "../domain/slug";
 import {
+  BASE_SCHEMA_VERSION,
+  BUSINESS_FORMAT,
   SCHEMA_VERSION,
   type Adr,
   type ArchitectureDoc,
@@ -1168,6 +1170,8 @@ export class ProjectStore {
         dependsOn: block.dependsOn.filter((id) => id !== block.id),
       };
       if (!saved.name) throw new Error("Block name is required");
+      // Older versions would erase a domain they do not know, so the project says it needs this one first.
+      if (saved.domain === "business") await this.requireFormat(BUSINESS_FORMAT);
       const doc = await this.updateArchitecture((d) => ({ ...d, blocks: replaceById(d.blocks, saved) }));
       return doc.blocks.find((existing) => existing.id === saved.id) ?? saved;
     });
@@ -1193,6 +1197,13 @@ export class ProjectStore {
   }
 
   /** Rewrites architect.json, keeping fields this version does not know. Refuses a file that doesn't parse. */
+  /** Stamps the project with at least this format version, so an older version opens it read-only. Fails the save if it cannot. */
+  private async requireFormat(version: number): Promise<void> {
+    const meta = await this.readMeta();
+    if (meta.schemaVersion >= version) return;
+    await this.writeMeta({ ...meta, schemaVersion: version });
+  }
+
   private async writeMeta(meta: ProjectMeta): Promise<void> {
     if (this.unreadable.has(PROJECT_FILES.meta)) {
       throw new Error(cannotSave(PROJECT_FILES.meta));
@@ -1242,7 +1253,7 @@ export class ProjectStore {
     const now = new Date().toISOString();
     await this.writeText(
       PROJECT_FILES.meta,
-      json({ schemaVersion: SCHEMA_VERSION, name, description: description.trim(), created: now, updated: now }),
+      json({ schemaVersion: BASE_SCHEMA_VERSION, name, description: description.trim(), created: now, updated: now }),
     );
     const defaults: [string, unknown][] = [
       [PROJECT_FILES.architecture, { primaryStyleId: "", integrationPattern: "", blocks: [] }],

@@ -28,13 +28,14 @@ const NOT_COVERED = "Not covered yet";
 
 /**
  * One row per ADM phase saying what the project holds for it. Nothing is stored: every line is read from the
- * project's documents. Phases B, G and H are not modelled, so their rows say so.
+ * project's documents. Phases G and H are not modelled, so their rows say so.
  */
 export function admRows(data: ProjectData): PhaseRow[] {
   const { principles, vision, stakeholders, architecture, roadmap, requirements, risks } = data;
   const blocks = architecture.blocks;
   const inDomains = (domains: string[]) => blocks.filter((block) => domains.includes(block.domain));
   const gapsIn = (domains: string[]) => inDomains(domains).filter(isGap).length;
+  const business = inDomains(["business"]);
   const information = inDomains(["application", "data"]);
   const technology = inDomains(["technology"]);
   const done = roadmap.workPackages.filter((item) => item.status === "done").length;
@@ -51,7 +52,11 @@ export function admRows(data: ProjectData): PhaseRow[] {
       covered: true,
       target: { module: "vision", tab: null },
     },
-    B: { line: NOT_COVERED, covered: false, target: null },
+    B: {
+      line: `${count(business.length, "business block", "business blocks")} · ${count(gapsIn(["business"]), "gap", "gaps")}`,
+      covered: true,
+      target: { module: "architecture", tab: "blocks" },
+    },
     C: {
       line: `${count(information.length, "application and data block", "application and data blocks")} · ${count(gapsIn(["application", "data"]), "gap", "gaps")}`,
       covered: true,
@@ -89,7 +94,7 @@ export function admRows(data: ProjectData): PhaseRow[] {
   }));
 }
 
-/** Building blocks with no domain belong to neither phase C nor D, so the view says so. */
+/** Building blocks with no domain belong to none of phases B, C and D, so the view says so. */
 export function blocksWithoutDomain(data: ProjectData): number {
   return data.architecture.blocks.filter((block) => block.domain === "").length;
 }

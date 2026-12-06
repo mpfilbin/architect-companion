@@ -93,4 +93,68 @@ describe("ProjectStore architecture", () => {
     await store.setPrimaryStyle("microservices");
     expect(read()).toEqual({ primaryStyleId: "microservices", baselineStyleId: "", integrationPattern: "", blocks: [] });
   });
+
+  describe("the format version", () => {
+    const meta = (env: Awaited<ReturnType<typeof setup>>["env"]) => JSON.parse(env.vault.text("P/architect.json")!);
+
+    it("stamps the project 2 when a business block is saved, before the block is written", async () => {
+      const { env, store, read } = await setup({ primaryStyleId: "", integrationPattern: "", blocks: [] });
+      expect(meta(env).schemaVersion).toBe(1);
+      // What architect.json says at the moment the block file is written.
+      const stampWhenBlockWritten: number[] = [];
+      const real = env.app.vault.process.bind(env.app.vault);
+      env.app.vault.process = (async (file: { path: string }, fn: (data: string) => string) => {
+        if (file.path === FILE) stampWhenBlockWritten.push(meta(env).schemaVersion);
+        return real(file as never, fn);
+      }) as never;
+      await store.upsertBlock(block({ domain: "business", kind: "Business capability" }));
+      expect(meta(env).schemaVersion).toBe(2);
+      expect(stampWhenBlockWritten).toEqual([2]);
+      expect(read().blocks[0]).toMatchObject({ domain: "business", kind: "Business capability" });
+    });
+
+    it("keeps other fields of architect.json and does not stamp twice", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/architect.json", JSON.stringify({ ...meta(env), method: "togaf" }));
+      await store.upsertBlock(block({ domain: "business" }));
+      await store.upsertBlock(block({ id: "b2", domain: "business" }));
+      expect(meta(env)).toMatchObject({ schemaVersion: 2, method: "togaf", name: "Payments" });
+    });
+
+    it("leaves the project at 1 for every other domain, and for a block that is not a business one", async () => {
+      const { env, store } = await setup();
+      for (const domain of ["", "application", "data", "technology"] as const) await store.upsertBlock(block({ id: `b-${domain}`, domain }));
+      await store.setPrimaryStyle("layered");
+      expect(meta(env).schemaVersion).toBe(1);
+    });
+
+    it("never lowers the version", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/architect.json", JSON.stringify({ ...meta(env), schemaVersion: 2 }));
+      await store.upsertBlock(block({ domain: "application" }));
+      expect(meta(env).schemaVersion).toBe(2);
+    });
+
+    it("writes no block when the project cannot be stamped", async () => {
+      const { env, store, read } = await setup({ primaryStyleId: "", integrationPattern: "", blocks: [] });
+      await env.vault.seed("P/architect.json", "{ broken");
+      await expect(store.upsertBlock(block({ domain: "business" }))).rejects.toThrow();
+      expect(read().blocks).toEqual([]);
+    });
+
+    it("still refuses a project from a newer format than this one", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/architect.json", JSON.stringify({ ...meta(env), schemaVersion: 3 }));
+      await store.loadAll();
+      await expect(store.upsertBlock(block({ domain: "business" }))).rejects.toThrow("newer format");
+      expect(meta(env).schemaVersion).toBe(3);
+    });
+
+    it("creates new projects at format 1", async () => {
+      const env = makeApp();
+      const store = await ProjectStore.create(env.app, "Work", "Payments", "");
+      expect(JSON.parse(env.vault.text(`${store.root}/architect.json`)!).schemaVersion).toBe(1);
+    });
+  });
 });
+
