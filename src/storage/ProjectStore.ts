@@ -1,5 +1,5 @@
 import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
-import { ADR_STATUSES, adrFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
+import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { keepUnknownFields } from "../domain/preserve";
@@ -184,6 +184,7 @@ const COLLECTIONS: Record<string, string[]> = {
  * the root isn't an object, a collection isn't a list, or the normalizer dropped entries (e.g. ones with no id).
  */
 function shapeProblem(relative: string, parsed: unknown, normalized: unknown): string | null {
+  if (relative === PROJECT_FILES.vision) return visionProblem(parsed);
   const keys = COLLECTIONS[relative];
   if (!keys) return null;
   if (!isRecord(parsed)) return "expected a JSON object";
@@ -194,6 +195,20 @@ function shapeProblem(relative: string, parsed: unknown, normalized: unknown): s
     if (!Array.isArray(raw)) return `"${key}" is not a list`;
     const dropped = raw.length - doc[key].length;
     if (dropped > 0) return `${dropped} ${dropped === 1 ? "entry" : "entries"} in "${key}" could not be loaded (missing an id?)`;
+  }
+  return null;
+}
+
+/** The vision's lists hold text; an entry of another kind (something a newer version stored) would be dropped on save. */
+const VISION_LISTS = ["drivers", "goals", "inScope", "outOfScope"];
+
+function visionProblem(parsed: unknown): string | null {
+  if (!isRecord(parsed)) return "expected a JSON object";
+  for (const key of VISION_LISTS) {
+    const raw = parsed[key];
+    if (raw === undefined || typeof raw === "string") continue;
+    if (!Array.isArray(raw)) return `"${key}" is not a list`;
+    if (raw.some((entry) => typeof entry !== "string")) return `"${key}" has entries that are not text`;
   }
   return null;
 }
@@ -336,7 +351,12 @@ export class ProjectStore {
 
   /** Runs mutating operations one at a time, so overlapping saves can't race (e.g. both picking the same ADR number). */
   private serialize<T>(work: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(work, work);
+    // A project folder renamed or deleted under an open tab must not be recreated by a late save.
+    const guarded = () => {
+      if (!this.file(PROJECT_FILES.meta)) return Promise.reject(new Error(NOT_A_PROJECT));
+      return work();
+    };
+    const next = this.queue.then(guarded, guarded);
     this.queue = next.catch(() => undefined);
     return next;
   }
@@ -367,11 +387,14 @@ export class ProjectStore {
         throw new Error("A decision with that file name already exists");
       }
     }
-    decisionPath(this.root, fileName);
+    const adrPath = decisionPath(this.root, fileName);
+    // An open decision whose file was deleted meanwhile is not brought back by its editor's save.
+    if (input.fileName && !this.app.vault.getFileByPath(adrPath)) throw new Error(GONE);
     const adr: Adr = {
       ...input,
       fileName,
-      id: id || fileName.slice(0, 4),
+      // A decision whose file name carries no number is numbered now, so that links to it are unambiguous.
+      id: id || adrIdFromFileName(fileName) || nextAdrId(existing),
       title,
       status: ADR_STATUSES.includes(input.status) ? input.status : "proposed",
       date: input.date || today(),

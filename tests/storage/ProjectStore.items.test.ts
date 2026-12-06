@@ -267,3 +267,76 @@ describe("files the normalizer would drop entries from", () => {
     await expect(store.upsertRisk(risk("RSK-001"))).resolves.toMatchObject({ id: "RSK-001" });
   });
 });
+
+describe("the vision file", () => {
+  const VISION = "P/vision/vision.json";
+  const cases: [string, string][] = [
+    ["a root that is not an object", json(["important", "stuff"])],
+    ["a list that is not a list", json({ vision: "V", goals: { a: 1 } })],
+    ["entries that are not text", json({ vision: "V", drivers: [{ text: "Faster" }, "Cheaper"] })],
+  ];
+
+  for (const [label, content] of cases) {
+    it(`refuses to save over ${label}, leaves it untouched and reports it`, async () => {
+      await env.vault.seed(VISION, content);
+      const snapshot = await store.loadAll();
+      expect(store.problems().map((p) => p.file)).toContain("vision/vision.json");
+      expect(snapshot.vision.vision).toBe(label === "a root that is not an object" ? "" : "V");
+      await expect(store.saveVision({ ...snapshot.vision, vision: "Replaced" })).rejects.toThrow("vision/vision.json could not be read; fix or remove it before saving");
+      expect(env.vault.text(VISION)).toBe(content);
+    });
+  }
+
+  it("still saves text lists, and the single-text form an earlier version wrote", async () => {
+    await env.vault.seed(VISION, json({ vision: "V", goals: "One\nTwo", drivers: ["Faster"] }));
+    const snapshot = await store.loadAll();
+    expect(store.problems()).toEqual([]);
+    expect(snapshot.vision.goals).toEqual(["One", "Two"]);
+    await store.saveVision({ ...snapshot.vision, vision: "V2" });
+    expect(read(VISION)).toMatchObject({ vision: "V2", goals: ["One", "Two"], drivers: ["Faster"] });
+  });
+});
+
+describe("a project that is gone", () => {
+  it("is not brought back by a late save, whether it was deleted or renamed", async () => {
+    await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Keep" });
+    await env.vault.delete(env.vault.getFolderByPath("P")!);
+    for (const attempt of [
+      () => store.upsertRequirement({ ...blankRequirement("functional", []), id: "REQ-009", statement: "Late" }),
+      () => store.saveAdr({ ...blankAdr("2026-01-01"), title: "Late" }),
+      () => store.createDiagram("Late", "mermaid", "graph TD\n"),
+      () => store.createNote("Late", "x", ""),
+    ]) {
+      await expect(attempt()).rejects.toThrow("not an Architect Companion project");
+    }
+    expect(env.vault.getAbstractFileByPath("P")).toBeNull();
+  });
+
+  it("does not recreate a project folder that was renamed", async () => {
+    await env.vault.seed("P/requirements/requirements.json", json({ items: [] }));
+    await env.vault.rename(env.vault.getFolderByPath("P")!, "Q");
+    await expect(store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Late" })).rejects.toThrow("not an Architect Companion project");
+    expect(env.vault.getAbstractFileByPath("P")).toBeNull();
+    expect(JSON.parse(env.vault.text("Q/requirements/requirements.json")!)).toEqual({ items: [] });
+  });
+});
+
+describe("decisions that change under an open editor", () => {
+  it("does not bring a deleted decision back when the editor saves", async () => {
+    const saved = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Use Postgres" });
+    await store.deleteAdr(saved.fileName);
+    await expect(store.saveAdr({ ...saved, context: "edited" })).rejects.toThrow("no longer exists");
+    expect(env.vault.getAbstractFileByPath(`P/decisions/${saved.fileName}`)).toBeNull();
+  });
+
+  it("numbers a decision whose file name carries no number when it is saved, so links to it are unambiguous", async () => {
+    await env.vault.seed("P/decisions/adr-001-use-x.md", "---\ntitle: Use X\n---\n\n## Decision\n\nX.\n");
+    await env.vault.seed("P/decisions/0004-other.md", "---\nid: \"0004\"\ntitle: Other\n---\n");
+    const [first] = (await store.listAdrs()).filter((adr) => adr.fileName === "adr-001-use-x.md");
+    expect(first.id).toBe("");
+    const saved = await store.saveAdr({ ...first, context: "Why" });
+    expect(saved.id).toBe("0005");
+    expect(env.vault.text("P/decisions/adr-001-use-x.md")).toContain('id: "0005"');
+  });
+});
+
