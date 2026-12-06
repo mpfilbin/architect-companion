@@ -1,10 +1,11 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 
 /** The mode a library import suggests: one or the other. */
 export type SuggestedMode = "pictures" | "shapes";
 export type ImportMode = SuggestedMode | "both";
 
-class ImportModeModal extends Modal {
+class ImportModeModal extends FormModal {
   private mode: ImportMode;
   private chosen = false;
 

@@ -1,9 +1,10 @@
-import { Modal, Setting, type App, type DropdownComponent } from "obsidian";
+import { Setting, type App, type DropdownComponent } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 import { DIAGRAM_SYNTAXES, startersFor } from "../../domain/catalog";
 
-export class NewDiagramModal extends Modal {
+export class NewDiagramModal extends FormModal {
   private title = "";
   private type = DIAGRAM_SYNTAXES[0]?.id ?? "";
   private starterId = "";

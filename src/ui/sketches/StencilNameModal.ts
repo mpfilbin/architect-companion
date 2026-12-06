@@ -1,7 +1,8 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 
 /** A dialog with one name field. `onsubmit` returns true to close it, false to keep it open (after showing why). */
-export class StencilNameModal extends Modal {
+export class StencilNameModal extends FormModal {
   private value: string;
 
   constructor(

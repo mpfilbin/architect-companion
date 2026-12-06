@@ -1,10 +1,11 @@
-import { Modal, Notice, Setting, type App } from "obsidian";
+import { Notice, Setting, type App } from "obsidian";
+import { FormModal } from "./FormModal";
 import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
 import { ProjectStore } from "../../storage/ProjectStore";
 import { FolderSuggestModal } from "./FolderSuggestModal";
 
-export class NewProjectModal extends Modal {
+export class NewProjectModal extends FormModal {
   private name = "";
   private description = "";
   private parent = "/";

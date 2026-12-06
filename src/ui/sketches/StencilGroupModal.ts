@@ -1,10 +1,11 @@
-import { Modal, Setting, type App, type TextComponent } from "obsidian";
+import { Setting, type App, type TextComponent } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 
 /**
  * Asks for a group (typed, or chosen from the existing ones) and, when `askName`, a name. `onsubmit` returns
  * true to close the dialog, false to keep it open after showing why.
  */
-export class StencilGroupModal extends Modal {
+export class StencilGroupModal extends FormModal {
   private group: string;
   private name = "";
 
