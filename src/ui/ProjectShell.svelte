@@ -10,6 +10,7 @@
   import { provideNavigation } from "./navigation";
   import AdmModule from "./adm/AdmModule.svelte";
   import Overview from "./overview/Overview.svelte";
+  import GovernanceModule from "./governance/GovernanceModule.svelte";
   import PrinciplesModule from "./principles/PrinciplesModule.svelte";
   import VisionModule from "./vision/VisionModule.svelte";
   import RoadmapModule from "./roadmap/RoadmapModule.svelte";
@@ -82,6 +83,8 @@
       <ArchitectureModule {host} {project} tab={route.tab} onroute={(item, tab) => go("architecture", item, tab)} onopenadr={(file) => go("decisions", file)} />
     {:else if route.module === "roadmap"}
       <RoadmapModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("roadmap", item, tab)} />
+    {:else if route.module === "governance"}
+      <GovernanceModule {host} {project} item={route.item} onroute={(item) => go("governance", item)} />
     {:else if route.module === "requirements"}
       <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "risks"}

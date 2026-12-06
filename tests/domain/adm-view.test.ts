@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newBlock } from "../../src/domain/architecture";
 import { ADM_PHASES } from "../../src/domain/adm";
 import { admRows, blocksWithoutDomain } from "../../src/domain/adm-view";
+import { blankReview } from "../../src/domain/reviews";
 import { blankRisk } from "../../src/domain/risks";
 import { blankWorkPackage } from "../../src/domain/roadmap";
 import type { ArchitectureRisk, BuildingBlock, ProjectData, WorkPackage } from "../../src/domain/types";
@@ -28,7 +29,7 @@ describe("admRows", () => {
       ["D", "0 technology blocks · 0 gaps"],
       ["E", "0 work packages · 0 gaps without one"],
       ["F", "0 transitions · 0 of 0 work packages done"],
-      ["G", "Not covered yet"],
+      ["G", "0 reviews · 0 non-compliant"],
       ["H", "Not covered yet"],
       ["requirements", "0 requirements"],
     ]);
@@ -40,7 +41,7 @@ describe("admRows", () => {
       ["D", true, "architecture"],
       ["E", true, "roadmap"],
       ["F", true, "roadmap"],
-      ["G", false, null],
+      ["G", true, "governance"],
       ["H", false, null],
       ["requirements", true, "requirements"],
     ]);
@@ -98,6 +99,19 @@ describe("admRows", () => {
     };
     expect(row(data, "E").line).toBe("2 work packages · 1 gap without one");
     expect(row(data, "F").line).toBe("1 transition · 1 of 2 work packages done");
+  });
+
+  it("counts compliance reviews and those that found non-compliance on phase G, opening Governance", () => {
+    const data = emptyData();
+    data.reviews.items = [
+      { ...blankReview([]), id: "REV-001", status: "done", outcome: "non-compliant" },
+      { ...blankReview([]), id: "REV-002", status: "done", outcome: "compliant" },
+      { ...blankReview([]), id: "REV-003" },
+    ];
+    expect(row(data, "G").line).toBe("3 reviews · 1 non-compliant");
+    expect(row(data, "G")).toMatchObject({ covered: true, target: { module: "governance", tab: null } });
+    data.reviews.items = [data.reviews.items[1]];
+    expect(row(data, "G").line).toBe("1 review · 0 non-compliant");
   });
 
   it("counts requirements", () => {

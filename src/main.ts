@@ -36,6 +36,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.addCommand({ id: "open-project", name: "Open project…", callback: () => void this.chooseProject() });
     this.addCommand({ id: "new-stakeholder", name: "New stakeholder", callback: () => void this.openRoute({ module: "vision", item: "", tab: "stakeholders" }) });
     this.addCommand({ id: "new-work-package", name: "New work package", callback: () => void this.openRoute({ module: "roadmap", item: "", tab: "packages" }) });
+    this.addCommand({ id: "new-compliance-review", name: "New compliance review", callback: () => void this.openRoute({ module: "governance", item: "", tab: null }) });
     this.addCommand({ id: "new-principle", name: "New principle", callback: () => void this.openRoute({ module: "principles", item: "", tab: null }) });
     this.addCommand({ id: "new-requirement", name: "New requirement", callback: () => void this.openRoute({ module: "requirements", item: "", tab: null }) });
     this.addCommand({ id: "new-risk", name: "New risk", callback: () => void this.openRoute({ module: "risks", item: "", tab: null }) });

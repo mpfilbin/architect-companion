@@ -2,12 +2,13 @@ import { ADM_PHASES } from "./adm";
 import { isGap } from "./gaps";
 import { uncoveredGaps } from "./roadmap";
 import { isOpen } from "./risks";
+import { nonCompliant } from "./reviews";
 import type { ProjectData } from "./types";
 import { visionState } from "./vision";
 
 /** Where a phase's row leads. The module ids are those of ui/host.ts. */
 export interface PhaseTarget {
-  module: "principles" | "vision" | "architecture" | "roadmap" | "requirements";
+  module: "principles" | "vision" | "architecture" | "roadmap" | "governance" | "requirements";
   tab: string | null;
 }
 
@@ -28,10 +29,10 @@ const NOT_COVERED = "Not covered yet";
 
 /**
  * One row per ADM phase saying what the project holds for it. Nothing is stored: every line is read from the
- * project's documents. Phases G and H are not modelled, so their rows say so.
+ * project's documents. Phase H is not modelled, so its row says so.
  */
 export function admRows(data: ProjectData): PhaseRow[] {
-  const { principles, vision, stakeholders, architecture, roadmap, requirements, risks } = data;
+  const { principles, vision, stakeholders, architecture, roadmap, reviews, requirements, risks } = data;
   const blocks = architecture.blocks;
   const inDomains = (domains: string[]) => blocks.filter((block) => domains.includes(block.domain));
   const gapsIn = (domains: string[]) => inDomains(domains).filter(isGap).length;
@@ -77,7 +78,11 @@ export function admRows(data: ProjectData): PhaseRow[] {
       covered: true,
       target: { module: "roadmap", tab: "roadmap" },
     },
-    G: { line: NOT_COVERED, covered: false, target: null },
+    G: {
+      line: `${count(reviews.items.length, "review", "reviews")} · ${nonCompliant(reviews.items).length} non-compliant`,
+      covered: true,
+      target: { module: "governance", tab: null },
+    },
     H: { line: NOT_COVERED, covered: false, target: null },
     requirements: {
       line: count(requirements.items.length, "requirement", "requirements"),

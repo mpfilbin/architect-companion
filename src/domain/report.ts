@@ -8,6 +8,7 @@ import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel 
 import { linkTitles, linkedIds } from "./links";
 import { ratingLabel, roadmapColumns, statusLabel } from "./roadmap";
 import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
+import { reviewOutcomeLabel, reviewStatusLabel } from "./reviews";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
 import { VISION_STATUSES, hasVisionContent } from "./vision";
 import { fence } from "./markdown";
@@ -107,7 +108,7 @@ function buildBlocks(
   sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
-  const { vision, stakeholders, principles, roadmap, architecture, adrs, quality, requirements, risks } = data;
+  const { vision, stakeholders, principles, roadmap, reviews, architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
   if (summary.description) blocks.push({ kind: "p", text: summary.description });
@@ -280,6 +281,33 @@ function buildBlocks(
           ratingLabel(item.risk),
         ]),
       });
+    }
+  }
+
+  // Compliance reviews
+  if (reviews.items.length) {
+    blocks.push({ kind: "h2", text: "Compliance reviews" });
+    for (const item of reviews.items) {
+      blocks.push({ kind: "h3", text: `${item.id} ${item.name}` });
+      const meta = [`Status: ${reviewStatusLabel(item.status)}`];
+      if (item.status === "done") meta.push(`Outcome: ${reviewOutcomeLabel(item.outcome)}`);
+      if (item.date) meta.push(`Date: ${item.date}`);
+      if (item.reviewer) meta.push(`Reviewer: ${item.reviewer}`);
+      blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
+      const packages = item.workPackageIds.map((id) => roadmap.workPackages.find((entry) => entry.id === id)?.name ?? "(missing work package)");
+      const reviewed = item.blockIds.map((id) => architecture.blocks.find((block) => block.id === id)?.name ?? "(missing block)");
+      const decisions = linkedIds(item.links, "decision");
+      const sections: [string, string][] = [
+        ["Work packages", packages.join(", ")],
+        ["Building blocks", reviewed.join(", ")],
+        ["Findings", item.findings],
+        ["Departure", item.departure],
+        ["Decisions", decisions.length ? linksCell(decisions, adrs) : ""],
+        ["Notes", item.notes],
+      ];
+      for (const [label, text] of sections) {
+        if (text.trim()) blocks.push({ kind: "labeled", label, text });
+      }
     }
   }
 

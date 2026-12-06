@@ -6,6 +6,7 @@ export const MODULES: { id: string; title: string; icon: string; enabled: boolea
   { id: "principles", title: "Principles", icon: "compass", enabled: true },
   { id: "architecture", title: "Architecture", icon: "boxes", enabled: true },
   { id: "roadmap", title: "Roadmap", icon: "route", enabled: true },
+  { id: "governance", title: "Governance", icon: "gavel", enabled: true },
   { id: "risks", title: "Risks", icon: "shield-alert", enabled: true },
   { id: "decisions", title: "Decisions", icon: "scroll-text", enabled: true },
   { id: "quality", title: "Quality", icon: "scale", enabled: true },

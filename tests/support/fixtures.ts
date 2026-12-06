@@ -7,6 +7,7 @@ export function emptyData(): ProjectData {
     stakeholders: { items: [] },
     roadmap: { transitions: [], workPackages: [] },
     principles: { items: [] },
+    reviews: { items: [] },
     architecture: { primaryStyleId: "", integrationPattern: "", blocks: [] },
     adrs: [],
     quality: { items: [], tradeoffs: [] },

@@ -23,6 +23,7 @@ export function buildTiles(summary: ProjectSummary): Tile[] {
     { label: "Principles", detail: "Rules that guide the architecture", module: "principles", count: summary.counts.principles },
     { label: "Architecture", detail: `${styleById(summary.primaryStyleId)?.name ?? "No style chosen"}${summary.counts.gaps > 0 ? ` · ${summary.counts.gaps} ${summary.counts.gaps === 1 ? "gap" : "gaps"}` : ""}`, module: "architecture", count: summary.counts.blocks },
     { label: "Roadmap", detail: roadmapDetail(summary), module: "roadmap", count: summary.counts.workPackages },
+    { label: "Governance", detail: "Compliance reviews of delivered work", module: "governance", count: summary.counts.reviews },
     { label: "Risks", detail: "TOGAF effect, frequency, and residual impact", module: "risks", count: summary.counts.risks },
     { label: "Decisions", detail: "Architecture decision records", module: "decisions", count: summary.counts.decisions },
     { label: "Quality", detail: summary.drivingCharacteristics.join(", ") || "No driving characteristics", module: "quality", count: summary.counts.characteristics },

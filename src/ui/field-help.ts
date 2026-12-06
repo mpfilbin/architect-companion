@@ -115,6 +115,19 @@ export const FIELD_HELP = {
   "transition.timing": "When the stage is expected, in your own words, such as \"Q2 2027\" or \"after the data migration\".",
   "transition.description": "What the architecture looks like at the end of this stage: what exists, what has gone, and what still runs the old way.",
 
+  // Governance: compliance reviews
+  "review.name": "What was reviewed, such as \"Payments split, release 1\". It identifies the review in the list and in the report.",
+  "review.status": "Planned while the review is being arranged, in progress while it is held, done once it has been judged.",
+  "review.outcome": "What the review found: compliant, compliant with a departure that was accepted, or non-compliant. Not assessed means it has not been judged yet.",
+  "review.date": "When the review was held, in your own words or as a date, such as 2027-03-14.",
+  "review.reviewer": "The person or group who carried out the review.",
+  "review.workPackages": "The work packages whose delivered work was checked against the architecture.",
+  "review.blocks": "The building blocks that were checked, whether they changed or stayed as they were.",
+  "review.findings": "What was found: where the work follows the architecture, and where it does not.",
+  "review.departure": "What differs from the architecture and why it was accepted. Link the decision that records it.",
+  "review.links": "The decisions and requirements the work was judged against, and the decision that records an accepted departure.",
+  "review.notes": "Follow-ups, evidence, or anything else worth remembering about this review.",
+
   // Projects
   "project.name": "The project's display name. It names the project folder when the project is created.",
   "project.description": "What the system is for, in a sentence. It appears on the overview and in the report.",
