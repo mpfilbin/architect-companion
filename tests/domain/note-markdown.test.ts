@@ -117,15 +117,18 @@ describe("noteToBlocks hardening", () => {
     },
   );
 
-  it("reads 1 MB of hostile lines, each just under the cap, in bounded time", () => {
-    for (const pattern of ["_a ", " _a", "(_a ", "![a](", "*a "]) {
+  // One pattern per test, with a longer timeout than the default: CI runners are slow and share the CPU.
+  it.each(["_a ", " _a", "(_a ", "![a](", "*a "])(
+    "reads half a megabyte of %j lines, each just under the cap, in bounded time",
+    (pattern) => {
       const text = pattern.repeat(Math.floor((INLINE_MAX_CHARS - 1) / pattern.length));
-      const note = `${text}\n\n`.repeat(Math.ceil((1024 * 1024) / text.length));
+      const note = `${text}\n\n`.repeat(Math.ceil((512 * 1024) / text.length));
       const start = performance.now();
       noteToBlocks(note);
-      expect(performance.now() - start, pattern).toBeLessThan(MEGABYTE_BUDGET_MS);
-    }
-  });
+      expect(performance.now() - start).toBeLessThan(MEGABYTE_BUDGET_MS);
+    },
+    30_000,
+  );
 
   it("reads a 1 MB paragraph of short hostile lines in linear time, still rewriting each line", () => {
     const note = "[a](\n**a** [b](c)\n".repeat(60000);

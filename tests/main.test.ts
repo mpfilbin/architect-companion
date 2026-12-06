@@ -53,7 +53,9 @@ describe("ArchitectCompanionPlugin", () => {
     const { plugin } = await load({ kroki: { enabled: true, url: "https://kroki.example.com" } });
     expect(plugin.settings.kroki).toEqual({ enabled: true, url: "https://kroki.example.com" });
     expect(plugin.kroki.enabled).toBe(false);
-    expect(notices.some((text) => text.includes("https://kroki.example.com") && text.includes("not confirmed"))).toBe(true);
+    expect(notices).toEqual([
+      "Kroki is switched on in this vault's settings for https://kroki.example.com, but this device has not confirmed that server, so diagrams are not sent to it. Turn it on in the Architect Companion settings to confirm.",
+    ]);
   });
 
   it("turns Kroki on only for the server this device confirmed", async () => {
