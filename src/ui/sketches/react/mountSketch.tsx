@@ -99,6 +99,8 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   el.classList.add("ac-sketch");
   const root: Root = createRoot(el);
   let editor: Editor | null = null;
+  // An update that arrives before the editor mounts (a reload from disk in the first moments) waits for it.
+  let waiting: Partial<Pick<SketchIslandProps, "snapshot" | "colorScheme">> | null = null;
   let markReady: () => void = () => {};
   const ready = new Promise<void>((resolve) => (markReady = resolve));
   const watchUntil = Date.now() + LICENSE_WATCH_MS;
@@ -119,6 +121,11 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       menu={props.menu}
       onReady={(next) => {
         editor = next;
+        if (waiting) {
+          const update = waiting;
+          waiting = null;
+          applyUpdate(update);
+        }
         markReady();
       }}
       onChange={(snapshot) => props.onChange(snapshot)}
@@ -135,14 +142,22 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   };
   mounted.add(teardown);
 
+  const applyUpdate = (next: Partial<Pick<SketchIslandProps, "snapshot" | "colorScheme">>) => {
+    if (!editor) return;
+    if ("snapshot" in next && !applySnapshot(editor, next.snapshot ?? null)) props.onLoadError();
+    if (next.colorScheme) editor.user.updateUserPreferences({ colorScheme: next.colorScheme });
+  };
+
   // What a hidden layer holds is left out of every export.
   const shapeIds = () => (editor ? [...editor.getCurrentPageShapeIds()].filter((id) => !editor!.isShapeHidden(id)) : []);
 
   return {
     update(next) {
-      if (!editor) return;
-      if ("snapshot" in next && !applySnapshot(editor, next.snapshot ?? null)) props.onLoadError();
-      if (next.colorScheme) editor.user.updateUserPreferences({ colorScheme: next.colorScheme });
+      if (!editor) {
+        waiting = { ...waiting, ...next };
+        return;
+      }
+      applyUpdate(next);
     },
     async exportSvg(options) {
       const ids = shapeIds();

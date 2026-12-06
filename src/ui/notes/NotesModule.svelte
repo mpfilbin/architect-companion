@@ -146,6 +146,7 @@
     ondeleteitem={deleteNote}
     ondeletefolder={deleteNoteFolder}
     onmove={move}
+    app={host.app}
   />
   <div class="ac-note-main">
     {#if selected && selected.path !== moving}

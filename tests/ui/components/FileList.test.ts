@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
-import { menus, resetObsidianStandIn } from "obsidian";
+import { menus, modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { SvelteSet } from "svelte/reactivity";
 import FileList from "../../../src/ui/components/FileList.svelte";
 import { click, render } from "../../support/svelte";
+import { makeApp } from "../../support/vault";
 
 const items = [{ fileName: "a.tldr", title: "A" }, { fileName: "a.tldr", title: "A again" }];
 
@@ -267,6 +268,36 @@ describe("FileList context menus", () => {
     contextmenu(row);
     menus.at(-1)!.choose("Delete sketch…");
     expect(ondeleteitem).toHaveBeenCalledWith("y.tldr");
+  });
+
+  it("moves an item to a folder from its menu, so reorganising does not need a drag", async () => {
+    resetObsidianStandIn();
+    const onmove = vi.fn();
+    const { app } = makeApp();
+    const target = render(FileList, { ...props, folders: ["A", "B"], onmove, app });
+    const row = [...target.querySelectorAll<HTMLElement>(".ac-sketch-row")].find((r) => r.textContent?.includes("Y"))!;
+    contextmenu(row);
+    expect(menus.at(-1)!.titles).toEqual(["Move to…"]);
+    menus.at(-1)!.choose("Move to…");
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Move sketch");
+    expect([...settingNamed("Move to").dropdowns[0].options.keys()]).toEqual(["", "A", "B"]);
+    settingNamed("Move to").dropdowns[0].change("B");
+    await settingNamed("Move").buttons[0].click();
+    expect(onmove).toHaveBeenCalledWith("y.tldr", "B");
+    expect(modals.at(-1)!.isOpen).toBe(false);
+  });
+
+  it("offers the top level, and not its own folder, for an item that is in a folder, and no Move without folders", () => {
+    resetObsidianStandIn();
+    const { app } = makeApp();
+    const target = render(FileList, { ...props, folders: ["A", "B"], onmove: vi.fn(), app });
+    contextmenu(target.querySelector(".ac-sketch-row")!);
+    // The row listed first is the one in folder A (a folder's items come before the top level's).
+    menus.at(-1)!.choose("Move to…");
+    expect([...settingNamed("Move to").dropdowns[0].options.keys()]).toEqual(["", "B"]);
+    resetObsidianStandIn();
+    const flat = render(FileList, { ...props, folders: [], items: [{ fileName: "y.tldr", title: "Y" }], onmove: vi.fn(), app });
+    expect(contextmenu(flat.querySelector(".ac-sketch-row")!).defaultPrevented).toBe(false);
   });
 
   it("opens a menu with Rename and Delete folder when a folder is right-clicked, even over its buttons", () => {

@@ -139,6 +139,17 @@ describe("SketchEditor", () => {
     expect(env.app.vault.getFileByPath("P/sketches/exports/s.tldr.svg")).toBeNull();
   });
 
+  it("says so, writes nothing and keeps the dialog open when tldraw cannot render the export", async () => {
+    const { env, target } = await setup();
+    island.exportPng.mockRejectedValueOnce(new Error("Canvas exceeds the maximum size"));
+    props!.menu.onExport();
+    settingNamed("Format").dropdowns[0].change("png");
+    await settingNamed("Export").buttons[0].click();
+    expect(notices).toContain("Could not export the sketch: Canvas exceeds the maximum size");
+    expect(modals.at(-1)!.isOpen).toBe(true);
+    expect(env.app.vault.getFileByPath("P/sketches/exports/s.tldr.png")).toBeNull();
+  });
+
   it("offers no Save to choice where saving outside the vault is unavailable", async () => {
     const { target } = await setup();
     props!.menu.onExport();

@@ -218,6 +218,22 @@ describe("mountSketch license gate", () => {
   });
 });
 
+describe("mountSketch updates before the editor has mounted", () => {
+  it("applies a reload and a colour scheme that arrived first, once the editor is there", async () => {
+    editor.clearHistory.mockClear();
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    expect(island.isReady()).toBe(false);
+    island.update({ snapshot: null, colorScheme: "dark" });
+    island.update({ colorScheme: "light" });
+    await island.whenReady();
+    // The newest value of each wins, and the reload that was dropped before is applied (it clears the undo history).
+    expect(editor.user.updateUserPreferences).toHaveBeenCalledWith({ colorScheme: "light" });
+    expect(editor.user.updateUserPreferences).not.toHaveBeenCalledWith({ colorScheme: "dark" });
+    expect(editor.clearHistory).toHaveBeenCalled();
+    island.unmount();
+  });
+});
+
 describe("mountSketch colour scheme", () => {
   it("applies the colour scheme to tldraw's user preferences for an editor mount", async () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, colorScheme: "dark", onChange: () => {}, onLoadError: () => {} });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Notice } from "obsidian";
   import { mount, onDestroy, onMount, unmount } from "svelte";
+  import { errorText } from "../../domain/errors";
   import type { SketchDoc } from "../../domain/sketches";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
@@ -47,7 +48,14 @@
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
     }
-    const data = format === "svg" ? await island.exportSvg() : await island.exportPng(format === "png-transparent");
+    let data: string | ArrayBuffer | null;
+    try {
+      data = format === "svg" ? await island.exportSvg() : await island.exportPng(format === "png-transparent");
+    } catch (error) {
+      // tldraw can fail on a very large drawing or a missing font; say so, and keep the dialog open to try again.
+      new Notice(`Could not export the sketch: ${errorText(error)}`);
+      return false;
+    }
     if (data === null) {
       new Notice("Draw something before exporting.");
       return false;

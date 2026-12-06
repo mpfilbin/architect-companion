@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { App } from "obsidian";
   import type { SvelteSet } from "svelte/reactivity";
   import { folderOf } from "../../domain/folders";
   import { filterNotes, type MissingNote, type NoteInfo } from "../../domain/notes";
@@ -21,6 +22,7 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    app,
   }: {
     notes: NoteInfo[];
     missing: MissingNote[];
@@ -42,6 +44,7 @@
     ondeleteitem: (fileName: string) => void;
     ondeletefolder: (folder: string) => void;
     onmove: (fileName: string, folder: string) => void;
+    app?: App;
   } = $props();
   let query = $state("");
   let searching = $derived(query.trim() !== "");
@@ -110,6 +113,7 @@
   {ondeleteitem}
   {ondeletefolder}
   {onmove}
+  {app}
   actions={linkButton}
   toolbar={search}
   footer={others}
