@@ -9,6 +9,8 @@
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
+  import MenuBar from "../components/MenuBar.svelte";
+  import type { MenuSpec } from "../components/menu-bar";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
@@ -93,19 +95,33 @@
     ).open();
   }
 
+  let menus = $derived<MenuSpec[]>([
+    {
+      id: "diagram",
+      label: "Diagram",
+      entries: [
+        { label: "Export…", icon: "download", onselect: openExport },
+        "separator",
+        { label: "Delete diagram…", icon: "trash-2", warning: true, onselect: confirmDelete },
+      ],
+    },
+    {
+      id: "tools",
+      label: "Tools",
+      entries: [{ label: "Validate & format", icon: "check", disabled: checking, onselect: () => void validate() }],
+    },
+  ]);
 </script>
 
 <div class="ac-module-header">
   <button class="clickable-icon" aria-label="All diagrams" onclick={() => onclose()}>←</button>
   <h2>{doc.title}</h2>
   <span class="ac-muted">{diagramTypeLabel(doc.type)}</span>
-  <span class="ac-spacer"></span>
-  <div class="ac-actions">
-    <button class="ac-validate" disabled={checking} onclick={() => void validate()}>{checking ? "Validating…" : "Validate & format"}</button>
-    <button class="ac-export" onclick={openExport}>Export</button>
-    <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
-  </div>
 </div>
+
+<MenuBar label="Diagram menu" {menus}>
+  {#if checking}<span class="ac-muted ac-menubar-status" role="status">Validating…</span>{/if}
+</MenuBar>
 
 {#if $conflict !== null}
   <div class="ac-banner" role="alert">

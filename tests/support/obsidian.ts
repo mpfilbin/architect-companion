@@ -52,12 +52,15 @@ installObsidianDomHelpers();
 
 export const notices: string[] = [];
 export const modals: Modal[] = [];
+/** The menus created so far (test helper). */
+export const menus: Menu[] = [];
 export const createdSettings: Setting[] = [];
 export const markdownRenders: { markdown: string; sourcePath: string }[] = [];
 
 export function resetObsidianStandIn(): void {
   notices.length = 0;
   modals.length = 0;
+  menus.length = 0;
   createdSettings.length = 0;
   inputSuggests.length = 0;
   markdownRenders.length = 0;
@@ -471,6 +474,88 @@ export class ButtonComponent {
   async click(): Promise<void> {
     if (this.disabled) return;
     await this.clickHandler?.();
+  }
+}
+
+export class MenuItem {
+  title = "";
+  icon = "";
+  warning = false;
+  disabled = false;
+  separator = false;
+  private handler: ((evt: unknown) => unknown) | null = null;
+  setTitle(title: string): this {
+    this.title = title;
+    return this;
+  }
+  setIcon(icon: string | null): this {
+    this.icon = icon ?? "";
+    return this;
+  }
+  setWarning(warning: boolean): this {
+    this.warning = warning;
+    return this;
+  }
+  setDisabled(disabled: boolean): this {
+    this.disabled = disabled;
+    return this;
+  }
+  onClick(handler: (evt: unknown) => unknown): this {
+    this.handler = handler;
+    return this;
+  }
+  /** Test helper: as a click in Obsidian's menu, which does nothing when disabled. */
+  run(): unknown {
+    return this.disabled ? undefined : this.handler?.({});
+  }
+}
+
+export class Menu {
+  items: MenuItem[] = [];
+  position: { x: number; y: number } | null = null;
+  isOpen = false;
+  private hideHandlers: (() => unknown)[] = [];
+  constructor() {
+    menus.push(this);
+  }
+  addItem(build: (item: MenuItem) => unknown): this {
+    const item = new MenuItem();
+    build(item);
+    this.items.push(item);
+    return this;
+  }
+  addSeparator(): this {
+    const item = new MenuItem();
+    item.separator = true;
+    this.items.push(item);
+    return this;
+  }
+  onHide(handler: () => unknown): this {
+    this.hideHandlers.push(handler);
+    return this;
+  }
+  showAtPosition(position: { x: number; y: number }): this {
+    this.position = position;
+    this.isOpen = true;
+    return this;
+  }
+  hide(): this {
+    if (!this.isOpen) return this;
+    this.isOpen = false;
+    for (const handler of this.hideHandlers) handler();
+    return this;
+  }
+  /** The titles of the entries, with "-" for a separator. */
+  get titles(): string[] {
+    return this.items.map((item) => (item.separator ? "-" : item.title));
+  }
+  /** Test helper: as choosing an entry in Obsidian does, closes the menu and then runs the entry. */
+  choose(title: string): unknown {
+    const item = this.items.find((entry) => entry.title === title);
+    if (!item) throw new Error(`No menu entry "${title}" in: ${this.titles.join(", ")}`);
+    if (item.disabled) return undefined;
+    this.hide();
+    return item.run();
   }
 }
 
