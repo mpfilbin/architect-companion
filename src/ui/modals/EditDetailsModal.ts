@@ -31,7 +31,9 @@ export class EditDetailsModal extends FormModal {
         .setButtonText("Save")
         .setCta()
         .onClick(async () => {
-          if (await this.onSubmit(this.name, this.description)) this.close();
+          await this.once(async () => {
+            if (await this.onSubmit(this.name, this.description)) this.close();
+          });
         }),
     );
   }

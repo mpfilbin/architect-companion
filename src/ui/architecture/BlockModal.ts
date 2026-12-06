@@ -153,6 +153,8 @@ export class BlockModal extends FormModal {
   }
 
   private async submit(): Promise<void> {
-    if (await this.options.onsubmit({ ...this.draft, dependsOn: [...this.draft.dependsOn] })) this.close();
+    await this.once(async () => {
+      if (await this.options.onsubmit({ ...this.draft, dependsOn: [...this.draft.dependsOn] })) this.close();
+    });
   }
 }

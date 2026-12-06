@@ -32,7 +32,15 @@ export class ExportReportModal extends FormModal {
         .setButtonText("Export")
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.format, this.destination)) this.close();
+          await this.once(async () => {
+            // A PDF takes seconds to build: say so, and keep the button from being pressed again.
+            button.setDisabled(true).setButtonText("Exporting…");
+            try {
+              if (await this.options.onsubmit(this.format, this.destination)) this.close();
+            } finally {
+              button.setDisabled(false).setButtonText("Export");
+            }
+          });
         }),
     );
   }

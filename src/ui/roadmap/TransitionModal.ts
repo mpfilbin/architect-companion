@@ -44,6 +44,8 @@ export class TransitionModal extends FormModal {
   }
 
   private async submit(): Promise<void> {
-    if (await this.options.onsubmit({ ...this.draft })) this.close();
+    await this.once(async () => {
+      if (await this.options.onsubmit({ ...this.draft })) this.close();
+    });
   }
 }

@@ -35,7 +35,9 @@ export class ExportFormatModal<T extends string> extends FormModal {
         .setButtonText("Export")
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.format, this.destination)) this.close();
+          await this.once(async () => {
+            if (await this.options.onsubmit(this.format, this.destination)) this.close();
+          });
         }),
     );
   }
