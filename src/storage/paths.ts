@@ -12,6 +12,7 @@ export const PROJECT_FILES = {
   vision: "vision/vision.json",
   roadmap: "roadmap/roadmap.json",
   reviews: "governance/reviews.json",
+  changeRequests: "governance/change-requests.json",
 } as const;
 
 export const PROJECT_FOLDERS = [

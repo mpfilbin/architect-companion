@@ -60,13 +60,19 @@ describe("AdmModule", () => {
     ]);
   });
 
-  it("offers nothing to open for a phase that is not covered yet, and says so plainly", async () => {
+  it("covers every phase, so no row is marked as not covered", async () => {
     const { row } = await setup();
-    for (const id of ["H"]) {
-      expect(row(id).querySelector(".ac-adm-open")).toBeNull();
-      expect(row(id).querySelector(".ac-adm-line")?.textContent).toBe("Not covered yet");
-      expect(row(id).classList.contains("is-uncovered")).toBe(true);
+    for (const id of ["preliminary", "A", "B", "C", "D", "E", "F", "G", "H", "requirements"]) {
+      expect(row(id).classList.contains("is-uncovered"), id).toBe(false);
+      expect(row(id).querySelector(".ac-adm-open"), id).not.toBeNull();
     }
+  });
+
+  it("covers phase H with the change requests, opening the Change requests tab", async () => {
+    const { row, onnavigate } = await setup();
+    expect(row("H").querySelector(".ac-adm-line")?.textContent).toBe("0 change requests · 0 open");
+    click(row("H").querySelector<HTMLButtonElement>(".ac-adm-open")!);
+    expect(onnavigate).toHaveBeenCalledWith("governance", null, "changes");
   });
 
   it("covers phase B with the business blocks, opening the building blocks", async () => {
@@ -189,13 +195,12 @@ describe("AdmModule", () => {
       expect(details(target).querySelector(".ac-adm-detail-risks")).toBeNull();
     });
 
-    it("says a phase is not covered yet, with its guidance but nothing to open", async () => {
+    it("shows every phase's guidance, with something to open", async () => {
       const { target } = await setup();
-      for (const id of ["H"]) {
-        choose(target, id);
-        expect(details(target).querySelector(".ac-adm-detail-line")?.textContent, id).toBe("Not covered yet");
-        expect(details(target).querySelector(".ac-adm-detail-open"), id).toBeNull();
-        expect(details(target).querySelectorAll(".ac-adm-activities li").length, id).toBeGreaterThan(3);
+      for (const phase of ADM_PHASES) {
+        choose(target, phase.id);
+        expect(details(target).querySelector(".ac-adm-detail-open"), phase.id).not.toBeNull();
+        expect(details(target).querySelectorAll(".ac-adm-activities li").length, phase.id).toBeGreaterThan(3);
       }
     });
 

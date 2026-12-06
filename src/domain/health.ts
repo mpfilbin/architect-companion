@@ -4,6 +4,7 @@ import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
 import { brokenReferences, plannedTooEarly, uncoveredGaps } from "./roadmap";
 import { isUnexplained } from "./principles";
+import { needingNewCycle } from "./change-requests";
 import { unrecordedFindings } from "./reviews";
 import { isUnheard } from "./stakeholders";
 import type { ProjectData } from "./types";
@@ -11,7 +12,7 @@ import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps" | "/roadmap" | "/governance";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps" | "/roadmap" | "/governance" | "/governance/changes";
 
 export interface HealthIssue {
   id: string;
@@ -95,6 +96,7 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
     ...data.quality.items.flatMap((item) => item.adrIds),
     ...data.principles.items.flatMap((item) => linkedIds(item.links, "decision")),
     ...data.reviews.items.flatMap((item) => linkedIds(item.links, "decision")),
+    ...data.changeRequests.items.flatMap((item) => linkedIds(item.links, "decision")),
   ];
   const dangling = danglingLinks(allLinks, data.adrs);
   if (dangling.length) {
@@ -117,6 +119,18 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: unrecorded.map((item) => `${item.id} ${item.name}`).join(", "),
       count: unrecorded.length,
       to: "/governance",
+    });
+  }
+
+  const newCycle = needingNewCycle(data.changeRequests.items);
+  if (newCycle.length) {
+    issues.push({
+      id: "changes-new-cycle",
+      tone: "yellow",
+      title: `${newCycle.length} approved change ${plural(newCycle.length, "request needs", "requests need")} a new architecture cycle`,
+      detail: newCycle.map((item) => `${item.id} ${item.name}`).join(", "),
+      count: newCycle.length,
+      to: "/governance/changes",
     });
   }
 

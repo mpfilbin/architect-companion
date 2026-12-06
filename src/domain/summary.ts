@@ -18,6 +18,7 @@ export function summarize(folderPath: string, snapshot: ProjectSnapshot): Projec
       stakeholders: snapshot.stakeholders.items.length,
       principles: snapshot.principles.items.length,
       reviews: snapshot.reviews.items.length,
+      changeRequests: snapshot.changeRequests.items.length,
       decisions: snapshot.adrs.length,
       characteristics: snapshot.quality.items.length,
       requirements: snapshot.requirements.items.length,

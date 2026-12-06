@@ -89,7 +89,7 @@ own spec, build, checklist and pull request, and the next one starts only after 
 | --- | --- | --- | --- |
 | 5 | Business architecture as a fourth domain on building blocks | B | 0.41.0 |
 | 6 | Governance module, tab one: compliance reviews (see `2026-12-05-compliance-reviews-design.md`) | G | 0.42.0 |
-| 7 | Governance module, tab two: change requests | H | 0.43.0 |
+| 7 | Governance module, tab two: change requests (see `2026-12-05-change-requests-design.md`) | H | 0.43.0 |
 
 Decisions (2026-12-05):
 

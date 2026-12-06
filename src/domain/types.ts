@@ -12,6 +12,7 @@ export interface ProjectSummary {
     stakeholders: number;
     principles: number;
     reviews: number;
+    changeRequests: number;
     decisions: number;
     characteristics: number;
     requirements: number;
@@ -202,6 +203,33 @@ export interface ReviewsDoc {
   items: ComplianceReview[];
 }
 
+export type ChangeStatus = "raised" | "assessed" | "approved" | "rejected" | "implemented";
+/** How big a change is, after TOGAF phase H. "Not assessed" until someone judges it. */
+export type ChangeAssessment = "not-assessed" | "simplification" | "incremental" | "re-architecting";
+
+/** A request, in ADM phase H, to change the architecture once it is in place. */
+export interface ChangeRequest {
+  id: string;
+  name: string;
+  status: ChangeStatus;
+  assessment: ChangeAssessment;
+  /** Who or what raised it, as the user writes it. */
+  source: string;
+  /** When it was raised, as a date (YYYY-MM-DD); empty when not set. */
+  raisedOn: string;
+  description: string;
+  impact: string;
+  reviewIds: string[];
+  workPackageIds: string[];
+  blockIds: string[];
+  links: ItemLink[];
+  notes: string;
+}
+
+export interface ChangeRequestsDoc {
+  items: ChangeRequest[];
+}
+
 export type Level = "high" | "medium" | "low";
 
 export interface Stakeholder {
@@ -356,6 +384,7 @@ export interface ProjectData {
   principles: PrinciplesDoc;
   roadmap: RoadmapDoc;
   reviews: ReviewsDoc;
+  changeRequests: ChangeRequestsDoc;
   architecture: ArchitectureDoc;
   adrs: Adr[];
   quality: QualityDoc;

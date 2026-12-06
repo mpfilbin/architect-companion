@@ -5,6 +5,7 @@
   import { REVIEW_OUTCOMES, REVIEW_STATUSES, blankReview, isUnjudged } from "../../domain/reviews";
   import type { ComplianceReview } from "../../domain/types";
   import ChoiceField from "../components/ChoiceField.svelte";
+  import DateField from "../components/DateField.svelte";
   import FieldLabel from "../components/FieldLabel.svelte";
   import LinksField from "../components/LinksField.svelte";
   import ToggleListField from "../components/ToggleListField.svelte";
@@ -60,16 +61,6 @@
     ...blocks.map((block) => ({ id: block.id, label: block.name })),
     ...$draft.blockIds.filter((entry) => !blocks.some((block) => block.id === entry)).map((entry) => ({ id: entry, label: `${entry} (missing block)` })),
   ]);
-
-  /** Opens the calendar as soon as the field is entered; the browser closes it again when the field is left. */
-  function openPicker(event: FocusEvent): void {
-    const input = event.currentTarget as HTMLInputElement;
-    try {
-      input.showPicker?.();
-    } catch {
-      // The browser only opens it for a click or a key press; Tab can still use the field by typing.
-    }
-  }
 
   onMount(() => {
     // svelte-ignore state_referenced_locally -- checked once at mount
@@ -129,10 +120,7 @@
     {#if done}<ChoiceField label="Outcome" name="outcome" help="review.outcome" bind:value={$draft.outcome} options={outcomes} />{/if}
   </div>
   <div class="ac-form-row">
-    <label class="ac-field">
-      <FieldLabel label="Date" help="review.date" />
-      <input name="date" type="date" bind:value={$draft.date} onfocus={openPicker} />
-    </label>
+    <DateField label="Date" name="date" help="review.date" bind:value={$draft.date} />
     <label class="ac-field">
       <FieldLabel label="Reviewer" help="review.reviewer" />
       <input name="reviewer" type="text" bind:value={$draft.reviewer} />

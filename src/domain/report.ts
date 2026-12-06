@@ -8,6 +8,7 @@ import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel 
 import { linkTitles, linkedIds } from "./links";
 import { ratingLabel, roadmapColumns, statusLabel } from "./roadmap";
 import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
+import { CHANGE_STATUSES, changeAssessmentLabel } from "./change-requests";
 import { reviewOutcomeLabel, reviewStatusLabel } from "./reviews";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
 import { VISION_STATUSES, hasVisionContent } from "./vision";
@@ -108,7 +109,7 @@ function buildBlocks(
   sketches: ReportSketch[] = [],
 ): ReportBlock[] {
   const blocks: ReportBlock[] = [];
-  const { vision, stakeholders, principles, roadmap, reviews, architecture, adrs, quality, requirements, risks } = data;
+  const { vision, stakeholders, principles, roadmap, reviews, changeRequests, architecture, adrs, quality, requirements, risks } = data;
 
   blocks.push({ kind: "h1", text: summary.name });
   if (summary.description) blocks.push({ kind: "p", text: summary.description });
@@ -302,6 +303,34 @@ function buildBlocks(
         ["Building blocks", reviewed.join(", ")],
         ["Findings", item.findings],
         ["Departure", item.departure],
+        ["Decisions", decisions.length ? linksCell(decisions, adrs) : ""],
+        ["Notes", item.notes],
+      ];
+      for (const [label, text] of sections) {
+        if (text.trim()) blocks.push({ kind: "labeled", label, text });
+      }
+    }
+  }
+
+  // Change requests
+  if (changeRequests.items.length) {
+    blocks.push({ kind: "h2", text: "Change requests" });
+    for (const item of changeRequests.items) {
+      blocks.push({ kind: "h3", text: `${item.id} ${item.name}` });
+      const meta = [`Status: ${labelOfValue(CHANGE_STATUSES, item.status)}`, `Assessment: ${changeAssessmentLabel(item.assessment)}`];
+      if (item.raisedOn) meta.push(`Raised: ${item.raisedOn}`);
+      if (item.source) meta.push(`Source: ${item.source}`);
+      blocks.push({ kind: "p", muted: true, text: meta.join(" · ") });
+      const prompted = item.reviewIds.map((id) => reviews.items.find((entry) => entry.id === id)?.name ?? "(missing review)");
+      const packages = item.workPackageIds.map((id) => roadmap.workPackages.find((entry) => entry.id === id)?.name ?? "(missing work package)");
+      const affected = item.blockIds.map((id) => architecture.blocks.find((block) => block.id === id)?.name ?? "(missing block)");
+      const decisions = linkedIds(item.links, "decision");
+      const sections: [string, string][] = [
+        ["Description", item.description],
+        ["Impact", item.impact],
+        ["Prompted by", prompted.join(", ")],
+        ["Work packages", packages.join(", ")],
+        ["Building blocks", affected.join(", ")],
         ["Decisions", decisions.length ? linksCell(decisions, adrs) : ""],
         ["Notes", item.notes],
       ];
