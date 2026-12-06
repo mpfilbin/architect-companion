@@ -19,6 +19,7 @@ import {
   type StencilItem,
   type StencilView,
 } from "../domain/stencils";
+import { pathTaken } from "./path-taken";
 import { overBytes } from "../domain/encoding";
 
 /** `pair` links the picture and the shapes item that are two versions of one library item. */
@@ -147,7 +148,7 @@ export class StencilStore {
         const created = change(null);
         if (!created) return;
         await ensureFolder(this.app, root);
-        const fileName = groupFileName(created.name, (name) => this.app.vault.getFileByPath(`${root}/${name}`) !== null);
+        const fileName = groupFileName(created.name, (name) => pathTaken(this.app.vault, `${root}/${name}`));
         await this.app.vault.create(`${root}/${fileName}`, serializeGroup(created));
         return;
       }

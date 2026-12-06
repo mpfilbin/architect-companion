@@ -42,6 +42,6 @@ describe("ProjectState", () => {
     const state = new ProjectState(await ProjectStore.open(env.app, "P"));
     await env.vault.seed("P/architect.json", "{ bad");
     await state.reload();
-    expect(get(state.error)).toBe("architect.json could not be read");
+    expect(get(state.error)).toMatch(/^architect\.json could not be read: /);
   });
 });

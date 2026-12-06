@@ -70,3 +70,28 @@ describe("ProjectStore diagrams", () => {
     }
   });
 });
+
+describe("names that differ only in case (macOS and Windows file systems treat them as one)", () => {
+  it("numbers a new diagram, sketch and note next to an existing one of another case", async () => {
+    const { env, store } = await setup();
+    await env.vault.seed("P/diagrams/Flow.mmd", "graph TD\nA-->B\n");
+    expect((await store.createDiagram("flow", "mermaid", "graph LR")).fileName).toBe("flow-2.mmd");
+    await env.vault.seed("P/sketches/Board.tldr", "{}");
+    expect((await store.createSketch("board")).fileName).toBe("board-2.tldr");
+  });
+
+  it("refuses to create a project over a folder of another case", async () => {
+    const env = makeApp();
+    await env.vault.createFolder("Work");
+    await env.vault.createFolder("Work/Payments");
+    await expect(ProjectStore.create(env.app, "Work", "payments", "")).rejects.toThrow("already exists");
+  });
+
+  it("refuses a rename or move onto a file of another case, but not onto itself", async () => {
+    const { env, store } = await setup();
+    const first = await store.createDiagram("Alpha", "mermaid", "graph TD\nA-->B");
+    await env.vault.seed("P/diagrams/Beta.mmd", "graph TD\nA-->B\n");
+    await expect(store.renameDiagram(first.fileName, "beta")).rejects.toThrow("already exists");
+    expect(await store.renameDiagram(first.fileName, "Alpha")).toBe(first.fileName);
+  });
+});
