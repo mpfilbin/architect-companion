@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { get } from "svelte/store";
   import { BLOCK_STATES, domainLabel, stateLabel, stateTone, viewBlocks, type BlockView } from "../../domain/gaps";
+  import { packagesCovering } from "../../domain/roadmap";
   import type { BuildingBlock } from "../../domain/types";
   import type { WorkspaceHost } from "../host";
+  import { confirmAction } from "../modals/ConfirmModal";
   import type { ProjectState } from "../state";
   import { addBlock, editBlock } from "./block-editor";
 
@@ -24,8 +27,19 @@
   let helpOpen = $state(false);
   let shown = $derived(viewBlocks(blocks, view));
 
-  function remove(block: BuildingBlock): void {
-    void project.run((store) => store.removeBlock(block.id));
+  const times = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+  async function remove(block: BuildingBlock): Promise<void> {
+    const dependents = blocks.filter((other) => other.id !== block.id && other.dependsOn.includes(block.id)).length;
+    const roadmap = get(project.current)?.snapshot.roadmap;
+    const covering = roadmap ? packagesCovering(roadmap, block.id).length : 0;
+    const effects = [
+      dependents > 0 ? `${times(dependents, "other block depends", "other blocks depend")} on it, and ${dependents === 1 ? "loses" : "lose"} that dependency` : "",
+      covering > 0 ? `${times(covering, "work package covers", "work packages cover")} it and will point at a missing block` : "",
+    ].filter(Boolean);
+    const message = `${block.name || "This block"} is removed, with its responsibility, technology and dependencies.${effects.length ? ` ${effects.join("; ")}.` : ""} This cannot be undone.`;
+    if (!(await confirmAction(host.app, { title: `Remove ${block.name || "block"}?`, message, confirmText: "Remove" }))) return;
+    await project.run((store) => store.removeBlock(block.id));
   }
 </script>
 

@@ -130,6 +130,11 @@
         {/if}
       </div>
     </label>
-    <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
+    {#if linkedAdr}
+      <!-- Recording again would make a second decision and move the link to it, leaving the first behind. -->
+      <button class="ac-record ac-open-decision" onclick={() => onopenadr(linkedAdr.fileName)}>Open decision {linkedAdr.id}</button>
+    {:else}
+      <button class="ac-record" disabled={recording || text.trim() === ""} onclick={record}>Record as decision</button>
+    {/if}
   </div>
 </details>

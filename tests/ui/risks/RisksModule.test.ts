@@ -38,6 +38,15 @@ describe("RisksModule", () => {
     expect(onroute).toHaveBeenCalledWith("RSK-001", "register");
   });
 
+  it("opens a risk from the keyboard, through a button in its row", async () => {
+    const { target, onroute } = await setup([risk("RSK-001")]);
+    const button = target.querySelector<HTMLButtonElement>("tbody tr button.ac-link")!;
+    expect(button.textContent).toBe("Risk RSK-001");
+    click(button);
+    expect(onroute).toHaveBeenCalledTimes(1);
+    expect(onroute).toHaveBeenCalledWith("RSK-001", "register");
+  });
+
   it("warns about unacceptable residual risk", async () => {
     const { target } = await setup([risk("RSK-001", { residualEffect: "catastrophic", residualFrequency: "frequent" })]);
     expect(target.textContent).toContain("1 unacceptable");

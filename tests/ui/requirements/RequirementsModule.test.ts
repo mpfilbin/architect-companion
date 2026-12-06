@@ -43,6 +43,24 @@ describe("RequirementsModule", () => {
     expect(onroute).toHaveBeenCalledWith("REQ-002", "register");
   });
 
+  it("opens a requirement from the keyboard, through a button in its row", async () => {
+    const { target, onroute } = await setup();
+    const buttons = target.querySelectorAll<HTMLButtonElement>("tbody tr button.ac-link");
+    expect([...buttons].map((button) => button.textContent)).toEqual(["The search must be fast", "Export invoices as CSV within 2 seconds"]);
+    click(buttons[0]);
+    expect(onroute).toHaveBeenCalledTimes(1);
+    expect(onroute).toHaveBeenCalledWith("REQ-001", "register");
+  });
+
+  it("does not ask a rejected requirement to be qualified", async () => {
+    const rejected = { ...items[0], id: "REQ-003", statement: "Vague and unsourced", status: "rejected" };
+    const { target } = await setup(null, [items[1], rejected]);
+    expect(target.textContent).toContain("2 captured");
+    expect(target.textContent).not.toContain("need qualification");
+    const qualify = await setup("qualify", [items[1], rejected]);
+    expect(qualify.target.textContent).toContain("Nothing flagged");
+  });
+
   it("shows the empty state and opens a new draft", async () => {
     const { target, onroute } = await setup(null, []);
     expect(target.textContent).toContain("No requirements yet");

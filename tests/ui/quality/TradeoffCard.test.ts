@@ -150,8 +150,24 @@ describe("TradeoffCard", () => {
     click(button);
     await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledTimes(1));
     flushSync();
-    expect(button.disabled).toBe(false);
     expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(1);
+  });
+
+  it("offers to open the linked decision instead of recording another, and records nothing for a blank resolution", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const adr = sampleAdr();
+    const onopenadr = vi.fn();
+    const blank = { id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: "" };
+    const unlinked = render(TradeoffCard, { project, tension, bothPresent: true, note: blank, adrs: [adr], onopenadr });
+    expect(unlinked.querySelector<HTMLButtonElement>(".ac-record")!.disabled).toBe(true);
+    const linked = render(TradeoffCard, { project, tension, bothPresent: true, note: { ...blank, decision: "Lean", adrFileName: adr.fileName }, adrs: [adr], onopenadr });
+    expect(linked.querySelector(".ac-record:not(.ac-open-decision)")).toBeNull();
+    click(linked.querySelector<HTMLButtonElement>(".ac-open-decision")!);
+    expect(onopenadr).toHaveBeenCalledWith(adr.fileName);
+    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(0);
   });
 
   it("labels the resolution and linked decision in bold with help icons", async () => {

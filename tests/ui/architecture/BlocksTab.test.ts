@@ -142,6 +142,15 @@ describe("BlocksTab", () => {
     await settingNamed("Save").buttons[0].click();
     await vi.waitFor(() => expect(read()[0].technology).toBe("Node"));
     click(target.querySelectorAll<HTMLButtonElement>(".ac-remove-block")[0]);
+    await vi.waitFor(() => expect(modals.at(-1)?.titleEl.textContent).toBe("Remove API?"));
+    expect(modals.at(-1)!.contentEl.textContent).toContain("1 other block depends on it");
+    // Cancel keeps it.
+    await settingNamed("Remove").buttons[0].click();
+    expect(read().map((block) => block.id)).toEqual(["b1", "b2"]);
+    resetObsidianStandIn();
+    click(target.querySelectorAll<HTMLButtonElement>(".ac-remove-block")[0]);
+    await vi.waitFor(() => expect(modals.at(-1)?.isOpen).toBe(true));
+    await settingNamed("Remove").buttons[1].click();
     await vi.waitFor(() => expect(read()).toEqual([{ id: "b2", name: "DB", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "", change: "" }]));
   });
 

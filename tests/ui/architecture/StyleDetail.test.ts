@@ -140,6 +140,17 @@ describe("StyleDetail", () => {
     expect(adr).toContain("Use Layered / N-tier as the primary architectural style.");
   });
 
+  it("opens the decision already recorded for the style instead of recording a second one", async () => {
+    const { env, target, onopenadr } = await setup("layered");
+    click(target.querySelector<HTMLButtonElement>(".ac-record")!);
+    await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(target.querySelector(".ac-open-decision")).not.toBeNull());
+    expect(target.querySelector(".ac-record:not(.ac-open-decision)")).toBeNull();
+    click(target.querySelector<HTMLButtonElement>(".ac-open-decision")!);
+    expect(onopenadr).toHaveBeenLastCalledWith("0001-adopt-layered-n-tier.md");
+    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(1);
+  });
+
   it("labels every field in bold with a help icon", async () => {
     expectFieldsHelped((await setup("layered")).target, 0);
     expectFieldsHelped((await setup("microservices")).target, 1);

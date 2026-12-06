@@ -90,7 +90,8 @@
             {@const cls = classificationMeta(residualClass(risk))}
             <tr onclick={() => onroute(risk.id, active)}>
               <td class="ac-adr-id">{risk.id}</td>
-              <td>{risk.name || "Untitled"}</td>
+              <!-- A button, so the register can be opened from the keyboard; its click reaches the row's handler. -->
+              <td><button class="ac-link">{risk.name || "Untitled"}</button></td>
               <td>{labelOf(ADM_PHASES, risk.admPhase)}</td>
               <td><ImpactBadge effect={risk.initialEffect} frequency={risk.initialFrequency} /></td>
               <td><ImpactBadge effect={risk.residualEffect} frequency={risk.residualFrequency} /></td>

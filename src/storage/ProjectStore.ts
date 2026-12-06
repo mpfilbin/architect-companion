@@ -164,6 +164,9 @@ function parsedOr(text: string, fallback: unknown): unknown {
   }
 }
 
+/** Characters that end a note's name inside a [[wikilink]]. */
+const CANNOT_BE_LINKED = /[#^[\]|]/;
+
 function cannotSave(relative: string): string {
   return `${relative} could not be read; fix or remove it before saving`;
 }
@@ -700,6 +703,8 @@ export class ProjectStore {
    * same name (for example in notes/, next to the index) can't take the link over.
    */
   private indexEntry(file: TFile): string {
+    // Obsidian reads # as a heading, ^ as a block, | as an alias in a link, so such a note cannot be named by one.
+    if (CANNOT_BE_LINKED.test(file.path)) throw new Error(`"${file.name}" has characters a link cannot hold (# ^ [ ] |); rename it first`);
     return this.entryForPath(file.path);
   }
 
@@ -976,7 +981,7 @@ export class ProjectStore {
     const linked = new Set(this.lastLinked.map((file) => file.path));
     return this.app.vault
       .getFiles()
-      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path))
+      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path) && !CANNOT_BE_LINKED.test(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
   }
 
