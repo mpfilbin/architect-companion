@@ -1,8 +1,30 @@
 <script lang="ts">
+  import { ADM_PHASES } from "../../domain/adm";
+
   /**
    * The TOGAF ADM cycle: Preliminary above a ring of phases A to H, with Requirements Management at the centre
    * linked to every phase. Drawn with the topology schematic's classes (see .ac-topology in styles.css).
+   * Given `onselect`, every phase is a button that reports its ADM_PHASES id; otherwise it is only a picture.
    */
+  let { selected = null, onselect }: { selected?: string | null; onselect?: (id: string) => void } = $props();
+
+  const label = (id: string): string => ADM_PHASES.find((phase) => phase.id === id)?.label ?? id;
+  /** What makes a phase a button: nothing when the diagram is only a picture. */
+  function phase(id: string): Record<string, unknown> {
+    if (!onselect) return {};
+    return {
+      role: "button",
+      tabindex: 0,
+      "aria-label": `${label(id)}: show details`,
+      "aria-pressed": selected === id,
+      onclick: () => onselect(id),
+      onkeydown: (event: KeyboardEvent) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onselect(id);
+      },
+    };
+  }
   const WIDTH = 400;
   const HEIGHT = 360;
   const CX = 200;
@@ -60,23 +82,24 @@
 </script>
 
 <figure class="ac-topology ac-adm-cycle">
-  <svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label={description}>
+  <!-- A picture is one image; with buttons inside it is a group, since an image's children are not exposed. -->
+  <svg viewBox="0 0 {WIDTH} {HEIGHT}" role={onselect ? "group" : "img"} aria-label={description}>
     <defs>
       <marker id="ac-adm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path class="ac-topology-arrowhead" d="M 0 0 L 10 5 L 0 10 z" />
       </marker>
     </defs>
-    <g class="ac-topology-box ac-adm-preliminary">
+    <g class="ac-topology-box ac-adm-preliminary" class:is-selected={selected === "preliminary"} class:is-clickable={!!onselect} {...phase("preliminary")}>
       <rect x={preliminary.x} y={preliminary.y} width={preliminary.w} height={preliminary.h} rx="4" />
       <text x={CX} y={preliminary.y + preliminary.h / 2}>Preliminary</text>
     </g>
-    <g class="ac-adm-centre is-accent">
+    <g class="ac-adm-centre is-accent" class:is-selected={selected === "requirements"} class:is-clickable={!!onselect} {...phase("requirements")}>
       <circle cx={CX} cy={CY} r={CENTRE} />
       <text x={CX} y={CY - 6}>Requirements</text>
       <text x={CX} y={CY + 7}>management</text>
     </g>
     {#each nodes as node (node.letter)}
-      <g class="ac-adm-node">
+      <g class="ac-adm-node" class:is-selected={selected === node.letter} class:is-clickable={!!onselect} {...phase(node.letter)}>
         <circle cx={node.x} cy={node.y} r={NODE} />
         <text class="ac-adm-letter" x={node.x} y={node.y - 5}>{node.letter}</text>
         <text class="ac-adm-name" x={node.x} y={node.y + 10}>{node.name}</text>
