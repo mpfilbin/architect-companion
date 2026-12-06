@@ -139,3 +139,13 @@ describe("stencil folder", () => {
     for (const bad of [undefined, 3, "", "../x", "/abs"]) expect(mergeStencilFolder(bad)).toBe("Stencils");
   });
 });
+
+describe("diagramEditorLayout", () => {
+  it("is beside by default, and only accepts the two layouts from data.json", () => {
+    expect(DEFAULT_SETTINGS.diagramEditorLayout).toBe("beside");
+    expect(mergeSettings(null).diagramEditorLayout).toBe("beside");
+    expect(mergeSettings({ diagramEditorLayout: "below" }).diagramEditorLayout).toBe("below");
+    expect(mergeSettings({ diagramEditorLayout: "beside" }).diagramEditorLayout).toBe("beside");
+    for (const bad of ["above", "", 1, null, ["below"], {}]) expect(mergeSettings({ diagramEditorLayout: bad }).diagramEditorLayout, JSON.stringify(bad)).toBe("beside");
+  });
+});

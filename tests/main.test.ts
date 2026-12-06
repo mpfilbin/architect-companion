@@ -45,7 +45,7 @@ function fakeMenu() {
 describe("ArchitectCompanionPlugin", () => {
   it("validates stored settings", async () => {
     const { plugin } = await load({ recentProjects: [{ path: 1 }] });
-    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils" });
+    expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils", diagramEditorLayout: "beside" });
   });
 
   it("loads a stored tldraw license key and keeps it when settings are saved", async () => {
@@ -120,7 +120,7 @@ describe("ArchitectCompanionPlugin", () => {
     await plugin.forgetProject("B");
     expect(plugin.settings.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
     await plugin.clearRecentProjects();
-    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils" });
+    expect(plugin.data).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils", diagramEditorLayout: "beside" });
   });
 
   it("adds New … commands that open an item in the active project", async () => {

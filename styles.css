@@ -306,6 +306,10 @@ button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { bac
 .ac-diagrams > .ac-file-list { min-height: 0; overflow-y: auto; }
 .ac-diagrams > .ac-diagram-main { display: flex; flex-direction: column; }
 .ac-diagrams .ac-diagram-editor { flex: 1; min-height: 320px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+/* View → Editor below diagram: the diagram on top and the source under it, each taking half the height. */
+.ac-diagrams .ac-diagram-editor.is-below { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); min-height: 480px; }
+.ac-diagram-editor.is-below > .ac-diagram-preview { grid-row: 1; }
+.ac-diagram-editor.is-below > .ac-source { grid-row: 2; }
 /* Obsidian's Mermaid zoom expands to the .mermaid element, so it (and any wrapper) takes the preview's height. */
 .ac-mermaid, .ac-mermaid :has(> .mermaid) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ac-mermaid .mermaid { flex: 1; min-height: 0; overflow: auto; }

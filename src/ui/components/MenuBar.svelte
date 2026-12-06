@@ -22,6 +22,7 @@
         if (entry.icon) item.setIcon(entry.icon);
         if (entry.warning) item.setWarning(true);
         if (entry.disabled) item.setDisabled(true);
+        if (entry.checked !== undefined) item.setChecked(entry.checked);
         item.onClick(() => entry.onselect());
       });
     }

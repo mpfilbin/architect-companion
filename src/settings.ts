@@ -12,6 +12,9 @@ export interface KrokiSettings {
   url: string;
 }
 
+/** Where a diagram's source editor sits: beside the diagram (left of it), or below it. */
+export type DiagramEditorLayout = "beside" | "below";
+
 export interface ArchitectCompanionSettings {
   recentProjects: RecentProject[];
   kroki: KrokiSettings;
@@ -21,6 +24,8 @@ export interface ArchitectCompanionSettings {
   collapsedTradeoffs: string[];
   /** Where the stencil library lives, relative to the vault root. */
   stencilFolder: string;
+  /** Where the diagram editor puts the source, for every diagram. */
+  diagramEditorLayout: DiagramEditorLayout;
 }
 
 export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
@@ -77,12 +82,20 @@ export function mergeStencilFolder(value: unknown): string {
   return (typeof value === "string" ? normalizeStencilFolder(value) : null) ?? DEFAULT_STENCIL_FOLDER;
 }
 
+export const DEFAULT_DIAGRAM_LAYOUT: DiagramEditorLayout = "beside";
+
+/** The diagram editor layout from data.json: one of the two known layouts, otherwise the default. */
+export function mergeDiagramLayout(value: unknown): DiagramEditorLayout {
+  return value === "below" || value === "beside" ? value : DEFAULT_DIAGRAM_LAYOUT;
+}
+
 export const DEFAULT_SETTINGS: ArchitectCompanionSettings = {
   recentProjects: [],
   kroki: { ...DEFAULT_KROKI },
   tldrawLicenseKey: "",
   collapsedTradeoffs: [],
   stencilFolder: DEFAULT_STENCIL_FOLDER,
+  diagramEditorLayout: DEFAULT_DIAGRAM_LAYOUT,
 };
 
 function isRecent(value: unknown): value is RecentProject {
@@ -113,6 +126,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
     tldrawLicenseKey: mergeLicenseKey(record.tldrawLicenseKey),
     collapsedTradeoffs: mergeCollapsedTradeoffs(record.collapsedTradeoffs),
     stencilFolder: mergeStencilFolder(record.stencilFolder),
+    diagramEditorLayout: mergeDiagramLayout(record.diagramEditorLayout),
   };
 }
 

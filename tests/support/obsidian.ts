@@ -483,6 +483,7 @@ export class MenuItem {
   warning = false;
   disabled = false;
   separator = false;
+  checked: boolean | null = null;
   private handler: ((evt: unknown) => unknown) | null = null;
   setTitle(title: string): this {
     this.title = title;
@@ -494,6 +495,10 @@ export class MenuItem {
   }
   setWarning(warning: boolean): this {
     this.warning = warning;
+    return this;
+  }
+  setChecked(checked: boolean | null): this {
+    this.checked = checked;
     return this;
   }
   setDisabled(disabled: boolean): this {

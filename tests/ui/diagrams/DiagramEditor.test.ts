@@ -30,7 +30,7 @@ function choose(target: HTMLElement, menu: "diagram" | "tools", entry: string): 
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
-async function setup(file = "flow.puml", source = "@startuml\n@enduml\n") {
+async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", layout: "beside" | "below" = "beside") {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(`P/diagrams/${file}`, source);
@@ -38,11 +38,11 @@ async function setup(file = "flow.puml", source = "@startuml\n@enduml\n") {
   await project.reload();
   const doc = await project.store.readDiagram(file);
   const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
-  const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() };
+  const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn(), settings: { diagramEditorLayout: layout }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
   const onclose = vi.fn();
   const target = render(DiagramEditor, { host, project, doc, onclose });
-  return { env, project, target, onclose, request };
+  return { env, project, target, onclose, request, plugin };
 }
 
 describe("DiagramEditor", () => {
@@ -197,13 +197,13 @@ describe("DiagramEditor", () => {
     expect(env.vault.text("P/diagrams/flow.puml")).toBeUndefined();
   });
 
-  it("has a menu bar with Diagram and Tools menus, and no loose action buttons in the header", async () => {
+  it("has a menu bar with Diagram, View and Tools menus, and no loose action buttons in the header", async () => {
     const { target } = await setup();
     const bar = target.querySelector(".ac-menubar")!;
     expect(bar.getAttribute("role")).toBe("menubar");
     expect(bar.getAttribute("aria-label")).toBe("Diagram menu");
-    expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.getAttribute("role"))).toEqual(["menuitem", "menuitem"]);
-    expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.textContent?.trim())).toEqual(["Diagram", "Tools"]);
+    expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.getAttribute("role"))).toEqual(["menuitem", "menuitem", "menuitem"]);
+    expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.textContent?.trim())).toEqual(["Diagram", "View", "Tools"]);
     expect(target.querySelector(".ac-module-header")!.querySelectorAll("button")).toHaveLength(1);
     expect(target.querySelector(".ac-module-header .ac-actions")).toBeNull();
   });
@@ -246,16 +246,72 @@ describe("DiagramEditor", () => {
 
   it("moves between the menus with the left and right arrow keys", async () => {
     const { target } = await setup();
-    const [first, second] = [...target.querySelectorAll<HTMLButtonElement>(".ac-menubar-item")];
+    const [first, second, third] = [...target.querySelectorAll<HTMLButtonElement>(".ac-menubar-item")];
     first.focus();
     const press = (key: string) => target.querySelector(".ac-menubar")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     press("ArrowRight");
     expect(document.activeElement).toBe(second);
     press("ArrowRight");
+    expect(document.activeElement).toBe(third);
+    press("ArrowRight");
     expect(document.activeElement).toBe(first);
     press("ArrowLeft");
-    expect(document.activeElement).toBe(second);
+    expect(document.activeElement).toBe(third);
     press("Tab");
-    expect(document.activeElement).toBe(second);
+    expect(document.activeElement).toBe(third);
+  });
+
+  describe("View menu", () => {
+    const editorGrid = (target: HTMLElement) => target.querySelector<HTMLElement>(".ac-diagram-editor")!;
+    const view = (target: HTMLElement) => {
+      click(target.querySelector<HTMLButtonElement>(".ac-menu-view")!);
+      return menus.at(-1)!;
+    };
+
+    it("offers the two layouts, with a tick on the one in use", async () => {
+      const { target } = await setup();
+      const menu = view(target);
+      expect(menu.titles).toEqual(["Editor beside diagram", "Editor below diagram"]);
+      expect(menu.items.map((item) => item.checked)).toEqual([true, false]);
+    });
+
+    it("puts the editor beside the diagram by default, source first", async () => {
+      const { target } = await setup();
+      expect(editorGrid(target).classList.contains("is-below")).toBe(false);
+      expect([...editorGrid(target).children].map((child) => child.className.split(" ")[0])).toEqual(["ac-source", "ac-diagram-preview"]);
+    });
+
+    it("moves the editor below the diagram, saves the choice and moves the tick, without remounting the editor", async () => {
+      const { target, plugin } = await setup();
+      const source = target.querySelector(".ac-source")!;
+      view(target).choose("Editor below diagram");
+      flushSync();
+      expect(editorGrid(target).classList.contains("is-below")).toBe(true);
+      expect(plugin.settings.diagramEditorLayout).toBe("below");
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+      expect(target.querySelector(".ac-source")).toBe(source);
+      expect(view(target).items.map((item) => item.checked)).toEqual([false, true]);
+    });
+
+    it("moves it back beside the diagram", async () => {
+      const { target, plugin } = await setup("flow.puml", "@startuml\n@enduml\n", "below");
+      expect(editorGrid(target).classList.contains("is-below")).toBe(true);
+      view(target).choose("Editor beside diagram");
+      flushSync();
+      expect(editorGrid(target).classList.contains("is-below")).toBe(false);
+      expect(plugin.settings.diagramEditorLayout).toBe("beside");
+    });
+
+    it("does not save again when the layout in use is chosen", async () => {
+      const { target, plugin } = await setup();
+      view(target).choose("Editor beside diagram");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("opens a diagram in the saved layout", async () => {
+      const { target } = await setup("flow.puml", "@startuml\n@enduml\n", "below");
+      expect(editorGrid(target).classList.contains("is-below")).toBe(true);
+      expect(view(target).items.map((item) => item.checked)).toEqual([false, true]);
+    });
   });
 });

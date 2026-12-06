@@ -6,6 +6,7 @@
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
+  import type { DiagramEditorLayout } from "../../settings";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
@@ -67,6 +68,18 @@
     outcome = result;
   }
 
+  // Seeded from the saved choice; the settings object is not reactive, so the layout is tracked here too.
+  // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
+  let layout = $state<DiagramEditorLayout>(host.plugin.settings.diagramEditorLayout);
+
+  /** Moves the source beside or below the diagram, for every diagram from now on. */
+  function setLayout(next: DiagramEditorLayout): void {
+    if (next === layout) return;
+    layout = next;
+    host.plugin.settings.diagramEditorLayout = next;
+    void host.plugin.saveSettings();
+  }
+
   const saveOutside = resolveSaveOutside();
 
   async function exportAs(format: DiagramFormat, destination: ExportDestination): Promise<boolean> {
@@ -113,6 +126,14 @@
       ],
     },
     {
+      id: "view",
+      label: "View",
+      entries: [
+        { label: "Editor beside diagram", checked: layout === "beside", onselect: () => setLayout("beside") },
+        { label: "Editor below diagram", checked: layout === "below", onselect: () => setLayout("below") },
+      ],
+    },
+    {
       id: "tools",
       label: "Tools",
       entries: [
@@ -145,7 +166,7 @@
   <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}>{outcome.message}</div>
 {/if}
 
-<div class="ac-diagram-editor">
+<div class="ac-diagram-editor" class:is-below={layout === "below"}>
   <SourceEditor text={$source} type={doc.type} onchange={(text) => model.edit(text)} />
   <DiagramPreview {host} type={doc.type} source={$source} />
 </div>

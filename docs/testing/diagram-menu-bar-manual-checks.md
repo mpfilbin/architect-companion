@@ -11,3 +11,9 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
 - [ ] **5. Keyboard.** Tab to **Diagram**; Enter or Space opens its menu and the arrow keys move through it; Escape closes it and focus returns to the bar. Left and Right arrows move between **Diagram** and **Tools**.
 - [ ] **6. Themes.** The bar, its hover highlight and the menus look right in the light and dark themes.
 - [ ] **7. Other modules.** Sketches and the other editors still have their own buttons, unchanged.
+- [ ] **8. View menu.** The bar is **Diagram, View, Tools**. **View** lists **Editor beside diagram** and **Editor below diagram**, with a tick on the one in use.
+  - Choose **below**: the diagram moves to the top and the source editor to the bottom, each about half the height, with the source's text, cursor and undo history kept as they were.
+  - Choose **beside**: the source goes back to the left of the diagram.
+  - Open another diagram, and another project, and restart Obsidian: the choice is still the one you made.
+  - The diagram preview, zoom (Kroki) and Mermaid's own zoom still fill their half in both layouts, and a long source or a tall diagram scrolls inside its own half.
+  - Try it in a narrow window, and with the file list collapsed.

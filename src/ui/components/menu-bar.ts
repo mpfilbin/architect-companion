@@ -7,6 +7,8 @@ export interface MenuEntry {
   disabled?: boolean;
   /** Shown in the warning colour, for something that deletes. */
   warning?: boolean;
+  /** Shows a tick, for the current choice of a group. Left out for an entry that is not a choice. */
+  checked?: boolean;
 }
 
 /** Entries are shown in order; a separator draws a line between groups. */
