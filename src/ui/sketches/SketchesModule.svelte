@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { isValidSketchPath } from "../../domain/sketches";
   import FileList from "../components/FileList.svelte";
-  import { moveToFolder, openNewFolder } from "../components/folder-actions";
+  import { moveToFolder, openNewFolder, openRenameFolder } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import { NewSketchModal } from "./NewSketchModal";
@@ -35,6 +35,10 @@
     });
   }
 
+  function renameFolder(folder: string): void {
+    openRenameFolder({ host, project, module: "sketches", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
+  }
+
   function openNew(folder = ""): void {
     new NewSketchModal(
       host.app,
@@ -61,6 +65,7 @@
     heading="Sketches"
     noun="sketch"
     kind="sketch"
+    itemIcon="pen-tool"
     items={sketches}
     {folders}
     closed={project.closedFolders.sketches}
@@ -69,6 +74,7 @@
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
     onnewfolder={() => openNewFolder(host, project, "sketches")}
+    onrenamefolder={renameFolder}
     onmove={move}
   />
   <div class="ac-sketch-main">

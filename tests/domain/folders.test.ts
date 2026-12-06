@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidDiagramPath } from "../../src/domain/diagrams";
-import { folderTree, isValidFolderPath, itemCount, newFolderName, titleInFolder } from "../../src/domain/folders";
+import { folderTree, isValidFolderPath, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/domain/folders";
 import { sketchTitle } from "../../src/domain/sketches";
 
 describe("folder paths", () => {
@@ -39,5 +39,17 @@ describe("folderTree", () => {
 
   it("makes a folder for an item whose folder wasn't listed", () => {
     expect(folderTree([], [{ fileName: "a/b/x.tldr" }]).folders[0].folders[0].path).toBe("a/b");
+  });
+});
+
+describe("renamedPath", () => {
+  it("carries the folder and everything below it to the new name, and leaves the rest alone", () => {
+    expect(renamedPath("A", "A", "B")).toBe("B");
+    expect(renamedPath("A/inner", "A", "B")).toBe("B/inner");
+    expect(renamedPath("A/inner/x.puml", "A", "B")).toBe("B/inner/x.puml");
+    expect(renamedPath("A/inner", "A/inner", "A/deeper")).toBe("A/deeper");
+    expect(renamedPath("AB/x.puml", "A", "B")).toBe("AB/x.puml");
+    expect(renamedPath("other", "A", "B")).toBe("other");
+    expect(renamedPath("x.puml", "A", "B")).toBe("x.puml");
   });
 });

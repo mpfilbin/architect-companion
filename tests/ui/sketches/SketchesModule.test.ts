@@ -115,3 +115,55 @@ describe("SketchesModule folders", () => {
     expect(notices).toEqual([]);
   });
 });
+
+describe("SketchesModule icons and folder renaming", () => {
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+
+  it("shows a sketch icon before each sketch and a folder icon before each folder", async () => {
+    const { target } = await setup(null);
+    expect(target.querySelectorAll(".ac-sketch-row")).toHaveLength(2);
+    for (const row of target.querySelectorAll(".ac-sketch-row")) {
+      expect(row.querySelector(".ac-item-icon [data-icon]")!.getAttribute("data-icon")).toBe("pen-tool");
+    }
+  });
+
+  it("renames a folder, keeping the sketches in it", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/sketches/Ideas/a.tldr", "{}\n");
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+    const target = render(SketchesModule, { host, project, item: null, onroute: vi.fn() });
+    expect(folder(target, "Ideas")!.querySelector(".ac-folder-icon [data-icon]")!.getAttribute("data-icon")).toBe("folder-open");
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename Ideas']")!);
+    settingNamed("Name").texts[0].change("Plans");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, "Plans")).not.toBeNull());
+    expect(env.vault.text("P/sketches/Plans/a.tldr")).toBe("{}\n");
+    expect(env.vault.text("P/sketches/Ideas/a.tldr")).toBeUndefined();
+    expect(notices).toEqual([]);
+  });
+
+  it("moves the open sketch with its folder, and routes to the new path", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/sketches/Ideas/a.tldr", "{}\n");
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+    const onroute = vi.fn();
+    canvas.changed = null;
+    const target = render(SketchesModule, { host, project, item: "Ideas/a.tldr", onroute });
+    await vi.waitFor(() => expect(canvas.changed).not.toBeNull());
+    canvas.changed!({ document: { drawn: true } });
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename Ideas']")!);
+    settingNamed("Name").texts[0].change("Plans");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Plans/a.tldr"));
+    expect(env.vault.text("P/sketches/Plans/a.tldr")).toContain('"drawn": true');
+    expect(notices).toEqual([]);
+  });
+});

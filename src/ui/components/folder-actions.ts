@@ -1,8 +1,9 @@
 import { tick } from "svelte";
-import { folderOf, revealFolder } from "../../domain/folders";
+import { baseName, folderOf, renamedPath, revealFolder } from "../../domain/folders";
 import type { FolderModule, ProjectStore } from "../../storage/ProjectStore";
 import type { WorkspaceHost } from "../host";
 import { NewFolderModal } from "../modals/NewFolderModal";
+import { RenameFolderModal } from "../modals/RenameFolderModal";
 import type { ProjectState } from "../state";
 
 export function openNewFolder(host: WorkspaceHost, project: ProjectState, module: FolderModule): void {
@@ -47,4 +48,51 @@ export async function moveToFolder(request: MoveRequest): Promise<void> {
   if (!open) return;
   if (result.ok && request.active() === fileName) request.onroute(result.value);
   else request.setMoving(null);
+}
+
+export interface RenameFolderRequest {
+  host: WorkspaceHost;
+  project: ProjectState;
+  module: FolderModule;
+  folder: string;
+  /** The item the module has open now. */
+  active: () => string | null;
+  /** Takes the editor for this path off the screen while its folder is renamed; null puts it back. */
+  setMoving: (fileName: string | null) => void;
+  onroute: (item: string) => void;
+}
+
+/**
+ * Asks for a new name for a folder and renames it. An item that is open inside it keeps its edits and stays open,
+ * as when it is moved: its editor is closed first, the folder is renamed once the last save has finished, and the
+ * module is routed to the item's new path. Folders shown closed stay closed under their new names.
+ */
+export function openRenameFolder(request: RenameFolderRequest): void {
+  const { host, project, module, folder } = request;
+  new RenameFolderModal(host.app, folder, async (name) => {
+    if (name.trim() === baseName(folder)) return true;
+    const openItem = request.active();
+    const inside = openItem !== null && renamedPath(openItem, folder, "") !== openItem;
+    if (inside) {
+      if (!(await host.confirmLeave())) return false;
+      request.setMoving(openItem);
+      await tick();
+    }
+    await project.settled();
+    const result = await project.run((store) => store.renameFolder(module, folder, name));
+    if (result.ok) {
+      const closed = project.closedFolders[module];
+      for (const path of [...closed]) {
+        const next = renamedPath(path, folder, result.value);
+        if (next === path) continue;
+        closed.delete(path);
+        closed.add(next);
+      }
+    }
+    if (inside && openItem !== null) {
+      if (result.ok && request.active() === openItem) request.onroute(renamedPath(openItem, folder, result.value));
+      else request.setMoving(null);
+    }
+    return result.ok;
+  }).open();
 }

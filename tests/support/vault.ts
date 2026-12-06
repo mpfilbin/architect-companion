@@ -99,12 +99,41 @@ export class FakeVault {
     this.emit("delete", file);
   }
   /** Moves a file, mutating the same TFile as Obsidian does. */
-  async rename(file: TFile, path: string): Promise<void> {
+  async rename(file: TFile | TFolder, path: string): Promise<void> {
     const to = normalizePath(path);
     const from = file.path;
-    if (this.getAbstractFileByPath(to)) throw new Error("Destination file already exists!");
+    if (this.getAbstractFileByPath(to) && to.toLowerCase() !== from.toLowerCase()) throw new Error("Destination file already exists!");
     const parent = to.includes("/") ? to.slice(0, to.lastIndexOf("/")) : "/";
     if (!this.folders.has(parent)) throw new Error(`Folder does not exist: ${parent}`);
+    if (file instanceof TFolder) {
+      // A folder takes everything below it along, as Obsidian does.
+      const under = (p: string) => p === from || p.startsWith(`${from}/`);
+      const moved = (p: string) => `${to}${p.slice(from.length)}`;
+      for (const [key, folder] of [...this.folders]) {
+        if (!under(key)) continue;
+        this.folders.delete(key);
+        const next = moved(key);
+        const renamed = new TFolder(next);
+        Object.assign(folder, { path: next, name: renamed.name });
+        this.folders.set(next, folder);
+      }
+      for (const [key, entry] of [...this.files]) {
+        if (!under(key)) continue;
+        const next = moved(key);
+        for (const map of [this.contents, this.binaries] as Map<string, unknown>[]) {
+          if (!map.has(key)) continue;
+          map.set(next, map.get(key));
+          map.delete(key);
+        }
+        this.files.delete(key);
+        const renamed = new TFile(next);
+        Object.assign(entry, { path: next, name: renamed.name, basename: renamed.basename, extension: renamed.extension });
+        this.files.set(next, entry);
+        this.emit("rename", entry, key);
+      }
+      this.emit("rename", file, from);
+      return;
+    }
     for (const map of [this.files, this.contents, this.binaries] as Map<string, unknown>[]) {
       if (!map.has(from)) continue;
       map.set(to, map.get(from));

@@ -91,4 +91,66 @@ describe("ProjectStore folders", () => {
     await expect(store.moveDiagram("gone.mmd", "A")).rejects.toThrow("That diagram no longer exists");
     await expect(store.moveDiagram("../architect.json", "A")).rejects.toThrow("Diagram file name is not valid");
   });
+
+  describe("renameFolder", () => {
+    it("renames a folder with everything in it, at any depth, and returns the new path", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/a.mmd", "graph TD\n");
+      await env.vault.seed("P/diagrams/Payments/Refunds/b.mmd", "graph LR\n");
+      await env.vault.seed("P/diagrams/Other/c.mmd", "x");
+      expect(await store.renameFolder("diagrams", "Payments", " Billing ")).toBe("Billing");
+      expect(store.listFolders("diagrams")).toEqual(["Billing", "Billing/Refunds", "Other"]);
+      expect(store.listDiagrams().map((d) => d.fileName).sort()).toEqual(["Billing/Refunds/b.mmd", "Billing/a.mmd", "Other/c.mmd"]);
+      expect(env.vault.text("P/diagrams/Billing/Refunds/b.mmd")).toBe("graph LR\n");
+      expect(env.vault.text("P/diagrams/Payments/a.mmd")).toBeUndefined();
+      expect(await store.renameFolder("diagrams", "Billing/Refunds", "Returns")).toBe("Billing/Returns");
+      expect(env.vault.text("P/diagrams/Billing/Returns/b.mmd")).toBe("graph LR\n");
+    });
+
+    it("works for sketches, and does not touch the other module", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/sketches/Ideas/a.tldr", "{}\n");
+      await env.vault.seed("P/diagrams/Ideas/b.mmd", "x");
+      expect(await store.renameFolder("sketches", "Ideas", "Plans")).toBe("Plans");
+      expect(store.listSketches().map((s) => s.fileName)).toEqual(["Plans/a.tldr"]);
+      expect(store.listFolders("diagrams")).toEqual(["Ideas"]);
+    });
+
+    it("changes nothing when the name is the same, and allows a change of case", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/a.mmd", "x");
+      expect(await store.renameFolder("diagrams", "Payments", "Payments")).toBe("Payments");
+      expect(await store.renameFolder("diagrams", "Payments", " Payments ")).toBe("Payments");
+      expect(await store.renameFolder("diagrams", "Payments", "payments")).toBe("payments");
+      expect(env.vault.text("P/diagrams/payments/a.mmd")).toBe("x");
+    });
+
+    it("refuses a name another folder or file already has (ignoring case), a bad name, and a folder that is gone", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/a.mmd", "x");
+      await env.vault.seed("P/diagrams/Billing/b.mmd", "x");
+      await env.vault.seed("P/diagrams/notes.mmd", "x");
+      await expect(store.renameFolder("diagrams", "Payments", "billing")).rejects.toThrow('"billing" already exists there');
+      await expect(store.renameFolder("diagrams", "Payments", "notes.mmd")).rejects.toThrow("already exists there");
+      await expect(store.renameFolder("diagrams", "Payments", "a/b")).rejects.toThrow("can't contain");
+      await expect(store.renameFolder("diagrams", "Payments", "  ")).rejects.toThrow("Folder name is required");
+      await expect(store.renameFolder("diagrams", "Payments", ".x")).rejects.toThrow("start or end with a dot");
+      await expect(store.renameFolder("diagrams", "Gone", "x")).rejects.toThrow("That folder no longer exists");
+      expect(env.vault.text("P/diagrams/Payments/a.mmd")).toBe("x");
+    });
+
+    it("cannot rename the top level or reach outside the module", async () => {
+      const { store } = await setup();
+      await expect(store.renameFolder("diagrams", "", "x")).rejects.toThrow("That folder no longer exists");
+      await expect(store.renameFolder("diagrams", "..", "x")).rejects.toThrow("That folder no longer exists");
+      await expect(store.renameFolder("diagrams", "../sketches", "x")).rejects.toThrow("That folder no longer exists");
+    });
+
+    it("reserves exports at the top level only", async () => {
+      const { env, store } = await setup();
+      await env.vault.seed("P/diagrams/Payments/Inner/a.mmd", "x");
+      await expect(store.renameFolder("diagrams", "Payments", "exports")).rejects.toThrow("reserved");
+      expect(await store.renameFolder("diagrams", "Payments/Inner", "exports")).toBe("Payments/exports");
+    });
+  });
 });

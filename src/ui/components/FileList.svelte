@@ -10,6 +10,7 @@
     heading,
     noun,
     kind,
+    itemIcon = "",
     items,
     folders = [],
     closed = new SvelteSet<string>(),
@@ -18,11 +19,14 @@
     onopen,
     onnew,
     onnewfolder,
+    onrenamefolder,
     onmove,
   }: {
     heading: string;
     noun: string;
     kind: string;
+    /** The icon shown before each item's title, by name; none when empty. */
+    itemIcon?: string;
     /** `fileName` is the item's path under the module folder; it is listed inside that folder. */
     items: Item[];
     folders?: string[];
@@ -34,6 +38,8 @@
     /** New item in `folder` ("" for the top level). */
     onnew: (folder: string) => void;
     onnewfolder?: () => void;
+    /** Renaming a folder, given its path; folders can't be renamed without it. */
+    onrenamefolder?: (folder: string) => void;
     /** Moving an item by dragging it; items can't be dragged without it. */
     onmove?: (fileName: string, folder: string) => void;
   } = $props();
@@ -110,9 +116,15 @@
       <div class="ac-folder-header">
         <button class="ac-folder-toggle" aria-expanded={open} onclick={() => toggle(folder.path)}>
           <Icon name={open ? "chevron-down" : "chevron-right"} />
+          <span class="ac-folder-icon"><Icon name={open ? "folder-open" : "folder"} /></span>
           <span class="ac-folder-name">{folder.name}</span>
           <span class="ac-muted">{itemCount(folder)}</span>
         </button>
+        {#if onrenamefolder}
+          <button class="clickable-icon ac-folder-rename" aria-label="Rename {folderLabel(folder.path)}" title="Rename {folderLabel(folder.path)}" onclick={() => onrenamefolder(folder.path)}>
+            <Icon name="pencil" />
+          </button>
+        {/if}
         <button class="clickable-icon ac-folder-new" aria-label="New {noun} in {folderLabel(folder.path)}" title="New {noun} in {folderLabel(folder.path)}" onclick={() => onnew(folder.path)}>
           <Icon name="plus" />
         </button>
@@ -135,6 +147,7 @@
       ondragend={dragEnd}
       onclick={() => onopen(item.fileName)}
     >
+      {#if itemIcon}<span class="ac-item-icon"><Icon name={itemIcon} /></span>{/if}
       <span class="ac-style-text">
         <span class="ac-file-title"><strong>{item.title}</strong></span>
         {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}

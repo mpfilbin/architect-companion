@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
-  import { moveToFolder, openNewFolder } from "../components/folder-actions";
+  import { moveToFolder, openNewFolder, openRenameFolder } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
@@ -33,6 +33,10 @@
       setMoving: (next) => (moving = next),
       onroute,
     });
+  }
+
+  function renameFolder(folder: string): void {
+    openRenameFolder({ host, project, module: "diagrams", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
   }
 
   // The setting is a plain getter, not reactive; re-read it when the window regains focus (after settings).
@@ -79,6 +83,7 @@
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
     onnewfolder={() => openNewFolder(host, project, "diagrams")}
+    onrenamefolder={renameFolder}
     onmove={move}
   />
   <div class="ac-diagram-main">

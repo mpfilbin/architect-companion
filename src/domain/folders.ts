@@ -32,6 +32,12 @@ export function titleInFolder(path: string, title: string): string {
   return folder ? `${folderLabel(folder)} / ${title}` : title;
 }
 
+/** Where `path` is once the folder `from` has been renamed to `to`: the path itself, or one below it, is carried along. */
+export function renamedPath(path: string, from: string, to: string): string {
+  if (path === from) return to;
+  return path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
+}
+
 /** Opens `folder` and every folder above it, given the set of closed folders. */
 export function revealFolder(closed: Set<string>, folder: string): void {
   for (let path = folder; path; path = folderOf(path)) closed.delete(path);

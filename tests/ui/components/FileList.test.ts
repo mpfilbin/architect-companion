@@ -138,3 +138,49 @@ describe("FileList folders", () => {
     expect([...closed]).toEqual(["B"]);
   });
 });
+
+describe("FileList icons and renaming", () => {
+  const base = {
+    heading: "Diagrams", noun: "diagram", kind: "diagram", active: null, folders: ["A", "B"], closed: new SvelteSet<string>(),
+    items: [{ fileName: "top.mmd", title: "Top" }, { fileName: "A/in.mmd", title: "In A" }],
+    onopen: vi.fn(), onnew: vi.fn(),
+  };
+  const icons = (el: Element) => [...el.querySelectorAll("[data-icon]")].map((icon) => icon.getAttribute("data-icon"));
+
+  it("puts an icon before each item, the one the list is given", () => {
+    const target = render(FileList, { ...base, itemIcon: "workflow" });
+    const rows = [...target.querySelectorAll(".ac-diagram-row")];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(icons(row.querySelector(".ac-item-icon")!)).toEqual(["workflow"]);
+  });
+
+  it("shows no item icon when none is given", () => {
+    const target = render(FileList, base);
+    expect(target.querySelector(".ac-item-icon")).toBeNull();
+  });
+
+  it("puts a folder icon before each folder's name, open or closed", () => {
+    const closed = new SvelteSet<string>(["B"]);
+    const target = render(FileList, { ...base, closed });
+    const iconOf = (label: string) => icons(target.querySelector(`.ac-folder[aria-label='${label}'] .ac-folder-icon`)!);
+    expect(iconOf("A")).toEqual(["folder-open"]);
+    expect(iconOf("B")).toEqual(["folder"]);
+    click(target.querySelector<HTMLButtonElement>(".ac-folder[aria-label='B'] .ac-folder-toggle")!);
+    expect(iconOf("B")).toEqual(["folder-open"]);
+  });
+
+  it("offers a rename button on each folder when it can be renamed, giving the folder's path", () => {
+    const onrenamefolder = vi.fn();
+    const target = render(FileList, { ...base, folders: ["A", "A/inner"], onrenamefolder });
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>(".ac-folder-rename")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Rename A", "Rename A / inner"]);
+    click(buttons[1]);
+    expect(onrenamefolder).toHaveBeenCalledWith("A/inner");
+    click(buttons[0]);
+    expect(onrenamefolder).toHaveBeenLastCalledWith("A");
+  });
+
+  it("has no rename button without a way to rename", () => {
+    expect(render(FileList, base).querySelector(".ac-folder-rename")).toBeNull();
+  });
+});

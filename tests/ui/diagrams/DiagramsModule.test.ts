@@ -14,11 +14,12 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(item: string | null, enabled = false, settings = { enabled, url: "https://kroki.io" }) {
+async function setup(item: string | null, enabled = false, settings = { enabled, url: "https://kroki.io" }, seeds: Record<string, string> = {}) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/diagrams/old.puml", "@startuml\n@enduml\n");
   await env.vault.seed("P/diagrams/new-flow.mmd", "graph TD\n");
+  for (const [path, text] of Object.entries(seeds)) await env.vault.seed(path, text);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const plugin = { kroki: new KrokiClient(() => settings, vi.fn()), openSettings: vi.fn() };
@@ -172,5 +173,125 @@ describe("DiagramsModule folders", () => {
     await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
     expect(env.vault.text("P/diagrams/old.puml")).toBe("@startuml\n@enduml\n");
     expect(onroute).not.toHaveBeenCalled();
+  });
+});
+
+describe("DiagramsModule icons and folder renaming", () => {
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+  const seeds = { "P/diagrams/Payments/in.puml": "@startuml\n@enduml\n", "P/diagrams/Payments/Refunds/deep.mmd": "graph TD\n" };
+  const dialog = () => settingNamed("Name");
+  async function rename(target: HTMLElement, label: string, name: string): Promise<void> {
+    resetObsidianStandIn();
+    click(target.querySelector(`[aria-label='Rename ${label}']`)!);
+    dialog().texts[0].change(name);
+    await settingNamed("Rename").buttons[0].click();
+  }
+
+  it("shows a diagram icon before each diagram and a folder icon before each folder", async () => {
+    const { target } = await setup(null, false, undefined, seeds);
+    const icons = (el: Element | null) => [...(el?.querySelectorAll("[data-icon]") ?? [])].map((i) => i.getAttribute("data-icon"));
+    for (const row of target.querySelectorAll(".ac-diagram-row")) expect(icons(row.querySelector(".ac-item-icon"))).toEqual(["workflow"]);
+    expect(icons(folder(target, "Payments")!.querySelector(".ac-folder-icon"))).toEqual(["folder-open"]);
+  });
+
+  it("opens a dialog on the folder's own name, which renames the folder and everything in it", async () => {
+    const { env, target, onroute } = await setup(null, false, undefined, seeds);
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename Payments']")!);
+    expect(modals[0].titleEl.textContent).toBe("Rename Payments");
+    expect(dialog().texts[0].getValue()).toBe("Payments");
+    dialog().texts[0].change("Billing");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, "Billing")).not.toBeNull());
+    expect(folder(target, "Payments")).toBeNull();
+    expect(env.vault.text("P/diagrams/Billing/in.puml")).toBe("@startuml\n@enduml\n");
+    expect(env.vault.text("P/diagrams/Billing/Refunds/deep.mmd")).toBe("graph TD\n");
+    expect(env.vault.text("P/diagrams/Payments/in.puml")).toBeUndefined();
+    expect(folder(target, "Billing")!.textContent).toContain("Refunds");
+    expect(modals[0].isOpen).toBe(false);
+    expect(onroute).not.toHaveBeenCalled();
+    expect(notices).toEqual([]);
+  });
+
+  it("renames a nested folder by its own name only", async () => {
+    const { env, target } = await setup(null, false, undefined, seeds);
+    await rename(target, "Payments / Refunds", "Returns");
+    await vi.waitFor(() => expect(folder(target, "Payments / Returns")).not.toBeNull());
+    expect(env.vault.text("P/diagrams/Payments/Returns/deep.mmd")).toBe("graph TD\n");
+  });
+
+  it("keeps the open diagram open: it follows its folder to the new name", async () => {
+    const { env, target, onroute } = await setup("Payments/in.puml", false, undefined, seeds);
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-editor")!)!;
+    view.dispatch({ changes: { from: 0, insert: "' edited\n" } });
+    await rename(target, "Payments", "Billing");
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("Billing/in.puml"));
+    expect(env.vault.text("P/diagrams/Billing/in.puml")).toBe("' edited\n@startuml\n@enduml\n");
+    expect(env.vault.text("P/diagrams/Payments/in.puml")).toBeUndefined();
+    expect(notices).toEqual([]);
+  });
+
+  it("does not disturb a diagram that is open outside the folder", async () => {
+    const { target, onroute } = await setup("old.puml", false, undefined, seeds);
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    await rename(target, "Payments", "Billing");
+    await vi.waitFor(() => expect(folder(target, "Billing")).not.toBeNull());
+    expect(onroute).not.toHaveBeenCalled();
+    expect(target.querySelector(".ac-source .cm-content")).not.toBeNull();
+  });
+
+  it("keeps a folder that was closed closed under its new name, with its closed subfolders", async () => {
+    const { target } = await setup(null, false, undefined, seeds);
+    click(folder(target, "Payments")!.querySelector<HTMLButtonElement>(".ac-folder-toggle")!);
+    expect(folder(target, "Payments")!.querySelector(".ac-folder-toggle")!.getAttribute("aria-expanded")).toBe("false");
+    await rename(target, "Payments", "Billing");
+    await vi.waitFor(() => expect(folder(target, "Billing")).not.toBeNull());
+    expect(folder(target, "Billing")!.querySelector(".ac-folder-toggle")!.getAttribute("aria-expanded")).toBe("false");
+    expect(folder(target, "Billing")!.querySelector(".ac-folder-icon [data-icon]")!.getAttribute("data-icon")).toBe("folder");
+  });
+
+  it("keeps the dialog open and says why when the name is taken, leaving everything where it is", async () => {
+    const { env, target } = await setup(null, false, undefined, { ...seeds, "P/diagrams/Billing/x.mmd": "x" });
+    await rename(target, "Payments", "billing");
+    await vi.waitFor(() => expect(notices).toContain('"billing" already exists there'));
+    expect(modals[0].isOpen).toBe(true);
+    expect(env.vault.text("P/diagrams/Payments/in.puml")).toBe("@startuml\n@enduml\n");
+    expect(folder(target, "Payments")).not.toBeNull();
+  });
+
+  it("puts the open diagram back when the rename fails", async () => {
+    const { target, onroute } = await setup("Payments/in.puml", false, undefined, { ...seeds, "P/diagrams/Billing/x.mmd": "x" });
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    await rename(target, "Payments", "Billing");
+    await vi.waitFor(() => expect(notices).toContain('"Billing" already exists there'));
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    expect(onroute).not.toHaveBeenCalled();
+  });
+
+  it("closes without changing anything when the name is left as it is", async () => {
+    const { env, target } = await setup(null, false, undefined, seeds);
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename Payments']")!);
+    await settingNamed("Rename").buttons[0].click();
+    expect(modals[0].isOpen).toBe(false);
+    expect(notices).toEqual([]);
+    expect(env.vault.text("P/diagrams/Payments/in.puml")).toBe("@startuml\n@enduml\n");
+  });
+
+  it("marks the name red for one a folder cannot have, and keeps Enter working as Rename", async () => {
+    const { env, target } = await setup(null, false, undefined, seeds);
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename Payments']")!);
+    const input = dialog().texts[0].inputEl as HTMLInputElement;
+    expect(input.classList.contains("ac-invalid")).toBe(false);
+    for (const bad of ["", "a/b", ".hidden", "trailing."]) {
+      dialog().texts[0].change(bad);
+      expect(input.classList.contains("ac-invalid"), JSON.stringify(bad)).toBe(true);
+    }
+    dialog().texts[0].change("Billing");
+    expect(input.classList.contains("ac-invalid")).toBe(false);
+    modals[0].scope.press("Enter", { target: input });
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/Billing/in.puml")).toBeDefined());
   });
 });

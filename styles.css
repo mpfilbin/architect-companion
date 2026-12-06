@@ -333,6 +333,8 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-folder-header { display: flex; align-items: center; gap: var(--size-2-2); }
 button.ac-folder-toggle { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-start; gap: var(--size-4-1); height: auto; padding: var(--size-4-1) var(--size-4-2); background: transparent; box-shadow: none; }
 button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
+.ac-folder-icon, .ac-item-icon { display: inline-flex; flex-shrink: 0; align-items: center; color: var(--text-muted); }
+.ac-item-icon { margin-top: var(--size-2-1); }
 .ac-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-medium); }
 .ac-folder-contents { display: flex; flex-direction: column; gap: var(--size-2-2); margin-left: var(--size-4-3); padding-left: var(--size-4-1); border-left: var(--border-width) solid var(--background-modifier-border); }
 .ac-folder-empty { margin: 0; padding: var(--size-2-2) var(--size-4-2); }

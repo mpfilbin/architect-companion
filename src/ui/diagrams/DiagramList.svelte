@@ -12,6 +12,7 @@
     onopen,
     onnew,
     onnewfolder,
+    onrenamefolder,
     onmove,
   }: {
     diagrams: DiagramInfo[];
@@ -21,9 +22,10 @@
     onopen: (fileName: string) => void;
     onnew: (folder: string) => void;
     onnewfolder: () => void;
+    onrenamefolder: (folder: string) => void;
     onmove: (fileName: string, folder: string) => void;
   } = $props();
   let items = $derived(diagrams.map((d) => ({ fileName: d.fileName, title: d.title, detail: diagramTypeLabel(d.type) })));
 </script>
 
-<FileList heading="Diagrams" noun="diagram" kind="diagram" {items} {folders} {closed} {active} {onopen} {onnew} {onnewfolder} {onmove} />
+<FileList heading="Diagrams" noun="diagram" kind="diagram" itemIcon="workflow" {items} {folders} {closed} {active} {onopen} {onnew} {onnewfolder} {onrenamefolder} {onmove} />

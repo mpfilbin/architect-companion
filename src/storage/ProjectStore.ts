@@ -483,6 +483,30 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Renames a folder, keeping it where it is, and returns its new path under the module folder. Everything in it
+   * comes along. renameFile rather than vault.rename, so Obsidian updates links to the files in it.
+   */
+  renameFolder(module: FolderModule, folder: string, name: string): Promise<string> {
+    return this.serialize(async () => {
+      if (!folder) throw new Error(FOLDER_GONE);
+      this.requireFolder(module, folder);
+      const parent = folderOf(folder);
+      const trimmed = newFolderName(parent, name);
+      if (trimmed === baseName(folder)) return folder;
+      const path = joinPath(parent, trimmed);
+      const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
+      // A change of case only is the folder itself, which Obsidian renames in place.
+      const there = this.app.vault.getAbstractFileByPath(this.folderPath(module, path));
+      if (taken || (there !== null && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
+      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
+      if (!target) throw new Error(FOLDER_GONE);
+      await this.app.fileManager.renameFile(target, this.folderPath(module, path));
+      await this.touchMeta();
+      return path;
+    });
+  }
+
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
   folderPath(module: FolderModule, folder = ""): string {
     if (!isValidFolderPath(folder)) throw new Error(FOLDER_GONE);
