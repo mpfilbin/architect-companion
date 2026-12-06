@@ -1,6 +1,7 @@
 /** The app's module nav, in its order. Later phases flip `enabled` as modules land. */
 export const MODULES: { id: string; title: string; icon: string; enabled: boolean }[] = [
   { id: "overview", title: "Overview", icon: "layout-dashboard", enabled: true },
+  { id: "adm", title: "ADM", icon: "rotate-cw", enabled: true },
   { id: "vision", title: "Vision", icon: "telescope", enabled: true },
   { id: "principles", title: "Principles", icon: "compass", enabled: true },
   { id: "architecture", title: "Architecture", icon: "boxes", enabled: true },

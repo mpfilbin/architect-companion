@@ -35,6 +35,16 @@ describe("ProjectShell navigation", () => {
     await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "risks", item: null, tab: null }));
   });
 
+  it("has the ADM module after Overview, and opens a phase's module from it", async () => {
+    const { host, target } = await setup(true);
+    expect([...target.querySelectorAll(".ac-nav-item")].slice(0, 3).map((b) => b.textContent?.trim())).toEqual(["Overview", "ADM", "Vision"]);
+    click(navButton(target, "ADM"));
+    await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "adm", item: null, tab: null }));
+    await vi.waitFor(() => expect(target.querySelector(".ac-adm-row")).not.toBeNull());
+    click(target.querySelector<HTMLButtonElement>('.ac-adm-row[data-phase="E"] .ac-adm-open')!);
+    await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "roadmap", item: null, tab: "packages" }));
+  });
+
   it("stays put when the user keeps editing", async () => {
     const { host, target } = await setup(false);
     click(navButton(target, "Risks"));

@@ -8,6 +8,7 @@
   import type { ModuleId, Route, WorkspaceHost } from "./host";
   import { MODULES } from "./modules";
   import { provideNavigation } from "./navigation";
+  import AdmModule from "./adm/AdmModule.svelte";
   import Overview from "./overview/Overview.svelte";
   import PrinciplesModule from "./principles/PrinciplesModule.svelte";
   import VisionModule from "./vision/VisionModule.svelte";
@@ -71,6 +72,8 @@
     {/if}
     {#if route.module === "overview"}
       <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+    {:else if route.module === "adm"}
+      <AdmModule {project} onnavigate={(module, item, tab) => go(module, item, tab)} />
     {:else if route.module === "vision"}
       <VisionModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("vision", item, tab)} />
     {:else if route.module === "principles"}

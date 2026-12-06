@@ -114,6 +114,12 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-vision-list { margin: 0; padding-left: var(--size-4-6); }
 .ac-vision-list li { margin: var(--size-2-1) 0; }
 .ac-hidden { display: none; }
+.ac-adm-rows { list-style: none; margin: var(--size-4-3) 0 0; padding: 0; }
+.ac-adm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-3); padding: var(--size-4-2) 0; border-top: var(--border-width) solid var(--background-modifier-border); }
+.ac-adm-row-text { display: flex; flex-direction: column; gap: var(--size-2-1); min-width: 0; }
+.ac-adm-row.is-uncovered .ac-adm-row-text { opacity: 0.65; }
+.ac-adm-row-actions { display: flex; gap: var(--size-2-3); flex-shrink: 0; }
+.ac-adm-note { margin-top: var(--size-4-3); }
 .ac-toggle-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-toggle-list label { display: flex; align-items: center; gap: var(--size-2-3); cursor: pointer; }
 .ac-roadmap { display: flex; align-items: flex-start; gap: var(--size-4-3); overflow-x: auto; padding-bottom: var(--size-4-2); }
