@@ -133,6 +133,20 @@ export function parseGroup(text: string): StencilGroup | null {
   return view === undefined ? { name, items } : { name, items, view };
 }
 
+/**
+ * How many entries of the group file's `items` list `parseGroup` would drop (invalid, repeated, or of a kind this
+ * version does not know). Saving the parsed group would delete them, so the store refuses while there are any.
+ */
+export function unreadableItemCount(text: string): number {
+  try {
+    const value: unknown = JSON.parse(text);
+    const group = parseGroup(text);
+    return group && isRecord(value) && Array.isArray(value.items) ? value.items.length - group.items.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** "My stencils" first, then the rest alphabetically. */
 export function sortGroups(groups: StencilGroup[]): StencilGroup[] {
   const rank = (group: StencilGroup) => (group.name === MY_STENCILS ? 0 : 1);

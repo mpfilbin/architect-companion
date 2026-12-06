@@ -1,4 +1,5 @@
 import type { Vault } from "obsidian";
+import { parseJsonText } from "../domain/json-text";
 import { PROJECT_FILES } from "./paths";
 
 export interface ProjectRef {
@@ -15,7 +16,7 @@ export async function findProjects(vault: Vault): Promise<ProjectRef[]> {
       const path = file.path.slice(0, -suffix.length);
       let name = path.split("/").pop() ?? path;
       try {
-        const value: unknown = JSON.parse(await vault.cachedRead(file));
+        const value: unknown = parseJsonText(await vault.cachedRead(file));
         if (value && typeof value === "object" && typeof (value as { name?: unknown }).name === "string") {
           const stored = ((value as { name: string }).name).trim();
           if (stored) name = stored;

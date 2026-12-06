@@ -32,6 +32,20 @@ describe("StencilStore", () => {
     expect((await store.groups()).map((g) => [g.name, g.items.length])).toEqual([["AWS Icons", 1], ["AWS-icons", 1]]);
     expect(env.vault.text("Stencils/aws-icons-2.stencils.json")).toContain("AWS-icons");
   });
+  it("refuses to rewrite a group file that holds entries it cannot read, and leaves the file as it is", async () => {
+    const good = { id: "a", name: "Good", kind: "picture", svg: "<svg/>", width: 10, height: 10 };
+    const text = JSON.stringify({
+      format: "architect-companion-stencils", version: 1, name: "G",
+      items: [good, { ...good, id: "b", name: "x".repeat(100) }, { ...good, id: "c", kind: "text" }, { ...good }],
+    });
+    await env.vault.seed("Stencils/g.stencils.json", text);
+    await expect(store.renameItem("G", "a", "Good renamed")).rejects.toThrow("entries this version cannot read");
+    await expect(store.addItems("G", [picture("New")])).rejects.toThrow("entries this version cannot read");
+    await expect(store.renameGroup("G", "H")).rejects.toThrow("entries this version cannot read");
+    expect(env.vault.text("Stencils/g.stencils.json")).toBe(text);
+    await store.deleteGroup("G");
+    expect(env.vault.getFileByPath("Stencils/g.stencils.json")).toBeNull();
+  });
   it("ignores and never overwrites files that are not stencil files", async () => {
     await env.vault.seed("Stencils/notes.json", "{ not json");
     await env.vault.seed("Stencils/other.stencils.json", JSON.stringify({ format: "other" }));

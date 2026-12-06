@@ -380,3 +380,66 @@ describe("ids of deleted items", () => {
     expect(read(META).retiredIds).toEqual([made.id]);
   });
 });
+
+describe("duplicate ids in a data file", () => {
+  it("make the file unreadable instead of letting a delete remove every entry that shares one", async () => {
+    await env.vault.seed("P/risks/risks.json", json({ items: [risk("RSK-001"), risk("RSK-001", "Another")] }));
+    store = await ProjectStore.open(env.app, "P");
+    await store.loadAll();
+    expect(store.problems().map((problem) => problem.message)).toEqual([
+      'risks/risks.json could not be read: "items" has more than one entry with the id RSK-001',
+    ]);
+    await expect(store.deleteRisk("RSK-001")).rejects.toThrow("could not be read");
+    expect(read("P/risks/risks.json").items).toHaveLength(2);
+  });
+});
+
+describe("architect.json", () => {
+  const META = "P/architect.json";
+
+  it("keeps a schemaVersion, name and unknown field changed on disk, even when the cached read is stale", async () => {
+    env.vault.holdStale(META);
+    env.vault.poke(META, json({ schemaVersion: 2, name: "Renamed elsewhere", description: "d", created: "c", updated: "u", extra: { kept: true } }));
+    await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "One" }, { isNew: true });
+    expect(read(META)).toMatchObject({ schemaVersion: 2, name: "Renamed elsewhere", extra: { kept: true } });
+    expect(read(META).updated).not.toBe("u");
+  });
+
+  it("is stamped with the highest format even when the cached read is stale", async () => {
+    env.vault.holdStale(META);
+    env.vault.poke(META, json({ schemaVersion: 2, name: "P", description: "", created: "c", updated: "u" }));
+    await store.upsertBlock({
+      id: "b1", name: "Billing", kind: "Business capability", responsibility: "", technology: "", dependsOn: [], state: "retained", domain: "business", change: "",
+    });
+    expect(read(META).schemaVersion).toBe(2);
+    expect(read(META).name).toBe("P");
+  });
+});
+
+describe("a decision that supersedes one that has vanished", () => {
+  it("is saved once, and does not bring the deleted decision back", async () => {
+    const first = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "First" });
+    await env.vault.delete(env.vault.getFileByPath(`P/decisions/${first.fileName}`)!);
+    const second = await store.saveAdr({ ...blankAdr("2026-02-01"), title: "Second", supersedes: first.id });
+    expect(second.fileName).toBeTruthy();
+    expect(env.vault.getFileByPath(`P/decisions/${first.fileName}`)).toBeNull();
+    expect((await store.listAdrs()).map((adr) => adr.title)).toEqual(["Second"]);
+  });
+});
+
+describe("a project file saved with a byte order mark", () => {
+  it("is read and saved like any other", async () => {
+    await env.vault.seed("P/architect.json", `\ufeff${json({ schemaVersion: 1, name: "P", description: "", created: "c", updated: "u" })}`);
+    await env.vault.seed("P/risks/risks.json", `\ufeff${json({ items: [risk("RSK-001")] })}`);
+    store = await ProjectStore.open(env.app, "P");
+    expect((await store.loadAll()).risks.items.map((item) => item.id)).toEqual(["RSK-001"]);
+    expect(store.problems()).toEqual([]);
+    await store.upsertRisk(risk("RSK-002", "Second"), { isNew: false });
+    expect(read("P/risks/risks.json").items).toHaveLength(2);
+  });
+
+  it("names the parse error when architect.json is not JSON", async () => {
+    await env.vault.seed("P/architect.json", "{ nope");
+    await expect(ProjectStore.open(env.app, "P")).rejects.toThrow(/architect.json could not be read: .+/);
+  });
+});

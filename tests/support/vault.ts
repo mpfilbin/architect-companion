@@ -27,11 +27,17 @@ export class FakeVault {
   getAllFolders(includeRoot = false): TFolder[] {
     return [...this.folders.values()].filter((folder) => includeRoot || folder.path !== "/");
   }
+  /** Paths whose cached read is held at an older text, as Obsidian's can be when a file changed outside it. */
+  private staleCache = new Map<string, string>();
+  /** From now on `cachedRead` of this file returns what it holds now, whatever is written later; `read` stays true. */
+  holdStale(path: string): void {
+    this.staleCache.set(normalizePath(path), this.contents.get(normalizePath(path)) ?? "");
+  }
   async cachedRead(file: TFile): Promise<string> {
-    return this.contents.get(file.path) ?? "";
+    return this.staleCache.get(file.path) ?? this.contents.get(file.path) ?? "";
   }
   async read(file: TFile): Promise<string> {
-    return this.cachedRead(file);
+    return this.contents.get(file.path) ?? "";
   }
   async create(path: string, data: string): Promise<TFile> {
     const p = normalizePath(path);
