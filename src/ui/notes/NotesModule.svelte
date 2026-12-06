@@ -6,6 +6,7 @@
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
+  import { MoveItemModal } from "../modals/MoveItemModal";
   import { LinkNoteModal } from "./LinkNoteModal";
   import { NewNoteModal } from "./NewNoteModal";
   import NotePreview from "./NotePreview.svelte";
@@ -91,6 +92,10 @@
     });
   }
 
+  function moveNoteTo(name: string): void {
+    new MoveItemModal(host.app, { title: "Move note", fileName: name, folders, onsubmit: (folder) => move(name, folder) }).open();
+  }
+
   function deleteNote(name: string): void {
     void deleteItem({ ...opening(), noun: "note", fileName: name, title: titleOf(name), remove: (store) => store.deleteNote(vaultPath(name)) });
   }
@@ -160,7 +165,14 @@
   <div class="ac-note-main">
     {#if selected && selected.path !== moving}
       {#key selected.path}
-        <NotePreview {host} {project} note={selected} onclosed={() => onroute(null, null)} />
+        <NotePreview
+          {host}
+          {project}
+          note={selected}
+          onclosed={() => onroute(null, null)}
+          onrename={() => renameNote(under(selected.path))}
+          onmove={folders.length > 0 ? () => moveNoteTo(under(selected.path)) : undefined}
+        />
       {/key}
     {:else if selectedMissing}
       <div class="ac-empty">

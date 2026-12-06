@@ -28,7 +28,9 @@
 
 <div class="ac-adm-overview">
   <AdmCycle {selected} onselect={choose} />
-  <section class="ac-adm-detail" aria-label="Phase details" aria-live="polite">
+  <!-- Only the choice is announced; reading the whole panel out again on each selection would be noise. -->
+  <div class="ac-visually-hidden" aria-live="polite">{phase ? `${phase.label} selected` : ""}</div>
+  <section class="ac-adm-detail" aria-label="Phase details">
     {#if phase && guide}
       <div class="ac-adm-detail-head">
         <h3>{phase.label}</h3>

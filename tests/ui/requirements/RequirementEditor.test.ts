@@ -17,10 +17,10 @@ beforeEach(() => resetObsidianStandIn());
 const existing = { id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured",
   acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" };
 
-async function setup(id: string, seed: { type: string; notes: string } | null = null) {
+async function setup(id: string, seed: { type: string; notes: string } | null = null, over: object = {}) {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [existing] }, null, 2)}\n`);
+  await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, ...over }] }, null, 2)}\n`);
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
@@ -49,6 +49,41 @@ describe("RequirementEditor", () => {
     await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
     expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002")).toMatchObject({ status: "qualified", source: "Finance" });
     expect(notices).toContain("Requirement saved");
+  });
+
+  it("keeps the status the user chose, instead of qualifying it on save", async () => {
+    const { env, props, target } = await setup("");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export invoices as CSV within 2 seconds");
+    type(target.querySelector<HTMLInputElement>("input[name=source]")!, "Finance");
+    type(target.querySelector<HTMLTextAreaElement>("textarea[name=acceptanceCriteria]")!, "Given an invoice…");
+    const status = target.querySelector<HTMLSelectElement>("select[name=status]")!;
+    status.value = "accepted";
+    status.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalled());
+    expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002").status).toBe("accepted");
+  });
+
+  it("keeps Rejected when the user rejects a requirement that would otherwise qualify", async () => {
+    const { env, target } = await setup("REQ-001", null, { statement: "Export invoices as CSV within 2 seconds", source: "Finance", acceptanceCriteria: "Given an invoice…" });
+    const status = target.querySelector<HTMLSelectElement>("select[name=status]")!;
+    status.value = "rejected";
+    status.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(fileItems(env)[0].status).toBe("rejected"));
+  });
+
+  it("keeps characteristics beyond the first when the first is changed, and says they are there", async () => {
+    const { env, target } = await setup("REQ-001", null, { linkedCharacteristics: ["performance", "security", "cost"] });
+    expect(target.querySelector(".ac-also-linked")?.textContent).toBe("Also linked: security, cost");
+    const select = target.querySelector<HTMLSelectElement>("select[name=linkedCharacteristic]")!;
+    select.value = "";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(fileItems(env)[0].linkedCharacteristics).toEqual(["security", "cost"]));
   });
 
   it("pre-fills type and notes from an elicitation capture", async () => {

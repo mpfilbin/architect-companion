@@ -194,6 +194,11 @@
             <Icon name="pencil" />
           </button>
         {/if}
+        {#if ondeletefolder}
+          <button class="clickable-icon ac-folder-delete" aria-label="Delete {folderLabel(folder.path)}" title="Delete {folderLabel(folder.path)}" onclick={() => ondeletefolder(folder.path)}>
+            <Icon name="trash-2" />
+          </button>
+        {/if}
         <button class="clickable-icon ac-folder-new" aria-label="New {noun} in {folderLabel(folder.path)}" title="New {noun} in {folderLabel(folder.path)}" onclick={() => onnew(folder.path)}>
           <Icon name="plus" />
         </button>

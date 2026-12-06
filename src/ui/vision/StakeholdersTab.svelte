@@ -33,6 +33,9 @@
       <button class="ac-clear-filter" onclick={() => (filter = null)}>Clear</button>
     </div>
   {/if}
+  {#if listed.length === 0}
+    <div class="ac-empty"><p><strong>No stakeholders match</strong></p><p>Nobody has that influence and interest now. Clear the filter to see everyone.</p></div>
+  {/if}
   <table class="ac-table">
     <thead><tr><th>ID</th><th>Stakeholder</th><th>Influence</th><th>Interest</th></tr></thead>
     <tbody>

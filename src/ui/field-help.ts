@@ -22,7 +22,7 @@ export const FIELD_HELP = {
   "requirement.statement": "What is required, in one testable sentence, such as \"Customers can export invoices as CSV within 2 seconds\".",
   "requirement.type": "Functional (what the system does), non-functional (a quality it must show), business or technical constraint (a limit it cannot break), or assumption (something taken as true).",
   "requirement.priority": "MoSCoW priority: must, should, could, or won't (this time).",
-  "requirement.status": "Where the requirement stands: captured, qualified (clear and testable), accepted, or rejected.",
+  "requirement.status": "Where the requirement stands: captured, qualified (clear and testable), accepted, or rejected. Saving a captured requirement with nothing flagged qualifies it, unless you chose the status yourself.",
   "requirement.source": "Who or what the requirement comes from: a stakeholder, a regulation, or another system.",
   "requirement.acceptanceCriteria": "How you will know the requirement is met: conditions or examples a tester could check, such as Given / When / Then.",
   "requirement.linkedCharacteristic": "The quality characteristic this requirement supports, such as performance or security. It links the requirement into the quality view.",

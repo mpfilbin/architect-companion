@@ -137,6 +137,15 @@ describe("AdmModule", () => {
       expect(target.querySelector(".ac-adm-cycle [aria-pressed=true]")).not.toBeNull();
     });
 
+    it("announces only which phase was chosen, not the whole panel again", async () => {
+      const { target } = await setup();
+      const live = target.querySelector<HTMLElement>("[aria-live=polite]")!;
+      expect(live.textContent).toBe("");
+      expect(details(target).closest("[aria-live]")).toBeNull();
+      choose(target, "C");
+      expect(live.textContent).toBe("C · Information selected");
+    });
+
     it("works for every phase, including Preliminary and Requirements Management", async () => {
       const { target } = await setup();
       for (const phase of ADM_PHASES) {
