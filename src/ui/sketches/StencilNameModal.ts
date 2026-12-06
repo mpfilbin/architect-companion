@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { fieldHelp } from "../components/help";
 import { markRequired } from "../components/required";
 import { cleanName } from "../../domain/stencils";
 
@@ -17,7 +18,7 @@ export class StencilNameModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText(this.options.title);
-    new Setting(this.contentEl).setName(this.options.label).addText((text) => {
+    fieldHelp(new Setting(this.contentEl).setName(this.options.label), "stencil.name").addText((text) => {
       text.setValue(this.value).onChange((value) => (this.value = value));
       markRequired(text.inputEl, (value) => cleanName(value) !== null);
     });

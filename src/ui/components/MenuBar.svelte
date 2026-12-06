@@ -13,6 +13,11 @@
   let stop = $state<string | null>(null);
   let stopId = $derived(menus.some((spec) => spec.id === stop) ? stop : (menus[0]?.id ?? null));
 
+  /** When and which menu was last hidden. */
+  let hidden = { id: "", at: 0 };
+  /** Obsidian hides a menu on the mouse button going down, so the click that follows on the same button would open it again. */
+  const REOPEN_GUARD_MS = 200;
+
   function open(spec: MenuSpec, button: HTMLElement): void {
     const menu = new Menu();
     for (const entry of spec.entries) {
@@ -31,6 +36,7 @@
     }
     openId = spec.id;
     menu.onHide(() => {
+      hidden = { id: spec.id, at: Date.now() };
       if (openId === spec.id) openId = null;
     });
     const box = button.getBoundingClientRect();
@@ -70,7 +76,11 @@
         aria-expanded={openId === spec.id}
         tabindex={stopId === spec.id ? 0 : -1}
         onfocus={() => (stop = spec.id)}
-        onclick={(event) => open(spec, event.currentTarget)}
+        onclick={(event) => {
+          // Only a mouse click (it has a click count) follows the mouse button that already closed the menu.
+          if (event.detail > 0 && hidden.id === spec.id && Date.now() - hidden.at < REOPEN_GUARD_MS) return;
+          open(spec, event.currentTarget);
+        }}
       >
         <span>{spec.label}</span>
         <Icon name="chevron-down" />

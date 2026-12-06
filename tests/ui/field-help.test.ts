@@ -19,7 +19,10 @@ import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
 import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
+import { chooseImportMode } from "../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
+import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";
+import { StencilNameModal } from "../../src/ui/sketches/StencilNameModal";
 import DateField from "../../src/ui/components/DateField.svelte";
 import { expectHelpIcon, expectSettingHelped } from "../support/field-help";
 import { render } from "../support/svelte";
@@ -160,6 +163,18 @@ describe("dialogs", () => {
     new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);
     expect(FIELD_HELP["export.destination"]).toMatch(/Save dialog/);
+  });
+
+  it("stencil dialogs: save, rename and import", () => {
+    const { app } = makeApp();
+    new StencilGroupModal(app, { title: "Save as stencil", groups: ["Mine"], defaultGroup: "Mine", askName: true, submitText: "Save", onsubmit: vi.fn() }).open();
+    expectDialog(["Name", "Group", "Existing group"], ["Save"]);
+    resetObsidianStandIn();
+    new StencilNameModal(app, { title: "Rename stencil", label: "Name", value: "A", submitText: "Rename", onsubmit: vi.fn() }).open();
+    expectDialog(["Name"], ["Rename"]);
+    resetObsidianStandIn();
+    void chooseImportMode(app, { shapesAvailable: true, suggestion: { mode: "pictures", reason: "Because." } });
+    expectDialog(["Import as"], ["Import"]);
   });
 
   it("offers a helped Save to field only where saving outside the vault can work", () => {

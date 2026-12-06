@@ -6,7 +6,7 @@
 .ac-empty { color: var(--text-muted); padding: var(--size-4-4) 0; }
 
 .ac-workspace { display: flex; height: 100%; }
-.ac-nav { width: 200px; flex-shrink: 0; border-right: var(--border-width) solid var(--background-modifier-border); background: var(--background-secondary); padding: var(--size-4-2); display: flex; flex-direction: column; gap: var(--size-2-1); }
+.ac-nav { width: 200px; flex-shrink: 0; border-right: var(--border-width) solid var(--background-modifier-border); background: var(--background-secondary); padding: var(--size-4-2); display: flex; flex-direction: column; gap: var(--size-2-1); overflow-y: auto; }
 .ac-nav-header { display: flex; align-items: center; justify-content: space-between; padding: var(--size-4-1) var(--size-4-2) var(--size-4-3); }
 .ac-nav-title { font-weight: var(--font-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-nav-item { display: flex; align-items: center; gap: var(--size-4-2); width: 100%; justify-content: flex-start; background: transparent; box-shadow: none; color: var(--text-normal); padding: var(--size-4-1) var(--size-4-2); border-radius: var(--radius-s); }
@@ -17,7 +17,7 @@
 
 .ac-module-header { display: flex; align-items: baseline; gap: var(--size-4-3); margin-bottom: var(--size-4-4); }
 .ac-module-header h2 { margin: 0; }
-.ac-module-header .ac-spacer { flex: 1; }
+.ac-spacer { flex: 1; }
 .ac-toolbar { display: flex; gap: var(--size-4-2); margin-bottom: var(--size-4-3); }
 .ac-toolbar input[type="search"] { flex: 1; }
 
@@ -164,8 +164,6 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-welcome { max-width: 640px; margin: 0 auto; padding: var(--size-4-8) var(--size-4-4); }
 .ac-project-row { display: flex; align-items: center; gap: var(--size-4-2); }
 .ac-project-row > button:first-child { flex: 1; justify-content: flex-start; text-align: left; height: auto; padding: var(--size-4-2); }
-.ac-link { background: none; box-shadow: none; border: none; padding: 0; height: auto; color: var(--text-accent); cursor: pointer; text-align: left; white-space: normal; }
-.ac-link:hover { text-decoration: underline; }
 
 /* The panel of a tab group is a wrapper for assistive technology only; its content lays out as if it were not there. */
 .ac-tabpanel { display: contents; }
@@ -173,7 +171,7 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-tab { background: transparent; box-shadow: none; border-radius: var(--radius-s) var(--radius-s) 0 0; color: var(--text-muted); }
 .ac-tab.is-active { color: var(--text-normal); border-bottom: 2px solid var(--interactive-accent); }
 .ac-adr-link { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-2-2) 0; }
-.ac-adr-link > span:first-child { flex: 1; }
+.ac-adr-link > :first-child { flex: 1; }
 .ac-callout { padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); margin-bottom: var(--size-4-3); background: rgba(var(--color-yellow-rgb), 0.15); }
 .ac-callout-red { background: rgba(var(--color-red-rgb), 0.15); }
 .ac-callout-orange { background: rgba(var(--color-orange-rgb), 0.15); }
@@ -186,7 +184,6 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-table tbody tr:hover { background: var(--background-modifier-hover); }
 .ac-badge-red { background: rgba(var(--color-red-rgb), 0.2); color: var(--color-red); }
 .ac-badge-blue { background: rgba(var(--color-blue-rgb), 0.2); color: var(--color-blue); }
-.ac-checkbox { display: flex; align-items: center; gap: var(--size-4-2); }
 
 .ac-heatmaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--size-4-6); }
 .ac-heatmap-grid { display: grid; grid-template-columns: 1.25rem 6rem repeat(5, minmax(0, 1fr)); gap: 3px; align-items: center; }
@@ -302,7 +299,6 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 /* A menu bar under a header: buttons that open drop-down menus, as in a desktop app. */
 .ac-menubar-row { display: flex; align-items: center; gap: var(--size-2-1); padding: var(--size-2-1) 0; margin-bottom: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
 .ac-menubar { display: flex; align-items: center; gap: var(--size-2-1); }
-.ac-menubar-row > .ac-spacer { flex: 1; }
 button.ac-menubar-item { display: inline-flex; align-items: center; gap: var(--size-2-1); height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--font-ui-small); background: transparent; box-shadow: none; }
 button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { background: var(--background-modifier-hover); }
 .ac-menubar-item .ac-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
@@ -359,7 +355,6 @@ button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { bac
 .ac-file-list.is-collapsed { width: auto; }
 .ac-file-list-header { display: flex; align-items: center; gap: var(--size-4-2); }
 .ac-diagram-main { flex: 1; min-width: 0; }
-.ac-file-list-header .ac-spacer { flex: 1; }
 /*
  * The Diagrams and Sketches lists look like a file explorer: one compact line per folder or item, nested folders
  * indented under a guide line, and a folder's buttons shown only while it is hovered or focused.
@@ -540,7 +535,6 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-elicit-card { border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); padding: var(--size-4-3) var(--size-4-4); margin-top: var(--size-4-3); }
 .ac-elicit-header { display: flex; align-items: center; gap: var(--size-4-2); margin-bottom: var(--size-4-2); }
 .ac-elicit-header h3 { margin: 0; }
-.ac-elicit-header .ac-spacer { flex: 1; }
 .ac-elicit-question { padding: var(--size-2-2) 0; flex-wrap: wrap; }
 .ac-captured-mark { color: var(--color-green); font-weight: var(--font-bold); }
 

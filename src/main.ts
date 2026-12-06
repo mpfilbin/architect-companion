@@ -185,6 +185,9 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   }
 
   async rememberProject(path: string, name: string): Promise<void> {
+    // Every command that moves within the project renders it again; the list changes only for another project or name.
+    const latest = this.settings.recentProjects[0];
+    if (latest && latest.path === path && latest.name === name) return;
     this.settings.recentProjects = addRecent(this.settings.recentProjects, { path, name, openedAt: new Date().toISOString() });
     await this.saveSettings();
   }

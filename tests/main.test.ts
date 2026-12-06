@@ -77,6 +77,19 @@ describe("ArchitectCompanionPlugin", () => {
     expect(plugin.data.tldrawLicenseKey).toBe("tldraw-key");
   });
 
+  it("does not write the settings again when the project and name are the ones remembered last", async () => {
+    const { plugin } = await load();
+    const save = vi.spyOn(plugin, "saveData");
+    await plugin.rememberProject("A", "Alpha");
+    await plugin.rememberProject("A", "Alpha");
+    expect(save).toHaveBeenCalledTimes(1);
+    await plugin.rememberProject("A", "Alpha renamed");
+    expect(save).toHaveBeenCalledTimes(2);
+    await plugin.rememberProject("B", "Beta");
+    await plugin.rememberProject("A", "Alpha renamed");
+    expect(save).toHaveBeenCalledTimes(4);
+  });
+
   it("loads the collapsed trade-offs and keeps them when settings are saved", async () => {
     const { plugin } = await load({ collapsedTradeoffs: ["P::a::b", 3, "P::a::b"] });
     expect(plugin.settings.collapsedTradeoffs).toEqual(["P::a::b"]);

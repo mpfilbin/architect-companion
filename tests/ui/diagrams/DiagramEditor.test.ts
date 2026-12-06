@@ -249,6 +249,19 @@ describe("DiagramEditor", () => {
     expect(menus.at(-1)!.titles).toEqual(["Validate", "Format"]);
   });
 
+  it("does not open a menu again from the click that follows closing it with the mouse", async () => {
+    const { target } = await setup();
+    const diagram = target.querySelector<HTMLButtonElement>(".ac-menu-diagram")!;
+    click(diagram);
+    const shown = menus.length;
+    menus.at(-1)!.hide(); // Obsidian hides the menu as the button goes down...
+    flushSync();
+    diagram.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); // ...and then the click arrives
+    flushSync();
+    expect(menus).toHaveLength(shown);
+    expect(diagram.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("shows the delete entry as a warning, with icons on the entries", async () => {
     const { target } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-menu-diagram")!);
