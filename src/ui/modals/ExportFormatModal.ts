@@ -1,11 +1,23 @@
 import { Modal, Setting, type App } from "obsidian";
 import { fieldHelp } from "../components/help";
+import { addDestinationSetting, type ExportDestination } from "./export-destination";
 import type { FieldHelpKey } from "../field-help";
 
 export class ExportFormatModal<T extends string> extends Modal {
   private format: T;
+  private destination: ExportDestination = "project";
 
-  constructor(app: App, private readonly options: { title: string; formats: { id: T; label: string }[]; help: FieldHelpKey; onsubmit: (format: T) => Promise<boolean> }) {
+  constructor(
+    app: App,
+    private readonly options: {
+      title: string;
+      formats: { id: T; label: string }[];
+      help: FieldHelpKey;
+      /** Whether the dialog offers saving outside the vault. */
+      saveOutside?: boolean;
+      onsubmit: (format: T, destination: ExportDestination) => Promise<boolean>;
+    },
+  ) {
     super(app);
     this.format = options.formats[0].id;
   }
@@ -16,12 +28,13 @@ export class ExportFormatModal<T extends string> extends Modal {
       for (const format of this.options.formats) dropdown.addOption(format.id, format.label);
       dropdown.setValue(this.format).onChange((value) => (this.format = value as T));
     });
+    if (this.options.saveOutside) addDestinationSetting(this.contentEl, (destination) => (this.destination = destination));
     new Setting(this.contentEl).setName("Export").addButton((button) =>
       button
         .setButtonText("Export")
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.format)) this.close();
+          if (await this.options.onsubmit(this.format, this.destination)) this.close();
         }),
     );
   }

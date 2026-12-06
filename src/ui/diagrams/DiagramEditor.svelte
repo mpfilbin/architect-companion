@@ -8,6 +8,8 @@
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
+  import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
+  import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
@@ -56,10 +58,13 @@
     }
   }
 
-  async function exportAs(format: DiagramFormat): Promise<boolean> {
+  const saveOutside = resolveSaveOutside();
+
+  async function exportAs(format: DiagramFormat, destination: ExportDestination): Promise<boolean> {
     model.flush();
     const relative = diagramExportPath(doc.fileName, format);
-    if (project.store.exportExists(relative)) {
+    const outside = destination === "outside" && saveOutside !== null;
+    if (!outside && project.store.exportExists(relative)) {
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
     }
@@ -70,13 +75,14 @@
       new Notice(errorText(error));
       return false;
     }
+    if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
     const result = await project.run((store) => store.writeExport(relative, data));
     if (result.ok) new Notice("Diagram exported");
     return result.ok;
   }
 
   function openExport(): void {
-    new ExportDiagramModal(host.app, doc.type, exportAs).open();
+    new ExportDiagramModal(host.app, doc.type, exportAs, saveOutside !== null).open();
   }
 
   function confirmDelete(): void {

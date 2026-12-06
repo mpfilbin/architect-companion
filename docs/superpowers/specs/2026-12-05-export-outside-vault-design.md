@@ -44,7 +44,9 @@ the same report, with these differences:
 - Every diagram and sketch is a standard `![title](data:image/svg+xml;base64,…)` image, so the one file carries its
   pictures. Mermaid diagrams are rendered to SVG as in the PDF; Kroki diagrams only when Kroki is enabled, as today; a
   diagram that cannot be rendered stays as its fenced source.
-- A linked-note embed (`![[note]]`) points at a vault note, so it becomes its title in italics.
+- The report's notes are included as content, converted as in the PDF, rather than as a `![[note]]` link to a vault
+  note, which would mean nothing outside Obsidian.
+- There is no front matter, which only Obsidian uses.
 - The rest of the report is unchanged. No files are written to `report-assets/` or anywhere else in the vault, and the
   note is not opened in a tab.
 
@@ -70,7 +72,7 @@ Service tests with a fake Electron dialog and fake `fs`: the options passed to t
 and binary data, a cancel, a write failure, and nothing found to resolve. Dialog tests: **Save to** only when saving
 outside is available, and what each dialog hands back. Flow tests for the three exports: outside means no vault write,
 no replace prompt, no tab opened, and a cancel keeps the dialog open. Portable report tests: no `![[`, images as data
-URIs, Mermaid and sketches inlined, a note embed as text. A manual checklist in `docs/testing/`.
+URIs, Mermaid and sketches inlined, notes as content. A manual checklist in `docs/testing/`.
 
 ## Delivery
 

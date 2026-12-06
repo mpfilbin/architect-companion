@@ -122,5 +122,18 @@ describe("dialogs", () => {
     resetObsidianStandIn();
     new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);
+    expect(FIELD_HELP["export.destination"]).toMatch(/Save dialog/);
+  });
+
+  it("offers a helped Save to field only where saving outside the vault can work", () => {
+    const { app } = makeApp();
+    new ExportDiagramModal(app, "mermaid", vi.fn(), true).open();
+    expectDialog(["Format", "Save to"], ["Export"]);
+    resetObsidianStandIn();
+    new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", saveOutside: true, onsubmit: vi.fn() }).open();
+    expectDialog(["Format", "Save to"], ["Export"]);
+    resetObsidianStandIn();
+    new ExportReportModal(app, { pdfAvailable: true, saveOutside: true, onsubmit: vi.fn() }).open();
+    expectDialog(["Format", "Save to"], ["Export"]);
   });
 });

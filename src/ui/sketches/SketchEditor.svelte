@@ -4,7 +4,9 @@
   import type { SketchDoc } from "../../domain/sketches";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
+  import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
   import { ExportFormatModal } from "../modals/ExportFormatModal";
+  import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
   import type { SketchIsland } from "./react/mountSketch";
@@ -35,10 +37,13 @@
 
   const SUFFIX: Record<SketchFormat, string> = { svg: ".svg", png: ".png", "png-transparent": ".transparent.png" };
 
-  async function exportAs(format: SketchFormat): Promise<boolean> {
+  const saveOutside = resolveSaveOutside();
+
+  async function exportAs(format: SketchFormat, destination: ExportDestination): Promise<boolean> {
     if (!island) return false;
     const relative = `sketches/exports/${doc.fileName}${SUFFIX[format]}`;
-    if (project.store.exportExists(relative)) {
+    const outside = destination === "outside" && saveOutside !== null;
+    if (!outside && project.store.exportExists(relative)) {
       const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
     }
@@ -47,6 +52,7 @@
       new Notice("Draw something before exporting.");
       return false;
     }
+    if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
     const result = await project.run((store) => store.writeExport(relative, data));
     if (result.ok) new Notice("Sketch exported");
     return result.ok;
@@ -106,6 +112,7 @@
         { id: "png", label: "PNG (white background)" },
         { id: "png-transparent", label: "PNG (transparent)" },
       ],
+      saveOutside: saveOutside !== null,
       onsubmit: exportAs,
     }).open();
   }

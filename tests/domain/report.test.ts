@@ -178,6 +178,17 @@ describe("sketches section", () => {
     expect(md.indexOf("## Sketches")).toBeLessThan(md.indexOf("## Notes"));
   });
 
+  it("writes a rendered picture as a Markdown image, which is what a portable report carries", () => {
+    const snapshot = fixture();
+    const url = svgToDataUrl("<svg/>");
+    const rendered: ReportDiagram = { diagram: diagram("mermaid", "graph TD\nA-->B\n").diagram, imageUrl: url, embed: null };
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [rendered], AT, [], [{ title: "Map [v2]", url, embed: null }]);
+    expect(md).toContain(`### Map [v2]\n\n![Map v2](${url})`);
+    expect(md).toContain(`](${url})`);
+    expect(md).not.toContain("```mermaid");
+    expect(md).not.toContain("![[");
+  });
+
   it("writes a placeholder line in Markdown when a sketch has no embed", () => {
     const snapshot = fixture();
     const md = buildReport("md", summarize("P", snapshot), snapshot, [], AT, [], [{ title: "Context", url: null, embed: null }]);

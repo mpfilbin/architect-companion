@@ -134,6 +134,7 @@ export const FIELD_HELP = {
   "folder.parent": "The folder the new one goes in. Top level puts it directly in the module's own folder.",
   "note.name": "The note's title. It becomes the file name in the project's notes folder, kept readable.",
   "note.template": "A starting structure: Blank, or headings and properties for a meeting, an interview, research or a design review.",
+  "export.destination": "Project folder saves into the project's exports, inside the vault. Choose a location opens your computer's Save dialog and saves only there, so the vault is left alone.",
   "report.format": "A Markdown note in the vault, or a PDF file when available. Both include the vision and scope, stakeholders, principles, style, gap analysis and roadmap, quality attributes, trade-offs, requirements, risks, decisions, diagrams, sketches and the notes marked to include in the report.",
 } as const;
 

@@ -30,7 +30,7 @@ Re-read the document, and update it if the change matches a row, in the same PR.
 | New dependency, or an upgrade that adds install scripts, native code, or something that ends up in `main.js` | Supply chain. Triggered in Phase 5: react, react-dom, tldraw, @tldraw/assets |
 | Calling another plugin's API (`app.plugins.getPlugin(...)`) | Code we do not control runs with our inputs. None today: the Excalidraw plugin adapter was removed in v0.30.0 (C-16, retired) |
 | Relaxing or removing any control in section 6 | Controls are listed because something relies on them |
-| Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model. Triggered in Phase 4: Electron for PDF export only (C-13) |
+| Adding mobile support (`isDesktopOnly` → false) or any Node/Electron API use | Different privilege and storage model. Triggered in Phase 4: Electron for PDF export (C-13); in v0.39.0: Electron's Save dialog and Node's `fs` to save an export outside the vault (C-19) |
 
 Add one line to every PR description: `Threat model: no impact` or `Threat model: updated (IDs)`. After a change that matches the table, re-run the PoC registry (section 9) against the new commit and append a row to section 11.
 
@@ -69,6 +69,7 @@ Project notes (C-17): note files and `notes/_index.md` → `ProjectStore` (`list
 
 Stencils (C-18): a library or SVG file picked in the system file dialog → `src/services/stencil-import.ts` (size checks, `DOMParser` for SVG only) → `convertExcalidrawLibrary` (pure; validated values only) → `StencilStore` (`<slug>.stencils.json` in the stencil folder) → the panel (`<img>` data URLs) and `SketchIsland.placePicture`/`placeShapes` (inline image asset, or the sanitised paste path). No network.
 Sketch layers (v0.38.0): a layer list in the page's `meta` and a layer name in each shape's `meta`, both inside the `.tldr` file → `readLayers` (`src/domain/sketch-layers.ts`; pure; keeps only entries with a text id, drops repeats, and never reads a name as anything but text) → the Layers panel (`src/ui/sketches/react/Layers.tsx`; names are rendered as React text, never as HTML) and `getShapeVisibility`, which hides shapes on a hidden layer from drawing, selection and exports. A crafted file can at worst hide or reorder its own shapes. No network, no new dependency, no new file.
+Export outside the vault (C-19, v0.39.0): a click on **Export** with **Save to → Choose a location…** → the same export bytes as a vault export (`diagramExport`, `SketchIsland.exportSvg`/`exportPng`, `buildReportPdf`, `buildPortableReport`) → `resolveSaveOutside` (`src/services/save-outside.ts`) → Electron's `dialog.showSaveDialog` → `fs.promises.writeFile` at the path the dialog returned. Nothing is read from disk, and nothing is written into the vault.
 
 ## 3. STRIDE matrix
 
@@ -80,13 +81,14 @@ Sketch layers (v0.38.0): a layer list in the page's `meta` and a layer name in e
 | UI rendering (Svelte) | – | – | – | – | – | E-1 |
 | Sketches (tldraw React island, `src/ui/sketches/react/`) | – | – | – | I-1 | – | E-1 |
 | Project notes (`src/ui/notes/`, `src/domain/note-markdown.ts`, `src/services/note-report.ts`) | – | T-2 | – | – | D-1 | E-1 |
+| Save outside the vault (`src/services/save-outside.ts`) | – | T-2 | – | – | – | – |
 
 ## 4. Findings
 
 None confirmed. Items below are reasoned risks with controls in place:
 
 - **T-1 Frontmatter injection** via ADR title, tags, ids or date typed in the form. Controlled by C-2.
-- **T-2 Writing outside the project folder** via a crafted ADR file name or project path. Controlled by C-1.
+- **T-2 Writing outside the project folder** via a crafted ADR file name or project path. Controlled by C-1. Saving an export outside the vault (v0.39.0) is the one deliberate exception: it writes the file the user names in the system Save dialog and nothing else. Controlled by C-19.
 - **T-3 Silent data loss** when the form saves over content added in the note editor, or over a JSON file that failed to parse. Controlled by C-3 and C-4.
 - **T-4 Tampered `data.json` / `workspace.json`** steering the plugin to unexpected paths. Controlled by C-1 and C-5.
 - **D-1 Super-linear scans** over a crafted ADR, or a crafted note converted for the report. Controlled by C-6 (ADRs) and C-17 (notes: linear heading parsing, and inline patterns bounded by a 10,000-character cap per text).
@@ -149,8 +151,14 @@ As section 4; no further items in Phase 1.
   - Stencil files gained two validated fields for paired versions of an item: `pair` (a 1 to 64 character id of letters, digits, `-` and `_`) and a group `view` (one of two values). Invalid values are dropped when a file is read and the item is kept as unpaired; an item is paired only when exactly one item of the other kind shares its id, so a dangling or duplicate id never hides a stencil. The file `version` is 2 only for groups that use them, so an older plugin version ignores such a file instead of rewriting it. `StencilStore` renames, deletes and numbers paired items together inside its serialized, re-reading write, and saves a group's view the same way.
   - The stencil folder setting is validated when stored and when loaded.
   - Reasoned risk (accepted): a picked SVG, or any `svg` string in a hand-edited or synced stencil file, is kept verbatim and later embedded as image data in the sketch and its exports. In an image context it cannot run script or load anything, and a crafted one can only be large (capped at 2 MB per picture).
+- **C-19 Save outside the vault** (`src/services/save-outside.ts`, `src/ui/modals/export-destination.ts`; v0.39.0): the only place the plugin uses Node's `fs`, and, with `pdf.ts`, the only place it reaches Electron (`window.require`, resolved when an export dialog opens; where it cannot be reached the **Save to** choice is not offered and nothing changes).
+  - The plugin never builds, accepts or remembers a path. It opens the operating system's Save dialog when the user presses **Export** with **Choose a location…** selected, and writes exactly one file, to the path the dialog returns, with exactly the bytes the vault export would have written. A cancelled dialog or an empty path writes nothing.
+  - The file name offered to the dialog is only the last segment of the vault export path, with characters no file name may hold replaced (`suggestedName`), so a folder name in a sketch or diagram path cannot steer the dialog. It is a suggestion: the user's choice decides the path.
+  - Nothing is read from disk, no file or folder is listed, and nothing is launched or revealed (no `shell.openExternal`). Nothing is added to `data.json`, and the vault is not touched: no export file, no `report-assets/`, no note.
+  - The portable Markdown report (`buildPortableReport`) carries its pictures as `data:` URLs, written through the same escaping as the vault report; it has no front matter and no `![[…]]`, and its note content goes through the same renderers as the PDF (C-17).
+  - Reasoned risk (accepted): a user can save a file anywhere their account can write, including over an existing file; the dialog asks about overwriting. That is the feature.
 - **C-1 extension (Phase 5):** `ProjectStore.writeExport` also accepts `sketches/exports/<name>` (nested since v0.27.0, see C-1).
-- Desktop-only; the plugin's own code makes no network requests at runtime unless Kroki is enabled (C-12); see C-15 for the one tldraw CDN string allowed in the bundle, and C-17 for remote content that the notes preview loads from a note; Electron only for PDF export (C-13). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
+- Desktop-only; the plugin's own code makes no network requests at runtime unless Kroki is enabled (C-12); see C-15 for the one tldraw CDN string allowed in the bundle, and C-17 for remote content that the notes preview loads from a note; Electron only for PDF export (C-13) and the Save dialog (C-19). (`revealInExplorer` calls the core File explorer plugin's instance, an internal but local API.)
 
 ## 7. Security invariants
 
@@ -167,6 +175,8 @@ As section 4; no further items in Phase 1.
 | Double-clicking Save creates one decision | `DecisionEditor.test.ts` "saves only once when Save is clicked twice" |
 | An item edited on disk by someone else survives a save of a different item | `tests/storage/ProjectStore.items.test.ts` "keeps an item someone else edited on disk in the meantime" |
 | Saving keeps data a newer version stored, a hostile `__proto__` key stays data, and a newer format is not edited | `tests/domain/preserve.test.ts`, `tests/storage/ProjectStore.test.ts` "data a newer version stored" |
+| Saving outside the vault writes only the path the system dialog returned, and a cancelled dialog writes nothing | `tests/services/save-outside.test.ts` "writes only the path the dialog returned, whatever the file name says", "writes nothing when the dialog is cancelled or returns no path" |
+| Saving outside the vault leaves the vault untouched: no replace prompt, no export file, no report note, no tab | `tests/ui/sketches/SketchEditor.test.ts`, `tests/ui/diagrams/DiagramEditor.test.ts`, `tests/ui/report/export-report.test.ts` "saving outside the vault", `tests/services/report-export.test.ts` "writes nothing to the vault" |
 | Sketches ship no remote asset URL and at most one `cdn.tldraw.com` string | `tests/ui/sketches/assets.test.ts`, `tests/build/check-bundle.test.ts`, `scripts/check-bundle.mjs` in `npm run build` |
 | A sketch file cannot make tldraw load a remote URL (embeds, images, videos, bookmark images) | `tests/domain/sketches.test.ts` "sketch snapshot sanitiser", `tests/ui/sketches/apply-snapshot.test.ts` |
 | Two overlapping saves cannot pick the same ADR number | `tests/storage/ProjectStore.items.test.ts` "gives two concurrent new decisions different numbers" |
@@ -229,3 +239,4 @@ _TODO._
 | 2026-12-05 | (roadmap, v0.36.0) | — | Roadmap. One more project file, `roadmap/roadmap.json`, read through a normalizer and written through `updateDoc` (C-1, C-11); its text reaches the UI through text bindings and the report through the same escaping as other items. Work packages hold building block, work package and transition ids and general links, resolved against the loaded project only; none forms a path. No new capability or request. |
 | 2026-12-05 | (baseline, target and gap analysis, v0.35.0) | — | Gap analysis. No new file: building blocks in `architecture/system.json` gain `state`, `domain` and `change`, and the document gains `baselineStyleId`, all read through the existing normalizer (unknown values fall back to defaults) and written through `updateDoc` (C-1, C-11). Their text reaches the UI through text bindings and the report through the same escaping as other items. No new capability or request. |
 | 2026-12-05 | (vision and stakeholders, v0.34.0) | — | Vision and Stakeholders. Two more project files, `vision/vision.json` and `stakeholders/stakeholders.json`, read through normalizers and written through `updateDoc` (C-1, C-11); their text reaches the UI through text bindings and the report through the same escaping as other items. Links hold a kind and an id, are resolved against the loaded project only, and never form paths. No new capability or request. |
+| 2026-12-05 | (export outside the vault, v0.39.0) | — | Save an export outside the vault. New capabilities: Electron's `dialog.showSaveDialog` and Node's `fs.promises.writeFile`, confined to `src/services/save-outside.ts` (C-19), writing one file at the path the system Save dialog returns, in response to a click. No path is built, typed or remembered; nothing is read from disk, launched or added to `data.json`; the vault is left untouched. A portable Markdown report carries its pictures as `data:` URLs. No new network request, dependency or DOM sink. PoC registry: none yet, nothing to re-run. Reviewed in code. |
