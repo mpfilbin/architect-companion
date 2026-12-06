@@ -61,6 +61,9 @@ export const COMMON_BLOCK_KINDS = [
   "Identity provider",
 ];
 
+/** The kinds of a business block (ADM phase B), offered instead of the style's kinds. */
+export const BUSINESS_BLOCK_KINDS = ["Business capability", "Business process", "Business service", "Organization unit", "Role"];
+
 /**
  * The Kind choices for a block: the style's kinds (plus the block's current kind when it is on neither list, so
  * it is kept), then the common kinds the style does not already offer.
@@ -71,4 +74,10 @@ export function blockKindGroups(styleKinds: string[], current: string): { style:
     style: offList ? [...styleKinds, current] : [...styleKinds],
     common: COMMON_BLOCK_KINDS.filter((kind) => !styleKinds.includes(kind)),
   };
+}
+
+/** The Kind choices for a block in the Business domain: the business kinds, plus its current kind when it is none of them. */
+export function businessKindGroups(current: string): { style: string[]; common: string[] } {
+  const offList = current !== "" && !BUSINESS_BLOCK_KINDS.includes(current);
+  return { style: offList ? [...BUSINESS_BLOCK_KINDS, current] : [...BUSINESS_BLOCK_KINDS], common: [] };
 }

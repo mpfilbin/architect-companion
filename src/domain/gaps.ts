@@ -8,7 +8,9 @@ export const BLOCK_STATES: { value: BlockState; label: string; detail: string }[
   { value: "new", label: "New", detail: "Does not exist yet and will be built or bought." },
 ];
 
+/** In TOGAF's order: business (phase B), then application and data (C), then technology (D). */
 export const BLOCK_DOMAINS: { value: BlockDomain; label: string }[] = [
+  { value: "business", label: "Business" },
   { value: "application", label: "Application" },
   { value: "data", label: "Data" },
   { value: "technology", label: "Technology" },
@@ -45,7 +47,7 @@ export function gapCounts(blocks: BuildingBlock[]): Record<BlockState, number> {
   return counts;
 }
 
-/** The blocks that are not retained, grouped by domain: the three domains in order, then those without one. */
+/** The blocks that are not retained, grouped by domain: the four domains in order, then those without one. */
 export function gapsByDomain(blocks: BuildingBlock[]): { domain: BlockDomain; label: string; blocks: BuildingBlock[] }[] {
   const gaps = blocks.filter(isGap);
   const order: BlockDomain[] = [...BLOCK_DOMAINS.map((entry) => entry.value), ""];

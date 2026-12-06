@@ -37,6 +37,10 @@ describe("normalizeArchitecture", () => {
     expect(doc.baselineStyleId).toBe("layered");
     expect(doc.blocks.map((b) => [b.state, b.domain, b.change])).toEqual([["new", "data", "Build it"], ["retained", "", ""]]);
   });
+  it("accepts the business domain, and still replaces a domain it does not know", () => {
+    const doc = normalizeArchitecture({ blocks: [{ id: "b1", domain: "business" }, { id: "b2", domain: "Business" }, { id: "b3", domain: "people" }] });
+    expect(doc.blocks.map((b) => b.domain)).toEqual(["business", "", ""]);
+  });
   it("migrates the legacy orchestration style", () => {
     const doc = normalizeArchitecture({ primaryStyleId: "orchestration" });
     expect(doc.primaryStyleId).toBe("microservices");

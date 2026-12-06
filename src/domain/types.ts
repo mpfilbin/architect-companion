@@ -35,7 +35,7 @@ export interface RecentProject {
 /** What happens to a block between today (the baseline) and the target. */
 export type BlockState = "retained" | "changed" | "retired" | "new";
 /** The part of the architecture a block belongs to; empty when not set. */
-export type BlockDomain = "application" | "data" | "technology" | "";
+export type BlockDomain = "business" | "application" | "data" | "technology" | "";
 
 export interface BuildingBlock {
   id: string;
@@ -307,7 +307,12 @@ export interface AppSettings {
   krokiUrl: string;
 }
 
-export const SCHEMA_VERSION = 1;
+/** The newest project format this version reads and writes. A project with a higher number opens read-only. */
+export const SCHEMA_VERSION = 2;
+/** What new projects are stamped with, and a project without a number is taken to have. */
+export const BASE_SCHEMA_VERSION = 1;
+/** Format 2: a building block may have the `business` domain. A project is stamped 2 only when it uses one. */
+export const BUSINESS_FORMAT = 2;
 
 export interface ProjectMeta {
   schemaVersion: number;

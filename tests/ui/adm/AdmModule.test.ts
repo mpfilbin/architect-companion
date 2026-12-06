@@ -62,11 +62,20 @@ describe("AdmModule", () => {
 
   it("offers nothing to open for a phase that is not covered yet, and says so plainly", async () => {
     const { row } = await setup();
-    for (const id of ["B", "G", "H"]) {
+    for (const id of ["G", "H"]) {
       expect(row(id).querySelector(".ac-adm-open")).toBeNull();
       expect(row(id).querySelector(".ac-adm-line")?.textContent).toBe("Not covered yet");
       expect(row(id).classList.contains("is-uncovered")).toBe(true);
     }
+  });
+
+  it("covers phase B with the business blocks, opening the building blocks", async () => {
+    const { row, onnavigate, target } = await setup({ blocks: [block("a", "business"), block("b", "business"), block("c", "data")] });
+    expect(row("B").querySelector(".ac-adm-line")?.textContent).toBe("2 business blocks · 0 gaps");
+    expect(row("B").classList.contains("is-uncovered")).toBe(false);
+    expect(target.querySelector(".ac-adm-note")).toBeNull();
+    click(row("B").querySelector<HTMLButtonElement>(".ac-adm-open")!);
+    expect(onnavigate).toHaveBeenCalledWith("architecture", null, "blocks");
   });
 
   it("shows open risks on their phase, opening the Risks module, but not closed ones", async () => {
@@ -78,7 +87,7 @@ describe("AdmModule", () => {
     expect(onnavigate).toHaveBeenCalledWith("risks", null, null);
   });
 
-  it("notes building blocks that have no domain, since they are in neither C nor D", async () => {
+  it("notes building blocks that have no domain, since they are in none of B, C or D", async () => {
     const none = await setup({ blocks: [block("a", "data")] });
     expect(none.target.querySelector(".ac-adm-note")).toBeNull();
     resetObsidianStandIn();
@@ -86,7 +95,7 @@ describe("AdmModule", () => {
     expect(some.target.querySelector(".ac-adm-note")?.textContent).toContain("2 building blocks have no domain");
     resetObsidianStandIn();
     const one = await setup({ blocks: [block("a", "")] });
-    expect(one.target.querySelector(".ac-adm-note")?.textContent).toContain("1 building block has no domain, so it is in neither C nor D");
+    expect(one.target.querySelector(".ac-adm-note")?.textContent).toContain("1 building block has no domain, so it is in none of B, C or D");
   });
 
   describe("phase details", () => {
@@ -174,7 +183,7 @@ describe("AdmModule", () => {
 
     it("says a phase is not covered yet, with its guidance but nothing to open", async () => {
       const { target } = await setup();
-      for (const id of ["B", "G", "H"]) {
+      for (const id of ["G", "H"]) {
         choose(target, id);
         expect(details(target).querySelector(".ac-adm-detail-line")?.textContent, id).toBe("Not covered yet");
         expect(details(target).querySelector(".ac-adm-detail-open"), id).toBeNull();

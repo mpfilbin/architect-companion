@@ -23,7 +23,7 @@ describe("admRows", () => {
     expect(rows.map((r) => [r.id, r.line])).toEqual([
       ["preliminary", "No principles yet"],
       ["A", "Vision not written · 0 stakeholders"],
-      ["B", "Not covered yet"],
+      ["B", "0 business blocks · 0 gaps"],
       ["C", "0 application and data blocks · 0 gaps"],
       ["D", "0 technology blocks · 0 gaps"],
       ["E", "0 work packages · 0 gaps without one"],
@@ -35,7 +35,7 @@ describe("admRows", () => {
     expect(rows.map((r) => [r.id, r.covered, r.target?.module ?? null])).toEqual([
       ["preliminary", true, "principles"],
       ["A", true, "vision"],
-      ["B", false, null],
+      ["B", true, "architecture"],
       ["C", true, "architecture"],
       ["D", true, "architecture"],
       ["E", true, "roadmap"],
@@ -57,6 +57,21 @@ describe("admRows", () => {
     expect(row(data, "A").line).toBe("Vision approved · 2 stakeholders");
     data.stakeholders.items = [{ id: "STK-001" } as never];
     expect(row(data, "A").line).toBe("Vision approved · 1 stakeholder");
+  });
+
+  it("counts business blocks and their gaps on phase B, opening the building blocks", () => {
+    const data = emptyData();
+    data.architecture.blocks = [
+      block("a", { domain: "business", kind: "Business capability", state: "new" }),
+      block("b", { domain: "business", kind: "Role" }),
+      block("c", { domain: "application", state: "new" }),
+    ];
+    expect(row(data, "B").line).toBe("2 business blocks · 1 gap");
+    expect(row(data, "B")).toMatchObject({ covered: true, target: { module: "architecture", tab: "blocks" } });
+    expect(row(data, "C").line).toBe("1 application and data block · 1 gap");
+    expect(blocksWithoutDomain(data)).toBe(0);
+    data.architecture.blocks = [block("a", { domain: "business" })];
+    expect(row(data, "B").line).toBe("1 business block · 0 gaps");
   });
 
   it("splits the building blocks between C and D by domain, counting the gaps in each", () => {

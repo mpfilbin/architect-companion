@@ -1,7 +1,7 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Modal, Setting, type App, type DropdownComponent } from "obsidian";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
-import { blockKindGroups } from "../../domain/architecture";
+import { BUSINESS_BLOCK_KINDS, blockKindGroups, businessKindGroups } from "../../domain/architecture";
 import { BLOCK_DOMAINS, BLOCK_STATES } from "../../domain/gaps";
 import type { BlockDomain, BlockState, BuildingBlock } from "../../domain/types";
 
@@ -30,22 +30,46 @@ export class BlockModal extends Modal {
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add building block" : "Edit building block");
     fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => text.setValue(this.draft.name).onChange((value) => (this.draft.name = value)));
+    // The domain decides which kinds are offered, so it comes first. A business block has its own kinds.
+    const business = () => this.draft.domain === "business";
+    const firstKind = () => (business() ? BUSINESS_BLOCK_KINDS[0] : kinds[0] ?? "");
     // A block without a kind would show the first option while keeping ""; make them agree.
-    if (!this.draft.kind && kinds.length > 0) this.draft.kind = kinds[0];
-    const groups = blockKindGroups(kinds, this.draft.kind);
-    fieldHelp(new Setting(contentEl).setName("Kind"), "block.kind").addDropdown((dropdown) => {
+    if (!this.draft.kind) this.draft.kind = firstKind();
+    // Changing the domain replaces a kind that belongs to the other side with the new domain's first.
+    const fitKind = () => {
+      if (BUSINESS_BLOCK_KINDS.includes(this.draft.kind) !== business()) this.draft.kind = firstKind();
+    };
+    let kindChoice: DropdownComponent | null = null;
+    const fillKinds = () => {
+      const dropdown = kindChoice;
+      if (!dropdown) return;
+      const groups = business() ? businessKindGroups(this.draft.kind) : blockKindGroups(kinds, this.draft.kind);
+      dropdown.selectEl.replaceChildren();
       for (const kind of groups.style) dropdown.addOption(kind, kind);
       if (groups.style.length > 0 && groups.common.length > 0) {
         dropdown.addOption(KIND_DIVIDER, "──────────");
         dropdown.selectEl.querySelector<HTMLOptionElement>(`option[value="${KIND_DIVIDER}"]`)?.setAttribute("disabled", "");
       }
       for (const kind of groups.common) dropdown.addOption(kind, kind);
-      dropdown.setValue(this.draft.kind).onChange((value) => (this.draft.kind = value));
-    });
+      dropdown.setValue(this.draft.kind);
+    };
+    // Business blocks are not built with a technology, so that field is left out for them.
+    let technology: Setting | null = null;
+    const showTechnology = () => technology?.settingEl.classList.toggle("ac-hidden", business());
     fieldHelp(new Setting(contentEl).setName("Domain"), "block.domain").addDropdown((dropdown) => {
       dropdown.addOption("", "Not set");
       for (const domain of BLOCK_DOMAINS) dropdown.addOption(domain.value, domain.label);
-      dropdown.setValue(this.draft.domain).onChange((value) => (this.draft.domain = value as BlockDomain));
+      dropdown.setValue(this.draft.domain).onChange((value) => {
+        this.draft.domain = value as BlockDomain;
+        fitKind();
+        fillKinds();
+        showTechnology();
+      });
+    });
+    fieldHelp(new Setting(contentEl).setName("Kind"), "block.kind").addDropdown((dropdown) => {
+      kindChoice = dropdown;
+      fillKinds();
+      dropdown.onChange((value) => (this.draft.kind = value));
     });
     // What the block is changed to is only asked for once it is not simply retained.
     let change: Setting | null = null;
@@ -70,8 +94,9 @@ export class BlockModal extends Modal {
     });
     responsibility.settingEl.classList.add("ac-setting-stacked");
     if (mode === "edit") {
-      fieldHelp(new Setting(contentEl).setName("Technology"), "block.technology")
+      technology = fieldHelp(new Setting(contentEl).setName("Technology"), "block.technology")
         .addText((text) => text.setValue(this.draft.technology).onChange((value) => (this.draft.technology = value)));
+      showTechnology();
       if (others.length > 0) {
         const heading = contentEl.createEl("h4", { text: "Depends on", cls: "ac-field-label" });
         addHelpIcon(heading, FIELD_HELP["block.dependsOn"]);

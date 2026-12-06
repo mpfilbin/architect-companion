@@ -94,7 +94,7 @@ describe("the roadmap file", () => {
   });
 
   it("is left alone by a project from a newer version", async () => {
-    await env.vault.seed("P/architect.json", JSON.stringify({ ...JSON.parse(env.vault.text("P/architect.json")!), schemaVersion: 2 }));
+    await env.vault.seed("P/architect.json", JSON.stringify({ ...JSON.parse(env.vault.text("P/architect.json")!), schemaVersion: 3 }));
     for (const write of [
       () => store.upsertWorkPackage(pack()),
       () => store.deleteWorkPackage("WP-001"),

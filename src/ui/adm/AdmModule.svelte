@@ -90,6 +90,6 @@
 </ul>
 {#if undomained > 0}
   <p class="ac-hint ac-adm-note">
-    {undomained} {undomained === 1 ? "building block has" : "building blocks have"} no domain, so {undomained === 1 ? "it is" : "they are"} in neither C nor D. Set a domain in the block's dialog.
+    {undomained} {undomained === 1 ? "building block has" : "building blocks have"} no domain, so {undomained === 1 ? "it is" : "they are"} in none of B, C or D. Set a domain in the block's dialog.
   </p>
 {/if}

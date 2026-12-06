@@ -55,18 +55,20 @@ describe("the Gap analysis tab", () => {
         block("c", "Kafka", { state: "new", domain: "technology", change: "Event backbone" }),
         block("d", "Ledger", { state: "changed", domain: "application", change: "Split by tenant" }),
         block("e", "Reports", { state: "new" }),
+        block("f", "Claims handling", { kind: "Business process", state: "changed", domain: "business", change: "Automate triage" }),
       ],
     });
-    expect([...target.querySelectorAll(".ac-gap-group")].map((row) => row.textContent)).toEqual(["Application", "Technology", "No domain"]);
+    expect([...target.querySelectorAll(".ac-gap-group")].map((row) => row.textContent)).toEqual(["Business", "Application", "Technology", "No domain"]);
     const rows = [...target.querySelectorAll("tbody tr:not(.ac-gap-group)")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()));
     expect(rows).toEqual([
+      ["Claims handlingBusiness process", "✓", "✓", "Changed", "Automate triage", "None"],
       ["LedgerService", "✓", "✓", "Changed", "Split by tenant", "None"],
       ["Old queueService", "✓", "–", "Retired", "Replaced by Kafka", "None"],
       ["KafkaService", "–", "✓", "New", "Event backbone", "None"],
       ["ReportsService", "–", "✓", "New", "", "None"],
     ]);
-    expect([...target.querySelectorAll(".ac-gap-counts li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Retained 1", "Changed 1", "Retired 1", "New 2"]);
-    const second = target.querySelectorAll("tbody tr:not(.ac-gap-group)")[1];
+    expect([...target.querySelectorAll(".ac-gap-counts li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Retained 1", "Changed 2", "Retired 1", "New 2"]);
+    const second = target.querySelectorAll("tbody tr:not(.ac-gap-group)")[2];
     expect(second.querySelector("td:nth-child(2)")?.getAttribute("aria-label")).toBe("In the baseline");
     expect(second.querySelector("td:nth-child(3)")?.getAttribute("aria-label")).toBe("Not in the target");
   });
