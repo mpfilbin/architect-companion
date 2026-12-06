@@ -9,6 +9,9 @@
   /** The menu that is open, if any. */
   let openId = $state<string | null>(null);
   let bar: HTMLElement;
+  /** The one menu button that is a Tab stop; the arrow keys move it, as in a desktop menu bar. */
+  let stop = $state<string | null>(null);
+  let stopId = $derived(menus.some((spec) => spec.id === stop) ? stop : (menus[0]?.id ?? null));
 
   function open(spec: MenuSpec, button: HTMLElement): void {
     const menu = new Menu();
@@ -34,30 +37,47 @@
     menu.showAtPosition({ x: box.left, y: box.bottom });
   }
 
-  /** Left and right move between the menus, as in a desktop menu bar. */
+  /** Left, right, Home and End move between the menus; Down opens the one in focus. */
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     const buttons = [...bar.querySelectorAll<HTMLButtonElement>(".ac-menubar-item")];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const at = buttons.indexOf(bar.ownerDocument.activeElement as HTMLButtonElement);
     if (at < 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const spec = menus[at];
+      if (spec) open(spec, buttons[at]);
+      return;
+    }
+    const to =
+      event.key === "ArrowRight" ? (at + 1) % buttons.length
+      : event.key === "ArrowLeft" ? (at - 1 + buttons.length) % buttons.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? buttons.length - 1
+      : -1;
+    if (to < 0) return;
     event.preventDefault();
-    buttons[(at + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length].focus();
+    buttons[to].focus();
   }
 </script>
 
-<div class="ac-menubar" role="menubar" aria-label={label} tabindex="-1" bind:this={bar} {onkeydown}>
-  {#each menus as spec (spec.id)}
-    <button
-      class="ac-menubar-item ac-menu-{spec.id}"
-      role="menuitem"
-      aria-haspopup="menu"
-      aria-expanded={openId === spec.id}
-      onclick={(event) => open(spec, event.currentTarget)}
-    >
-      <span>{spec.label}</span>
-      <Icon name="chevron-down" />
-    </button>
-  {/each}
+<div class="ac-menubar-row">
+  <div class="ac-menubar" role="menubar" aria-label={label} bind:this={bar} {onkeydown}>
+    {#each menus as spec (spec.id)}
+      <button
+        class="ac-menubar-item ac-menu-{spec.id}"
+        role="menuitem"
+        aria-haspopup="menu"
+        aria-expanded={openId === spec.id}
+        tabindex={stopId === spec.id ? 0 : -1}
+        onfocus={() => (stop = spec.id)}
+        onclick={(event) => open(spec, event.currentTarget)}
+      >
+        <span>{spec.label}</span>
+        <Icon name="chevron-down" />
+      </button>
+    {/each}
+  </div>
   <span class="ac-spacer"></span>
+  <!-- A status is not a menu item, so it sits beside the menubar, not in it. -->
   {@render children?.()}
 </div>

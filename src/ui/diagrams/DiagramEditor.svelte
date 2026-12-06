@@ -88,7 +88,7 @@
     if (next === layout) return;
     layout = next;
     host.plugin.settings.diagramEditorLayout = next;
-    void host.plugin.saveSettings();
+    keepSettings();
   }
 
   // How much of the editor the source takes in each layout; tracked here too, as the settings object is not reactive.
@@ -100,13 +100,22 @@
   let dragging = $state(false);
   let area: HTMLDivElement;
 
+  /** Saves the settings; a failure is said, not left as an unhandled rejection. */
+  function keepSettings(): void {
+    host.plugin.saveSettings().catch((error) => new Notice(`Could not save the setting: ${errorText(error)}`));
+  }
+
   function rememberSplit(): void {
     host.plugin.settings.diagramEditorSplit = { ...split };
-    void host.plugin.saveSettings();
+    keepSettings();
   }
+
+  /** Where the divider was when the drag began, so a click that did not move it saves nothing. */
+  let dragFrom = 0;
 
   function startDrag(event: PointerEvent): void {
     if (event.button !== 0) return;
+    dragFrom = share;
     dragging = true;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     event.preventDefault();
@@ -119,7 +128,7 @@
   function endDrag(): void {
     if (!dragging) return;
     dragging = false;
-    rememberSplit();
+    if (share !== dragFrom) rememberSplit();
   }
 
   /** An arrow moves the divider the way it points; Home and End give the source the least or the most. */

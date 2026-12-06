@@ -130,8 +130,10 @@ export class AutosaveFile {
       return;
     }
     if (disk === null) {
+      // It may have been renamed or moved, not deleted; say so if that costs the user what they just typed.
+      const unsaved = this.options.draft() !== get(this.loaded);
       this.autosave.cancel();
-      new Notice(this.options.goneMessage);
+      new Notice(unsaved ? `${this.options.goneMessage}. If it was renamed or moved, your latest edits were not saved.` : this.options.goneMessage);
       this.close();
       return;
     }

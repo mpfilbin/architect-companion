@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { Notice } from "obsidian";
   import { tick } from "svelte";
   import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
   import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../domain/quality";
+  import { errorText } from "../../domain/errors";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import Tabs from "../components/Tabs.svelte";
@@ -48,7 +50,7 @@
     if (next === collapsed) return;
     collapsed = next;
     host.plugin.settings.collapsedTradeoffs = next;
-    void host.plugin.saveSettings();
+    host.plugin.saveSettings().catch((error) => new Notice(`Could not save the setting: ${errorText(error)}`));
   }
 
   // Ranking: the list order is the rank. A row is dragged by the row itself or moved with Alt+Up / Alt+Down on its handle.

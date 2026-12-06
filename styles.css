@@ -280,7 +280,10 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-table-static tbody tr:hover { background: transparent; }
 .ac-num { font-variant-numeric: tabular-nums; }
 
-.ac-diagram-preview { display: flex; flex-direction: column; gap: var(--size-4-2); min-height: 0; overflow: auto; }
+.ac-diagram-preview { display: flex; flex-direction: column; gap: var(--size-4-2); min-height: 0; overflow: auto; position: relative; }
+/* The hint floats, so showing it does not move the diagram; the last image stays, dimmed, while the next renders. */
+.ac-diagram-preview > .ac-hint { position: absolute; top: var(--size-2-1); right: var(--size-4-2); z-index: 1; pointer-events: none; }
+.ac-diagram-preview.is-rendering .ac-zoom { opacity: 0.6; }
 .ac-diagram-image { display: block; max-width: 100%; background: var(--background-primary); }
 /* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
 .ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -295,8 +298,9 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-zoom-controls button:disabled { opacity: 0.35; cursor: default; }
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
 /* A menu bar under a header: buttons that open drop-down menus, as in a desktop app. */
-.ac-menubar { display: flex; align-items: center; gap: var(--size-2-1); padding: var(--size-2-1) 0; margin-bottom: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
-.ac-menubar .ac-spacer { flex: 1; }
+.ac-menubar-row { display: flex; align-items: center; gap: var(--size-2-1); padding: var(--size-2-1) 0; margin-bottom: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
+.ac-menubar { display: flex; align-items: center; gap: var(--size-2-1); }
+.ac-menubar-row > .ac-spacer { flex: 1; }
 button.ac-menubar-item { display: inline-flex; align-items: center; gap: var(--size-2-1); height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--font-ui-small); background: transparent; box-shadow: none; }
 button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { background: var(--background-modifier-hover); }
 .ac-menubar-item .ac-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
@@ -317,7 +321,7 @@ button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { bac
 .ac-diagram-divider { display: flex; align-items: center; justify-content: center; align-self: stretch; cursor: col-resize; touch-action: none; }
 .ac-diagram-divider::before { content: ""; width: 2px; height: 100%; border-radius: 1px; background: var(--background-modifier-border); }
 .ac-diagram-divider:hover::before, .ac-diagram-divider:focus-visible::before, .ac-diagram-editor.is-resizing .ac-diagram-divider::before { background: var(--interactive-accent); }
-.ac-diagram-divider:focus-visible { outline: none; }
+.ac-diagram-divider:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; border-radius: var(--radius-s); }
 .ac-diagram-editor.is-below > .ac-diagram-divider { cursor: row-resize; align-self: auto; justify-self: stretch; }
 .ac-diagram-editor.is-below > .ac-diagram-divider::before { width: 100%; height: 2px; }
 .ac-diagram-editor.is-resizing { user-select: none; }

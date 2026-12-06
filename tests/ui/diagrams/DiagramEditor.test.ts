@@ -285,6 +285,32 @@ describe("DiagramEditor", () => {
     expect(document.activeElement).toBe(third);
     press("Tab");
     expect(document.activeElement).toBe(third);
+    press("Home");
+    expect(document.activeElement).toBe(first);
+    press("End");
+    expect(document.activeElement).toBe(third);
+  });
+
+  it("makes one menu button a Tab stop, the one in focus, and opens a menu with the down arrow", async () => {
+    const { target } = await setup();
+    const [first, second, third] = [...target.querySelectorAll<HTMLButtonElement>(".ac-menubar-item")];
+    expect([first, second, third].map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    second.focus();
+    flushSync();
+    expect([first, second, third].map((b) => b.tabIndex)).toEqual([-1, 0, -1]);
+    target.querySelector(".ac-menubar")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(menus.at(-1)!.titles).toEqual(["Editor beside diagram", "Editor below diagram"]);
+    expect(second.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps the status beside the menubar, not inside it", async () => {
+    const { target, request } = await setup("flow.dot", "digraph {\n}\n");
+    request.mockImplementation(() => new Promise(() => {}));
+    choose(target, "tools", "Validate");
+    await vi.waitFor(() => expect(target.querySelector(".ac-menubar-status")).not.toBeNull());
+    expect(target.querySelector(".ac-menubar .ac-menubar-status")).toBeNull();
+    expect(target.querySelector(".ac-menubar-row > .ac-menubar-status")).not.toBeNull();
   });
 
   describe("View menu", () => {
@@ -391,6 +417,24 @@ describe("DiagramEditor", () => {
       expect(grid(target).classList.contains("is-resizing")).toBe(false);
       expect(plugin.settings.diagramEditorSplit).toEqual({ beside: 0.3, below: 0.5 });
       expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not save when a click on the divider did not move it", async () => {
+      const { target, plugin } = await setup();
+      area(target);
+      pointer(divider(target), "pointerdown", 500, 0);
+      pointer(divider(target), "pointerup");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("says so when the settings cannot be saved, instead of failing silently", async () => {
+      const { target, plugin } = await setup();
+      area(target);
+      plugin.saveSettings.mockRejectedValueOnce(new Error("disk full"));
+      pointer(divider(target), "pointerdown", 500, 0);
+      pointer(divider(target), "pointermove", 340, 0);
+      pointer(divider(target), "pointerup");
+      await vi.waitFor(() => expect(notices).toContain("Could not save the setting: disk full"));
     });
 
     it("ignores the pointer moving over the divider when it is not held, and a button other than the main one", async () => {

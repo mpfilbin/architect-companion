@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { TldrawUiToolbarButton, useEditor, useValue, type Editor } from "tldraw";
 import { BASE_LAYER_ID, type SketchLayer } from "../../../domain/sketch-layers";
 import { controllerFor } from "./layer-controller";
@@ -193,6 +193,8 @@ interface RowProps {
 function LayerRow(props: RowProps) {
   const { layer, count } = props;
   const [draft, setDraft] = useState(layer.name);
+  // Escape cancels; the box losing focus as it goes away must not then save what was typed.
+  const cancelled = useRef(false);
 
   if (props.confirming) {
     return (
@@ -220,12 +222,20 @@ function LayerRow(props: RowProps) {
           aria-invalid={draft.trim() === ""}
           autoFocus
           value={draft}
-          onFocus={(event) => event.currentTarget.select()}
+          onFocus={(event) => {
+            cancelled.current = false;
+            event.currentTarget.select();
+          }}
           onChange={(event) => setDraft(event.currentTarget.value)}
-          onBlur={() => props.onRename(draft)}
+          onBlur={() => {
+            if (!cancelled.current) props.onRename(draft);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") props.onRename(draft);
-            if (event.key === "Escape") props.onCancelEdit();
+            if (event.key === "Escape") {
+              cancelled.current = true;
+              props.onCancelEdit();
+            }
           }}
         />
       ) : (
