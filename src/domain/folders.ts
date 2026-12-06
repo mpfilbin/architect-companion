@@ -71,6 +71,7 @@ export function newFolderName(parent: string, input: string, exportsReserved = t
   if (!name) throw new Error("Folder name is required");
   if (FORBIDDEN.test(name)) throw new Error('Folder names can\'t contain \\ / : * ? " < > | # ^ [ ]');
   if (name.startsWith(".") || name.endsWith(".")) throw new Error("Folder names can't start or end with a dot");
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(name)) throw new Error(`"${name}" is a reserved name on Windows; choose another`);
   if (exportsReserved && !parent && name.toLowerCase() === EXPORTS_FOLDER) throw new Error('"exports" is reserved for exported files');
   return name;
 }

@@ -202,8 +202,13 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     await this.saveSettings();
   }
 
+  /** What data.json held, so keys this version does not know (a newer version's, or the user's) survive its saves. */
+  private storedData: Record<string, unknown> = {};
+
   async loadSettings(): Promise<void> {
-    this.settings = mergeSettings(await this.loadData());
+    const stored: unknown = await this.loadData();
+    this.storedData = stored && typeof stored === "object" && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+    this.settings = mergeSettings(stored);
     const { enabled, url } = this.settings.kroki;
     if (enabled && !isKrokiHostTrusted(this.app, url)) {
       new Notice(`Kroki is switched on in this vault's settings for ${url}, but this device has not confirmed that server, so diagrams are not sent to it. Turn it on in the Architect Companion settings to confirm.`, 15000);
@@ -211,6 +216,6 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   }
 
   async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+    await this.saveData({ ...this.storedData, ...this.settings });
   }
 }

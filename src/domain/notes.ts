@@ -74,8 +74,11 @@ const MAX_NOTE_NAME = 100;
 
 /** A readable file name from a typed title; " 2", " 3", … on a clash. */
 export function noteFileName(title: string, taken: (name: string) => boolean): string {
-  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_NAME).trim();
+  // A typed ".md" is the extension, not part of the name; the file gets one extension, as Obsidian's own do.
+  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim().replace(/\.md$/i, "").trim().slice(0, MAX_NOTE_NAME).trim();
   if (!base) throw new Error("Note name is required");
+  // `Design.excalidraw.md` is an Excalidraw drawing to Obsidian, which the Notes list leaves out, so it would never appear.
+  if (/\.excalidraw$/i.test(base)) throw new Error("Note names can't end in .excalidraw: that is a drawing, not a note");
   if (base.startsWith(".")) throw new Error("Note name can't start with a dot");
   if (RESERVED_NAME.test(base)) throw new Error(`"${base}" is a reserved file name on Windows; choose another`);
   let name = `${base}.md`;

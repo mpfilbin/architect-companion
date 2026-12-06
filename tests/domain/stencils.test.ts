@@ -49,6 +49,9 @@ describe("stencils", () => {
   it("validates the stencil folder", () => {
     for (const ok of ["Stencils", "Design/Stencils"]) expect(isValidStencilFolder(ok), ok).toBe(true);
     for (const bad of ["", "  ", "/abs", "../x", "a/./b", "a//b", ".hidden", "a/.b", "a\\b"]) expect(isValidStencilFolder(bad), bad).toBe(false);
+    // Names the first createFolder would fail on: trailing space or dot, characters a file system refuses, Windows device names.
+    for (const bad of ["Stencils ", "a/b ", "What?", "a:b", "x*y", 'q"q', "a<b>", "a|b", "Stencils.", "con", "Design/NUL", "com1.txt", "a\u0001b"]) expect(isValidStencilFolder(bad), bad).toBe(false);
+    for (const ok of ["Con tent", "Console", "My stencils (v2)", "Design/2026"]) expect(isValidStencilFolder(ok), ok).toBe(true);
   });
   const validContent = { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: { schemaVersion: 2, sequences: {} } };
   it("accepts only content tldraw can place", () => {

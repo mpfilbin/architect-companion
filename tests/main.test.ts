@@ -77,6 +77,14 @@ describe("ArchitectCompanionPlugin", () => {
     expect(plugin.data.tldrawLicenseKey).toBe("tldraw-key");
   });
 
+  it("keeps keys of data.json that this version does not know when settings are saved", async () => {
+    const { plugin } = await load({ recentProjects: [], futureSetting: { a: 1 } });
+    await plugin.rememberProject("A", "Alpha");
+    expect(plugin.data.futureSetting).toEqual({ a: 1 });
+    expect(plugin.data.recentProjects.map((item: any) => item.path)).toEqual(["A"]);
+    expect(plugin.settings).not.toHaveProperty("futureSetting");
+  });
+
   it("does not write the settings again when the project and name are the ones remembered last", async () => {
     const { plugin } = await load();
     const save = vi.spyOn(plugin, "saveData");

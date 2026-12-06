@@ -142,6 +142,16 @@ describe("ProjectStore architecture", () => {
       expect(read().blocks).toEqual([]);
     });
 
+    it("does not leave the project stamped when the business block itself is refused", async () => {
+      const { env, store, read } = await setup({ primaryStyleId: "", integrationPattern: "", blocks: [] });
+      // A system.json whose entry has no id: saving would drop it, so the store refuses to write the block.
+      await env.vault.seed(FILE, JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [{ name: "No id" }] }));
+      await expect(store.upsertBlock(block({ domain: "business" }))).rejects.toThrow();
+      expect(meta(env).schemaVersion).toBe(1);
+      expect(JSON.parse(env.vault.text(FILE)!).blocks).toEqual([{ name: "No id" }]);
+      void read;
+    });
+
     it("still refuses a project from a newer format than this one", async () => {
       const { env, store } = await setup();
       await env.vault.seed("P/architect.json", JSON.stringify({ ...meta(env), schemaVersion: 3 }));

@@ -65,6 +65,14 @@ describe("ProjectStore.open and loadAll", () => {
     await expect(ProjectStore.open(env.app, "Plain")).rejects.toThrow("This folder is not an Architect Companion project");
   });
 
+  it("does not list a README or an index in the decisions folder as a decision", async () => {
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "A"\n---\n');
+    for (const stray of ["README.md", "readme.md", "Index.md", "template.md", "_notes.md"]) await env.vault.seed(`P/decisions/${stray}`, "# About these decisions\n");
+    const store = await ProjectStore.open(env.app, "P");
+    expect((await store.loadAll()).adrs.map((adr) => adr.fileName)).toEqual(["0001-a.md"]);
+  });
+
   it("loads every module, counts diagrams and sketches, and tolerates missing files", async () => {
     await seedProject(env.vault, "P");
     await env.vault.seed("P/diagrams/context.mmd", "graph TD");

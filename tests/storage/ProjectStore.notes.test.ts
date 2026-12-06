@@ -153,6 +153,16 @@ describe("ProjectStore notes", () => {
     expect(index).toContain("report: []");
   });
 
+  it("puts only a project note or a linked note in the report, not any file of the vault", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Elsewhere/Private.md", "private");
+    await vault.seed("P/notes/Kickoff.md", "# Kickoff\n");
+    await expect(store.setInReport("Elsewhere/Private.md", true)).rejects.toThrow("That note no longer exists");
+    expect(vault.text(`P/${NOTES_INDEX}`)).not.toContain("Private");
+    await store.setInReport("P/notes/Kickoff.md", true);
+    expect(vault.text(`P/${NOTES_INDEX}`)).toContain("Kickoff");
+  });
+
   it("offers link candidates outside the project, not already linked", async () => {
     const { vault, store } = await setup();
     await vault.seed("Team/B.md", "b");
