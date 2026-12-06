@@ -1,6 +1,6 @@
 # Layers in sketches
 
-Status: draft 2026-12-05, awaiting review of the four choices under "Decisions".
+Status: approved 2026-12-05, with the four choices under "Decisions".
 
 ## Goal
 
