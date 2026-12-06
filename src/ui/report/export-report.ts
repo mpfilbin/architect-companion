@@ -23,6 +23,7 @@ export function openExportReport(
   new ExportReportModal(app, {
     pdfAvailable: BrowserWindow !== null,
     saveOutside: saveOutside !== null,
+    krokiHost: plugin.kroki.enabled ? plugin.kroki.url : undefined,
     onsubmit: async (format, destination) => {
       const relative = format === "pdf" ? REPORT_PDF : REPORT_NOTE;
       const outside = destination === "outside" && saveOutside !== null;

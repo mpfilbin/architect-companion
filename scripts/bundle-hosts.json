@@ -1,0 +1,32 @@
+{
+  "_note": "Every host the production bundle (main.js) refers to by http(s) URL, and why that is not a network use of the plugin. scripts/check-bundle.mjs fails the build on a host that is not listed. A new host after a dependency or tldraw upgrade needs a look at what uses it, then a line here (threat model C-15).",
+  "hosts": {
+    "architect.local": "The base URL of the report window (PDF export, C-13); nothing is fetched from it.",
+    "cdn.tldraw.com": "tldraw's CDN base URL; counted separately below. Asset defaults built from it are all overridden; its one live use is the license check (C-15).",
+    "codepen.io": "An embed definition in tldraw; embeds are disabled (EmbedShapeUtil has no definitions).",
+    "codesandbox.io": "An embed definition in tldraw; embeds are disabled.",
+    "css-tricks.com": "A link in a dependency's comment or message.",
+    "example.com": "A placeholder in an example or message string.",
+    "formatjs.github.io": "A documentation link in an error message of the intl library.",
+    "gist.github.com": "An embed definition in tldraw; embeds are disabled.",
+    "github.com": "Links in dependency messages and embed definitions; nothing is fetched.",
+    "jedwatson.github.io": "A link in a dependency's comment.",
+    "kroki.io": "The default Kroki server in the setting; used only once the user has confirmed it (C-12).",
+    "player.vimeo.com": "An embed definition in tldraw; embeds are disabled.",
+    "prosemirror.net": "A link in a dependency's comment.",
+    "react.dev": "A documentation link in a React error message.",
+    "scratch.mit.edu": "An embed definition in tldraw; embeds are disabled.",
+    "sindresorhus.com": "A link in a dependency's comment.",
+    "support.google.com": "An embed definition in tldraw; embeds are disabled.",
+    "svelte.dev": "Documentation links in Svelte's error and warning messages.",
+    "tldraw.dev": "Documentation links in tldraw's messages.",
+    "vimeo.com": "An embed definition in tldraw; embeds are disabled.",
+    "www.figma.com": "An embed definition in tldraw; embeds are disabled.",
+    "www.getoutline.com": "An embed definition in tldraw; embeds are disabled.",
+    "www.google.com": "An embed definition in tldraw; embeds are disabled.",
+    "www.omg.org": "An XML namespace in diagram strings; not fetched.",
+    "www.val.town": "An embed definition in tldraw; embeds are disabled.",
+    "www.w3.org": "XML, SVG and HTML namespace URIs; not fetched.",
+    "www.youtube.com": "An embed definition in tldraw; embeds are disabled."
+  }
+}

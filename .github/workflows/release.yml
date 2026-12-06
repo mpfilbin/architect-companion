@@ -7,14 +7,25 @@ on:
     paths:
       - manifest.json
 
+# One release at a time, and a later push waits for the one running instead of racing it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
-  release:
-    name: Build and release
+  # Runs dependency code (npm ci, the build), so it has no write access and keeps no token in the checkout.
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -25,20 +36,54 @@ jobs:
 
       - name: Read version from manifest
         id: version
-        run: echo "version=$(node -p "require('./manifest.json').version")" >> $GITHUB_OUTPUT
+        run: |
+          version="$(node -p "require('./manifest.json').version")"
+          package="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$package" ]; then
+            echo "manifest.json ($version) and package.json ($package) disagree" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - run: npm test
 
       - name: Build plugin
         run: npm run build
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin
+          path: |
+            main.js
+            manifest.json
+            styles.css
+          if-no-files-found: error
+
+  # Only publishes what the build job made; it runs none of the repository's code.
+  release:
+    name: Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin
+
       - name: Create GitHub release
         run: |
-          if gh release view "${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
-            echo "Release ${{ steps.version.outputs.version }} already exists, skipping."
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists, skipping."
           else
-            gh release create "${{ steps.version.outputs.version }}" \
+            # --target: the tag goes on the commit that was built, not on whatever master is by now.
+            gh release create "$VERSION" \
               main.js manifest.json styles.css \
-              --title "${{ steps.version.outputs.version }}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$VERSION" \
               --generate-notes
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}

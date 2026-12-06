@@ -9,7 +9,7 @@ export class ExportReportModal extends FormModal {
   private format: ReportExportFormat = "md";
   private destination: ExportDestination = "project";
 
-  constructor(app: App, private readonly options: { pdfAvailable: boolean; saveOutside?: boolean; onsubmit: (format: ReportExportFormat, destination: ExportDestination) => Promise<boolean> }) {
+  constructor(app: App, private readonly options: { pdfAvailable: boolean; saveOutside?: boolean; krokiHost?: string; onsubmit: (format: ReportExportFormat, destination: ExportDestination) => Promise<boolean> }) {
     super(app);
   }
 
@@ -25,6 +25,10 @@ export class ExportReportModal extends FormModal {
         cls: "ac-hint",
         text: "PDF export isn't available in this Obsidian version. Export the Markdown note and use Obsidian's Export to PDF.",
       });
+    }
+    if (this.options.krokiHost) {
+      // Rendering the report's diagrams is the one place a whole project's sources leave at once.
+      this.contentEl.createEl("p", { cls: "ac-hint", text: `Diagrams that are not Mermaid are sent to ${this.options.krokiHost} to be drawn in the report.` });
     }
     if (this.options.saveOutside) addDestinationSetting(this.contentEl, (destination) => (this.destination = destination));
     new Setting(this.contentEl).setName("Export").addButton((button) =>

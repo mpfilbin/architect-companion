@@ -43,6 +43,17 @@ describe("openExportReport", () => {
     );
   });
 
+  it("names the Kroki server in the dialog when diagrams will be sent to it, and says nothing when Kroki is off", async () => {
+    const off = await setup();
+    openExportReport(off.env.app, off.plugin, off.project, () => null);
+    expect(modals.at(-1)!.contentEl.textContent).not.toContain("are sent to");
+    resetObsidianStandIn();
+    const on = await setup();
+    on.plugin.kroki = new KrokiClient(() => ({ enabled: true, url: "https://kroki.example.com" }), vi.fn());
+    openExportReport(on.env.app, on.plugin, on.project, () => null);
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Diagrams that are not Mermaid are sent to https://kroki.example.com to be drawn in the report.");
+  });
+
   it("offers PDF when Electron is available", async () => {
     const { env, project, plugin } = await setup();
     openExportReport(env.app, plugin, project, () => (function () {}) as never);

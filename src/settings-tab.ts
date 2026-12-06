@@ -157,7 +157,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
   private confirmHost(url: string): Promise<boolean> {
     return confirmAction(this.app, {
       title: "Send diagrams to Kroki?",
-      message: `Diagram source will be sent to ${url} when you render or export a diagram. Mermaid always renders locally.`,
+      message: `Diagram source will be sent to ${url} when you render or export a diagram, and the preview refreshes as you type, so source you are still writing is sent too. Exporting the report sends every diagram that is not Mermaid. Mermaid always renders locally.`,
       confirmText: "Enable",
     });
   }
