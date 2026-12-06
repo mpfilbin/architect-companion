@@ -108,6 +108,15 @@ describe("mountSketch license key", () => {
   });
 });
 
+describe("mountSketch links", () => {
+  it("trusts only web and mail links, so a crafted file cannot launch an app link without the confirmation", async () => {
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await island.whenReady();
+    expect(tldrawProps.last!.options).toEqual({ trustedLinkProtocols: ["http:", "https:", "mailto:"] });
+    island.unmount();
+  });
+});
+
 describe("mountSketch attribution", () => {
   it("gives tldraw no current user, so opening a sketch writes no user record into it", async () => {
     const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });

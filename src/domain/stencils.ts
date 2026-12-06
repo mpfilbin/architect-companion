@@ -1,4 +1,5 @@
 import { overBytes } from "./encoding";
+import { withoutTrailingSlashes } from "./kroki-url";
 import { slugify } from "./slug";
 
 /** The stencil library: groups of pictures and saved shapes, one JSON file per group. Pure; no obsidian, no DOM. */
@@ -214,6 +215,6 @@ export function isValidStencilFolder(value: string): boolean {
 /** The folder as the setting stores it (trimmed, no trailing slash), or null when it is not valid. */
 export function normalizeStencilFolder(input: string): string | null {
   if (typeof input !== "string") return null;
-  const folder = input.trim().replace(/\/+$/, "");
+  const folder = withoutTrailingSlashes(input.trim());
   return isValidStencilFolder(folder) ? folder : null;
 }

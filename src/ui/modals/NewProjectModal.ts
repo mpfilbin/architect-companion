@@ -48,12 +48,14 @@ export class NewProjectModal extends FormModal {
   }
 
   private async submit(): Promise<void> {
-    try {
-      const store = await ProjectStore.create(this.app, this.parent, this.name, this.description);
-      this.close();
-      this.onCreated(store);
-    } catch (error) {
-      new Notice(errorText(error));
-    }
+    await this.once(async () => {
+      try {
+        const store = await ProjectStore.create(this.app, this.parent, this.name, this.description);
+        this.close();
+        this.onCreated(store);
+      } catch (error) {
+        new Notice(errorText(error));
+      }
+    });
   }
 }

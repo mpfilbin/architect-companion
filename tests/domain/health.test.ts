@@ -41,6 +41,20 @@ describe("projectHealth", () => {
     expect(ids).toEqual(["risks-unacceptable", "risks-no-decision"]);
   });
 
+  it("lists the issues most severe first, and in the order they are checked within a tone", () => {
+    const data = emptyData();
+    // No style chosen (orange), a vague requirement (yellow), a dangling link (orange), an unacceptable risk (red).
+    data.requirements.items = [requirement({ statement: "The UI must be fast", adrIds: ["0009"] })];
+    data.risks.items = [risk()];
+    const issues = projectHealth(data, NOW);
+    const rank = { red: 0, orange: 1, yellow: 2 };
+    expect(issues.map((issue) => rank[issue.tone])).toEqual([...issues.map((issue) => rank[issue.tone])].sort());
+    expect(issues[0].tone).toBe("red");
+    expect(issues.at(-1)!.tone).toBe("yellow");
+    const orange = issues.filter((issue) => issue.tone === "orange").map((issue) => issue.id);
+    expect(orange.indexOf("no-style")).toBeLessThan(orange.indexOf("links-dangling"));
+  });
+
   it("ignores closed risks", () => {
     const data = emptyData();
     data.architecture.primaryStyleId = "layered";

@@ -66,6 +66,7 @@ export function normalizeMeta(value: unknown, folderPath: string): ProjectMeta {
     description: asString(value.description),
     created: asString(value.created, new Date().toISOString()),
     updated: asString(value.updated, new Date().toISOString()),
+    retiredIds: asStringList(value.retiredIds),
   };
 }
 

@@ -3,7 +3,11 @@ import type { Requirement } from "./types";
 const VAGUE =
   /\b(fast|quick|slow|user-friendly|easy to use|easy|robust|flexible|intuitive|seamless|efficient|scalable|reliable|secure|performant|high quality|state of the art|appropriate|reasonable|good|better|etc|and so on|as needed)\b/i;
 
-const MEASURE = /\d|\b(ms|milliseconds?|seconds?|minutes?|hours?|days?|%|percent|rps|tps|users?|requests?|nines)\b/i;
+/**
+ * A measure is a number: a digit, or a spelled one. A unit alone ("users", "requests", "seconds") is not one, so
+ * "responsive for all users" does not pass for a quality target.
+ */
+const MEASURE = /\d|\b(two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|hundred|thousand|million|billion)\b/i;
 
 export interface RequirementFlag {
   id: string;
@@ -14,7 +18,8 @@ export function qualifyRequirement(item: Requirement): string[] {
   const issues: string[] = [];
   const text = `${item.statement} ${item.acceptanceCriteria}`;
   if (!item.statement.trim()) issues.push("Statement is empty");
-  if (VAGUE.test(item.statement)) issues.push("Wording is vague. Name the person, the condition, and the measure.");
+  // A word such as "reliable" next to a number ("99.9% reliable") is made specific by it.
+  if (VAGUE.test(item.statement) && !MEASURE.test(item.statement)) issues.push("Wording is vague. Name the person, the condition, and the measure.");
   if (!item.source.trim()) issues.push("Source is missing. Who asked, or which constraint forces this?");
   if (item.type === "non-functional" && !MEASURE.test(text)) {
     issues.push("Quality requirement has no measure. Add a number, unit, or threshold.");

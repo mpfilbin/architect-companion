@@ -21,6 +21,7 @@ import { chooseImportMode } from "../../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";
 import { StencilGroupModal } from "../../../src/ui/sketches/StencilGroupModal";
 import { StencilNameModal } from "../../../src/ui/sketches/StencilNameModal";
+import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -237,3 +238,85 @@ describe("Enter in each dialog", () => {
     expect(modal.isOpen).toBe(true);
   });
 });
+
+describe("a dialog that is still working", () => {
+  const app = (): App => makeApp().app;
+
+  /** An `onsubmit` that stays busy until `finish()`, and counts how often it was started. */
+  function slow() {
+    let finish: (ok: boolean) => void = () => {};
+    const onsubmit = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    return { onsubmit, finish: (ok = true) => finish(ok) };
+  }
+
+  /** Presses the dialog's main button twice (a double click) and Enter once more, then lets the work finish. */
+  async function pressTwice(modal: unknown, work: ReturnType<typeof slow>, expectedCalls = 1) {
+    const { contentEl } = modal as { contentEl: HTMLElement };
+    const button = () => contentEl.querySelector<HTMLButtonElement>("button.mod-cta")!;
+    button().click();
+    button().click();
+    enter(modal);
+    await vi.waitFor(() => expect(work.onsubmit).toHaveBeenCalledTimes(expectedCalls));
+    await Promise.resolve();
+    expect(work.onsubmit).toHaveBeenCalledTimes(expectedCalls);
+    work.finish();
+    await vi.waitFor(() => expect((modal as { isOpen: boolean }).isOpen).toBe(false));
+  }
+
+  const cases: [string, (onsubmit: (...args: never[]) => Promise<boolean>) => FormModal][] = [
+    ["Add transition", (onsubmit) => new TransitionModal(app(), { mode: "add", transition: blankTransition([]), onsubmit: onsubmit as never })],
+    ["Add building block", (onsubmit) => new BlockModal(app(), { mode: "edit", block: newBlock({ name: "API", kind: "Tier", responsibility: "" }, "b1"), kinds: ["Tier"], others: [], onsubmit: onsubmit as never })],
+    ["Export report", (onsubmit) => new ExportReportModal(app(), { pdfAvailable: false, onsubmit: onsubmit as never })],
+    ["Export diagram, sketch", (onsubmit) => new ExportFormatModal(app(), { title: "Export", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", onsubmit: onsubmit as never })],
+    ["New sketch", (onsubmit) => new NewSketchModal(app(), onsubmit as never)],
+    ["Save as stencil", (onsubmit) => new StencilGroupModal(app(), { title: "Add", groups: ["Shapes"], defaultGroup: "Shapes", askName: false, submitText: "Add", onsubmit: onsubmit as never })],
+    ["Rename stencil", (onsubmit) => new StencilNameModal(app(), { title: "Rename", label: "Name", value: "Box", submitText: "Rename", onsubmit: onsubmit as never })],
+    ["Edit project details", (onsubmit) => new EditDetailsModal(app(), { name: "Ledger", description: "" }, onsubmit as never)],
+  ];
+
+  for (const [label, make] of cases) {
+    it(`runs "${label}" once for a double click and an Enter`, async () => {
+      const work = slow();
+      const modal = make(work.onsubmit as never);
+      modal.open();
+      await pressTwice(modal, work);
+    });
+  }
+
+  it("creates a project once, whatever is pressed while it is being created", async () => {
+    const env = makeApp();
+    const create = vi.spyOn(ProjectStore, "create");
+    let release: () => void = () => {};
+    create.mockImplementation(() => new Promise((_resolve, reject) => (release = () => reject(new Error("stop")))));
+    const modal = new NewProjectModal(env.app, vi.fn());
+    modal.open();
+    settingNamed("Name").texts[0].change("Ledger");
+    const button = modal.contentEl.querySelector<HTMLButtonElement>("button.mod-cta")!;
+    button.click();
+    button.click();
+    enter(modal);
+    await Promise.resolve();
+    expect(create).toHaveBeenCalledTimes(1);
+    release();
+    await vi.waitFor(() => expect(notices).toContain("stop"));
+    // Once it has failed the dialog can be tried again.
+    button.click();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    create.mockRestore();
+  });
+
+  it("says the report is being exported while it is, and the dialog works again if it fails", async () => {
+    const work = slow();
+    const modal = new ExportReportModal(app(), { pdfAvailable: false, onsubmit: work.onsubmit });
+    modal.open();
+    const button = settingNamed("Export").buttons[0];
+    button.buttonEl.click();
+    await vi.waitFor(() => expect(button.disabled).toBe(true));
+    expect(button.text).toBe("Exporting…");
+    work.finish(false);
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+    expect(button.text).toBe("Export");
+    expect(modal.isOpen).toBe(true);
+  });
+});
+

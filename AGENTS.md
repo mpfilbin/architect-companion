@@ -1,6 +1,6 @@
 # Agent Instructions
 
-Architect Companion is an Obsidian plugin (TypeScript + Svelte 5, bundled with esbuild, tested with Vitest). It is desktop-only and makes no network requests except to the Kroki server, and only when the user has enabled it.
+Architect Companion is an Obsidian plugin (TypeScript + Svelte 5, bundled with esbuild, tested with Vitest). It is desktop-only. Its own code makes no network requests except to the Kroki server, and only when the user has enabled it and confirmed that server on this device; tldraw makes one license request, and the Notes preview loads remote content that a note itself references, as Obsidian's reading view does (see README, Network use, and the threat model).
 
 ## Branches, commits and pull requests
 

@@ -13,14 +13,16 @@ if [ $# -eq 0 ]; then
   exit 1
 fi
 
-VAULT_PATH="$1"
-
-if [ ! -d "$VAULT_PATH" ]; then
-  echo "Error: Vault path does not exist: $VAULT_PATH"
+if [ ! -d "$1" ]; then
+  echo "Error: Vault path does not exist: $1"
   exit 1
 fi
+# Absolute, because the build runs in the repository, whatever directory this was started from.
+VAULT_PATH="$(cd "$1" && pwd)"
 
 PLUGIN_DIR="$VAULT_PATH/.obsidian/plugins/$PLUGIN_ID"
+
+cd "$REPO_ROOT"
 
 echo "→ Building plugin..."
 npm run build

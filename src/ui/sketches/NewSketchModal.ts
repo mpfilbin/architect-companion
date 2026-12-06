@@ -30,7 +30,9 @@ export class NewSketchModal extends FormModal {
         .setButtonText("Create")
         .setCta()
         .onClick(async () => {
-          if (await this.onsubmit(this.title, this.folder)) this.close();
+          await this.once(async () => {
+            if (await this.onsubmit(this.title, this.folder)) this.close();
+          });
         }),
     );
   }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import {
   adrFileName,
+  adrIdFromFileName,
   applySupersede,
   blankAdr,
   nextAdrId,
@@ -133,5 +134,85 @@ describe("applySupersede", () => {
     expect(applySupersede(sampleAdr({ supersedes: "0001" }), [old])).toBeNull();
     const done = sampleAdr({ status: "superseded" });
     expect(applySupersede(sampleAdr({ id: "0002", fileName: "0002-y.md", supersedes: "0001" }), [done])).toBeNull();
+  });
+});
+
+const roundTrip = (fileName: string, raw: string) => serializeAdr(parseAdr(fileName, raw, parseYaml).adr, stringifyYaml);
+
+describe("an ADR with code in it", () => {
+  const body = (fence: string) =>
+    `---\nid: "0001"\ntitle: "T"\nstatus: accepted\ndate: 2026-01-01\n---\n\n## Context\n\nSetup:\n\n${fence}bash\n## install deps\nnpm i\n${fence}\n\nafter the fence\n\n## Decision\n\nGo.\n`;
+
+  for (const fence of ["```", "~~~", "````"]) {
+    it(`keeps a "## " line inside a ${fence} fence in its section`, () => {
+      const { adr } = parseAdr("0001-t.md", body(fence), parseYaml);
+      expect(adr.context).toBe(`Setup:\n\n${fence}bash\n## install deps\nnpm i\n${fence}\n\nafter the fence`);
+      expect(adr.decision).toBe("Go.");
+      expect(adr.extraSections).toEqual([]);
+    });
+
+    it(`writes it back as it was (${fence})`, () => {
+      const once = roundTrip("0001-t.md", body(fence));
+      expect(roundTrip("0001-t.md", once)).toBe(once);
+      expect(parseAdr("0001-t.md", once, parseYaml).adr.context).toContain("## install deps\nnpm i");
+    });
+  }
+
+  it("reads a heading again once the fence has closed, and runs an unclosed fence to the end", () => {
+    const closed = parseAdr("0001-t.md", "## Context\n\n```\n## in\n```\n\n## Decision\n\nGo.\n", parseYaml).adr;
+    expect([closed.context, closed.decision]).toEqual(["```\n## in\n```", "Go."]);
+    const open = parseAdr("0001-t.md", "## Context\n\n```\n## in\n\n## Decision\n\nGo.\n", parseYaml).adr;
+    expect(open.decision).toBe("");
+    expect(open.extraSections).toEqual([]);
+  });
+
+  it("does not close a fence on a shorter or different marker", () => {
+    const { adr } = parseAdr("0001-t.md", "## Context\n\n````\n```\n## in\n````\n\n## Decision\n\nGo.\n", parseYaml);
+    expect(adr.context).toBe("````\n```\n## in\n````");
+    expect(adr.decision).toBe("Go.");
+  });
+
+  it("keeps the indentation of a section that starts with an indented code block", () => {
+    const text = "## Context\n\n    indented();\n    more();\n\n## Decision\n\nGo.\n";
+    const { adr } = parseAdr("0001-t.md", text, parseYaml);
+    expect(adr.context).toBe("    indented();\n    more();");
+    expect(serializeAdr(adr, stringifyYaml)).toContain("## Context\n\n    indented();\n    more();\n");
+  });
+});
+
+describe("an ADR's status", () => {
+  const status = (value: string) => parseAdr("0001-t.md", `---\nid: "0001"\nstatus: ${value}\n---\n`, parseYaml);
+
+  it("is read whatever its case, as adr-tools and MADR write it", () => {
+    expect(status("Accepted").adr.status).toBe("accepted");
+    expect(status('"  DEPRECATED "').adr.status).toBe("deprecated");
+    expect(status("Accepted").problem).toBeUndefined();
+    expect(roundTrip("0001-t.md", "---\nid: \"0001\"\nstatus: Accepted\n---\n")).toContain("status: accepted\n");
+  });
+
+  it("is shown as proposed, with a problem that says why, when it is not one this app knows", () => {
+    const { adr, problem } = status("Rejected");
+    expect(adr.status).toBe("proposed");
+    expect(problem).toBe('Status "Rejected" is not one of proposed, accepted, deprecated, superseded; it is shown as proposed.');
+  });
+});
+
+describe("an ADR's id", () => {
+  it("comes from the number its file name starts with", () => {
+    expect(adrIdFromFileName("0007-use-x.md")).toBe("0007");
+    expect(adrIdFromFileName("7-use-x.md")).toBe("0007");
+    expect(parseAdr("0003-x.md", "# x", parseYaml).adr.id).toBe("0003");
+  });
+
+  it("is empty, not made up from the first four characters, when the name has no number", () => {
+    for (const name of ["adr-001-use-postgres.md", "adr-002-use-kafka.md", "2026-01-05-use-x.md", "20240105-use-x.md", "notes.md"]) {
+      expect(adrIdFromFileName(name), name).toBe("");
+      expect(parseAdr(name, "# x", parseYaml).adr.id, name).toBe("");
+    }
+  });
+
+  it("does not push the next id to a year when a file is named with a date", () => {
+    const adrs = ["2026-01-05-use-x.md", "20240105-y.md", "0002-z.md"].map((name) => parseAdr(name, "# x", parseYaml).adr);
+    expect(nextAdrId(adrs)).toBe("0003");
   });
 });

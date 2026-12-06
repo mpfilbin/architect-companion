@@ -34,12 +34,14 @@ export class InitProjectModal extends FormModal {
   }
 
   private async submit(): Promise<void> {
-    try {
-      const store = await ProjectStore.initialize(this.app, this.folderPath, this.name, this.description);
-      this.close();
-      this.onCreated(store);
-    } catch (error) {
-      new Notice(errorText(error));
-    }
+    await this.once(async () => {
+      try {
+        const store = await ProjectStore.initialize(this.app, this.folderPath, this.name, this.description);
+        this.close();
+        this.onCreated(store);
+      } catch (error) {
+        new Notice(errorText(error));
+      }
+    });
   }
 }

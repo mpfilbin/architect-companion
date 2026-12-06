@@ -1,6 +1,7 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
 import { normalizeStencilFolder } from "./domain/stencils";
+import { isKrokiHostTrusted, trustKrokiHost } from "./services/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "./settings";
 import { accepts, markRequired } from "./ui/components/required";
 import { confirmAction } from "./ui/modals/ConfirmModal";
@@ -97,16 +98,19 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
 
   private displayDiagrams(containerEl: HTMLElement): void {
     const kroki = this.plugin.settings.kroki;
+    // data.json can say on while this device has not confirmed the server: that is off, and turning it on asks.
+    const trusted = isKrokiHostTrusted(this.app, kroki.url);
     new Setting(containerEl).setName("Diagrams").setHeading();
     new Setting(containerEl)
       .setName("Render non-Mermaid diagrams with Kroki")
       .setDesc("Diagram source is sent to this server when you render or export. Mermaid always renders locally.")
       .addToggle((toggle) =>
-        toggle.setValue(kroki.enabled).onChange(async (on) => {
+        toggle.setValue(kroki.enabled && trusted).onChange(async (on) => {
           if (on && !(await this.confirmHost(kroki.url))) {
             toggle.setValue(false);
             return;
           }
+          if (on) trustKrokiHost(this.app, kroki.url);
           kroki.enabled = on;
           await this.plugin.saveSettings();
         }),
@@ -139,7 +143,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
     );
     new Setting(containerEl).setName("Test connection").addButton((button) =>
       button.setButtonText("Test").onClick(async () => {
-        if (!this.plugin.settings.kroki.enabled) {
+        if (!this.plugin.kroki.enabled) {
           new Notice("Turn on Kroki rendering first.");
           return;
         }
@@ -153,7 +157,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
   private confirmHost(url: string): Promise<boolean> {
     return confirmAction(this.app, {
       title: "Send diagrams to Kroki?",
-      message: `Diagram source will be sent to ${url} when you render or export a diagram. Mermaid always renders locally.`,
+      message: `Diagram source will be sent to ${url} when you render or export a diagram, and the preview refreshes as you type, so source you are still writing is sent too. Exporting the report sends every diagram that is not Mermaid. Mermaid always renders locally.`,
       confirmText: "Enable",
     });
   }
@@ -168,9 +172,12 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
       return false;
     }
     const kroki = this.plugin.settings.kroki;
-    if (kroki.enabled && url !== kroki.url && !(await this.confirmHost(url))) {
-      onDecline?.();
-      return false;
+    if (kroki.enabled && url !== kroki.url) {
+      if (!(await this.confirmHost(url))) {
+        onDecline?.();
+        return false;
+      }
+      trustKrokiHost(this.app, url);
     }
     kroki.url = url;
     await this.plugin.saveSettings();

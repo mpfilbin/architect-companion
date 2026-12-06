@@ -71,8 +71,14 @@
     {#if $error}
       <p class="ac-warning">{$error}</p>
     {/if}
+    <!-- The Overview lists these itself. Elsewhere an unreadable file would look like an empty module. -->
+    {#if route.module !== "overview"}
+      {#each $current?.problems ?? [] as problem (problem.file)}
+        <p class="ac-warning ac-problem">{problem.message}. Your data is untouched; fix the file to edit it.</p>
+      {/each}
+    {/if}
     {#if route.module === "overview"}
-      <Overview {host} {project} onnavigate={(module, item = null) => go(module, item)} />
+      <Overview {host} {project} onnavigate={(module, item = null, tab = null) => go(module, item, tab)} />
     {:else if route.module === "adm"}
       <AdmModule {project} onnavigate={(module, item, tab) => go(module, item, tab)} />
     {:else if route.module === "vision"}

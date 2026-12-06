@@ -18,6 +18,22 @@ function enterSubmits(event: KeyboardEvent): boolean {
  * so the dialog is finished from the keyboard. A dialog without such a button, such as a confirmation, is left alone.
  */
 export abstract class FormModal extends Modal {
+  private running = false;
+
+  /**
+   * Runs what the main button does, once at a time: a second click or Enter while the first is still working (a file
+   * being written, a PDF being built) is ignored, instead of creating a duplicate or running the export twice.
+   */
+  protected async once(work: () => Promise<void>): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await work();
+    } finally {
+      this.running = false;
+    }
+  }
+
   constructor(app: App) {
     super(app);
     this.scope.register([], "Enter", (event) => {

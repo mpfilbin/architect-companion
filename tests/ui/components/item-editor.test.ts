@@ -88,6 +88,35 @@ describe("ItemEditor", () => {
     expect(onclose).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the form and the typed edits when the data file becomes unreadable, and tells the user once", async () => {
+    const { env, project, editor, onclose } = await setup("RSK-001");
+    editor.draft.update((d) => ({ ...d, mitigation: "Typed, not yet saved" }));
+    await env.vault.poke("P/risks/risks.json", "{ <<<<<<< conflict");
+    await project.reload();
+    await project.reload();
+    expect(onclose).not.toHaveBeenCalled();
+    expect(notices).not.toContain("That risk no longer exists");
+    expect(notices.filter((n) => n.startsWith("A data file could not be read"))).toHaveLength(1);
+    expect(get(editor.draft).mitigation).toBe("Typed, not yet saved");
+    expect(editor.hasUnsavedChanges()).toBe(true);
+    // Saving is refused by the store, which leaves the file alone.
+    const result = await editor.save((store, draft) => store.upsertRisk(draft), "Risk saved");
+    expect(result).toBeUndefined();
+    expect(env.vault.text("P/risks/risks.json")).toBe("{ <<<<<<< conflict");
+  });
+
+  it("brings the item back as a conflict once the file is fixed, instead of losing the edits", async () => {
+    const { env, project, editor, onclose } = await setup("RSK-001");
+    editor.draft.update((d) => ({ ...d, mitigation: "Mine" }));
+    await env.vault.poke("P/risks/risks.json", "{ broken");
+    await project.reload();
+    await env.vault.poke("P/risks/risks.json", `${JSON.stringify({ items: [risk({ owner: "Theirs" })] }, null, 2)}\n`);
+    await project.reload();
+    expect(onclose).not.toHaveBeenCalled();
+    expect(get(editor.conflict)?.owner).toBe("Theirs");
+    expect(get(editor.draft).mitigation).toBe("Mine");
+  });
+
   it("closes only when a delete succeeds", async () => {
     const { editor, onclose } = await setup("RSK-001");
     expect(await editor.remove(async () => { throw new Error("nope"); })).toBe(false);

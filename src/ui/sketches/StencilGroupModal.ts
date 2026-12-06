@@ -58,7 +58,9 @@ export class StencilGroupModal extends FormModal {
         .setButtonText(this.options.submitText)
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit({ group: this.group, name: this.name })) this.close();
+          await this.once(async () => {
+            if (await this.options.onsubmit({ group: this.group, name: this.name })) this.close();
+          });
         }),
     );
   }

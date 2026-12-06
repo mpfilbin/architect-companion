@@ -98,6 +98,15 @@ export class App {
   vault: any = {};
   fileManager: any = {};
   metadataCache: any = {};
+  /** Vault-specific local storage, kept on the device and outside the vault. */
+  localStorage = new Map<string, unknown>();
+  loadLocalStorage(key: string): unknown {
+    return this.localStorage.get(key) ?? null;
+  }
+  saveLocalStorage(key: string, data: unknown): void {
+    if (data === null) this.localStorage.delete(key);
+    else this.localStorage.set(key, data);
+  }
 }
 
 export class Component {

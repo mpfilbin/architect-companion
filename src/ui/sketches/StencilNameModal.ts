@@ -26,7 +26,9 @@ export class StencilNameModal extends FormModal {
         .setButtonText(this.options.submitText)
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.value)) this.close();
+          await this.once(async () => {
+            if (await this.options.onsubmit(this.value)) this.close();
+          });
         }),
     );
   }

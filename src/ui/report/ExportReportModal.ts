@@ -9,7 +9,7 @@ export class ExportReportModal extends FormModal {
   private format: ReportExportFormat = "md";
   private destination: ExportDestination = "project";
 
-  constructor(app: App, private readonly options: { pdfAvailable: boolean; saveOutside?: boolean; onsubmit: (format: ReportExportFormat, destination: ExportDestination) => Promise<boolean> }) {
+  constructor(app: App, private readonly options: { pdfAvailable: boolean; saveOutside?: boolean; krokiHost?: string; onsubmit: (format: ReportExportFormat, destination: ExportDestination) => Promise<boolean> }) {
     super(app);
   }
 
@@ -26,13 +26,25 @@ export class ExportReportModal extends FormModal {
         text: "PDF export isn't available in this Obsidian version. Export the Markdown note and use Obsidian's Export to PDF.",
       });
     }
+    if (this.options.krokiHost) {
+      // Rendering the report's diagrams is the one place a whole project's sources leave at once.
+      this.contentEl.createEl("p", { cls: "ac-hint", text: `Diagrams that are not Mermaid are sent to ${this.options.krokiHost} to be drawn in the report.` });
+    }
     if (this.options.saveOutside) addDestinationSetting(this.contentEl, (destination) => (this.destination = destination));
     new Setting(this.contentEl).setName("Export").addButton((button) =>
       button
         .setButtonText("Export")
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.format, this.destination)) this.close();
+          await this.once(async () => {
+            // A PDF takes seconds to build: say so, and keep the button from being pressed again.
+            button.setDisabled(true).setButtonText("Exporting…");
+            try {
+              if (await this.options.onsubmit(this.format, this.destination)) this.close();
+            } finally {
+              button.setDisabled(false).setButtonText("Export");
+            }
+          });
         }),
     );
   }

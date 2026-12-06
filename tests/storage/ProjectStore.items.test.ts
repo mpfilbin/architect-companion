@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { blankAdr } from "../../src/domain/adr";
 import { newQualityItem } from "../../src/domain/quality";
 import { blankRequirement } from "../../src/domain/requirements";
+import { blankWorkPackage } from "../../src/domain/roadmap";
 import type { ArchitectureRisk } from "../../src/domain/types";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { makeApp, seedProject } from "../support/vault";
@@ -265,5 +266,117 @@ describe("files the normalizer would drop entries from", () => {
     await store.loadAll();
     expect(store.problems()).toEqual([]);
     await expect(store.upsertRisk(risk("RSK-001"))).resolves.toMatchObject({ id: "RSK-001" });
+  });
+});
+
+describe("the vision file", () => {
+  const VISION = "P/vision/vision.json";
+  const cases: [string, string][] = [
+    ["a root that is not an object", json(["important", "stuff"])],
+    ["a list that is not a list", json({ vision: "V", goals: { a: 1 } })],
+    ["entries that are not text", json({ vision: "V", drivers: [{ text: "Faster" }, "Cheaper"] })],
+  ];
+
+  for (const [label, content] of cases) {
+    it(`refuses to save over ${label}, leaves it untouched and reports it`, async () => {
+      await env.vault.seed(VISION, content);
+      const snapshot = await store.loadAll();
+      expect(store.problems().map((p) => p.file)).toContain("vision/vision.json");
+      expect(snapshot.vision.vision).toBe(label === "a root that is not an object" ? "" : "V");
+      await expect(store.saveVision({ ...snapshot.vision, vision: "Replaced" })).rejects.toThrow("vision/vision.json could not be read; fix or remove it before saving");
+      expect(env.vault.text(VISION)).toBe(content);
+    });
+  }
+
+  it("still saves text lists, and the single-text form an earlier version wrote", async () => {
+    await env.vault.seed(VISION, json({ vision: "V", goals: "One\nTwo", drivers: ["Faster"] }));
+    const snapshot = await store.loadAll();
+    expect(store.problems()).toEqual([]);
+    expect(snapshot.vision.goals).toEqual(["One", "Two"]);
+    await store.saveVision({ ...snapshot.vision, vision: "V2" });
+    expect(read(VISION)).toMatchObject({ vision: "V2", goals: ["One", "Two"], drivers: ["Faster"] });
+  });
+});
+
+describe("a project that is gone", () => {
+  it("is not brought back by a late save, whether it was deleted or renamed", async () => {
+    await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Keep" });
+    await env.vault.delete(env.vault.getFolderByPath("P")!);
+    for (const attempt of [
+      () => store.upsertRequirement({ ...blankRequirement("functional", []), id: "REQ-009", statement: "Late" }),
+      () => store.saveAdr({ ...blankAdr("2026-01-01"), title: "Late" }),
+      () => store.createDiagram("Late", "mermaid", "graph TD\n"),
+      () => store.createNote("Late", "x", ""),
+    ]) {
+      await expect(attempt()).rejects.toThrow("not an Architect Companion project");
+    }
+    expect(env.vault.getAbstractFileByPath("P")).toBeNull();
+  });
+
+  it("does not recreate a project folder that was renamed", async () => {
+    await env.vault.seed("P/requirements/requirements.json", json({ items: [] }));
+    await env.vault.rename(env.vault.getFolderByPath("P")!, "Q");
+    await expect(store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Late" })).rejects.toThrow("not an Architect Companion project");
+    expect(env.vault.getAbstractFileByPath("P")).toBeNull();
+    expect(JSON.parse(env.vault.text("Q/requirements/requirements.json")!)).toEqual({ items: [] });
+  });
+});
+
+describe("decisions that change under an open editor", () => {
+  it("does not bring a deleted decision back when the editor saves", async () => {
+    const saved = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Use Postgres" });
+    await store.deleteAdr(saved.fileName);
+    await expect(store.saveAdr({ ...saved, context: "edited" })).rejects.toThrow("no longer exists");
+    expect(env.vault.getAbstractFileByPath(`P/decisions/${saved.fileName}`)).toBeNull();
+  });
+
+  it("numbers a decision whose file name carries no number when it is saved, so links to it are unambiguous", async () => {
+    await env.vault.seed("P/decisions/adr-001-use-x.md", "---\ntitle: Use X\n---\n\n## Decision\n\nX.\n");
+    await env.vault.seed("P/decisions/0004-other.md", "---\nid: \"0004\"\ntitle: Other\n---\n");
+    const [first] = (await store.listAdrs()).filter((adr) => adr.fileName === "adr-001-use-x.md");
+    expect(first.id).toBe("");
+    const saved = await store.saveAdr({ ...first, context: "Why" });
+    expect(saved.id).toBe("0005");
+    expect(env.vault.text("P/decisions/adr-001-use-x.md")).toContain('id: "0005"');
+  });
+});
+
+
+describe("ids of deleted items", () => {
+  const META = "P/architect.json";
+
+  it("are not given to the next new item, so a stale link cannot attach to it", async () => {
+    const one = await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "One" }, { isNew: true });
+    const two = await store.upsertRequirement({ ...blankRequirement("functional", [one]), statement: "Two" }, { isNew: true });
+    await store.deleteRequirement(two.id);
+    const three = await store.upsertRequirement({ ...blankRequirement("functional", [one]), statement: "Three" }, { isNew: true });
+    expect(three.id).not.toBe(two.id);
+    expect(read(META).retiredIds).toEqual([two.id]);
+  });
+
+  it("are skipped for every kind of numbered item", async () => {
+    const wp = await store.upsertWorkPackage({ ...blankWorkPackage([]), name: "A" }, { isNew: true });
+    await store.deleteWorkPackage(wp.id);
+    expect((await store.upsertWorkPackage({ ...blankWorkPackage([]), name: "B" }, { isNew: true })).id).not.toBe(wp.id);
+    const risk1 = await store.upsertRisk(risk("RSK-001"), { isNew: true });
+    await store.deleteRisk(risk1.id);
+    expect((await store.upsertRisk(risk("RSK-001", "Other"), { isNew: true })).id).not.toBe("RSK-001");
+  });
+
+  it("are not reused for decisions either", async () => {
+    const first = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "First" });
+    const second = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Second" });
+    await store.deleteAdr(second.fileName);
+    const third = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Third" });
+    expect([first.id, second.id, third.id]).toEqual(["0001", "0002", "0003"]);
+  });
+
+  it("add nothing to architect.json when nothing numbered was deleted, and survive other edits to it", async () => {
+    await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "One" }, { isNew: true });
+    expect(read(META)).not.toHaveProperty("retiredIds");
+    const made = await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Two" }, { isNew: true });
+    await store.deleteRequirement(made.id);
+    await store.updateMeta("Renamed", "d");
+    expect(read(META).retiredIds).toEqual([made.id]);
   });
 });

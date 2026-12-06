@@ -52,6 +52,8 @@ export class ItemEditor<T> {
   private unsubscribe: (() => void) | null = null;
   private deleting = false;
   private closed = false;
+  /** Whether the missing item has been explained already, so each reload does not say it again. */
+  private toldUnreadable = false;
   private unregister: (() => void) | null = null;
   /** What a new draft started as, so an untouched new form doesn't count as unsaved. */
   private readonly pristine: T;
@@ -71,7 +73,13 @@ export class ItemEditor<T> {
       const loaded = get(this.loaded);
       if (!view || !loaded || this.deleting) return;
       const result = syncFromDisk({ loaded, draft: get(this.draft) }, this.options.find(view, loaded));
-      if (result.kind === "gone") {
+      if (result.kind !== "gone") this.toldUnreadable = false;
+      if (result.kind === "gone" && view.problems.length > 0) {
+        // A data file that could not be read is not a deleted item: its content is on disk, and the edits are the
+        // user's only copy. Keep the form; the file shows again once it is fixed.
+        if (!this.toldUnreadable) new Notice("A data file could not be read, so this item is not shown. Your edits are kept.");
+        this.toldUnreadable = true;
+      } else if (result.kind === "gone") {
         new Notice(this.options.goneMessage);
         this.close();
       } else if (result.kind === "replace") {

@@ -24,6 +24,19 @@ export function today(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
+/**
+ * The number a decision file's name starts with ("0007-use-x.md", "7-use-x.md"), padded to four digits; "" when
+ * it has none ("adr-001-x.md", or a date such as "2026-01-05-x.md" or "20240105-x.md"), which the app then numbers
+ * itself on the next save. A date is not an id: reading it as one would make the next decision 2027.
+ */
+export function adrIdFromFileName(fileName: string): string {
+  const match = /^(\d{1,4})-/.exec(fileName);
+  if (!match) return "";
+  // "2026-01-05-x": a four-digit year followed by a month and a day is a date.
+  if (/^\d{4}-\d{2}-\d{2}/.test(fileName)) return "";
+  return match[1].padStart(4, "0");
+}
+
 export function titleFromFile(fileName: string): string {
   const base = fileName.replace(/\.[^.]+$/, "").replace(/\.[^.]+$/, "");
   return base
@@ -81,15 +94,37 @@ function tagList(value: unknown): string[] {
   return [];
 }
 
+/** A code fence opens or closes on three or more backticks or tildes, indented by at most three spaces. */
+const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+
+/** Only blank lines at the start and whitespace at the end go: a leading indent is code, and is kept. */
+function trimSection(text: string): string {
+  let start = 0;
+  for (;;) {
+    const end = text.indexOf("\n", start);
+    if (end === -1 || text.slice(start, end).trim() !== "") break;
+    start = end + 1;
+  }
+  return text.slice(start).trimEnd();
+}
+
 function splitSections(body: string): { preamble: string; sections: { heading: string; body: string }[] } {
   const sections: { heading: string; body: string }[] = [];
   const preamble: string[] = [];
   let current: { heading: string; lines: string[] } | null = null;
   const flush = () => {
-    if (current) sections.push({ heading: current.heading, body: current.lines.join("\n").trim() });
+    if (current) sections.push({ heading: current.heading, body: trimSection(current.lines.join("\n")) });
   };
+  // The marker of the fence that is open; a "## " line inside it is code, not a heading.
+  let fence: string | null = null;
   for (const line of lines(body)) {
-    if (line.startsWith("## ")) {
+    const marker = FENCE.exec(line)?.[1] ?? null;
+    if (fence !== null) {
+      if (marker !== null && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null;
+    } else if (marker !== null) {
+      fence = marker;
+    }
+    if (fence === null && marker === null && line.startsWith("## ")) {
       flush();
       current = { heading: line.slice(3).trim(), lines: [] };
     } else if (current) {
@@ -99,7 +134,7 @@ function splitSections(body: string): { preamble: string; sections: { heading: s
     }
   }
   flush();
-  return { preamble: preamble.join("\n").trim(), sections };
+  return { preamble: trimSection(preamble.join("\n")), sections };
 }
 
 export function parseAdr(fileName: string, raw: string, parseYaml: ParseYaml): { adr: Adr; problem?: string } {
@@ -130,8 +165,13 @@ export function parseAdr(fileName: string, raw: string, parseYaml: ParseYaml): {
   }
 
   const rawId = data.id;
-  const id = typeof rawId === "number" ? String(rawId).padStart(4, "0") : scalar(rawId) || fileName.slice(0, 4);
-  const status = scalar(data.status) as AdrStatus;
+  const id = typeof rawId === "number" ? String(rawId).padStart(4, "0") : scalar(rawId) || adrIdFromFileName(fileName);
+  // adr-tools and MADR write "Accepted"; the match is not case-sensitive.
+  const rawStatus = scalar(data.status).trim();
+  const status = rawStatus.toLowerCase() as AdrStatus;
+  if (rawStatus && !ADR_STATUSES.includes(status) && !problem) {
+    problem = `Status "${rawStatus}" is not one of ${ADR_STATUSES.join(", ")}; it is shown as proposed.`;
+  }
   const adr: Adr = {
     fileName,
     id,
@@ -166,9 +206,9 @@ export function serializeAdr(adr: Adr, stringifyYaml: StringifyYaml): string {
   if (Object.keys(adr.extraFrontmatter).length > 0) {
     frontmatter += `${stringifyYaml(adr.extraFrontmatter).trimEnd()}\n`;
   }
-  const known = ADR_SECTIONS.map(({ key, heading }) => `## ${heading}\n\n${adr[key].trim()}\n`).join("\n");
-  const extras = adr.extraSections.map((section) => `\n## ${section.heading}\n\n${section.body.trim()}\n`).join("");
-  const preamble = adr.preamble.trim() ? `${adr.preamble.trim()}\n\n` : "";
+  const known = ADR_SECTIONS.map(({ key, heading }) => `## ${heading}\n\n${trimSection(adr[key])}\n`).join("\n");
+  const extras = adr.extraSections.map((section) => `\n## ${section.heading}\n\n${trimSection(section.body)}\n`).join("");
+  const preamble = adr.preamble.trim() ? `${trimSection(adr.preamble)}\n\n` : "";
   return `---\n${frontmatter}---\n\n${preamble}${known}${extras}`;
 }
 

@@ -156,7 +156,7 @@ Right-clicking a folder in the file explorer offers **Open as Architect project*
 
 ## Network use
 
-Kroki is off by default. When you enable it, diagram source is sent to the configured Kroki server, and only when you render a diagram, export a diagram, or export the report. Mermaid diagrams never leave your machine. Apart from Kroki, the plugin's own code sends nothing out of the vault.
+Kroki is off by default. When you enable it (and confirm the server's address), diagram source is sent to the configured Kroki server when you render a diagram, export a diagram, or export the report. The diagram preview renders as you type, so source you are still writing is sent too. The confirmation is remembered on this device only: a vault whose settings arrive with Kroki already switched on keeps it off until you turn it on here. Mermaid diagrams never leave your machine. Apart from Kroki, the plugin's own code sends nothing out of the vault.
 
 The Notes preview renders a note the way Obsidian's reading view does, so remote images, iframes or other embeds written in the note (for example `![](https://…)`) are loaded when you preview it. This applies to project notes and linked notes, and happens whenever the preview shows or refreshes a note. The PDF report never loads remote content: remote images in report notes become placeholders.
 

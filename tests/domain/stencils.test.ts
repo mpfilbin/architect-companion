@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MY_STENCILS, STENCIL_FORMAT, cleanName, counterpartOf, fitPicture, groupFileName, hasPairs, isValidPairId, isValidStencilContent, isValidStencilFolder, listGroups, parseGroup,
+  MY_STENCILS, STENCIL_FORMAT, cleanName, counterpartOf, fitPicture, groupFileName, hasPairs, isValidPairId, isValidStencilContent, isValidStencilFolder, listGroups, normalizeStencilFolder, parseGroup,
   serializeGroup, sortGroups, uniqueName, visibleItems, type StencilItem,
 } from "../../src/domain/stencils";
 
@@ -143,3 +143,14 @@ describe("listing a very large group", () => {
     expect([listing.items.length, listing.paired]).toEqual([6000, true]);
   });
 });
+
+describe("normalizeStencilFolder", () => {
+  it("trims and drops trailing slashes, in linear time however many there are", () => {
+    expect(normalizeStencilFolder("  Stencils/Mine//  ")).toBe("Stencils/Mine");
+    const start = performance.now();
+    expect(normalizeStencilFolder(`a${"/".repeat(300_000)}`)).toBe("a");
+    expect(normalizeStencilFolder("/".repeat(300_000))).toBeNull();
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
