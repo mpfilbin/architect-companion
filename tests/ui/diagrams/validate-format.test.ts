@@ -58,29 +58,78 @@ describe("validateDiagram", () => {
 });
 
 describe("formatSource", () => {
-  it("lays the source out, and says so", () => {
-    expect(formatSource("graphviz", "digraph {\na\n}\n")).toEqual({ tone: "green", message: "Source formatted.", text: "digraph {\n  a\n}\n" });
+  /** Kroki off: nothing can be checked, so layout is applied as it comes. */
+  const offline = kroki(200, "", false).client;
+
+  it("lays the source out, and says so", async () => {
+    expect(await formatSource(offline, "graphviz", "digraph {\na\n}\n")).toEqual({ tone: "green", message: "Source formatted.", text: "digraph {\n  a\n}\n" });
   });
 
-  it("says when there is nothing to change", () => {
-    expect(formatSource("graphviz", "digraph {\n  a\n}\n")).toEqual({ tone: "green", message: "Already formatted.", text: "digraph {\n  a\n}\n" });
+  it("says when there is nothing to change", async () => {
+    expect(await formatSource(offline, "graphviz", "digraph {\n  a\n}\n")).toEqual({ tone: "green", message: "Already formatted.", text: "digraph {\n  a\n}\n" });
   });
 
-  it("says a type that is a drawing in characters is not reformatted, and leaves it alone", () => {
-    expect(formatSource("ditaa", "+--+\n|  |\n+--+\n")).toEqual({ tone: "orange", message: "This diagram type is not reformatted.", text: "+--+\n|  |\n+--+\n" });
+  it("says a type that is a drawing in characters is not reformatted, and leaves it alone", async () => {
+    expect(await formatSource(offline, "ditaa", "+--+\n|  |\n+--+\n")).toEqual({ tone: "orange", message: "This diagram type is not reformatted.", text: "+--+\n|  |\n+--+\n" });
   });
 
-  it("formats source that is not valid, since it needs no check", () => {
-    const result = formatSource("graphviz", "digraph {\na\n");
+  it("formats source that is not valid, since it needs no check", async () => {
+    const result = await formatSource(offline, "graphviz", "digraph {\na\n");
     expect(result.tone).toBe("green");
     expect(result.text.startsWith("digraph {")).toBe(true);
   });
 
-  it("leaves JSON that cannot be read as it was", () => {
-    expect(formatSource("excalidraw", "{")).toMatchObject({ message: "Already formatted.", text: "{" });
+  it("leaves JSON that cannot be read as it was", async () => {
+    expect(await formatSource(offline, "excalidraw", "{")).toMatchObject({ message: "Already formatted.", text: "{" });
   });
 
-  it("re-serializes JSON", () => {
-    expect(formatSource("excalidraw", '{"a":1}').text).toBe('{\n  "a": 1\n}\n');
+  it("re-serializes JSON", async () => {
+    expect((await formatSource(offline, "excalidraw", '{"a":1}')).text).toBe('{\n  "a": 1\n}\n');
+  });
+
+  describe("with Kroki on", () => {
+    const messy = "digraph {\na\n}\n";
+    const neat = "digraph {\n  a\n}\n";
+
+    /** Kroki that accepts the source it is asked about, except the ones in `rejects`. */
+    function picky(rejects: string[]) {
+      const request = vi.fn(async (req: { body?: string }) => {
+        const bad = rejects.includes(String(req.body));
+        return { status: bad ? 400 : 200, text: bad ? "syntax error" : "", arrayBuffer: enc("<svg/>") };
+      });
+      return { client: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request as never), request };
+    }
+
+    it("lays out valid source, after checking the source and the layout", async () => {
+      const { client, request } = picky([]);
+      expect(await formatSource(client, "graphviz", messy)).toEqual({ tone: "green", message: "Source formatted.", text: neat });
+      expect(request).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps valid source as it was when its layout would break it, and says why", async () => {
+      const { client } = picky([neat]);
+      expect(await formatSource(client, "graphviz", messy)).toEqual({
+        tone: "orange",
+        message: "Formatting was skipped because it would have broken the source.",
+        text: messy,
+      });
+    });
+
+    it("still formats source that was not valid to begin with", async () => {
+      const { client } = picky([messy, neat]);
+      expect(await formatSource(client, "graphviz", messy)).toMatchObject({ tone: "green", message: "Source formatted.", text: neat });
+    });
+
+    it("formats without asking Kroki when nothing changes or the type is not reformatted", async () => {
+      const { client, request } = picky([]);
+      expect(await formatSource(client, "graphviz", neat)).toMatchObject({ message: "Already formatted." });
+      expect(await formatSource(client, "ditaa", "+--+\n")).toMatchObject({ tone: "orange" });
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    it("formats when the server cannot be reached, as it cannot say the layout breaks anything", async () => {
+      const { client } = kroki(503, "unavailable");
+      expect(await formatSource(client, "graphviz", messy)).toMatchObject({ tone: "green", message: "Source formatted.", text: neat });
+    });
   });
 });

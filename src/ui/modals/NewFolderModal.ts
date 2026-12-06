@@ -14,6 +14,7 @@ export class NewFolderModal extends FormModal {
     app: App,
     private readonly folders: string[],
     private readonly onsubmit: (parent: string, name: string) => Promise<boolean>,
+    private readonly exportsReserved = true,
   ) {
     super(app);
   }
@@ -24,7 +25,7 @@ export class NewFolderModal extends FormModal {
     let recheck = (): void => {};
     fieldHelp(new Setting(this.contentEl).setName("Name"), "folder.name").addText((text) => {
       text.setPlaceholder("Payments").onChange((value) => (this.name = value));
-      recheck = markRequired(text.inputEl, (value) => accepts(() => newFolderName(this.parent, value)));
+      recheck = markRequired(text.inputEl, (value) => accepts(() => newFolderName(this.parent, value, this.exportsReserved)));
     });
     addFolderField(this.contentEl, {
       name: "Inside",

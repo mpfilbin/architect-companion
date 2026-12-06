@@ -66,3 +66,20 @@ describe("isUnder", () => {
     expect(isUnder("x.mmd", "A")).toBe(false);
   });
 });
+
+describe("the reserved exports folder", () => {
+  it("is reserved at the top level for diagrams and sketches, by default", () => {
+    expect(isValidFolderPath("exports")).toBe(false);
+    expect(isValidFolderPath("Exports/a")).toBe(false);
+    expect(() => newFolderName("", "exports")).toThrow("reserved for exported files");
+    expect(isValidFolderPath("a/exports")).toBe(true);
+    expect(newFolderName("a", "exports")).toBe("exports");
+  });
+  it("is an ordinary name for notes, which have no exports folder", () => {
+    expect(isValidFolderPath("exports", false)).toBe(true);
+    expect(isValidFolderPath("Exports/a", false)).toBe(true);
+    expect(newFolderName("", "exports", false)).toBe("exports");
+    expect(isValidFolderPath(".hidden", false)).toBe(false);
+    expect(() => newFolderName("", "a/b", false)).toThrow("can't contain");
+  });
+});

@@ -198,6 +198,18 @@ describe("QualityModule", () => {
     expect(suggest.isOpen).toBe(false);
   });
 
+  it("keeps the list closed, and the box and button in step, once the clear button has finished", async () => {
+    const { search, suggest, add } = await openAddDialog();
+    search.change("secu");
+    suggest.choose("Security");
+    expect((search.inputEl as HTMLInputElement).classList.contains("ac-invalid")).toBe(false);
+    search.clearButtonEl.click();
+    await new Promise((resolve) => window.setTimeout(resolve, 5));
+    expect(suggest.isOpen).toBe(false);
+    expect(add.disabled).toBe(true);
+    expect((search.inputEl as HTMLInputElement).classList.contains("ac-invalid")).toBe(true);
+  });
+
   it("closes the dropdown with the dialog", async () => {
     const { search, suggest } = await openAddDialog();
     search.change("secu");

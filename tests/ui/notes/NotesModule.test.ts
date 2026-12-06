@@ -271,3 +271,73 @@ describe("NotesModule folders, renaming and deleting", () => {
     expect(target.querySelector(".ac-file-list-header .ac-link-note")?.getAttribute("aria-label")).toBe("Link existing note");
   });
 });
+
+describe("NotesModule folders that hold other files, and one called exports", () => {
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+  function choose(el: Element, entry: string): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+
+  async function withExtras() {
+    const env = await setup();
+    await env.vault.seed("P/notes/Research/diagram.png", "x");
+    await env.vault.seed("P/notes/Research/sketch.excalidraw.md", "x");
+    await env.vault.seed("P/notes/Research/Deep/more.pdf", "x");
+    await env.vault.seed("P/notes/exports/Plan.md", "# Plan\n");
+    await env.project.reload();
+    await vi.waitFor(() => expect(folder(env.target, "Research")).not.toBeNull());
+    return env;
+  }
+
+  it("says how many other files go with a folder, instead of calling it empty", async () => {
+    const { target, vault } = await withExtras();
+    choose(folder(target, "Research")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 3 other files, and any folders inside it, will be deleted too.");
+    await settingNamed("Delete").buttons[1].click();
+    await vi.waitFor(() => expect(folder(target, "Research")).toBeNull());
+    expect(vault.text("P/notes/Research/diagram.png")).toBeUndefined();
+  });
+
+  it("counts notes and other files together", async () => {
+    const { target, vault, project } = await setup();
+    await vault.seed("P/notes/meetings/note.pdf", "x");
+    await vault.seed("P/notes/meetings/more.png", "x");
+    await vault.seed("P/notes/meetings/Deep/Other.md", "# Other\n");
+    await project.reload();
+    await vi.waitFor(() => expect([...target.querySelectorAll(".ac-note-row")].some((r) => r.textContent?.includes("Other"))).toBe(true));
+    choose(folder(target, "meetings")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 2 notes and 2 other files, and any folders inside it, will be deleted too.");
+  });
+
+  it("lists a folder called exports and lets it be renamed, filled and deleted like any other", async () => {
+    const { target, vault, onroute } = await withExtras();
+    expect(folder(target, "exports")).not.toBeNull();
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New note in exports']")!);
+    expect(settingNamed("Folder").dropdowns[0].getValue()).toBe("exports");
+    settingNamed("Name").texts[0].change("Second");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("P/notes/exports/Second.md", null));
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='Rename exports']")!);
+    settingNamed("Name").texts[0].change("shared");
+    await settingNamed("Rename").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, "shared")).not.toBeNull());
+    expect(vault.text("P/notes/shared/Plan.md")).toBe("# Plan\n");
+  });
+
+  it("lets a new Notes folder be called exports", async () => {
+    const { target, vault } = await setup();
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New folder']")!);
+    const input = settingNamed("Name").texts[0];
+    input.change("exports");
+    expect((input.inputEl as HTMLInputElement).classList.contains("ac-invalid")).toBe(false);
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(vault.getFolderByPath("P/notes/exports")).not.toBeNull());
+  });
+});

@@ -13,7 +13,7 @@ export function openNewFolder(host: WorkspaceHost, project: ProjectState, module
     const result = await project.run((store) => store.createFolder(module, parent, name));
     if (result.ok) revealFolder(project.closedFolders[module], parent);
     return result.ok;
-  }).open();
+  }, module !== "notes").open();
 }
 
 export interface MoveRequest {
@@ -96,7 +96,7 @@ export function openRenameFolder(request: RenameFolderRequest): void {
       else request.setMoving(null);
     }
     return result.ok;
-  }).open();
+  }, module !== "notes").open();
 }
 
 /** What a module's items are called. */
@@ -144,6 +144,8 @@ export interface RenameItemRequest extends OpenItemRequest {
 export function openRenameItem(request: RenameItemRequest): void {
   const { host, project, fileName } = request;
   new RenameItemModal(host.app, request.noun, request.title, async (title) => {
+    // Nothing to do, and the open editor is left alone.
+    if (title.trim() === request.title.trim()) return true;
     const open = await releaseOpenItem(request, (path) => path === fileName, true);
     if (open === false) return false;
     const result = await project.run((store) => request.rename(store, title));
@@ -190,7 +192,10 @@ export interface DeleteFolderRequest extends OpenItemRequest {
 export async function deleteFolder(request: DeleteFolderRequest): Promise<void> {
   const { host, project, module, folder, noun, count } = request;
   const plural = `${noun}${noun === "sketch" ? "es" : "s"}`;
-  const what = count === 0 ? "It is empty." : `Its ${count} ${count === 1 ? noun : plural}, and any folders inside it, will be deleted too.`;
+  // The folder goes with everything in it, not only what the list shows.
+  const others = Math.max(0, project.store.folderFileCount(module, folder) - count);
+  const parts = [count > 0 ? `${count} ${count === 1 ? noun : plural}` : "", others > 0 ? `${others} other file${others === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const what = parts.length === 0 ? "It is empty." : `Its ${parts.join(" and ")}, and any folders inside it, will be deleted too.`;
   const sure = await confirmAction(host.app, {
     title: `Delete ${folderLabel(folder)}?`,
     message: `The folder will be removed from the project folder. ${what}`,

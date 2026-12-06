@@ -27,6 +27,7 @@ export class AddCharacteristicModal extends FormModal {
       const typed = search.getValue().trim().toLowerCase();
       return this.available.find((def) => def.name.toLowerCase() === typed);
     };
+    let recheck = (): void => {};
     const refresh = (): void => {
       const def = chosen();
       const typed = search.getValue().trim();
@@ -38,7 +39,7 @@ export class AddCharacteristicModal extends FormModal {
     fieldHelp(new Setting(this.contentEl).setName("Characteristic"), "quality.characteristic").addSearch((component) => {
       search = component;
       component.setPlaceholder("Type to search").onChange(() => refresh());
-      markRequired(component.inputEl, () => chosen() !== undefined);
+      recheck = markRequired(component.inputEl, () => chosen() !== undefined);
     });
     description = this.contentEl.createDiv({ cls: "ac-muted ac-characteristic-description", attr: { "aria-live": "polite" } });
     new Setting(this.contentEl).setName("Add").addButton((button) => {
@@ -56,8 +57,8 @@ export class AddCharacteristicModal extends FormModal {
     const suggest = new CharacteristicSuggest(this.app, search.inputEl, this.available);
     suggest.onSelect((def) => {
       search.setValue(def.name);
-      // Setting the value does not say so; the required marking needs to hear it.
-      search.inputEl.dispatchEvent(new Event("input"));
+      // Setting the value sends no input event; the required marking is told directly (an event would reopen the list).
+      recheck();
       suggest.close();
       refresh();
       add.buttonEl.focus(); // so a second Enter adds it
@@ -66,7 +67,11 @@ export class AddCharacteristicModal extends FormModal {
     // Obsidian's clear button empties the box without an input event, which would leave the old list showing.
     search.clearButtonEl.addEventListener("click", () => {
       suggest.close();
-      window.setTimeout(() => search.inputEl.dispatchEvent(new Event("input")), 0);
+      // After Obsidian has emptied the box.
+      window.setTimeout(() => {
+        recheck();
+        refresh();
+      }, 0);
     });
     refresh();
     // After Obsidian's own initial focus, which would land on the help icon.

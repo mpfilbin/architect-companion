@@ -35,8 +35,12 @@
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
+  /** Fitted, the image is centred in the view, so zooming starts from where it is drawn. */
   function current(): View {
-    return view ?? { scale: fitScale(natural(), box()), x: -viewEl.scrollLeft, y: -viewEl.scrollTop };
+    if (view) return view;
+    const size = natural();
+    const room = box();
+    return { scale: fitScale(size, room), x: (room.width - size.width) / 2, y: (room.height - size.height) / 2 };
   }
 
   function show(next: View | null): void {

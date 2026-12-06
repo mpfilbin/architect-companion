@@ -465,3 +465,52 @@ describe("DiagramsModule renaming and deleting from the list", () => {
     expect(folder(target, "Payments")!.querySelector(".ac-folder-toggle")!.getAttribute("aria-expanded")).toBe("true");
   });
 });
+
+describe("DiagramsModule rename left as it is, and folders with other files", () => {
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-diagram-row")].find((r) => r.textContent?.includes(title))!;
+  const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);
+  function choose(el: Element, entry: string): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+
+  it("does not touch a file whose name is not a slug when Rename is pressed with the name as it was", async () => {
+    const { env, target, onroute } = await setup(null, false, undefined, { "P/diagrams/My Flow.mmd": "graph TD\n" });
+    choose(row(target, "My Flow"), "Rename…");
+    expect(settingNamed("Name").texts[0].getValue()).toBe("My Flow");
+    await settingNamed("Rename").buttons[0].click();
+    expect(modals.at(-1)!.isOpen).toBe(false);
+    expect(env.vault.text("P/diagrams/My Flow.mmd")).toBe("graph TD\n");
+    expect(env.vault.text("P/diagrams/my-flow.mmd")).toBeUndefined();
+    expect(onroute).not.toHaveBeenCalled();
+    expect(notices).toEqual([]);
+  });
+
+  it("leaves the open editor alone when the name is as it was", async () => {
+    const { target, onroute } = await setup("My Flow.mmd", false, undefined, { "P/diagrams/My Flow.mmd": "graph TD\n" });
+    await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")).not.toBeNull());
+    const editor = target.querySelector(".ac-source");
+    choose(row(target, "My Flow"), "Rename…");
+    settingNamed("Name").texts[0].change("  My Flow  ");
+    await settingNamed("Rename").buttons[0].click();
+    expect(modals.at(-1)!.isOpen).toBe(false);
+    expect(target.querySelector(".ac-source")).toBe(editor);
+    expect(onroute).not.toHaveBeenCalled();
+  });
+
+  it("says how many other files go with a folder, and still calls a truly empty one empty", async () => {
+    const { target } = await setup(null, false, undefined, { "P/diagrams/Payments/in.puml": "@startuml\n@enduml\n", "P/diagrams/Payments/readme.txt": "x", "P/diagrams/Payments/pic.png": "x" });
+    resetObsidianStandIn();
+    click(target.querySelector("[aria-label='New folder']")!);
+    settingNamed("Name").texts[0].change("Blank");
+    await settingNamed("Create").buttons[0].click();
+    await vi.waitFor(() => expect(folder(target, "Blank")).not.toBeNull());
+    choose(folder(target, "Payments")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("Its 1 diagram and 2 other files, and any folders inside it, will be deleted too.");
+    choose(folder(target, "Blank")!.querySelector(".ac-folder-header")!, "Delete folder…");
+    expect(modals.at(-1)!.contentEl.textContent).toContain("It is empty.");
+  });
+});

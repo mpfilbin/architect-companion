@@ -203,6 +203,19 @@ describe("the vision and scope tab", () => {
     expect(save().disabled).toBe(false);
   });
 
+  it("lets an approved vision with no approver go back to reading when nothing has changed, and asks again once it does", async () => {
+    const { target, save, edit } = await mountTab({ vision: { ...blankVision(), vision: "V", status: "approved", approvedBy: "" } });
+    edit();
+    expect(save().disabled).toBe(false);
+    click(save());
+    expect(target.querySelector(".ac-edit")).not.toBeNull();
+    edit();
+    typeInto(target, "textarea[name=vision]", "Changed");
+    expect(save().disabled).toBe(true);
+    typeInto(target, "input[name=approvedBy]", "The board");
+    expect(save().disabled).toBe(false);
+  });
+
   it("asks who approved it, and records today when no date is given", async () => {
     const { target, save, edit, read } = await mountTab({ vision: { ...blankVision(), vision: "V" } });
     edit();

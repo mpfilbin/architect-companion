@@ -37,7 +37,7 @@ describe("ZoomableImage", () => {
     expect(button("out").disabled).toBe(true);
     expect(button("reset").disabled).toBe(true);
     click(button("in"));
-    expect(style()).toEqual(["750px", "translate(-125px, 0px)"]);
+    expect(style()).toEqual(["750px", "translate(-125px, 12.5px)"]);
     expect(view.classList.contains("is-zoomed")).toBe(true);
     click(button("reset"));
     expect(style()).toEqual(FITTED);
@@ -88,9 +88,9 @@ describe("ZoomableImage", () => {
     expect(key("+", { metaKey: true }).defaultPrevented).toBe(false);
     expect(style()).toEqual(FITTED);
     key("+");
-    expect(style()).toEqual(["750px", "translate(-125px, 0px)"]);
+    expect(style()).toEqual(["750px", "translate(-125px, 12.5px)"]);
     key("ArrowRight");
-    expect(style()[1]).toBe("translate(-165px, 0px)");
+    expect(style()[1]).toBe("translate(-165px, 12.5px)");
     key("0");
     expect(style()).toEqual(FITTED);
     key("=");
@@ -104,16 +104,17 @@ describe("ZoomableImage", () => {
     expect(view.getAttribute("aria-label")).toBe("Diagram preview: plus and minus zoom, 0 resets, arrow keys move");
   });
 
-  it("zooms a tall diagram from the narrow shape it is shown in, and keeps the point under the pointer", () => {
-    // 500 by 2000 in a 500 by 400 view is shown 100 wide and 400 tall; a double-click doubles that.
-    const { view, mouse, style } = setup({ width: 500, height: 2000 });
-    mouse("dblclick");
-    expect(style()).toEqual(["200px", "translate(0px, 0px)"]);
-    mouse("dblclick");
-    view.scrollTop = 100;
-    mouse("dblclick");
-    expect(style()).toEqual(["200px", "translate(0px, -200px)"]);
-    expect(view.scrollTop).toBe(0);
+  it("zooms from where the fitted image is drawn, centred, so the middle stays in the middle", () => {
+    // 500 by 2000 in a 500 by 400 view is shown 100 wide and 400 tall, centred (left edge at 200).
+    const tall = setup({ width: 500, height: 2000 });
+    tall.mouse("dblclick", 250, 200);
+    expect(tall.style()).toEqual(["200px", "translate(150px, -200px)"]);
+    tall.mouse("dblclick", 250, 200);
+    expect(tall.style()).toEqual(FITTED);
+    // A wide one, 2000 by 100, is shown 500 by 25, centred (top edge at 187.5).
+    const wide = setup({ width: 2000, height: 100 });
+    wide.mouse("dblclick", 250, 200);
+    expect(wide.style()).toEqual(["1000px", "translate(-250px, 175px)"]);
   });
 
   it("ignores zoom for an image with no natural size", () => {

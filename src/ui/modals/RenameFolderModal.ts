@@ -13,6 +13,7 @@ export class RenameFolderModal extends FormModal {
     app: App,
     private readonly folder: string,
     private readonly onsubmit: (name: string) => Promise<boolean>,
+    private readonly exportsReserved = true,
   ) {
     super(app);
     this.name = baseName(folder);
@@ -23,7 +24,7 @@ export class RenameFolderModal extends FormModal {
     const parent = folderOf(this.folder);
     fieldHelp(new Setting(this.contentEl).setName("Name"), "folder.name").addText((text) => {
       text.setValue(this.name).onChange((value) => (this.name = value));
-      markRequired(text.inputEl, (value) => accepts(() => newFolderName(parent, value)));
+      markRequired(text.inputEl, (value) => accepts(() => newFolderName(parent, value, this.exportsReserved)));
       // Starts on the current name, selected, so typing replaces it.
       window.setTimeout(() => {
         text.inputEl.focus();

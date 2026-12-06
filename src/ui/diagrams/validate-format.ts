@@ -18,11 +18,16 @@ export async function validateDiagram(kroki: KrokiClient, type: string, source: 
 }
 
 /**
- * Lays a diagram source out consistently. It only moves whitespace, so it needs no check and no network, and works
- * on source that is not valid yet; the editor can undo it.
+ * Lays a diagram source out consistently. It works on source that is not valid yet, and needs no check when it
+ * cannot be told (Kroki off). But where the source is known to be valid, the new layout is checked too, and kept
+ * only if it still is: layout must never break a diagram that works.
  */
-export function formatSource(type: string, source: string): DiagramToolResult {
+export async function formatSource(kroki: KrokiClient, type: string, source: string): Promise<DiagramToolResult> {
   if (!canFormatDiagram(type)) return { tone: "orange", message: "This diagram type is not reformatted.", text: source };
   const formatted = formatDiagram(type, source);
-  return { tone: "green", message: formatted === source ? "Already formatted." : "Source formatted.", text: formatted };
+  if (formatted === source) return { tone: "green", message: "Already formatted.", text: source };
+  if ((await checkDiagram(kroki, type, source)).status === "valid" && (await checkDiagram(kroki, type, formatted)).status === "invalid") {
+    return { tone: "orange", message: "Formatting was skipped because it would have broken the source.", text: source };
+  }
+  return { tone: "green", message: "Source formatted.", text: formatted };
 }

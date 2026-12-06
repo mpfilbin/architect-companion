@@ -49,10 +49,10 @@ export function revealFolder(closed: Set<string>, folder: string): void {
 }
 
 /** A folder path the plugin lists and writes into. Lenient about spelling: the user may have made it by hand. */
-export function isValidFolderPath(path: string): boolean {
+export function isValidFolderPath(path: string, exportsReserved = true): boolean {
   if (path === "") return true;
   const segments = path.split("/");
-  if (segments[0].toLowerCase() === EXPORTS_FOLDER) return false;
+  if (exportsReserved && segments[0].toLowerCase() === EXPORTS_FOLDER) return false;
   return segments.every((segment) => segment !== "" && !segment.startsWith(".") && !segment.includes("\\"));
 }
 
@@ -62,13 +62,16 @@ export function isValidItemPath(path: string, isValidName: (name: string) => boo
   return isValidFolderPath(folderOf(path)) && isValidName(baseName(path));
 }
 
-/** The name for a new folder inside `parent`, trimmed; throws with the reason when it can't be used. */
-export function newFolderName(parent: string, input: string): string {
+/**
+ * The name for a new folder inside `parent`, trimmed; throws with the reason when it can't be used. The top-level
+ * "exports" folder is reserved for exported files in Diagrams and Sketches (`exportsReserved`), not in Notes.
+ */
+export function newFolderName(parent: string, input: string, exportsReserved = true): string {
   const name = input.trim();
   if (!name) throw new Error("Folder name is required");
   if (FORBIDDEN.test(name)) throw new Error('Folder names can\'t contain \\ / : * ? " < > | # ^ [ ]');
   if (name.startsWith(".") || name.endsWith(".")) throw new Error("Folder names can't start or end with a dot");
-  if (!parent && name.toLowerCase() === EXPORTS_FOLDER) throw new Error('"exports" is reserved for exported files');
+  if (exportsReserved && !parent && name.toLowerCase() === EXPORTS_FOLDER) throw new Error('"exports" is reserved for exported files');
   return name;
 }
 

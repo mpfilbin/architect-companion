@@ -11,5 +11,6 @@ Use a project with a few notes, some in folders, one or two marked **Include in 
 - [ ] **7. Rename a folder.** Use a folder's pencil or right-click **Rename…**. The notes in it come along, an open one stays open, and notes marked for the report are still in the report.
 - [ ] **8. Delete a folder.** Right-click a folder, **Delete folder…**: the question says how many notes go with it. After confirming, the folder and everything under it are gone, and its notes are out of the report. An open note inside it closes.
 - [ ] **9. Linked notes.** Right-click a linked note: no menu (they live outside the project and are only unlinked from the preview).
-- [ ] **10. Search.** Type in the search box: only matching notes show, and only the folders that hold a match, all open. Clear it: your folders are as you left them.
-- [ ] **11. Preview.** Open a note: the preview, Open, Open to the right, Reveal, Include in report and Delete all work as before.
+- [ ] **10. Other files and `exports`.** Put a PDF or image in a note folder and delete the folder: the question counts those other files too, and says "It is empty." only for a folder with nothing in it. A Notes folder called `exports` can be created, renamed, filled and deleted like any other.
+- [ ] **11. Search.** Type in the search box: only matching notes show, and only the folders that hold a match, all open. Clear it: your folders are as you left them.
+- [ ] **12. Preview.** Open a note: the preview, Open, Open to the right, Reveal, Include in report and Delete all work as before.

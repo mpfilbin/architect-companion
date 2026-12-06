@@ -6,7 +6,7 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
 - [ ] **2. Diagram menu.** Click **Diagram**: a menu opens right under the button with **Export…**, a divider and **Delete diagram…** (in the warning colour). **Export…** opens the Export diagram dialog as before; **Delete diagram…** asks "Delete this diagram?" and removes the file only after you confirm.
 - [ ] **3. Tools menu.** It holds **Validate** and **Format**, separately.
   - **Validate** checks the source and shows the result above the editor ("Valid.", or the error), and never changes the source. While it runs the bar says "Validating…" at its right and the entry is greyed out if you open the menu again.
-  - **Format** lays the source out at once ("Source formatted." or "Already formatted."), also with Kroki off and on source that has an error, and ⌘/Ctrl-Z undoes it. On a ditaa diagram it says "This diagram type is not reformatted."
+  - **Format** lays the source out at once ("Source formatted." or "Already formatted."), also with Kroki off and on source that has an error, and ⌘/Ctrl-Z undoes it. With Kroki on and valid source, it briefly shows "Validating…" while it checks that the new layout still renders; if the layout would break the diagram it keeps your source and says "Formatting was skipped because it would have broken the source." On a ditaa diagram it says "This diagram type is not reformatted."
 - [ ] **4. Open state.** The button whose menu is open stays highlighted until the menu closes (Escape or a click elsewhere).
 - [ ] **5. Keyboard.** Tab to **Diagram**; Enter or Space opens its menu and the arrow keys move through it; Escape closes it and focus returns to the bar. Left and Right arrows move between **Diagram** and **Tools**.
 - [ ] **6. Themes.** The bar, its hover highlight and the menus look right in the light and dark themes.
@@ -22,7 +22,7 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
   - Let go, open another diagram, and restart Obsidian: the size is kept, and **beside** and **below** each keep their own.
   - Tab to the divider: the arrow keys move it (Left and Right beside; Up and Down below, where up gives the source more), Home and End go to the least and the most, and a double-click puts it back in the middle.
   - Text selection in the source does not start while you drag, and the drag does not get stuck if the pointer leaves the window.
-- [ ] **10. The diagram fills its room.** For a Mermaid diagram and for a Kroki one (PlantUML, Graphviz …):
+- [ ] **10. The diagram fills its room.** (Zooming a Kroki diagram for the first time keeps it centred: a tall diagram in a wide pane grows from its middle and does not jump to the left edge, and a wide one does not jump to the top.) For a Mermaid diagram and for a Kroki one (PlantUML, Graphviz …):
   - while you drag the divider, the rendered diagram grows and shrinks with its space, staying in proportion and uncropped, and a small diagram is enlarged to fill it;
   - after zooming a Kroki diagram (buttons, double-click, ⌘/Ctrl-scroll), resizing resets it to fitted; zoom and pan still work from there, and the zoom buttons and the reset button behave as before;
   - Mermaid's own zoom and pan controls still work and are not cut off.

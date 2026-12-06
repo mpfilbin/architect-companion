@@ -52,7 +52,7 @@
 
 <div class="ac-actions ac-vision-actions">
   {#if mode === "edit"}
-    <button class="mod-cta ac-save" disabled={$saving || needsApprover} onclick={save}>Save</button>
+    <button class="mod-cta ac-save" disabled={$saving || ($dirty && needsApprover)} onclick={save}>Save</button>
   {:else}
     <button class="ac-edit" onclick={() => (mode = "edit")}>Edit</button>
   {/if}

@@ -62,11 +62,21 @@
   }
 
   /** Lays the source out again; the message shows until the source changes. */
-  function format(): void {
+  async function format(): Promise<void> {
     const text = get(model.source);
-    const result = formatSource(doc.type, text);
-    if (result.text !== text) model.edit(result.text);
-    outcome = result;
+    checking = true;
+    outcome = null;
+    try {
+      const result = await formatSource(host.plugin.kroki, doc.type, text);
+      // The result is for the text that was checked: drop it if the user has typed since.
+      if (destroyed || get(model.source) !== text) return;
+      if (result.text !== text) model.edit(result.text);
+      outcome = result;
+    } catch (error) {
+      new Notice(errorText(error));
+    } finally {
+      checking = false;
+    }
   }
 
   // Seeded from the saved choice; the settings object is not reactive, so the layout is tracked here too.
@@ -187,7 +197,7 @@
       label: "Tools",
       entries: [
         { label: "Validate", icon: "check", disabled: checking, onselect: () => void validate() },
-        { label: "Format", icon: "align-left", onselect: format },
+        { label: "Format", icon: "align-left", disabled: checking, onselect: () => void format() },
       ],
     },
   ]);

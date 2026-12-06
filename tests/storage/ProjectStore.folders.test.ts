@@ -245,3 +245,43 @@ describe("ProjectStore renaming and deleting", () => {
     });
   });
 });
+
+describe("ProjectStore folder contents and the exports name", () => {
+  it("counts every file in a folder, at any depth, whatever its kind", async () => {
+    const { env, store } = await setup();
+    await env.vault.seed("P/notes/Research/a.md", "x");
+    await env.vault.seed("P/notes/Research/diagram.png", "x");
+    await env.vault.seed("P/notes/Research/Deep/sketch.excalidraw.md", "x");
+    await env.vault.seed("P/notes/Other/b.md", "x");
+    await env.vault.seed("P/notes/Research2/c.md", "x");
+    expect(store.folderFileCount("notes", "Research")).toBe(3);
+    expect(store.folderFileCount("notes", "Research/Deep")).toBe(1);
+    await store.createFolder("notes", "", "Empty");
+    expect(store.folderFileCount("notes", "Empty")).toBe(0);
+  });
+
+  it("treats exports as an ordinary folder name in notes, and still reserves it for diagrams and sketches", async () => {
+    const { env, store } = await setup();
+    await env.vault.seed("P/notes/exports/meeting.md", "x");
+    expect(store.listFolders("notes")).toEqual(["exports"]);
+    expect(await store.createFolder("notes", "", "archive")).toBe("archive");
+    expect(await store.createFolder("notes", "exports", "inner")).toBe("exports/inner");
+    expect(await store.renameFolder("notes", "exports", "Exports2")).toBe("Exports2");
+    expect(await store.renameFolder("notes", "archive", "exports")).toBe("exports");
+    await expect(store.createFolder("diagrams", "", "exports")).rejects.toThrow("reserved for exported files");
+    await expect(store.createFolder("sketches", "", "Exports")).rejects.toThrow("reserved for exported files");
+    await env.vault.seed("P/diagrams/exports/a.mmd", "x");
+    expect(store.listFolders("diagrams")).toEqual([]);
+  });
+
+  it("creates, moves into and deletes a notes folder called exports", async () => {
+    const { env, store } = await setup();
+    await store.createFolder("notes", "", "exports");
+    const note = await store.createNote("Plan", "meeting", "exports");
+    expect(note.path).toBe("P/notes/exports/Plan.md");
+    await env.vault.seed("P/notes/Loose.md", "x");
+    expect(await store.moveNote("P/notes/Loose.md", "exports")).toBe("P/notes/exports/Loose.md");
+    await store.deleteFolder("notes", "exports");
+    expect(env.vault.getFolderByPath("P/notes/exports")).toBeNull();
+  });
+});

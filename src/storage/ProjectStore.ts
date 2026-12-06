@@ -471,7 +471,7 @@ export class ProjectStore {
       .getAllFolders()
       .filter((folder) => folder.path.startsWith(prefix))
       .map((folder) => folder.path.slice(prefix.length))
-      .filter(isValidFolderPath)
+      .filter((path) => isValidFolderPath(path, module !== "notes"))
       .sort((a, b) => a.localeCompare(b));
   }
 
@@ -479,7 +479,7 @@ export class ProjectStore {
   createFolder(module: FolderModule, parent: string, name: string): Promise<string> {
     return this.serialize(async () => {
       this.requireFolder(module, parent);
-      const trimmed = newFolderName(parent, name);
+      const trimmed = newFolderName(parent, name, module !== "notes");
       const path = joinPath(parent, trimmed);
       const vaultPath = this.folderPath(module, path);
       const taken =
@@ -501,7 +501,7 @@ export class ProjectStore {
       if (!folder) throw new Error(FOLDER_GONE);
       this.requireFolder(module, folder);
       const parent = folderOf(folder);
-      const trimmed = newFolderName(parent, name);
+      const trimmed = newFolderName(parent, name, module !== "notes");
       if (trimmed === baseName(folder)) return folder;
       const path = joinPath(parent, trimmed);
       const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
@@ -540,9 +540,15 @@ export class ProjectStore {
     });
   }
 
+  /** How many files of any kind are in a folder, at any depth: what deleting it would trash. */
+  folderFileCount(module: FolderModule, folder: string): number {
+    const path = this.folderPath(module, folder);
+    return this.app.vault.getFiles().filter((file) => isUnder(file.path, path)).length;
+  }
+
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
   folderPath(module: FolderModule, folder = ""): string {
-    if (!isValidFolderPath(folder)) throw new Error(FOLDER_GONE);
+    if (!isValidFolderPath(folder, module !== "notes")) throw new Error(FOLDER_GONE);
     return projectPath(this.root, joinPath(module, folder));
   }
 
