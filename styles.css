@@ -332,12 +332,12 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
  * The Diagrams and Sketches lists look like a file explorer: one compact line per folder or item, nested folders
  * indented under a guide line, and a folder's buttons shown only while it is hovered or focused.
  */
-.ac-explorer { gap: 0; padding: var(--size-4-2); background: var(--background-secondary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); }
+.ac-explorer { --ac-row-gap: 3px; gap: var(--ac-row-gap); padding: var(--size-4-2); background: var(--background-secondary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); }
 .ac-explorer.is-collapsed { padding: 0; background: transparent; border: none; }
 .ac-explorer .ac-file-list-header { gap: var(--size-2-1); padding: 0 var(--size-2-2) var(--size-4-2); margin-bottom: var(--size-4-1); border-bottom: var(--border-width) solid var(--background-modifier-border); }
 .ac-explorer .ac-file-list-header strong { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
 .ac-explorer > .ac-muted { padding: var(--size-4-2); margin: 0; }
-.ac-explorer .ac-folder, .ac-explorer .ac-folder-contents { gap: 1px; }
+.ac-explorer .ac-folder, .ac-explorer .ac-folder-contents { gap: var(--ac-row-gap); }
 .ac-explorer .ac-folder-contents { margin-left: 15px; padding-left: 0; border-left: var(--border-width) solid var(--nav-indentation-guide-color, var(--background-modifier-border)); }
 .ac-explorer .ac-folder-header { gap: 0; border-radius: var(--radius-s); }
 .ac-explorer .ac-folder-header:hover { background: var(--background-modifier-hover); }
@@ -351,6 +351,9 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-explorer .ac-style-text { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--size-4-2); min-width: 0; }
 .ac-explorer .ac-file-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-explorer .ac-file-title strong { font-weight: var(--font-normal); }
+/* Every other file in a list (and in each folder) is shaded. Hover and the open file show over the shading. */
+.ac-explorer .ac-style-row:nth-of-type(even) { background: color-mix(in srgb, var(--text-normal) 5%, transparent); }
+.ac-explorer .ac-style-row:hover { background: var(--background-modifier-hover); }
 .ac-explorer .ac-style-row.is-active { background: var(--nav-item-background-active, var(--background-modifier-active-hover)); color: var(--nav-item-color-active, var(--text-normal)); }
 .ac-explorer .ac-style-row.is-active .ac-file-title strong { font-weight: var(--font-medium); }
 .ac-explorer .ac-style-text > .ac-muted { flex-shrink: 0; font-size: var(--font-ui-smaller); }

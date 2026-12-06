@@ -228,4 +228,13 @@ describe("FileList as a file explorer", () => {
     expect(target.querySelector(".ac-diagram-row")!.getAttribute("title")).toBe("Plain");
     expect(target.querySelector(".ac-style-text > .ac-muted")).toBeNull();
   });
+
+  it("keeps the files of a list, and of each folder, as sibling buttons, which is what the striping in the styles counts", () => {
+    const target = render(FileList, { ...props, items: [...props.items, { fileName: "z.mmd", title: "Z" }, { fileName: "A/b.mmd", title: "B in A" }] });
+    const top = [...target.querySelectorAll(".ac-diagram-row")].filter((row) => row.parentElement === target.querySelector("aside"));
+    const inA = [...target.querySelectorAll(".ac-folder-contents > .ac-diagram-row")];
+    expect(top).toHaveLength(2);
+    expect(inA).toHaveLength(2);
+    for (const row of [...top, ...inA]) expect(row.tagName).toBe("BUTTON");
+  });
 });

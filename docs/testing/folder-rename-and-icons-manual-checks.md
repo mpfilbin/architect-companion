@@ -14,6 +14,7 @@ Build and install into a test vault, reload the plugin and open a project that h
 - [ ] **10. Exports.** Exports made earlier stay under the old folder name in `exports/`; new exports use the new one.
 - [ ] **11. File-explorer look.** In **Diagrams** and **Sketches**, the list is a bordered panel with a header (the title in small capitals, then icon buttons: new item, new folder, collapse), and each folder or item is one compact line:
   - a diagram's type (Mermaid, PlantUML …) sits to the right of its title, and a long title is cut off with an ellipsis (hover to see all of it);
+  - every other file is lightly shaded (the shading restarts inside each folder), with a few pixels between entries; hover and the open file show over the shading in both themes;
   - nested folders are indented under a thin guide line, and a folder's count is at the right;
   - a folder's **+** and pencil buttons show only on hover, or when you tab to them;
   - the open item is highlighted, and hovering a row highlights it;
