@@ -20,7 +20,9 @@ import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
 import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
+import DateField from "../../src/ui/components/DateField.svelte";
 import { expectHelpIcon, expectSettingHelped } from "../support/field-help";
+import { render } from "../support/svelte";
 import { makeApp } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -56,6 +58,28 @@ describe("help icons", () => {
     icon.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(onclick).not.toHaveBeenCalled();
+  });
+
+  it("gives a form field its help as a description, so the field's name is its label alone", () => {
+    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
+    const input = target.querySelector<HTMLInputElement>("input")!;
+    const label = target.querySelector("label")!;
+    expect(input.getAttribute("aria-description")).toBe(FIELD_HELP["decision.date"]);
+    expect(label.textContent?.trim()).toBe("Date");
+    const icon = label.querySelector<HTMLElement>(".ac-help-icon")!;
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    expect(icon.getAttribute("tabindex")).toBeNull();
+  });
+
+  it("does not open the calendar when the help icon of a date field is clicked", () => {
+    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
+    const input = target.querySelector<HTMLInputElement>("input")!;
+    const showPicker = vi.fn();
+    input.showPicker = showPicker;
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    target.querySelector(".ac-help-icon")!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(showPicker).not.toHaveBeenCalled();
   });
 
   it("marks a Setting row as a field, keeping its name", () => {
