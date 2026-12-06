@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineText, noteToBlocks } from "../../src/domain/note-markdown";
+import { INLINE_MAX_CHARS, inlineText, noteToBlocks } from "../../src/domain/note-markdown";
 
 /**
  * Wall-clock budget for the 1 MB linear-time checks. This takes about 125 ms on a laptop, but CI runners are several
@@ -116,6 +116,16 @@ describe("noteToBlocks hardening", () => {
       }
     },
   );
+
+  it("reads 1 MB of hostile lines, each just under the cap, in bounded time", () => {
+    for (const pattern of ["_a ", " _a", "(_a ", "![a](", "*a "]) {
+      const text = pattern.repeat(Math.floor((INLINE_MAX_CHARS - 1) / pattern.length));
+      const note = `${text}\n\n`.repeat(Math.ceil((1024 * 1024) / text.length));
+      const start = performance.now();
+      noteToBlocks(note);
+      expect(performance.now() - start, pattern).toBeLessThan(MEGABYTE_BUDGET_MS);
+    }
+  });
 
   it("reads a 1 MB paragraph of short hostile lines in linear time, still rewriting each line", () => {
     const note = "[a](\n**a** [b](c)\n".repeat(60000);

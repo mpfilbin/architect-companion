@@ -35,7 +35,7 @@ const EMBED_LINE = /^\s*(?:(?:!\[\[[^[\]]+\]\]|!\[[^[\]]*\]\([^)\s]+\))\s*)+$/;
  * rescan the rest of the text from each start position, so a hostile long line would take quadratic time
  * (threat model D-1). Longer text is shown as written. A paragraph over the cap is rewritten line by line.
  */
-export const INLINE_MAX_CHARS = 10_000;
+export const INLINE_MAX_CHARS = 2_000;
 
 function safeDecode(value: string): string {
   try {

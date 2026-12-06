@@ -7,4 +7,9 @@ describe("fence", () => {
     expect(fence("a ``` b")).toBe("````");
     expect(fence("``````")).toBe("```````");
   });
+
+  it("copes with a source that has hundreds of thousands of backtick runs", () => {
+    expect(fence("`a".repeat(300_000))).toBe("```");
+    expect(fence(`${"`a".repeat(300_000)}\`\`\`\`\`x`)).toBe("``````");
+  });
 });
