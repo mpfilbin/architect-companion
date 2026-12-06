@@ -1,0 +1,200 @@
+import { getIndices, type Editor, type TLShape, type TLShapeId } from "tldraw";
+import {
+  BASE_LAYER_ID,
+  addLayer,
+  defaultLayerName,
+  isLayerHidden,
+  isStacked,
+  layerCounts,
+  layerIdOf,
+  moveLayer,
+  readLayers,
+  removeLayer,
+  renameLayer,
+  stackedOrder,
+  toggleLayerHidden,
+  withLayers,
+  type SketchLayer,
+} from "../../../domain/sketch-layers";
+
+const isPageId = (id: string): boolean => id.startsWith("page:");
+
+/**
+ * Tells tldraw which shapes are hidden: a top-level shape on a hidden layer. What is inside a group or frame goes
+ * with it, which tldraw does for 'inherit'. tldraw caches the answer and reads the page record to compute it, so
+ * hiding a layer updates every shape on it.
+ */
+export function layerVisibility(shape: TLShape, editor: Editor): "hidden" | "inherit" {
+  if (!isPageId(shape.parentId)) return "inherit";
+  const page = editor.getPage(shape.parentId as Parameters<Editor["getPage"]>[0]);
+  return page && isLayerHidden(readLayers(page.meta), shape.meta.layerId) ? "hidden" : "inherit";
+}
+
+const controllers = new WeakMap<Editor, LayerController>();
+
+/** The one controller of an editor, shared by the panel and by the side effects that keep the order. */
+export function controllerFor(editor: Editor): LayerController {
+  let controller = controllers.get(editor);
+  if (!controller) controllers.set(editor, (controller = new LayerController(editor)));
+  return controller;
+}
+
+/** Every change is one undo step (a stopping point, then the whole change in one run). */
+export class LayerController {
+  private active = BASE_LAYER_ID;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly editor: Editor,
+    private readonly newId: () => string = () => `layer-${crypto.randomUUID().slice(0, 8)}`,
+  ) {}
+
+  /** The page's layers, bottom to top. Reads the page record, so inside useValue it follows changes. */
+  layers = (): SketchLayer[] => readLayers(this.editor.getCurrentPage().meta);
+
+  /** The layer new shapes go to. Not saved with the sketch. A layer that is gone reads as the Base layer. */
+  activeId = (): string => layerIdOf(this.layers(), this.active);
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  setActive(id: string): void {
+    this.active = id;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  /** The page's top-level shapes, bottom to top. */
+  private topLevel(): TLShape[] {
+    const pageId = this.editor.getCurrentPageId();
+    return this.editor
+      .getSortedChildIdsForParent(pageId)
+      .map((id) => this.editor.getShape(id))
+      .filter((shape): shape is TLShape => shape !== undefined);
+  }
+
+  counts = (): Record<string, number> => layerCounts(this.layers(), this.topLevel().map((shape) => shape.meta.layerId));
+
+  private write(layers: SketchLayer[]): void {
+    const page = this.editor.getCurrentPage();
+    this.editor.updatePage({ id: page.id, meta: withLayers(page.meta, layers) as typeof page.meta });
+  }
+
+  /** Adds a layer above the active one and makes it active. Returns its id. */
+  add(): string {
+    const layers = this.layers();
+    const layer = { id: this.newId(), name: defaultLayerName(layers), hidden: false };
+    this.editor.markHistoryStoppingPoint("add layer");
+    this.editor.run(() => this.write(addLayer(layers, this.activeId(), layer)));
+    this.setActive(layer.id);
+    return layer.id;
+  }
+
+  /** False when the name is blank, which is refused. */
+  rename(id: string, name: string): boolean {
+    const layers = this.layers();
+    const next = renameLayer(layers, id, name);
+    if (next === layers) return false;
+    this.editor.markHistoryStoppingPoint("rename layer");
+    this.editor.run(() => this.write(next));
+    return true;
+  }
+
+  toggleHidden(id: string): void {
+    this.editor.markHistoryStoppingPoint("show or hide layer");
+    this.editor.run(() => this.write(toggleLayerHidden(this.layers(), id)));
+  }
+
+  move(id: string, by: 1 | -1): void {
+    const layers = this.layers();
+    const next = moveLayer(layers, id, by);
+    if (next === layers) return;
+    this.editor.markHistoryStoppingPoint("move layer");
+    this.editor.run(() => this.write(next));
+  }
+
+  /** Removes a layer and its shapes, locked or not, in one undo step. Returns how many shapes went. The Base layer stays. */
+  remove(id: string): number {
+    const layers = this.layers();
+    const next = removeLayer(layers, id);
+    if (next === layers) return 0;
+    const doomed = this.topLevel().filter((shape) => layerIdOf(layers, shape.meta.layerId) === id).map((shape) => shape.id);
+    this.editor.markHistoryStoppingPoint("delete layer");
+    this.editor.run(
+      () => {
+        if (doomed.length) this.editor.deleteShapes(doomed);
+        this.write(next);
+      },
+      { ignoreShapeLock: true },
+    );
+    if (this.active === id) this.setActive(BASE_LAYER_ID);
+    return doomed.length;
+  }
+
+  /** Puts the selected top-level shapes on a layer. Returns how many moved. */
+  moveSelectionTo(id: string): number {
+    if (!this.layers().some((layer) => layer.id === id)) return 0;
+    const shapes = this.editor.getSelectedShapes().filter((shape) => isPageId(shape.parentId));
+    if (shapes.length === 0) return 0;
+    this.editor.markHistoryStoppingPoint("move to layer");
+    this.editor.run(() => this.editor.updateShapes(shapes.map((shape) => ({ id: shape.id, type: shape.type, meta: { ...shape.meta, layerId: id } }))));
+    return shapes.length;
+  }
+
+  /** Re-indexes the top-level shapes so higher layers draw above lower ones, keeping the order within each layer. */
+  restack(): void {
+    const shapes = this.topLevel();
+    const layers = this.layers();
+    const items = shapes.map((shape) => ({ id: shape.id, layerId: shape.meta.layerId }));
+    if (isStacked(items, layers)) return;
+    const order = stackedOrder(items, layers) as TLShapeId[];
+    const indices = getIndices(order.length);
+    const byId = new Map(shapes.map((shape) => [shape.id, shape]));
+    const changes = order.flatMap((id, position) => {
+      const shape = byId.get(id)!;
+      return shape.index === indices[position] ? [] : [{ id, type: shape.type, index: indices[position] }];
+    });
+    this.editor.run(() => this.editor.updateShapes(changes), { history: "ignore" });
+  }
+
+  /**
+   * New shapes take the active layer unless they already name one (a duplicate, a paste, or an undo that brings
+   * back what a deleted layer held: those shapes return before the layer does, so the name cannot be checked
+   * against the list here; one the sketch does not have reads as the Base layer). The order is restored after any operation that added a shape, moved one to another layer or index, or
+   * changed the layers. Only the user's own changes count: loading a file is left exactly as it is.
+   */
+  install(): () => void {
+    const { sideEffects } = this.editor;
+    let dirty = false;
+    let restacking = false;
+    const stops = [
+      sideEffects.registerBeforeCreateHandler("shape", (shape, source) => {
+        if (source !== "user" || !isPageId(shape.parentId)) return shape;
+        if (typeof shape.meta.layerId === "string" && shape.meta.layerId !== "") return shape;
+        return { ...shape, meta: { ...shape.meta, layerId: this.activeId() } };
+      }),
+      sideEffects.registerAfterCreateHandler("shape", (_shape, source) => {
+        if (source === "user") dirty = true;
+      }),
+      sideEffects.registerAfterChangeHandler("shape", (before, after, source) => {
+        if (source !== "user") return;
+        if (before.index !== after.index || before.parentId !== after.parentId || before.meta.layerId !== after.meta.layerId) dirty = true;
+      }),
+      sideEffects.registerAfterChangeHandler("page", (before, after, source) => {
+        if (source === "user" && before.meta !== after.meta) dirty = true;
+      }),
+      sideEffects.registerOperationCompleteHandler(() => {
+        if (!dirty || restacking) return;
+        restacking = true;
+        try {
+          this.restack();
+        } finally {
+          restacking = false;
+          dirty = false;
+        }
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }
+}

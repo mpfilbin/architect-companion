@@ -41,6 +41,8 @@ export interface SketchIslandProps {
   onLicenseBlocked?(): void;
   /** Given, the editor has a Stencils button that opens a panel filled by this. */
   mountStencilPanel?: MountStencilPanel;
+  /** The editor you draw in, with the Layers button and panel. The hidden export leaves it out. */
+  layers?: boolean;
 }
 
 export interface SketchIsland {
@@ -110,6 +112,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       colorScheme={props.colorScheme}
       licenseKey={props.licenseKey}
       mountStencilPanel={props.mountStencilPanel}
+      layers={props.layers}
       onReady={(next) => {
         editor = next;
         markReady();
@@ -128,7 +131,8 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
   };
   mounted.add(teardown);
 
-  const shapeIds = () => (editor ? [...editor.getCurrentPageShapeIds()] : []);
+  // What a hidden layer holds is left out of every export.
+  const shapeIds = () => (editor ? [...editor.getCurrentPageShapeIds()].filter((id) => !editor!.isShapeHidden(id)) : []);
 
   return {
     update(next) {

@@ -40,7 +40,7 @@
   onMount(() => {
     if (!el) return;
     // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel });
+    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel, layers: true });
     onready(island);
     themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });

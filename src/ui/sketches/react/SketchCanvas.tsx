@@ -21,6 +21,8 @@ import {
 import { sanitizeSketchRecord } from "../../../domain/sketches";
 import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
 import { TLDRAW_ASSET_URLS } from "./assets";
+import { LayersPanel, LayersProvider } from "./Layers";
+import { controllerFor, layerVisibility } from "./layer-controller";
 import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "./Stencils";
 
 export type ColorScheme = "light" | "dark";
@@ -41,6 +43,8 @@ export interface SketchCanvasProps {
   onSelectionChange?(hasSelection: boolean): void;
   /** Given, the editor has a Stencils button that opens a panel filled by this. Read when the editor mounts. */
   mountStencilPanel?: MountStencilPanel;
+  /** The editor you draw in: it has the Layers button and panel, and keeps shapes in their layers' order. Read when the editor mounts. */
+  layers?: boolean;
 }
 
 /**
@@ -84,7 +88,8 @@ export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean
 export function SketchCanvas(props: SketchCanvasProps) {
   const tldraw = (
     <Tldraw
-      components={props.mountStencilPanel ? STENCIL_COMPONENTS : undefined}
+      components={props.mountStencilPanel || props.layers ? STENCIL_COMPONENTS : undefined}
+      getShapeVisibility={layerVisibility}
       licenseKey={props.licenseKey || undefined}
       assetUrls={TLDRAW_ASSET_URLS}
       shapeUtils={SHAPE_UTILS}
@@ -115,6 +120,7 @@ export function SketchCanvas(props: SketchCanvasProps) {
             content: { ...content, assets: content.assets.map(sanitizeSketchRecord), shapes: content.shapes.map(sanitizeSketchRecord) },
           }),
         );
+        const stopLayers = props.layers ? controllerFor(editor).install() : () => {};
         let hadSelection = false;
         const stopSelection = editor.store.listen(
           () => {
@@ -129,11 +135,17 @@ export function SketchCanvas(props: SketchCanvasProps) {
         return () => {
           stopDocument();
           stopSelection();
+          stopLayers();
         };
       }}
     >
       {props.mountStencilPanel ? <StencilsPanel /> : null}
+      {props.layers ? <LayersPanel /> : null}
     </Tldraw>
   );
-  return <StencilsProvider mountPanel={props.mountStencilPanel}>{tldraw}</StencilsProvider>;
+  return (
+    <StencilsProvider mountPanel={props.mountStencilPanel}>
+      <LayersProvider enabled={props.layers}>{tldraw}</LayersProvider>
+    </StencilsProvider>
+  );
 }

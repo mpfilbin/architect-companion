@@ -35,6 +35,13 @@ const editor = {
   registerExternalContentHandler: vi.fn(),
   registerExternalAssetHandler: vi.fn(),
   getCurrentPageShapeIds: vi.fn(() => new Set(["shape:a"])),
+  isShapeHidden: vi.fn((_id: string) => false),
+  sideEffects: {
+    registerBeforeCreateHandler: vi.fn(() => vi.fn()),
+    registerAfterCreateHandler: vi.fn(() => vi.fn()),
+    registerAfterChangeHandler: vi.fn(() => vi.fn()),
+    registerOperationCompleteHandler: vi.fn(() => vi.fn()),
+  },
   getSvgString: vi.fn(async () => ({ svg: "<svg/>" })),
   toImage: vi.fn(async () => ({ blob: new Blob([new Uint8Array([137, 80])]) })),
 };
@@ -78,6 +85,9 @@ beforeEach(() => {
   editor.user.updateUserPreferences.mockReset();
   editor.getSvgString.mockClear();
   editor.toImage.mockClear();
+  editor.isShapeHidden.mockImplementation(() => false);
+  editor.getCurrentPageShapeIds.mockImplementation(() => new Set(["shape:a"]));
+  for (const mock of Object.values(editor.sideEffects)) mock.mockClear();
 });
 
 describe("mountSketch license key", () => {
@@ -111,7 +121,7 @@ describe("mountSketch stencils", () => {
   it("gives the editor stencil UI only when there is a panel to fill", async () => {
     const without = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
     await without.whenReady();
-    expect([tldrawProps.last!.components, tldrawProps.last!.children]).toEqual([undefined, null]);
+    expect([tldrawProps.last!.components, tldrawProps.last!.children]).toEqual([undefined, [null, null]]);
     without.unmount();
 
     const withPanel = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {}, mountStencilPanel: () => () => {} });
@@ -119,6 +129,40 @@ describe("mountSketch stencils", () => {
     expect(tldrawProps.last!.components).toHaveProperty("Toolbar");
     expect(tldrawProps.last!.children).toBeTruthy();
     withPanel.unmount();
+  });
+});
+
+describe("mountSketch layers", () => {
+  it("tells tldraw which shapes a hidden layer hides, in every editor, but gives the layer UI only to the one you draw in", async () => {
+    const hidden = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await hidden.whenReady();
+    expect(typeof tldrawProps.last!.getShapeVisibility).toBe("function");
+    expect(tldrawProps.last!.components).toBeUndefined();
+    expect(editor.sideEffects.registerBeforeCreateHandler).not.toHaveBeenCalled();
+    hidden.unmount();
+
+    const drawing = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {}, layers: true });
+    await drawing.whenReady();
+    expect(tldrawProps.last!.components).toHaveProperty("Toolbar");
+    expect(tldrawProps.last!.children).toBeTruthy();
+    expect(editor.sideEffects.registerBeforeCreateHandler).toHaveBeenCalledTimes(1);
+    expect(editor.sideEffects.registerOperationCompleteHandler).toHaveBeenCalledTimes(1);
+    drawing.unmount();
+  });
+
+  it("leaves what a hidden layer holds out of the SVG and PNG exports, and exports nothing when everything is hidden", async () => {
+    editor.getCurrentPageShapeIds.mockImplementation(() => new Set(["shape:a", "shape:b", "shape:c"]));
+    editor.isShapeHidden.mockImplementation((id: string) => id === "shape:b");
+    const island = mountSketch(document.createElement("div"), { snapshot: null, onChange: () => {}, onLoadError: () => {} });
+    await island.whenReady();
+    await island.exportSvg();
+    await island.exportPng(false);
+    expect(editor.getSvgString.mock.calls[0][0]).toEqual(["shape:a", "shape:c"]);
+    expect(editor.toImage.mock.calls[0][0]).toEqual(["shape:a", "shape:c"]);
+    editor.isShapeHidden.mockImplementation(() => true);
+    expect(await island.exportSvg()).toBeNull();
+    expect(await island.exportPng(false)).toBeNull();
+    island.unmount();
   });
 });
 

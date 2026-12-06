@@ -369,6 +369,40 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-stencil-slot button.ac-stencil-item:hover:not(:disabled), .ac-stencil-slot button.ac-stencil-group-title:hover, .ac-stencil-slot .ac-stencil-view button:hover { background-color: var(--tl-color-muted-2); }
 /* tldraw turns text selection off for everything inside the editor. */
 .ac-stencil-slot input { -webkit-user-select: text; user-select: text; }
+/* The Layers button sits beside Stencils; the divider goes after the last of them. */
+.ac-layers-tool { display: flex; margin-right: 2px; border-right: 1px solid var(--tl-color-divider); }
+.ac-stencils-tool:has(+ .ac-layers-tool) { border-right: none; margin-right: 0; }
+.ac-layers-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.ac-layers-tool .ac-layers-icon { width: 18px; height: 18px; }
+.ac-sketch-host button.tlui-button.ac-layers-toggle[aria-pressed="true"] { color: var(--tl-color-selected); }
+.ac-sketch-host button.ac-layers-toggle[aria-pressed="true"]::after { background: transparent; }
+.ac-sketch-host button.ac-layers-toggle[aria-pressed="true"]:hover::after { background: var(--tl-color-muted-2); }
+/* On the left, where the Stencils panel is: tldraw's style panel takes the right whenever something is selected. Both open: Layers sits beside Stencils. */
+.ac-layers-panel {
+  position: absolute; z-index: var(--tl-layer-panels); top: 52px; left: var(--tl-space-3); width: 320px; max-width: calc(100% - 2 * var(--tl-space-3)); max-height: calc(100% - 52px - 64px);
+  display: flex; flex-direction: column; gap: var(--tl-space-2); overflow-y: auto; padding: var(--tl-space-3); background: var(--tl-color-panel); border-radius: var(--tl-radius-4); box-shadow: var(--tl-shadow-2); pointer-events: all;
+  color: var(--tl-color-text); font-size: var(--font-ui-small);
+}
+.tl-container:has(.tlui-main-toolbar__extras__controls) .ac-layers-panel { max-height: calc(100% - 52px - 112px); }
+.tl-container:has(.ac-stencil-slot) .ac-layers-panel { left: calc(260px + 2 * var(--tl-space-3)); max-width: calc(100% - 260px - 3 * var(--tl-space-3)); }
+.tl-container:has(.ac-layers-panel) .tlui-helper-buttons { left: calc(320px + 2 * var(--tl-space-3)); }
+.tl-container:has(.ac-layers-panel):has(.ac-stencil-slot) .tlui-helper-buttons { left: calc(580px + 3 * var(--tl-space-3)); }
+.ac-layer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-layer-row { display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 2px; border-radius: var(--tl-radius-2); }
+.ac-layer-row.is-active { background: var(--tl-color-muted-1); box-shadow: inset 2px 0 0 var(--tl-color-selected); }
+.ac-layer-row.is-hidden .ac-layer-name { opacity: 0.5; }
+/* Obsidian fills every button; the panel's stay flat until pointed at. */
+.ac-layers-panel .ac-layer-row button, .ac-layers-panel button.ac-layer-add { display: inline-flex; align-items: center; gap: 4px; height: auto; min-width: 0; padding: 4px; background-color: transparent; box-shadow: none; border: none; color: var(--tl-color-text); }
+.ac-layers-panel .ac-layer-row button:hover:not(:disabled), .ac-layers-panel button.ac-layer-add:hover { background-color: var(--tl-color-muted-2); }
+.ac-layers-panel .ac-layer-row button:disabled { opacity: 0.35; cursor: default; }
+.ac-layers-panel button.ac-layer-name { flex: 1; min-width: 0; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.ac-layers-panel .ac-layer-row.is-active button.ac-layer-name { font-weight: var(--font-semibold); }
+.ac-layer-count { min-width: 1.6em; text-align: right; color: var(--tl-color-text-3); font-variant-numeric: tabular-nums; }
+.ac-layer-delete-spacer { width: 24px; flex-shrink: 0; }
+.ac-layer-name-input { flex: 1; min-width: 0; -webkit-user-select: text; user-select: text; }
+.ac-layer-confirm { flex: 1; min-width: 0; padding-left: var(--tl-space-2); }
+.ac-layers-panel button.ac-layer-confirm-delete { color: var(--tl-color-danger); }
+.ac-layers-panel button.ac-layer-add { align-self: flex-start; }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
 /* The hidden tldraw editor that renders sketches for the PDF report (spec §5.4). */
 .ac-offscreen-sketch { position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; pointer-events: none; }
