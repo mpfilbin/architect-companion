@@ -6,6 +6,7 @@
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
+  import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
@@ -78,6 +79,54 @@
     layout = next;
     host.plugin.settings.diagramEditorLayout = next;
     void host.plugin.saveSettings();
+  }
+
+  // How much of the editor the source takes in each layout; tracked here too, as the settings object is not reactive.
+  // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
+  let split = $state({ ...host.plugin.settings.diagramEditorSplit });
+  let share = $derived(split[layout]);
+  /** The diagram's share, rounded so the style does not carry floating-point tails such as 0.30000000000000004. */
+  let rest = $derived(Math.round((1 - share) * 1000) / 1000);
+  let dragging = $state(false);
+  let area: HTMLDivElement;
+
+  function rememberSplit(): void {
+    host.plugin.settings.diagramEditorSplit = { ...split };
+    void host.plugin.saveSettings();
+  }
+
+  function startDrag(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    dragging = true;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+
+  function dragDivider(event: PointerEvent): void {
+    if (dragging) split[layout] = shareAtPointer(layout, { x: event.clientX, y: event.clientY }, area.getBoundingClientRect());
+  }
+
+  function endDrag(): void {
+    if (!dragging) return;
+    dragging = false;
+    rememberSplit();
+  }
+
+  /** An arrow moves the divider the way it points; Home and End give the source the least or the most. */
+  function dividerKey(event: KeyboardEvent): void {
+    const next = shareAfterKey(layout, share, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    if (next === share) return;
+    split[layout] = next;
+    rememberSplit();
+  }
+
+  /** A double-click puts the divider back in the middle. */
+  function resetSplit(): void {
+    if (share === DEFAULT_SHARE) return;
+    split[layout] = DEFAULT_SHARE;
+    rememberSplit();
   }
 
   const saveOutside = resolveSaveOutside();
@@ -166,7 +215,31 @@
   <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}>{outcome.message}</div>
 {/if}
 
-<div class="ac-diagram-editor" class:is-below={layout === "below"}>
+<div
+  class="ac-diagram-editor"
+  class:is-below={layout === "below"}
+  class:is-resizing={dragging}
+  style="--ac-source-fr: {share}fr; --ac-preview-fr: {rest}fr"
+  bind:this={area}
+>
   <SourceEditor text={$source} type={doc.type} onchange={(text) => model.edit(text)} />
+  <!-- A window splitter: a focusable separator that the arrow keys move. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    class="ac-diagram-divider"
+    role="separator"
+    aria-label="Resize the editor"
+    aria-orientation={layout === "below" ? "horizontal" : "vertical"}
+    aria-valuenow={Math.round(share * 100)}
+    aria-valuemin={15}
+    aria-valuemax={85}
+    tabindex="0"
+    onpointerdown={startDrag}
+    onpointermove={dragDivider}
+    onpointerup={endDrag}
+    onpointercancel={endDrag}
+    ondblclick={resetSplit}
+    onkeydown={dividerKey}
+  ></div>
   <DiagramPreview {host} type={doc.type} source={$source} />
 </div>

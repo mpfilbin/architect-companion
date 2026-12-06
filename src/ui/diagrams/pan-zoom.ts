@@ -9,6 +9,13 @@ export const MAX_SCALE = 3;
 export const ZOOM_STEP = 1.5;
 export const PAN_STEP = 40;
 
+/** The size of an image with this width-to-height ratio drawn as large as it can be within `box` without cropping. */
+export function containedSize(ratio: number, box: Size): Size {
+  if (!(ratio > 0) || box.width <= 0 || box.height <= 0) return { width: box.width, height: box.height };
+  const width = Math.min(box.width, box.height * ratio);
+  return { width, height: width / ratio };
+}
+
 /** The scale of the un-zoomed image: natural size, shrunk if needed to fit the width. */
 export function fitScale(natural: Size, box: Size): number {
   return natural.width > 0 && box.width > 0 ? Math.min(1, box.width / natural.width) : 1;

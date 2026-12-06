@@ -30,7 +30,7 @@ function choose(target: HTMLElement, menu: "diagram" | "tools", entry: string): 
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
-async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", layout: "beside" | "below" = "beside") {
+async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", layout: "beside" | "below" = "beside", split: { beside?: number; below?: number } = {}) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(`P/diagrams/${file}`, source);
@@ -38,7 +38,7 @@ async function setup(file = "flow.puml", source = "@startuml\n@enduml\n", layout
   await project.reload();
   const doc = await project.store.readDiagram(file);
   const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
-  const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn(), settings: { diagramEditorLayout: layout }, saveSettings: vi.fn(async () => {}) };
+  const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn(), settings: { diagramEditorLayout: layout, diagramEditorSplit: { beside: split.beside ?? 0.5, below: split.below ?? 0.5 } }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
   const onclose = vi.fn();
   const target = render(DiagramEditor, { host, project, doc, onclose });
@@ -278,7 +278,7 @@ describe("DiagramEditor", () => {
     it("puts the editor beside the diagram by default, source first", async () => {
       const { target } = await setup();
       expect(editorGrid(target).classList.contains("is-below")).toBe(false);
-      expect([...editorGrid(target).children].map((child) => child.className.split(" ")[0])).toEqual(["ac-source", "ac-diagram-preview"]);
+      expect([...editorGrid(target).children].map((child) => child.className.split(" ")[0])).toEqual(["ac-source", "ac-diagram-divider", "ac-diagram-preview"]);
     });
 
     it("moves the editor below the diagram, saves the choice and moves the tick, without remounting the editor", async () => {
@@ -312,6 +312,147 @@ describe("DiagramEditor", () => {
       const { target } = await setup("flow.puml", "@startuml\n@enduml\n", "below");
       expect(editorGrid(target).classList.contains("is-below")).toBe(true);
       expect(view(target).items.map((item) => item.checked)).toEqual([false, true]);
+    });
+  });
+
+  describe("resizing the editor", () => {
+    const grid = (target: HTMLElement) => target.querySelector<HTMLElement>(".ac-diagram-editor")!;
+    const divider = (target: HTMLElement) => target.querySelector<HTMLElement>(".ac-diagram-divider")!;
+    const sizes = (target: HTMLElement) => grid(target).getAttribute("style");
+    /** jsdom does no layout, so the editor area is given a size: 800 wide and 400 high at (100, 50). */
+    const area = (target: HTMLElement) =>
+      (grid(target).getBoundingClientRect = () => ({ left: 100, top: 50, width: 800, height: 400, right: 900, bottom: 450, x: 100, y: 50, toJSON() {} }) as DOMRect);
+    const pointer = (el: Element, type: string, x = 0, y = 0) => {
+      el.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX: x, clientY: y, button: 0, pointerId: 1 }));
+      flushSync();
+    };
+    const key = (el: Element, name: string) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      flushSync();
+      return event;
+    };
+
+    it("has a divider between the source and the diagram, as a splitter that says how it can be used", async () => {
+      const { target } = await setup();
+      const bar = divider(target);
+      expect([...grid(target).children].indexOf(bar)).toBe(1);
+      expect(bar.getAttribute("role")).toBe("separator");
+      expect(bar.getAttribute("aria-label")).toBe("Resize the editor");
+      expect(bar.getAttribute("aria-orientation")).toBe("vertical");
+      expect(bar.getAttribute("tabindex")).toBe("0");
+      expect([bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuemin"), bar.getAttribute("aria-valuemax")]).toEqual(["50", "15", "85"]);
+    });
+
+    it("starts at the saved share for the layout in use", async () => {
+      const { target } = await setup("flow.puml", "@startuml\n@enduml\n", "beside", { beside: 0.3, below: 0.7 });
+      expect(sizes(target)).toBe("--ac-source-fr: 0.3fr; --ac-preview-fr: 0.7fr;");
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("30");
+      const below = await setup("flow.puml", "@startuml\n@enduml\n", "below", { beside: 0.3, below: 0.7 });
+      expect(sizes(below.target)).toBe("--ac-source-fr: 0.7fr; --ac-preview-fr: 0.3fr;");
+      expect(divider(below.target).getAttribute("aria-orientation")).toBe("horizontal");
+    });
+
+    it("follows the pointer while it is dragged, and saves the size when it is let go", async () => {
+      const { target, plugin } = await setup();
+      area(target);
+      pointer(divider(target), "pointerdown", 500, 0);
+      expect(grid(target).classList.contains("is-resizing")).toBe(true);
+      pointer(divider(target), "pointermove", 340, 0);
+      expect(sizes(target)).toBe("--ac-source-fr: 0.3fr; --ac-preview-fr: 0.7fr;");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+      pointer(divider(target), "pointerup");
+      expect(grid(target).classList.contains("is-resizing")).toBe(false);
+      expect(plugin.settings.diagramEditorSplit).toEqual({ beside: 0.3, below: 0.5 });
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores the pointer moving over the divider when it is not held, and a button other than the main one", async () => {
+      const { target, plugin } = await setup();
+      area(target);
+      pointer(divider(target), "pointermove", 340, 0);
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("50");
+      divider(target).dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true, cancelable: true }), { clientX: 500, clientY: 0, button: 2, pointerId: 1 }));
+      flushSync();
+      pointer(divider(target), "pointermove", 340, 0);
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("50");
+      pointer(divider(target), "pointerup");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("never goes past its limits when dragged to the edge", async () => {
+      const { target } = await setup();
+      area(target);
+      pointer(divider(target), "pointerdown", 500, 0);
+      pointer(divider(target), "pointermove", -9999, 0);
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("15");
+      pointer(divider(target), "pointermove", 9999, 0);
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("85");
+      pointer(divider(target), "pointerup");
+    });
+
+    it("below, is dragged up and down, and the source is the lower part", async () => {
+      const { target, plugin } = await setup("flow.puml", "@startuml\n@enduml\n", "below");
+      area(target);
+      pointer(divider(target), "pointerdown", 0, 250);
+      pointer(divider(target), "pointermove", 0, 330);
+      expect(sizes(target)).toBe("--ac-source-fr: 0.3fr; --ac-preview-fr: 0.7fr;");
+      pointer(divider(target), "pointerup");
+      expect(plugin.settings.diagramEditorSplit).toEqual({ beside: 0.5, below: 0.3 });
+    });
+
+    it("moves with the arrow keys that point its way, saving each, and leaves other keys alone", async () => {
+      const { target, plugin } = await setup();
+      expect(key(divider(target), "ArrowRight").defaultPrevented).toBe(true);
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("52");
+      key(divider(target), "ArrowLeft");
+      key(divider(target), "ArrowLeft");
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("48");
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(3);
+      expect(key(divider(target), "ArrowUp").defaultPrevented).toBe(false);
+      expect(key(divider(target), "a").defaultPrevented).toBe(false);
+      key(divider(target), "Home");
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("15");
+      key(divider(target), "End");
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("85");
+    });
+
+    it("does not save when a key changes nothing", async () => {
+      const { target, plugin } = await setup();
+      key(divider(target), "End");
+      plugin.saveSettings.mockClear();
+      key(divider(target), "End");
+      key(divider(target), "ArrowRight");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("goes back to the middle on a double-click, but only saves when it moved", async () => {
+      const { target, plugin } = await setup("flow.puml", "@startuml\n@enduml\n", "beside", { beside: 0.3 });
+      divider(target).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      flushSync();
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("50");
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+      divider(target).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a share for each layout, so switching does not change the other's", async () => {
+      const { target, plugin } = await setup("flow.puml", "@startuml\n@enduml\n", "beside", { beside: 0.3, below: 0.7 });
+      click(target.querySelector<HTMLButtonElement>(".ac-menu-view")!);
+      menus.at(-1)!.choose("Editor below diagram");
+      flushSync();
+      expect(divider(target).getAttribute("aria-valuenow")).toBe("70");
+      key(divider(target), "ArrowUp");
+      expect(plugin.settings.diagramEditorSplit).toEqual({ beside: 0.3, below: 0.72 });
+    });
+
+    it("does not recreate the source or the diagram when resized", async () => {
+      const { target } = await setup();
+      const source = target.querySelector(".ac-source");
+      const preview = target.querySelector(".ac-diagram-preview");
+      key(divider(target), "ArrowRight");
+      expect(target.querySelector(".ac-source")).toBe(source);
+      expect(target.querySelector(".ac-diagram-preview")).toBe(preview);
     });
   });
 });

@@ -284,7 +284,9 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-diagram-image { display: block; max-width: 100%; background: var(--background-primary); }
 /* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
 .ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ac-zoom-view { flex: 1; min-height: 0; overflow: auto; }
+.ac-zoom-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* Fitted, the image fills the view as large as it can be without being cropped, so it follows the view's size. */
+.ac-zoom-view:not(.is-zoomed) .ac-diagram-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
 .ac-zoom-view:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: -2px; }
 .ac-zoom-view.is-zoomed { overflow: hidden; cursor: grab; touch-action: none; }
 .ac-zoom-view.is-zoomed:active { cursor: grabbing; }
@@ -299,7 +301,7 @@ button.ac-menubar-item { display: inline-flex; align-items: center; gap: var(--s
 button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { background: var(--background-modifier-hover); }
 .ac-menubar-item .ac-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
 .ac-menubar-status { font-size: var(--font-ui-smaller); padding-right: var(--size-4-2); }
-.ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
+.ac-diagram-editor { display: grid; grid-template-columns: minmax(0, var(--ac-source-fr, 1fr)) 12px minmax(0, var(--ac-preview-fr, 1fr)); align-items: start; }
 /* The diagram editor fills the module panel: source and preview share the free height and scroll on their own. */
 .ac-module:has(> .ac-diagrams) { display: flex; flex-direction: column; }
 .ac-diagrams { align-items: stretch; flex: 1; min-height: 0; }
@@ -307,12 +309,24 @@ button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { bac
 .ac-diagrams > .ac-diagram-main { display: flex; flex-direction: column; }
 .ac-diagrams .ac-diagram-editor { flex: 1; min-height: 320px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 /* View → Editor below diagram: the diagram on top and the source under it, each taking half the height. */
-.ac-diagrams .ac-diagram-editor.is-below { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); min-height: 480px; }
+.ac-diagrams .ac-diagram-editor.is-below { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, var(--ac-preview-fr, 1fr)) 12px minmax(0, var(--ac-source-fr, 1fr)); min-height: 480px; }
 .ac-diagram-editor.is-below > .ac-diagram-preview { grid-row: 1; }
-.ac-diagram-editor.is-below > .ac-source { grid-row: 2; }
+.ac-diagram-editor.is-below > .ac-diagram-divider { grid-row: 2; }
+.ac-diagram-editor.is-below > .ac-source { grid-row: 3; }
+/* The divider between the source and the diagram: drag it, or focus it and use the arrow keys. */
+.ac-diagram-divider { display: flex; align-items: center; justify-content: center; align-self: stretch; cursor: col-resize; touch-action: none; }
+.ac-diagram-divider::before { content: ""; width: 2px; height: 100%; border-radius: 1px; background: var(--background-modifier-border); }
+.ac-diagram-divider:hover::before, .ac-diagram-divider:focus-visible::before, .ac-diagram-editor.is-resizing .ac-diagram-divider::before { background: var(--interactive-accent); }
+.ac-diagram-divider:focus-visible { outline: none; }
+.ac-diagram-editor.is-below > .ac-diagram-divider { cursor: row-resize; align-self: auto; justify-self: stretch; }
+.ac-diagram-editor.is-below > .ac-diagram-divider::before { width: 100%; height: 2px; }
+.ac-diagram-editor.is-resizing { user-select: none; }
+.ac-diagram-editor.is-resizing > .ac-source, .ac-diagram-editor.is-resizing > .ac-diagram-preview { pointer-events: none; }
 /* Obsidian's Mermaid zoom expands to the .mermaid element, so it (and any wrapper) takes the preview's height. */
 .ac-mermaid, .ac-mermaid :has(> .mermaid) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .ac-mermaid .mermaid { flex: 1; min-height: 0; overflow: auto; }
+/* The diagram fills what the editor leaves it, larger as well as smaller. Mermaid gives the svg a max-width in px. */
+.ac-mermaid svg { width: 100%; height: 100%; max-width: none !important; }
 /* Diagram source editor: Obsidian's CodeMirror, coloured with Obsidian's code variables so it follows the theme. */
 .ac-source { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-primary); overflow: hidden; }
 .ac-source:focus-within { border-color: var(--background-modifier-border-focus); }

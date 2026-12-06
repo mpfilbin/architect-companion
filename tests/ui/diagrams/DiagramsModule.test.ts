@@ -22,7 +22,7 @@ async function setup(item: string | null, enabled = false, settings = { enabled,
   for (const [path, text] of Object.entries(seeds)) await env.vault.seed(path, text);
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
-  const plugin = { kroki: new KrokiClient(() => settings, vi.fn()), openSettings: vi.fn(), settings: { diagramEditorLayout: "beside" }, saveSettings: vi.fn(async () => {}) };
+  const plugin = { kroki: new KrokiClient(() => settings, vi.fn()), openSettings: vi.fn(), settings: { diagramEditorLayout: "beside", diagramEditorSplit: { beside: 0.5, below: 0.5 } }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
   const target = render(DiagramsModule, { host, project, item, onroute });

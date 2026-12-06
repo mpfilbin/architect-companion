@@ -149,3 +149,19 @@ describe("diagramEditorLayout", () => {
     for (const bad of ["above", "", 1, null, ["below"], {}]) expect(mergeSettings({ diagramEditorLayout: bad }).diagramEditorLayout, JSON.stringify(bad)).toBe("beside");
   });
 });
+
+describe("diagramEditorSplit", () => {
+  it("is half in each layout by default", () => {
+    expect(DEFAULT_SETTINGS.diagramEditorSplit).toEqual({ beside: 0.5, below: 0.5 });
+    expect(mergeSettings(null).diagramEditorSplit).toEqual({ beside: 0.5, below: 0.5 });
+  });
+  it("keeps valid shares, keeps each layout apart, and limits the ones that are too small or large", () => {
+    expect(mergeSettings({ diagramEditorSplit: { beside: 0.3, below: 0.7 } }).diagramEditorSplit).toEqual({ beside: 0.3, below: 0.7 });
+    expect(mergeSettings({ diagramEditorSplit: { beside: 0.3 } }).diagramEditorSplit).toEqual({ beside: 0.3, below: 0.5 });
+    expect(mergeSettings({ diagramEditorSplit: { beside: 0, below: 5 } }).diagramEditorSplit).toEqual({ beside: 0.15, below: 0.85 });
+  });
+  it("takes half for anything that is not a number, or not an object", () => {
+    expect(mergeSettings({ diagramEditorSplit: { beside: "0.3", below: null } }).diagramEditorSplit).toEqual({ beside: 0.5, below: 0.5 });
+    for (const bad of ["0.3", 0.3, null, [0.3, 0.4], true]) expect(mergeSettings({ diagramEditorSplit: bad }).diagramEditorSplit, JSON.stringify(bad)).toEqual({ beside: 0.5, below: 0.5 });
+  });
+});

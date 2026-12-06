@@ -17,3 +17,13 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
   - Open another diagram, and another project, and restart Obsidian: the choice is still the one you made.
   - The diagram preview, zoom (Kroki) and Mermaid's own zoom still fill their half in both layouts, and a long source or a tall diagram scrolls inside its own half.
   - Try it in a narrow window, and with the file list collapsed.
+- [ ] **9. Resizing.** Between the source and the diagram there is a thin divider (a line that turns the accent colour on hover or focus, with a resize cursor).
+  - Drag it: the source and the diagram trade room as you go, in both **beside** (left and right) and **below** (up and down) layouts. It stops before either side disappears (about 15% at the least).
+  - Let go, open another diagram, and restart Obsidian: the size is kept, and **beside** and **below** each keep their own.
+  - Tab to the divider: the arrow keys move it (Left and Right beside; Up and Down below, where up gives the source more), Home and End go to the least and the most, and a double-click puts it back in the middle.
+  - Text selection in the source does not start while you drag, and the drag does not get stuck if the pointer leaves the window.
+- [ ] **10. The diagram fills its room.** For a Mermaid diagram and for a Kroki one (PlantUML, Graphviz …):
+  - while you drag the divider, the rendered diagram grows and shrinks with its space, staying in proportion and uncropped, and a small diagram is enlarged to fill it;
+  - after zooming a Kroki diagram (buttons, double-click, ⌘/Ctrl-scroll), resizing resets it to fitted; zoom and pan still work from there, and the zoom buttons and the reset button behave as before;
+  - Mermaid's own zoom and pan controls still work and are not cut off.
+  Try a tall diagram and a wide one in both layouts.

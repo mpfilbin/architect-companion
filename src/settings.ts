@@ -1,4 +1,5 @@
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
+import { DEFAULT_SPLIT, clampShare, type DiagramEditorLayout, type DiagramEditorSplit } from "./domain/diagram-layout";
 import { DEFAULT_STENCIL_FOLDER, normalizeStencilFolder } from "./domain/stencils";
 
 export interface RecentProject {
@@ -12,8 +13,7 @@ export interface KrokiSettings {
   url: string;
 }
 
-/** Where a diagram's source editor sits: beside the diagram (left of it), or below it. */
-export type DiagramEditorLayout = "beside" | "below";
+export type { DiagramEditorLayout };
 
 export interface ArchitectCompanionSettings {
   recentProjects: RecentProject[];
@@ -26,6 +26,8 @@ export interface ArchitectCompanionSettings {
   stencilFolder: string;
   /** Where the diagram editor puts the source, for every diagram. */
   diagramEditorLayout: DiagramEditorLayout;
+  /** How much of the diagram editor the source takes in each layout, as a part of it (0.5 is half). */
+  diagramEditorSplit: DiagramEditorSplit;
 }
 
 export const DEFAULT_KROKI: KrokiSettings = { enabled: false, url: DEFAULT_KROKI_URL };
@@ -89,6 +91,12 @@ export function mergeDiagramLayout(value: unknown): DiagramEditorLayout {
   return value === "below" || value === "beside" ? value : DEFAULT_DIAGRAM_LAYOUT;
 }
 
+/** The editor's split from data.json: each share a number within its limits, otherwise half. */
+export function mergeDiagramSplit(value: unknown): DiagramEditorSplit {
+  const record = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return { beside: clampShare(record.beside), below: clampShare(record.below) };
+}
+
 export const DEFAULT_SETTINGS: ArchitectCompanionSettings = {
   recentProjects: [],
   kroki: { ...DEFAULT_KROKI },
@@ -96,6 +104,7 @@ export const DEFAULT_SETTINGS: ArchitectCompanionSettings = {
   collapsedTradeoffs: [],
   stencilFolder: DEFAULT_STENCIL_FOLDER,
   diagramEditorLayout: DEFAULT_DIAGRAM_LAYOUT,
+  diagramEditorSplit: { ...DEFAULT_SPLIT },
 };
 
 function isRecent(value: unknown): value is RecentProject {
@@ -127,6 +136,7 @@ export function mergeSettings(stored: unknown): ArchitectCompanionSettings {
     collapsedTradeoffs: mergeCollapsedTradeoffs(record.collapsedTradeoffs),
     stencilFolder: mergeStencilFolder(record.stencilFolder),
     diagramEditorLayout: mergeDiagramLayout(record.diagramEditorLayout),
+    diagramEditorSplit: mergeDiagramSplit(record.diagramEditorSplit),
   };
 }
 

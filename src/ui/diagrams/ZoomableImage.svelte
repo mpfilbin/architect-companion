@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import Icon from "../components/Icon.svelte";
-  import { fitScale, MAX_SCALE, PAN_STEP, panBy, zoomAt, ZOOM_STEP, type Point, type Size, type View } from "./pan-zoom";
+  import { containedSize, fitScale, MAX_SCALE, PAN_STEP, panBy, zoomAt, ZOOM_STEP, type Point, type Size, type View } from "./pan-zoom";
 
   let { src, alt }: { src: string; alt: string } = $props();
 
@@ -17,12 +17,13 @@
   let observer: ResizeObserver | null = null;
 
   /**
-   * The fitted image's natural size. An SVG that declares no size of its own reports a placeholder yet is shown
-   * wider than that, so its shown size stands in; otherwise zooming in would shrink it.
+   * The fitted image's size as shown: it fills the view as large as it can be without being cropped, so this is the
+   * view's size shrunk to the image's shape. Zoom is measured from it, so zooming in never makes the image jump.
    */
   function measured(): Size {
-    if (img.clientWidth > img.naturalWidth + 1) return { width: img.clientWidth, height: img.clientHeight };
-    return { width: img.naturalWidth, height: img.naturalHeight };
+    // An image that has no size yet (still loading) has nothing to zoom.
+    if (!(img.naturalWidth > 0 && img.naturalHeight > 0)) return { width: 0, height: 0 };
+    return containedSize(img.naturalWidth / img.naturalHeight, box());
   }
 
   const natural = (): Size => (view ? zoomedSize : measured());
