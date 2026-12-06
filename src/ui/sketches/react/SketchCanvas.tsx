@@ -68,6 +68,14 @@ const INLINE_ASSETS: TLAssetStore = {
  */
 const NO_USERS: TLUserStore = { currentUser: atom<TLUser | null>("ac-no-user", null) };
 
+/**
+ * A link on a shape opens at once only for these protocols; anything else valid (obsidian:, vscode:, claude:, …)
+ * goes through tldraw's confirmation. tldraw's own default trusts a long list of app links, which a crafted
+ * file could use to launch one on a single click.
+ */
+export const TRUSTED_LINK_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto:"];
+const TLDRAW_OPTIONS = { trustedLinkProtocols: TRUSTED_LINK_PROTOCOLS };
+
 /** No "Insert embed…" (cmd+i / ctrl+i, main menu): embeds are off. */
 const OVERRIDES: TLUiOverrides = {
   actions(_editor, actions) {
@@ -104,6 +112,7 @@ export function SketchCanvas(props: SketchCanvasProps) {
       components={componentsFor(props)}
       getShapeVisibility={layerVisibility}
       licenseKey={props.licenseKey || undefined}
+      options={TLDRAW_OPTIONS}
       assetUrls={TLDRAW_ASSET_URLS}
       shapeUtils={SHAPE_UTILS}
       assets={INLINE_ASSETS}
