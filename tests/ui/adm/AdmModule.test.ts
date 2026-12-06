@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
+import { ADM_GUIDE, ADM_PHASES } from "../../../src/domain/adm";
 import AdmModule from "../../../src/ui/adm/AdmModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
@@ -86,5 +87,105 @@ describe("AdmModule", () => {
     resetObsidianStandIn();
     const one = await setup({ blocks: [block("a", "")] });
     expect(one.target.querySelector(".ac-adm-note")?.textContent).toContain("1 building block has no domain, so it is in neither C nor D");
+  });
+
+  describe("phase details", () => {
+    const details = (target: HTMLElement) => target.querySelector<HTMLElement>(".ac-adm-detail")!;
+    const choose = (target: HTMLElement, id: string) => click(target.querySelector<SVGElement>(`.ac-adm-cycle [aria-label^="${ADM_PHASES.find((phase) => phase.id === id)!.label}"]`)!);
+
+    it("asks for a phase until one is chosen, and the diagram is made of buttons", async () => {
+      const { target } = await setup();
+      expect(details(target).textContent).toBe("Select a phase in the diagram to see what it is for and what is done in it.");
+      expect(target.querySelectorAll(".ac-adm-cycle [role=button]")).toHaveLength(10);
+      expect(target.querySelector(".ac-adm-detail h3")).toBeNull();
+    });
+
+    it("shows the chosen phase's purpose, key activities and outputs, and marks it in the diagram", async () => {
+      const { target } = await setup();
+      choose(target, "C");
+      const guide = ADM_GUIDE.find((item) => item.id === "C")!;
+      expect(details(target).querySelector("h3")?.textContent).toBe("C · Information");
+      expect(details(target).textContent).toContain("Data and application architecture");
+      expect(details(target).textContent).toContain(guide.purpose);
+      expect(details(target).textContent).toContain(guide.outputs);
+      expect([...details(target).querySelectorAll("h4")].map((h) => h.textContent)).toEqual(["What it is for", "Key activities", "What it produces", "In this project"]);
+      expect([...details(target).querySelectorAll(".ac-adm-activities li")].map((li) => li.textContent)).toEqual(guide.activities);
+      expect(target.querySelector(".ac-adm-cycle .is-selected")?.textContent).toContain("C");
+      expect(target.querySelector(".ac-adm-cycle [aria-pressed=true]")).not.toBeNull();
+    });
+
+    it("works for every phase, including Preliminary and Requirements Management", async () => {
+      const { target } = await setup();
+      for (const phase of ADM_PHASES) {
+        choose(target, phase.id);
+        const guide = ADM_GUIDE.find((item) => item.id === phase.id)!;
+        expect(details(target).querySelector("h3")?.textContent, phase.id).toBe(phase.label);
+        expect(details(target).querySelectorAll(".ac-adm-activities li"), phase.id).toHaveLength(guide.activities.length);
+      }
+    });
+
+    it("changes with each choice, and puts the phase away when it is chosen again or Close is pressed", async () => {
+      const { target } = await setup();
+      choose(target, "A");
+      choose(target, "D");
+      expect(details(target).querySelector("h3")?.textContent).toBe("D · Technology");
+      choose(target, "D");
+      expect(details(target).querySelector("h3")).toBeNull();
+      expect(target.querySelector(".ac-adm-cycle .is-selected")).toBeNull();
+      choose(target, "E");
+      click(details(target).querySelector<HTMLButtonElement>(".ac-adm-detail-close")!);
+      expect(details(target).textContent).toContain("Select a phase");
+      expect(target.querySelector(".ac-adm-cycle [aria-pressed=true]")).toBeNull();
+    });
+
+    it("says what the project holds for the phase, as its row does, and keeps the rows", async () => {
+      const { target, row } = await setup({ blocks: [block("a", "application", "new")] });
+      choose(target, "C");
+      expect(details(target).querySelector(".ac-adm-detail-line")?.textContent).toBe("1 application and data block · 1 gap");
+      expect(details(target).querySelector(".ac-adm-detail-line")?.textContent).toBe(row("C").querySelector(".ac-adm-line")?.textContent);
+      expect(target.querySelectorAll(".ac-adm-row")).toHaveLength(10);
+    });
+
+    it("opens the phase's module on the right tab from the panel, as the row does", async () => {
+      const { target, onnavigate } = await setup();
+      for (const id of ["preliminary", "A", "C", "E", "F", "requirements"]) {
+        choose(target, id);
+        click(details(target).querySelector<HTMLButtonElement>(".ac-adm-detail-open")!);
+      }
+      expect(onnavigate.mock.calls).toEqual([
+        ["principles", null, null],
+        ["vision", null, null],
+        ["architecture", null, "blocks"],
+        ["roadmap", null, "packages"],
+        ["roadmap", null, "roadmap"],
+        ["requirements", null, null],
+      ]);
+    });
+
+    it("shows the phase's open risks, opening the Risks module, and none when there are none", async () => {
+      const { target, onnavigate } = await setup({ risks: [risk("RSK-001", "D"), risk("RSK-002", "D", "mitigating"), risk("RSK-003", "D", "closed")] });
+      choose(target, "D");
+      expect(details(target).querySelector(".ac-adm-detail-risks")?.textContent?.trim()).toBe("2 open risks");
+      click(details(target).querySelector<HTMLButtonElement>(".ac-adm-detail-risks")!);
+      expect(onnavigate).toHaveBeenCalledWith("risks", null, null);
+      choose(target, "C");
+      expect(details(target).querySelector(".ac-adm-detail-risks")).toBeNull();
+    });
+
+    it("says a phase is not covered yet, with its guidance but nothing to open", async () => {
+      const { target } = await setup();
+      for (const id of ["B", "G", "H"]) {
+        choose(target, id);
+        expect(details(target).querySelector(".ac-adm-detail-line")?.textContent, id).toBe("Not covered yet");
+        expect(details(target).querySelector(".ac-adm-detail-open"), id).toBeNull();
+        expect(details(target).querySelectorAll(".ac-adm-activities li").length, id).toBeGreaterThan(3);
+      }
+    });
+
+    it("reads the line from the project, for a technology phase too", async () => {
+      const { target } = await setup({ blocks: [block("a", "technology")] });
+      choose(target, "D");
+      expect(details(target).querySelector(".ac-adm-detail-line")?.textContent).toBe("1 technology block · 0 gaps");
+    });
   });
 });
