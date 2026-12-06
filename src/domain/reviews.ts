@@ -71,3 +71,12 @@ export function brokenReviewReferences(item: ComplianceReview, roadmap: RoadmapD
     ...brokenLinks(item.links, data).map((link) => link.id),
   ];
 }
+
+/** What a review still lacks before it can be saved. A finished one needs an outcome, and a departure says what differs. */
+export function missingReviewFields(item: ComplianceReview): { name: boolean; outcome: boolean; departure: boolean } {
+  return {
+    name: item.name.trim() === "",
+    outcome: isUnjudged(item),
+    departure: item.status === "done" && item.outcome === "departure" && item.departure.trim() === "",
+  };
+}

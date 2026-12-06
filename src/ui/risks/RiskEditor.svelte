@@ -106,8 +106,7 @@
     <p class="ac-muted"><strong>Residual assessment:</strong> rate it as it will stand once that action is in place. If nothing changes, keep the initial ratings.</p>
     <p class="ac-muted"><strong>Status:</strong> use Closed only when the risk no longer exists, not when the mitigation is planned.</p>
   </div>
-  <label class="ac-field"><FieldLabel label="Name" help="risk.name" /><input name="name" type="text" placeholder="What could go wrong" bind:value={$draft.name} /></label>
-  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Risk name is required</div>{/if}
+  <label class="ac-field"><FieldLabel label="Name" help="risk.name" /><input name="name" type="text" placeholder="What could go wrong" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} /></label>
   <div class="ac-form-row">
     <ChoiceField label="Category" name="category" help="risk.category" bind:value={$draft.category} options={opts(CATEGORIES)} />
     <ChoiceField label="ADM phase" name="admPhase" help="risk.admPhase" bind:value={$draft.admPhase} options={opts(ADM_PHASES)} />

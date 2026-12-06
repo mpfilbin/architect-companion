@@ -163,4 +163,68 @@ describe("DiagramPreview", () => {
     await vi.waitFor(() => expect(target.querySelector(".ac-zoom img")).not.toBeNull());
     expect(target.querySelector(".is-zoomed")).toBeNull();
   });
+
+  describe("fitting a Mermaid diagram to its room", () => {
+    let resized: () => void = () => {};
+    beforeEach(() => vi.stubGlobal("ResizeObserver", class { constructor(callback: () => void) { resized = callback; } observe() {} disconnect() {} }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    const define = (el: Element, values: Record<string, unknown>) => {
+      for (const [key, value] of Object.entries(values)) Object.defineProperty(el, key, { value, writable: true, configurable: true });
+    };
+    const size = (svg: Element) => [(svg as SVGElement).style.getPropertyValue("width"), (svg as SVGElement).style.getPropertyValue("height")];
+
+    async function rendered() {
+      vi.useFakeTimers();
+      const { target } = setup("mermaid", "graph TD\nA-->B", true);
+      await vi.advanceTimersByTimeAsync(700);
+      await vi.waitFor(() => expect(target.querySelector(".ac-mermaid pre")).not.toBeNull());
+      return target.querySelector<HTMLElement>(".ac-mermaid")!;
+    }
+    const drawn = (box: HTMLElement, viewBox = { width: 1000, height: 500 }) => {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      define(svg, { viewBox: { baseVal: viewBox } });
+      box.append(svg);
+      return svg;
+    };
+
+    it("sizes the diagram to the largest that fits its room, from its viewBox, as the diagram is drawn", async () => {
+      const box = await rendered();
+      define(box, { clientWidth: 500, clientHeight: 400 });
+      const svg = drawn(box);
+      await vi.waitFor(() => expect(size(svg)).toEqual(["500px", "250px"]));
+      expect(svg.style.getPropertyPriority("width")).toBe("important");
+    });
+
+    it("follows the room as it grows and shrinks, in width as well as height", async () => {
+      const box = await rendered();
+      define(box, { clientWidth: 500, clientHeight: 400 });
+      const svg = drawn(box);
+      await vi.waitFor(() => expect(size(svg)).toEqual(["500px", "250px"]));
+      define(box, { clientWidth: 900, clientHeight: 400 });
+      resized();
+      expect(size(svg)).toEqual(["800px", "400px"]);
+      define(box, { clientWidth: 200, clientHeight: 400 });
+      resized();
+      expect(size(svg)).toEqual(["200px", "100px"]);
+      define(box, { clientWidth: 2000, clientHeight: 2000 });
+      resized();
+      expect(size(svg)).toEqual(["2000px", "1000px"]);
+    });
+
+    it("leaves a diagram without a usable viewBox, or a room without size, to the styles", async () => {
+      const box = await rendered();
+      define(box, { clientWidth: 500, clientHeight: 400 });
+      const bare = drawn(box, { width: 0, height: 0 });
+      await Promise.resolve();
+      resized();
+      expect(size(bare)).toEqual(["", ""]);
+      bare.remove();
+      define(box, { clientWidth: 0, clientHeight: 0 });
+      const svg = drawn(box);
+      await Promise.resolve();
+      resized();
+      expect(size(svg)).toEqual(["", ""]);
+    });
+  });
 });

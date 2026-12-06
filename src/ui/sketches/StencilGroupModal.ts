@@ -1,5 +1,7 @@
 import { Setting, type App, type TextComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
+import { cleanName } from "../../domain/stencils";
 
 /**
  * Asks for a group (typed, or chosen from the existing ones) and, when `askName`, a name. `onsubmit` returns
@@ -27,12 +29,16 @@ export class StencilGroupModal extends FormModal {
   onOpen(): void {
     this.titleEl.setText(this.options.title);
     if (this.options.askName) {
-      new Setting(this.contentEl).setName("Name").addText((text) => text.setPlaceholder("Order service").onChange((value) => (this.name = value)));
+      new Setting(this.contentEl).setName("Name").addText((text) => {
+        text.setPlaceholder("Order service").onChange((value) => (this.name = value));
+        markRequired(text.inputEl, (value) => cleanName(value) !== null);
+      });
     }
     let groupField: TextComponent | null = null;
     new Setting(this.contentEl).setName("Group").addText((text) => {
       groupField = text;
       text.setValue(this.group).onChange((value) => (this.group = value));
+      markRequired(text.inputEl, (value) => cleanName(value) !== null);
     });
     if (this.options.groups.length > 0) {
       new Setting(this.contentEl).setName("Existing group").addDropdown((dropdown) => {
@@ -42,6 +48,8 @@ export class StencilGroupModal extends FormModal {
           if (!value) return;
           this.group = value;
           groupField?.setValue(value);
+          // Choosing one fills the box without typing in it; let the required marking know.
+          groupField?.inputEl.dispatchEvent(new Event("input"));
         });
       });
     }

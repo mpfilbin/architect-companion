@@ -37,12 +37,12 @@ describe("ZoomableImage", () => {
     expect(button("out").disabled).toBe(true);
     expect(button("reset").disabled).toBe(true);
     click(button("in"));
-    expect(style()).toEqual(["750px", "translate(-125px, 0px)"]);
+    expect(style()).toEqual(["750px", "translate(-125px, 12.5px)"]);
     expect(view.classList.contains("is-zoomed")).toBe(true);
     click(button("reset"));
     expect(style()).toEqual(FITTED);
     for (let i = 0; i < 10 && !button("in").disabled; i++) click(button("in"));
-    expect(style()[0]).toBe("3000px");
+    expect(style()[0]).toBe("1500px");
     expect(button("in").disabled).toBe(true);
   });
 
@@ -88,9 +88,9 @@ describe("ZoomableImage", () => {
     expect(key("+", { metaKey: true }).defaultPrevented).toBe(false);
     expect(style()).toEqual(FITTED);
     key("+");
-    expect(style()).toEqual(["750px", "translate(-125px, 0px)"]);
+    expect(style()).toEqual(["750px", "translate(-125px, 12.5px)"]);
     key("ArrowRight");
-    expect(style()[1]).toBe("translate(-165px, 0px)");
+    expect(style()[1]).toBe("translate(-165px, 12.5px)");
     key("0");
     expect(style()).toEqual(FITTED);
     key("=");
@@ -104,12 +104,17 @@ describe("ZoomableImage", () => {
     expect(view.getAttribute("aria-label")).toBe("Diagram preview: plus and minus zoom, 0 resets, arrow keys move");
   });
 
-  it("keeps the point under the pointer when a scrolled, tall diagram is zoomed", () => {
-    const { view, mouse, style } = setup({ width: 500, height: 2000 });
-    view.scrollTop = 100;
-    mouse("dblclick");
-    expect(style()).toEqual(["1000px", "translate(0px, -200px)"]);
-    expect(view.scrollTop).toBe(0);
+  it("zooms from where the fitted image is drawn, centred, so the middle stays in the middle", () => {
+    // 500 by 2000 in a 500 by 400 view is shown 100 wide and 400 tall, centred (left edge at 200).
+    const tall = setup({ width: 500, height: 2000 });
+    tall.mouse("dblclick", 250, 200);
+    expect(tall.style()).toEqual(["200px", "translate(150px, -200px)"]);
+    tall.mouse("dblclick", 250, 200);
+    expect(tall.style()).toEqual(FITTED);
+    // A wide one, 2000 by 100, is shown 500 by 25, centred (top edge at 187.5).
+    const wide = setup({ width: 2000, height: 100 });
+    wide.mouse("dblclick", 250, 200);
+    expect(wide.style()).toEqual(["1000px", "translate(-250px, 175px)"]);
   });
 
   it("ignores zoom for an image with no natural size", () => {
@@ -118,18 +123,26 @@ describe("ZoomableImage", () => {
     expect(style()).toEqual(FITTED);
   });
 
-  it("treats the shown size as natural for an SVG that declares none", () => {
-    // A browser reports a placeholder size for such an SVG, and shows it at the full width.
-    const { img, button, style } = setup({ width: 300, height: 150 });
-    define(img, { clientWidth: 500, clientHeight: 250 });
+  it("zooms from the size the image is shown at, however its size compares with the view", () => {
+    // Fitted, the image fills the view as large as it can be without being cropped, small or large.
+    const small = setup({ width: 100, height: 50 });
+    click(small.button("in"));
+    expect(small.style()[0]).toBe("750px");
+
+    // A short, wide view: 1000 by 500 is shown 200 wide, so one step in is 300.
+    const short = setup();
+    define(short.view, { clientWidth: 500, clientHeight: 100 });
+    click(short.button("in"));
+    expect(short.style()[0]).toBe("300px");
+    click(short.button("out"));
+    expect(short.style()).toEqual(FITTED);
+  });
+
+  it("fills the view when fitted, by a class the styles act on, and leaves that class while zoomed", () => {
+    const { view, button } = setup();
+    expect(view.classList.contains("is-zoomed")).toBe(false);
     click(button("in"));
-    expect(style()[0]).toBe("750px");
-    define(img, { clientWidth: 750, clientHeight: 375 });
-    click(button("in"));
-    expect(style()[0]).toBe("1125px");
-    click(button("out"));
-    click(button("out"));
-    expect(style()).toEqual(FITTED);
+    expect(view.classList.contains("is-zoomed")).toBe(true);
   });
 
   it("returns to fitted when the pane is resized, but not when only a scrollbar goes", () => {

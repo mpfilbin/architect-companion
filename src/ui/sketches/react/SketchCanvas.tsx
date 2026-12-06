@@ -23,6 +23,7 @@ import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snap
 import { TLDRAW_ASSET_URLS } from "./assets";
 import { LayersPanel, LayersProvider } from "./Layers";
 import { controllerFor, layerVisibility } from "./layer-controller";
+import { SketchMainMenu, SketchMenuProvider, type SketchMenuActions } from "./SketchMenu";
 import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "./Stencils";
 
 export type ColorScheme = "light" | "dark";
@@ -43,6 +44,8 @@ export interface SketchCanvasProps {
   onSelectionChange?(hasSelection: boolean): void;
   /** Given, the editor has a Stencils button that opens a panel filled by this. Read when the editor mounts. */
   mountStencilPanel?: MountStencilPanel;
+  /** Given, tldraw's menu has Export and Delete entries that call these. Read when the editor mounts. */
+  menu?: SketchMenuActions;
   /** The editor you draw in: it has the Layers button and panel, and keeps shapes in their layers' order. Read when the editor mounts. */
   layers?: boolean;
 }
@@ -74,6 +77,16 @@ const OVERRIDES: TLUiOverrides = {
 };
 
 const STENCIL_COMPONENTS: TLComponents = { Toolbar: StencilsToolbar };
+const MENU_COMPONENTS: TLComponents = { MainMenu: SketchMainMenu };
+const ALL_COMPONENTS: TLComponents = { ...STENCIL_COMPONENTS, ...MENU_COMPONENTS };
+
+/** The parts of tldraw's UI this editor replaces, none when it is the hidden export. */
+function componentsFor(props: SketchCanvasProps): TLComponents | undefined {
+  const toolbar = Boolean(props.mountStencilPanel || props.layers);
+  if (toolbar && props.menu) return ALL_COMPONENTS;
+  if (toolbar) return STENCIL_COMPONENTS;
+  return props.menu ? MENU_COMPONENTS : undefined;
+}
 
 /**
  * Replaces the canvas content (or clears it for null) without it counting as a user edit. Undo history is
@@ -88,7 +101,7 @@ export function applySnapshot(editor: Editor, snapshot: unknown | null): boolean
 export function SketchCanvas(props: SketchCanvasProps) {
   const tldraw = (
     <Tldraw
-      components={props.mountStencilPanel || props.layers ? STENCIL_COMPONENTS : undefined}
+      components={componentsFor(props)}
       getShapeVisibility={layerVisibility}
       licenseKey={props.licenseKey || undefined}
       assetUrls={TLDRAW_ASSET_URLS}
@@ -145,7 +158,9 @@ export function SketchCanvas(props: SketchCanvasProps) {
   );
   return (
     <StencilsProvider mountPanel={props.mountStencilPanel}>
-      <LayersProvider enabled={props.layers}>{tldraw}</LayersProvider>
+      <SketchMenuProvider actions={props.menu}>
+        <LayersProvider enabled={props.layers}>{tldraw}</LayersProvider>
+      </SketchMenuProvider>
     </StencilsProvider>
   );
 }

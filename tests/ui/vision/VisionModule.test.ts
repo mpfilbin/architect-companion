@@ -187,6 +187,35 @@ describe("the vision and scope tab", () => {
     expect(target.querySelector<HTMLTextAreaElement>("textarea[name=vision]")!.value).toBe("Changed");
   });
 
+  it("makes Approved by required while the vision is approved", async () => {
+    const { target, save, edit } = await mountTab({ vision: { ...blankVision(), vision: "V" } });
+    edit();
+    choose(target, "select[name=status]", "approved");
+    const by = target.querySelector<HTMLInputElement>("input[name=approvedBy]")!;
+    expect([by.classList.contains("ac-invalid"), by.getAttribute("aria-invalid")]).toEqual([true, "true"]);
+    expect(save().disabled).toBe(true);
+    typeInto(target, "input[name=approvedBy]", "   ");
+    expect(save().disabled).toBe(true);
+    typeInto(target, "input[name=approvedBy]", "The board");
+    expect(by.classList.contains("ac-invalid")).toBe(false);
+    expect(save().disabled).toBe(false);
+    choose(target, "select[name=status]", "draft");
+    expect(save().disabled).toBe(false);
+  });
+
+  it("lets an approved vision with no approver go back to reading when nothing has changed, and asks again once it does", async () => {
+    const { target, save, edit } = await mountTab({ vision: { ...blankVision(), vision: "V", status: "approved", approvedBy: "" } });
+    edit();
+    expect(save().disabled).toBe(false);
+    click(save());
+    expect(target.querySelector(".ac-edit")).not.toBeNull();
+    edit();
+    typeInto(target, "textarea[name=vision]", "Changed");
+    expect(save().disabled).toBe(true);
+    typeInto(target, "input[name=approvedBy]", "The board");
+    expect(save().disabled).toBe(false);
+  });
+
   it("asks who approved it, and records today when no date is given", async () => {
     const { target, save, edit, read } = await mountTab({ vision: { ...blankVision(), vision: "V" } });
     edit();

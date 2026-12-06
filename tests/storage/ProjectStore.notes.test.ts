@@ -214,3 +214,115 @@ describe("ProjectStore notes", () => {
     expect(text).toContain("Body\n");
   });
 });
+
+describe("ProjectStore note folders", () => {
+  const index = (vault: { text(path: string): string | undefined }) => vault.text(`P/${NOTES_INDEX}`) ?? "";
+
+  it("creates a note inside a folder, and refuses a folder that is gone or the index's own name", async () => {
+    const { vault, store } = await setup();
+    await store.createFolder("notes", "", "meetings");
+    const note = await store.createNote("Platform sync", "meeting", "meetings");
+    expect(note).toMatchObject({ path: "P/notes/meetings/Platform sync.md", title: "Platform sync", folder: "meetings" });
+    expect(vault.text("P/notes/meetings/Platform sync.md")).toContain("## Agenda");
+    expect((await store.createNote("Platform sync", "meeting", "meetings")).path).toBe("P/notes/meetings/Platform sync 2.md");
+    expect((await store.createNote("_index", "meeting")).path).toBe("P/notes/_index 2.md");
+    await expect(store.createNote("x", "meeting", "gone")).rejects.toThrow("That folder no longer exists");
+  });
+
+  it("lists the notes folders, and takes folders created and deleted there", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/a/b/c.md", "x");
+    await store.createFolder("notes", "a", "d");
+    expect(store.listFolders("notes")).toEqual(["a", "a/b", "a/d"]);
+    expect(store.listFolders("diagrams")).toEqual([]);
+  });
+
+  it("renames a note from its title, keeping its folder, and its report entry follows", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/meetings/Sync.md", "s");
+    await vault.seed("P/notes/Other.md", "o");
+    await store.setInReport("P/notes/meetings/Sync.md", true);
+    await store.setInReport("P/notes/Other.md", true);
+    expect(await store.renameNote("P/notes/meetings/Sync.md", " Weekly  sync ")).toBe("P/notes/meetings/Weekly sync.md");
+    expect(vault.text("P/notes/meetings/Weekly sync.md")).toBe("s");
+    expect(vault.getFileByPath("P/notes/meetings/Sync.md")).toBeNull();
+    expect((await store.reportNotes("Architecture report.md")).map((n) => [n.title, n.missing])).toEqual([["Weekly sync", false], ["Other", false]]);
+    expect(index(vault)).toContain("[[P/notes/meetings/Weekly sync]]");
+    expect(index(vault)).not.toContain("Sync]]");
+  });
+
+  it("renames nothing when the name is unchanged, and refuses a taken name, a blank one, the index and a non-note", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("P/notes/B.md", "b");
+    await vault.seed("Team/C.md", "c");
+    expect(await store.renameNote("P/notes/A.md", "A")).toBe("P/notes/A.md");
+    await expect(store.renameNote("P/notes/A.md", "B")).rejects.toThrow("A note named B.md already exists in that folder");
+    await expect(store.renameNote("P/notes/A.md", "  ")).rejects.toThrow("Note name is required");
+    await expect(store.renameNote("P/notes/A.md", "_index")).rejects.toThrow("already exists in that folder");
+    await expect(store.renameNote("Team/C.md", "D")).rejects.toThrow("That note no longer exists");
+    expect(vault.text("P/notes/A.md")).toBe("a");
+  });
+
+  it("moves a note to another folder or the top level, and its report entry follows", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await store.createFolder("notes", "", "archive");
+    await store.setInReport("P/notes/A.md", true);
+    expect(await store.moveNote("P/notes/A.md", "archive")).toBe("P/notes/archive/A.md");
+    expect(vault.text("P/notes/archive/A.md")).toBe("a");
+    expect(index(vault)).toContain("[[P/notes/archive/A]]");
+    expect(await store.moveNote("P/notes/archive/A.md", "archive")).toBe("P/notes/archive/A.md");
+    expect(await store.moveNote("P/notes/archive/A.md", "")).toBe("P/notes/A.md");
+    expect(index(vault)).toContain("[[P/notes/A]]");
+  });
+
+  it("refuses to move a note onto a name that is there, into a folder that is gone, or a non-note", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/A.md", "a");
+    await vault.seed("P/notes/archive/A.md", "other");
+    await vault.seed("Team/C.md", "c");
+    await expect(store.moveNote("P/notes/A.md", "archive")).rejects.toThrow("That folder already has a file named A.md");
+    await expect(store.moveNote("P/notes/A.md", "gone")).rejects.toThrow("That folder no longer exists");
+    await expect(store.moveNote("Team/C.md", "archive")).rejects.toThrow("That note no longer exists");
+  });
+
+  it("renames a folder with its notes, and their report entries follow", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/meetings/Sync.md", "s");
+    await vault.seed("P/notes/meetings/old/Deep.md", "d");
+    await vault.seed("P/notes/Top.md", "t");
+    for (const path of ["P/notes/meetings/Sync.md", "P/notes/meetings/old/Deep.md", "P/notes/Top.md"]) await store.setInReport(path, true);
+    expect(await store.renameFolder("notes", "meetings", "calls")).toBe("calls");
+    expect(vault.text("P/notes/calls/old/Deep.md")).toBe("d");
+    expect((await store.reportNotes("Architecture report.md")).map((n) => [n.title, n.missing]).sort()).toEqual([["Deep", false], ["Sync", false], ["Top", false]]);
+    expect(index(vault)).toContain("[[P/notes/calls/Sync]]");
+    expect(index(vault)).toContain("[[P/notes/calls/old/Deep]]");
+    expect(index(vault)).toContain("[[P/notes/Top]]");
+    expect(index(vault)).not.toContain("meetings");
+  });
+
+  it("deletes a folder with its notes, and drops their report entries", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/meetings/Sync.md", "s");
+    await vault.seed("P/notes/meetings/old/Deep.md", "d");
+    await vault.seed("P/notes/meetings2/Keep.md", "k");
+    await vault.seed("P/notes/Top.md", "t");
+    for (const path of ["P/notes/meetings/Sync.md", "P/notes/meetings/old/Deep.md", "P/notes/meetings2/Keep.md", "P/notes/Top.md"]) await store.setInReport(path, true);
+    await store.deleteFolder("notes", "meetings");
+    expect(vault.getFolderByPath("P/notes/meetings")).toBeNull();
+    expect(vault.text("P/notes/meetings/old/Deep.md")).toBeUndefined();
+    expect((await store.listNotes()).notes.map((n) => n.title).sort()).toEqual(["Keep", "Top"]);
+    expect(index(vault)).not.toContain("Sync");
+    expect(index(vault)).not.toContain("Deep");
+    expect(index(vault)).toContain("[[P/notes/meetings2/Keep]]");
+    expect(index(vault)).toContain("[[P/notes/Top]]");
+  });
+
+  it("deletes a folder of notes that are not in the report without needing an index", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("P/notes/meetings/Sync.md", "s");
+    await store.deleteFolder("notes", "meetings");
+    expect(vault.getFolderByPath("P/notes/meetings")).toBeNull();
+  });
+});

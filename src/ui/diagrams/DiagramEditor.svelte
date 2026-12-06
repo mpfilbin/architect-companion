@@ -6,16 +6,20 @@
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
+  import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
+  import type { DiagramEditorLayout } from "../../settings";
   import type { WorkspaceHost } from "../host";
   import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
+  import MenuBar from "../components/MenuBar.svelte";
+  import type { MenuSpec } from "../components/menu-bar";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
   import { ExportDiagramModal } from "./ExportDiagramModal";
   import SourceEditor from "./SourceEditor.svelte";
-  import { validateAndFormat, type ValidateFormatResult } from "./validate-format";
+  import { formatSource, validateDiagram, type DiagramToolResult } from "./validate-format";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
 
@@ -26,12 +30,12 @@
   /** How long a success message stays; warnings and errors stay until the source changes. */
   const SUCCESS_MESSAGE_MS = 4000;
   let checking = $state(false);
-  let checked = $state<ValidateFormatResult | null>(null);
+  let outcome = $state<DiagramToolResult | null>(null);
   let destroyed = false;
 
   $effect(() => {
-    if (checked?.tone !== "green") return;
-    const timer = setTimeout(() => (checked = null), SUCCESS_MESSAGE_MS);
+    if (outcome?.tone !== "green") return;
+    const timer = setTimeout(() => (outcome = null), SUCCESS_MESSAGE_MS);
     return () => clearTimeout(timer);
   });
 
@@ -44,18 +48,95 @@
   async function validate(): Promise<void> {
     const text = get(model.source);
     checking = true;
-    checked = null;
+    outcome = null;
     try {
-      const result = await validateAndFormat(host.plugin.kroki, doc.type, text);
+      const result = await validateDiagram(host.plugin.kroki, doc.type, text);
       // The result describes the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
-      if (result.text !== text) model.edit(result.text);
-      checked = result;
+      outcome = result;
     } catch (error) {
       new Notice(errorText(error));
     } finally {
       checking = false;
     }
+  }
+
+  /** Lays the source out again; the message shows until the source changes. */
+  async function format(): Promise<void> {
+    const text = get(model.source);
+    checking = true;
+    outcome = null;
+    try {
+      const result = await formatSource(host.plugin.kroki, doc.type, text);
+      // The result is for the text that was checked: drop it if the user has typed since.
+      if (destroyed || get(model.source) !== text) return;
+      if (result.text !== text) model.edit(result.text);
+      outcome = result;
+    } catch (error) {
+      new Notice(errorText(error));
+    } finally {
+      checking = false;
+    }
+  }
+
+  // Seeded from the saved choice; the settings object is not reactive, so the layout is tracked here too.
+  // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
+  let layout = $state<DiagramEditorLayout>(host.plugin.settings.diagramEditorLayout);
+
+  /** Moves the source beside or below the diagram, for every diagram from now on. */
+  function setLayout(next: DiagramEditorLayout): void {
+    if (next === layout) return;
+    layout = next;
+    host.plugin.settings.diagramEditorLayout = next;
+    void host.plugin.saveSettings();
+  }
+
+  // How much of the editor the source takes in each layout; tracked here too, as the settings object is not reactive.
+  // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
+  let split = $state({ ...host.plugin.settings.diagramEditorSplit });
+  let share = $derived(split[layout]);
+  /** The diagram's share, rounded so the style does not carry floating-point tails such as 0.30000000000000004. */
+  let rest = $derived(Math.round((1 - share) * 1000) / 1000);
+  let dragging = $state(false);
+  let area: HTMLDivElement;
+
+  function rememberSplit(): void {
+    host.plugin.settings.diagramEditorSplit = { ...split };
+    void host.plugin.saveSettings();
+  }
+
+  function startDrag(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    dragging = true;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+
+  function dragDivider(event: PointerEvent): void {
+    if (dragging) split[layout] = shareAtPointer(layout, { x: event.clientX, y: event.clientY }, area.getBoundingClientRect());
+  }
+
+  function endDrag(): void {
+    if (!dragging) return;
+    dragging = false;
+    rememberSplit();
+  }
+
+  /** An arrow moves the divider the way it points; Home and End give the source the least or the most. */
+  function dividerKey(event: KeyboardEvent): void {
+    const next = shareAfterKey(layout, share, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    if (next === share) return;
+    split[layout] = next;
+    rememberSplit();
+  }
+
+  /** A double-click puts the divider back in the middle. */
+  function resetSplit(): void {
+    if (share === DEFAULT_SHARE) return;
+    split[layout] = DEFAULT_SHARE;
+    rememberSplit();
   }
 
   const saveOutside = resolveSaveOutside();
@@ -93,19 +174,44 @@
     ).open();
   }
 
+  let menus = $derived<MenuSpec[]>([
+    {
+      id: "diagram",
+      label: "Diagram",
+      entries: [
+        { label: "Export…", icon: "download", onselect: openExport },
+        "separator",
+        { label: "Delete diagram…", icon: "trash-2", warning: true, onselect: confirmDelete },
+      ],
+    },
+    {
+      id: "view",
+      label: "View",
+      entries: [
+        { label: "Editor beside diagram", checked: layout === "beside", onselect: () => setLayout("beside") },
+        { label: "Editor below diagram", checked: layout === "below", onselect: () => setLayout("below") },
+      ],
+    },
+    {
+      id: "tools",
+      label: "Tools",
+      entries: [
+        { label: "Validate", icon: "check", disabled: checking, onselect: () => void validate() },
+        { label: "Format", icon: "align-left", disabled: checking, onselect: () => void format() },
+      ],
+    },
+  ]);
 </script>
 
 <div class="ac-module-header">
   <button class="clickable-icon" aria-label="All diagrams" onclick={() => onclose()}>←</button>
   <h2>{doc.title}</h2>
   <span class="ac-muted">{diagramTypeLabel(doc.type)}</span>
-  <span class="ac-spacer"></span>
-  <div class="ac-actions">
-    <button class="ac-validate" disabled={checking} onclick={() => void validate()}>{checking ? "Validating…" : "Validate & format"}</button>
-    <button class="ac-export" onclick={openExport}>Export</button>
-    <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
-  </div>
 </div>
+
+<MenuBar label="Diagram menu" {menus}>
+  {#if checking}<span class="ac-muted ac-menubar-status" role="status">Validating…</span>{/if}
+</MenuBar>
 
 {#if $conflict !== null}
   <div class="ac-banner" role="alert">
@@ -115,11 +221,35 @@
   </div>
 {/if}
 
-{#if checked && checked.text === $source}
-  <div class="ac-callout ac-callout-{checked.tone} ac-check-result" role={checked.tone === "red" ? "alert" : "status"}>{checked.message}</div>
+{#if outcome && outcome.text === $source}
+  <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}>{outcome.message}</div>
 {/if}
 
-<div class="ac-diagram-editor">
+<div
+  class="ac-diagram-editor"
+  class:is-below={layout === "below"}
+  class:is-resizing={dragging}
+  style="--ac-source-fr: {share}fr; --ac-preview-fr: {rest}fr"
+  bind:this={area}
+>
   <SourceEditor text={$source} type={doc.type} onchange={(text) => model.edit(text)} />
+  <!-- A window splitter: a focusable separator that the arrow keys move. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <div
+    class="ac-diagram-divider"
+    role="separator"
+    aria-label="Resize the editor"
+    aria-orientation={layout === "below" ? "horizontal" : "vertical"}
+    aria-valuenow={Math.round(share * 100)}
+    aria-valuemin={15}
+    aria-valuemax={85}
+    tabindex="0"
+    onpointerdown={startDrag}
+    onpointermove={dragDivider}
+    onpointerup={endDrag}
+    onpointercancel={endDrag}
+    ondblclick={resetSplit}
+    onkeydown={dividerKey}
+  ></div>
   <DiagramPreview {host} type={doc.type} source={$source} />
 </div>

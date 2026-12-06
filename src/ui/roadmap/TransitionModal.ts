@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import type { Transition } from "../../domain/types";
 import { fieldHelp } from "../components/help";
 
@@ -22,9 +23,10 @@ export class TransitionModal extends FormModal {
     const { mode } = this.options;
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add transition" : "Edit transition");
-    fieldHelp(new Setting(contentEl).setName("Name"), "transition.name").addText((text) =>
-      text.setPlaceholder("Orders split out").setValue(this.draft.name).onChange((value) => (this.draft.name = value)),
-    );
+    fieldHelp(new Setting(contentEl).setName("Name"), "transition.name").addText((text) => {
+      text.setPlaceholder("Orders split out").setValue(this.draft.name).onChange((value) => (this.draft.name = value));
+      markRequired(text.inputEl);
+    });
     fieldHelp(new Setting(contentEl).setName("Timing"), "transition.timing").addText((text) =>
       text.setPlaceholder("Q2 2027").setValue(this.draft.timing).onChange((value) => (this.draft.timing = value)),
     );

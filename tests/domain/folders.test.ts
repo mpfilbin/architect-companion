@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidDiagramPath } from "../../src/domain/diagrams";
-import { folderTree, isValidFolderPath, itemCount, newFolderName, titleInFolder } from "../../src/domain/folders";
+import { folderTree, isValidFolderPath, isUnder, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/domain/folders";
 import { sketchTitle } from "../../src/domain/sketches";
 
 describe("folder paths", () => {
@@ -39,5 +39,47 @@ describe("folderTree", () => {
 
   it("makes a folder for an item whose folder wasn't listed", () => {
     expect(folderTree([], [{ fileName: "a/b/x.tldr" }]).folders[0].folders[0].path).toBe("a/b");
+  });
+});
+
+describe("renamedPath", () => {
+  it("carries the folder and everything below it to the new name, and leaves the rest alone", () => {
+    expect(renamedPath("A", "A", "B")).toBe("B");
+    expect(renamedPath("A/inner", "A", "B")).toBe("B/inner");
+    expect(renamedPath("A/inner/x.puml", "A", "B")).toBe("B/inner/x.puml");
+    expect(renamedPath("A/inner", "A/inner", "A/deeper")).toBe("A/deeper");
+    expect(renamedPath("AB/x.puml", "A", "B")).toBe("AB/x.puml");
+    expect(renamedPath("other", "A", "B")).toBe("other");
+    expect(renamedPath("x.puml", "A", "B")).toBe("x.puml");
+  });
+});
+
+describe("isUnder", () => {
+  it("is true for the folder itself and for anything inside it, at any depth", () => {
+    expect(isUnder("A", "A")).toBe(true);
+    expect(isUnder("A/x.mmd", "A")).toBe(true);
+    expect(isUnder("A/B/x.mmd", "A")).toBe(true);
+  });
+  it("is false for a sibling that merely starts with the same letters, and for the parent", () => {
+    expect(isUnder("AB/x.mmd", "A")).toBe(false);
+    expect(isUnder("A", "A/B")).toBe(false);
+    expect(isUnder("x.mmd", "A")).toBe(false);
+  });
+});
+
+describe("the reserved exports folder", () => {
+  it("is reserved at the top level for diagrams and sketches, by default", () => {
+    expect(isValidFolderPath("exports")).toBe(false);
+    expect(isValidFolderPath("Exports/a")).toBe(false);
+    expect(() => newFolderName("", "exports")).toThrow("reserved for exported files");
+    expect(isValidFolderPath("a/exports")).toBe(true);
+    expect(newFolderName("a", "exports")).toBe("exports");
+  });
+  it("is an ordinary name for notes, which have no exports folder", () => {
+    expect(isValidFolderPath("exports", false)).toBe(true);
+    expect(isValidFolderPath("Exports/a", false)).toBe(true);
+    expect(newFolderName("", "exports", false)).toBe("exports");
+    expect(isValidFolderPath(".hidden", false)).toBe(false);
+    expect(() => newFolderName("", "a/b", false)).toThrow("can't contain");
   });
 });

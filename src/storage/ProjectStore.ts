@@ -9,6 +9,7 @@ import { blankReview } from "../domain/reviews";
 import { blankTransition, blankWorkPackage } from "../domain/roadmap";
 import { blankStakeholder } from "../domain/stakeholders";
 import {
+  diagramExtension,
   diagramFileName,
   diagramTitle,
   diagramTypeForFile,
@@ -20,7 +21,7 @@ import {
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
-import { baseName, folderOf, isValidFolderPath, joinPath, newFolderName } from "../domain/folders";
+import { baseName, folderOf, isUnder, isValidFolderPath, joinPath, newFolderName, renamedPath } from "../domain/folders";
 import {
   NOTES_FOLDER,
   NOTES_INDEX,
@@ -61,7 +62,7 @@ import {
 } from "../domain/normalize";
 import { blankRequirement } from "../domain/requirements";
 import { blankRisk } from "../domain/risks";
-import { slugify } from "../domain/slug";
+import { renamedFileName, slugify } from "../domain/slug";
 import {
   BASE_SCHEMA_VERSION,
   BUSINESS_FORMAT,
@@ -129,7 +130,7 @@ function isAllowedExport(relative: string): boolean {
 }
 
 /** The module folders whose files the user can group into folders. */
-export type FolderModule = "diagrams" | "sketches";
+export type FolderModule = "diagrams" | "sketches" | "notes";
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -450,6 +451,14 @@ export class ProjectStore {
     });
   }
 
+  /** Renames a diagram to `title`, keeping its folder and type, and returns its new path. */
+  renameDiagram(fileName: string, title: string): Promise<string> {
+    return this.serialize(() => {
+      const file = this.existingDiagram(fileName);
+      return this.renameItem("diagrams", file, fileName, diagramExtension(diagramTypeForFile(file.name)!), "diagram", title);
+    });
+  }
+
   /** Moves a diagram into `folder` ("" for the top level) and returns its new path. */
   moveDiagram(fileName: string, folder: string): Promise<string> {
     return this.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
@@ -462,7 +471,7 @@ export class ProjectStore {
       .getAllFolders()
       .filter((folder) => folder.path.startsWith(prefix))
       .map((folder) => folder.path.slice(prefix.length))
-      .filter(isValidFolderPath)
+      .filter((path) => isValidFolderPath(path, module !== "notes"))
       .sort((a, b) => a.localeCompare(b));
   }
 
@@ -470,7 +479,7 @@ export class ProjectStore {
   createFolder(module: FolderModule, parent: string, name: string): Promise<string> {
     return this.serialize(async () => {
       this.requireFolder(module, parent);
-      const trimmed = newFolderName(parent, name);
+      const trimmed = newFolderName(parent, name, module !== "notes");
       const path = joinPath(parent, trimmed);
       const vaultPath = this.folderPath(module, path);
       const taken =
@@ -483,9 +492,63 @@ export class ProjectStore {
     });
   }
 
+  /**
+   * Renames a folder, keeping it where it is, and returns its new path under the module folder. Everything in it
+   * comes along. renameFile rather than vault.rename, so Obsidian updates links to the files in it.
+   */
+  renameFolder(module: FolderModule, folder: string, name: string): Promise<string> {
+    return this.serialize(async () => {
+      if (!folder) throw new Error(FOLDER_GONE);
+      this.requireFolder(module, folder);
+      const parent = folderOf(folder);
+      const trimmed = newFolderName(parent, name, module !== "notes");
+      if (trimmed === baseName(folder)) return folder;
+      const path = joinPath(parent, trimmed);
+      const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
+      // A change of case only is the folder itself, which Obsidian renames in place.
+      const there = this.app.vault.getAbstractFileByPath(this.folderPath(module, path));
+      if (taken || (there !== null && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
+      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
+      if (!target) throw new Error(FOLDER_GONE);
+      const from = this.folderPath(module, folder);
+      const to = this.folderPath(module, path);
+      // Report entries of the notes inside follow them to the new folder.
+      const before = module === "notes" ? await this.reportEntriesOf(this.projectNoteFiles().filter((note) => isUnder(note.path, from)).map((note) => note.path)) : new Map<string, string[]>();
+      await this.app.fileManager.renameFile(target, to);
+      await this.followMovedNotes([...before].map(([old, entries]) => ({ entries, to: renamedPath(old, from, to) })));
+      await this.touchMeta();
+      return path;
+    });
+  }
+
+  /**
+   * Deletes a folder and everything in it, to the trash as the user's Obsidian setting says. Every diagram or
+   * sketch inside it, at any depth, goes with it.
+   */
+  deleteFolder(module: FolderModule, folder: string): Promise<void> {
+    return this.serialize(async () => {
+      if (!folder) throw new Error(FOLDER_GONE);
+      this.requireFolder(module, folder);
+      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
+      if (!target) throw new Error(FOLDER_GONE);
+      // Report entries of the notes inside go with them, as when one note is deleted.
+      const inside = module === "notes" ? this.projectNoteFiles().filter((note) => isUnder(note.path, target.path)).map((note) => note.path) : [];
+      const stale = [...(await this.reportEntriesOf(inside)).values()].flat();
+      await this.app.fileManager.trashFile(target);
+      if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
+      else await this.touchMeta();
+    });
+  }
+
+  /** How many files of any kind are in a folder, at any depth: what deleting it would trash. */
+  folderFileCount(module: FolderModule, folder: string): number {
+    const path = this.folderPath(module, folder);
+    return this.app.vault.getFiles().filter((file) => isUnder(file.path, path)).length;
+  }
+
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
   folderPath(module: FolderModule, folder = ""): string {
-    if (!isValidFolderPath(folder)) throw new Error(FOLDER_GONE);
+    if (!isValidFolderPath(folder, module !== "notes")) throw new Error(FOLDER_GONE);
     return projectPath(this.root, joinPath(module, folder));
   }
 
@@ -493,6 +556,18 @@ export class ProjectStore {
   requireFolder(module: FolderModule, folder: string): void {
     const path = this.folderPath(module, folder);
     if (folder && !this.app.vault.getFolderByPath(path)) throw new Error(FOLDER_GONE);
+  }
+
+  /** Renames within the folder, to the slug of `title`. renameFile rather than vault.rename, so Obsidian updates links. */
+  private async renameItem(module: FolderModule, file: TFile, fileName: string, extension: string, noun: string, title: string): Promise<string> {
+    const name = renamedFileName(title, extension, noun);
+    if (name === baseName(fileName)) return fileName;
+    const target = joinPath(folderOf(fileName), name);
+    const path = projectPath(this.root, `${module}/${target}`);
+    if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
+    await this.app.fileManager.renameFile(file, path);
+    await this.touchMeta();
+    return target;
   }
 
   /** Moves without renaming. renameFile rather than vault.rename, so Obsidian updates links to the file. */
@@ -549,6 +624,11 @@ export class ProjectStore {
     });
   }
 
+  /** Renames a sketch to `title`, keeping its folder, and returns its new path. */
+  renameSketch(fileName: string, title: string): Promise<string> {
+    return this.serialize(() => this.renameItem("sketches", this.existingSketch(fileName), fileName, SKETCH_EXTENSION, "sketch", title));
+  }
+
   /** Moves a sketch into `folder` ("" for the top level) and returns its new path. */
   moveSketch(fileName: string, folder: string): Promise<string> {
     return this.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
@@ -577,7 +657,31 @@ export class ProjectStore {
    * same name (for example in notes/, next to the index) can't take the link over.
    */
   private indexEntry(file: TFile): string {
-    return wikilink(file.path.replace(/\.md$/i, ""));
+    return this.entryForPath(file.path);
+  }
+
+  private entryForPath(path: string): string {
+    return wikilink(path.replace(/\.md$/i, ""));
+  }
+
+  /** The report entries of the project notes at these vault paths, read before the notes move or go. */
+  private async reportEntriesOf(paths: string[]): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>();
+    if (paths.length === 0 || !this.file(NOTES_INDEX)) return found;
+    const { index } = await this.readNotesIndex();
+    for (const path of paths) {
+      const entries = index.report.filter((entry) => this.entryMatches(entry, path));
+      if (entries.length) found.set(path, entries);
+    }
+    return found;
+  }
+
+  /** Points report entries read by reportEntriesOf at the notes' new paths (Obsidian may already have, then nothing is stale). */
+  private async followMovedNotes(moves: { entries: string[]; to: string }[]): Promise<void> {
+    if (moves.length === 0) return;
+    const next = new Map<string, string>();
+    for (const move of moves) for (const entry of move.entries) next.set(entry, this.entryForPath(move.to));
+    await this.updateNotesIndex((index) => ({ ...index, report: index.report.map((entry) => next.get(entry) ?? entry) }));
   }
 
   private projectNoteFiles(): TFile[] {
@@ -708,18 +812,68 @@ export class ProjectStore {
     return this.app.vault.cachedRead(file);
   }
 
-  createNote(title: string, templateId: string): Promise<NoteInfo> {
+  /** Creates a note in `folder` under notes/ ("" for the top level). */
+  createNote(title: string, templateId: string, folder = ""): Promise<NoteInfo> {
     return this.serialize(async () => {
+      this.requireFolder("notes", folder);
+      const directory = folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER;
       // The index's own name counts as taken even before the index exists (case-insensitively, as on macOS/Windows).
       const taken = (candidate: string) =>
-        `${NOTES_FOLDER}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || this.file(`${NOTES_FOLDER}/${candidate}`) !== null;
+        `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || this.file(`${directory}/${candidate}`) !== null;
       const name = noteFileName(title, taken);
-      await this.writeText(`${NOTES_FOLDER}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
+      await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
       await this.touchMeta();
-      const file = this.file(`${NOTES_FOLDER}/${name}`);
+      const file = this.file(`${directory}/${name}`);
       if (!file) throw new Error(NOTE_GONE);
       return this.info(file, "project", new Set());
     });
+  }
+
+  /**
+   * Renames a project note from its new title, keeping its folder, and returns its new vault path. A report entry
+   * for it follows.
+   */
+  renameNote(path: string, title: string): Promise<string> {
+    return this.serialize(async () => {
+      const file = this.projectNote(path);
+      const name = noteFileName(title, () => false);
+      if (name === file.name) return path;
+      const target = joinPath(folderOf(file.path), name);
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || this.app.vault.getAbstractFileByPath(target)) {
+        throw new Error(`A note named ${name} already exists in that folder`);
+      }
+      return this.relocateNote(file, target);
+    });
+  }
+
+  /** Moves a project note into `folder` under notes/ ("" for the top level) and returns its new vault path. */
+  moveNote(path: string, folder: string): Promise<string> {
+    return this.serialize(async () => {
+      const file = this.projectNote(path);
+      this.requireFolder("notes", folder);
+      const target = `${projectPath(this.root, folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER)}/${file.name}`;
+      if (target === file.path) return path;
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || this.app.vault.getAbstractFileByPath(target)) {
+        throw new Error(`That folder already has a file named ${file.name}`);
+      }
+      return this.relocateNote(file, target);
+    });
+  }
+
+  private projectNote(path: string): TFile {
+    const file = this.app.vault.getFileByPath(path);
+    if (!file || !this.isProjectNote(file)) throw new Error(NOTE_GONE);
+    return file;
+  }
+
+  /** renameFile rather than vault.rename, so Obsidian updates links to the note; its report entry is pointed at the new path too. */
+  private async relocateNote(file: TFile, target: string): Promise<string> {
+    const from = file.path;
+    const before = await this.reportEntriesOf([from]);
+    await this.app.fileManager.renameFile(file, target);
+    await this.followMovedNotes([...before.values()].map((entries) => ({ entries, to: target })));
+    await this.touchMeta();
+    return target;
   }
 
   deleteNote(path: string): Promise<void> {

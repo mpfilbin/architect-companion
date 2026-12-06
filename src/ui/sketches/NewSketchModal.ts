@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 
@@ -19,7 +20,10 @@ export class NewSketchModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText("New sketch");
-    fieldHelp(new Setting(this.contentEl).setName("Name"), "sketch.name").addText((text) => text.setPlaceholder("Context sketch").onChange((value) => (this.title = value)));
+    fieldHelp(new Setting(this.contentEl).setName("Name"), "sketch.name").addText((text) => {
+      text.setPlaceholder("Context sketch").onChange((value) => (this.title = value));
+      markRequired(text.inputEl);
+    });
     addFolderField(this.contentEl, { name: "Folder", help: "sketch.folder", folders: this.options.folders ?? [], value: this.folder, onchange: (value) => (this.folder = value) });
     new Setting(this.contentEl).setName("Create").addButton((button) =>
       button

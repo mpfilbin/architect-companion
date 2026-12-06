@@ -2,7 +2,8 @@
   import { onMount } from "svelte";
   import { isValidSketchPath } from "../../domain/sketches";
   import FileList from "../components/FileList.svelte";
-  import { moveToFolder, openNewFolder } from "../components/folder-actions";
+  import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
+  import { isUnder } from "../../domain/folders";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import { NewSketchModal } from "./NewSketchModal";
@@ -35,6 +36,27 @@
     });
   }
 
+  function renameFolder(folder: string): void {
+    openRenameFolder({ host, project, module: "sketches", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
+  }
+
+  /** What renaming and deleting need to know about this module's open item. */
+  const opening = () => ({ host, project, active: () => item, setMoving: (next: string | null) => (moving = next), onroute });
+  const titleOf = (fileName: string) => sketches.find((s) => s.fileName === fileName)?.title ?? fileName;
+
+  function renameItem(fileName: string): void {
+    openRenameItem({ ...opening(), noun: "sketch", fileName, title: titleOf(fileName), rename: (store, title) => store.renameSketch(fileName, title) });
+  }
+
+  function deleteOne(fileName: string): void {
+    void deleteItem({ ...opening(), noun: "sketch", fileName, title: titleOf(fileName), remove: (store) => store.deleteSketch(fileName) });
+  }
+
+  function deleteFolderWithItems(folder: string): void {
+    const count = sketches.filter((s) => isUnder(s.fileName, folder)).length;
+    void deleteFolder({ ...opening(), module: "sketches", noun: "sketch", folder, count });
+  }
+
   function openNew(folder = ""): void {
     new NewSketchModal(
       host.app,
@@ -61,6 +83,7 @@
     heading="Sketches"
     noun="sketch"
     kind="sketch"
+    itemIcon="pen-tool"
     items={sketches}
     {folders}
     closed={project.closedFolders.sketches}
@@ -69,6 +92,10 @@
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
     onnewfolder={() => openNewFolder(host, project, "sketches")}
+    onrenamefolder={renameFolder}
+    onrenameitem={renameItem}
+    ondeleteitem={deleteOne}
+    ondeletefolder={deleteFolderWithItems}
     onmove={move}
   />
   <div class="ac-sketch-main">

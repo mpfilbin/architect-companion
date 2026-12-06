@@ -6,6 +6,7 @@ import { fitPicture } from "../../../domain/stencils";
 import { buildStencilContent } from "./build-stencil-content";
 import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../../services/tldraw-css";
 import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
+import type { SketchMenuActions } from "./SketchMenu";
 import type { MountStencilPanel } from "./Stencils";
 import { TLDRAW_CSS } from "./tldraw-css-text";
 
@@ -41,6 +42,8 @@ export interface SketchIslandProps {
   onLicenseBlocked?(): void;
   /** Given, the editor has a Stencils button that opens a panel filled by this. */
   mountStencilPanel?: MountStencilPanel;
+  /** Given, tldraw's menu has Export and Delete entries that call these. */
+  menu?: SketchMenuActions;
   /** The editor you draw in, with the Layers button and panel. The hidden export leaves it out. */
   layers?: boolean;
 }
@@ -113,6 +116,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
       licenseKey={props.licenseKey}
       mountStencilPanel={props.mountStencilPanel}
       layers={props.layers}
+      menu={props.menu}
       onReady={(next) => {
         editor = next;
         markReady();

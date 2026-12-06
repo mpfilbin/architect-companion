@@ -190,7 +190,7 @@
 <div class="ac-form">
   <label class="ac-field">
     <FieldLabel label="Title" help="decision.title" />
-    <input name="title" type="text" placeholder="Use a modular monolith" bind:value={draft.title} />
+    <input name="title" type="text" placeholder="Use a modular monolith" class:ac-invalid={!draft.title.trim()} aria-invalid={!draft.title.trim()} bind:value={draft.title} />
   </label>
   <div class="ac-form-row">
     <label class="ac-field">

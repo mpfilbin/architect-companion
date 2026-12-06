@@ -1,5 +1,6 @@
 import { Notice, Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
+import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
 import { ProjectStore } from "../../storage/ProjectStore";
@@ -18,7 +19,10 @@ export class NewProjectModal extends FormModal {
     this.titleEl.setText("New project");
     const { contentEl } = this;
     fieldHelp(new Setting(contentEl).setName("Name"), "project.name")
-      .addText((text) => text.setPlaceholder("Payments platform").onChange((value) => (this.name = value)));
+      .addText((text) => {
+        text.setPlaceholder("Payments platform").onChange((value) => (this.name = value));
+        markRequired(text.inputEl);
+      });
     fieldHelp(new Setting(contentEl).setName("Description"), "project.description")
       .addTextArea((text) => text.setPlaceholder("What this system is for").onChange((value) => (this.description = value)));
     const location = fieldHelp(new Setting(contentEl).setName("Location"), "project.location").setDesc(this.locationText());

@@ -19,7 +19,7 @@ export class ProjectState {
   readonly current: Writable<ProjectView | null> = writable(null);
   readonly error: Writable<string | null> = writable(null);
   /** Folders the user has closed in the Diagrams and Sketches lists. Not persisted. */
-  readonly closedFolders = { diagrams: new SvelteSet<string>(), sketches: new SvelteSet<string>() };
+  readonly closedFolders = { diagrams: new SvelteSet<string>(), sketches: new SvelteSet<string>(), notes: new SvelteSet<string>() };
   private readonly saves = new Set<Promise<unknown>>();
 
   constructor(readonly store: ProjectStore) {}

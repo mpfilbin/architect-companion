@@ -1,8 +1,11 @@
 import { tick } from "svelte";
-import { folderOf, revealFolder } from "../../domain/folders";
+import { baseName, folderLabel, folderOf, isUnder, renamedPath, revealFolder } from "../../domain/folders";
 import type { FolderModule, ProjectStore } from "../../storage/ProjectStore";
 import type { WorkspaceHost } from "../host";
+import { confirmAction } from "../modals/ConfirmModal";
 import { NewFolderModal } from "../modals/NewFolderModal";
+import { RenameFolderModal } from "../modals/RenameFolderModal";
+import { RenameItemModal } from "../modals/RenameItemModal";
 import type { ProjectState } from "../state";
 
 export function openNewFolder(host: WorkspaceHost, project: ProjectState, module: FolderModule): void {
@@ -10,7 +13,7 @@ export function openNewFolder(host: WorkspaceHost, project: ProjectState, module
     const result = await project.run((store) => store.createFolder(module, parent, name));
     if (result.ok) revealFolder(project.closedFolders[module], parent);
     return result.ok;
-  }).open();
+  }, module !== "notes").open();
 }
 
 export interface MoveRequest {
@@ -46,5 +49,166 @@ export async function moveToFolder(request: MoveRequest): Promise<void> {
   const result = await project.run(request.move);
   if (!open) return;
   if (result.ok && request.active() === fileName) request.onroute(result.value);
+  else request.setMoving(null);
+}
+
+export interface RenameFolderRequest {
+  host: WorkspaceHost;
+  project: ProjectState;
+  module: FolderModule;
+  folder: string;
+  /** The item the module has open now. */
+  active: () => string | null;
+  /** Takes the editor for this path off the screen while its folder is renamed; null puts it back. */
+  setMoving: (fileName: string | null) => void;
+  onroute: (item: string) => void;
+}
+
+/**
+ * Asks for a new name for a folder and renames it. An item that is open inside it keeps its edits and stays open,
+ * as when it is moved: its editor is closed first, the folder is renamed once the last save has finished, and the
+ * module is routed to the item's new path. Folders shown closed stay closed under their new names.
+ */
+export function openRenameFolder(request: RenameFolderRequest): void {
+  const { host, project, module, folder } = request;
+  new RenameFolderModal(host.app, folder, async (name) => {
+    if (name.trim() === baseName(folder)) return true;
+    const openItem = request.active();
+    const inside = openItem !== null && renamedPath(openItem, folder, "") !== openItem;
+    if (inside) {
+      if (!(await host.confirmLeave())) return false;
+      request.setMoving(openItem);
+      await tick();
+    }
+    await project.settled();
+    const result = await project.run((store) => store.renameFolder(module, folder, name));
+    if (result.ok) {
+      const closed = project.closedFolders[module];
+      for (const path of [...closed]) {
+        const next = renamedPath(path, folder, result.value);
+        if (next === path) continue;
+        closed.delete(path);
+        closed.add(next);
+      }
+    }
+    if (inside && openItem !== null) {
+      if (result.ok && request.active() === openItem) request.onroute(renamedPath(openItem, folder, result.value));
+      else request.setMoving(null);
+    }
+    return result.ok;
+  }, module !== "notes").open();
+}
+
+/** What a module's items are called. */
+export type ItemNoun = "diagram" | "sketch" | "note";
+
+/** What renaming or deleting an item or a folder needs to know about the module showing it. */
+interface OpenItemRequest {
+  host: WorkspaceHost;
+  project: ProjectState;
+  /** The item the module has open now. */
+  active: () => string | null;
+  /** Takes the editor for this path off the screen while its file changes; null puts it back. */
+  setMoving: (fileName: string | null) => void;
+  onroute: (item: string | null) => void;
+}
+
+/**
+ * Takes the editor off the screen when the open item is among `affected`, so its last save finishes before its
+ * file is renamed or deleted. Returns the open item that is affected (null if none), or false when the user would
+ * rather not leave it (`ask`).
+ */
+async function releaseOpenItem(request: OpenItemRequest, affected: (path: string) => boolean, ask: boolean): Promise<string | null | false> {
+  const openItem = request.active();
+  const inside = openItem !== null && affected(openItem);
+  if (inside && ask && !(await request.host.confirmLeave())) return false;
+  if (inside) {
+    request.setMoving(openItem);
+    await tick();
+  }
+  await request.project.settled();
+  return inside ? openItem : null;
+}
+
+export interface RenameItemRequest extends OpenItemRequest {
+  noun: ItemNoun;
+  fileName: string;
+  title: string;
+  /** Whether a typed name can be used; by default, anything not blank. */
+  isValid?: (value: string) => boolean;
+  /** Renames the file and resolves to its new path. */
+  rename: (store: ProjectStore, title: string) => Promise<string>;
+}
+
+/** Asks for a new name for a diagram or sketch and renames it. The open one stays open, routed to its new path. */
+export function openRenameItem(request: RenameItemRequest): void {
+  const { host, project, fileName } = request;
+  new RenameItemModal(host.app, request.noun, request.title, async (title) => {
+    // Nothing to do, and the open editor is left alone.
+    if (title.trim() === request.title.trim()) return true;
+    const open = await releaseOpenItem(request, (path) => path === fileName, true);
+    if (open === false) return false;
+    const result = await project.run((store) => request.rename(store, title));
+    if (open !== null) {
+      if (result.ok && result.value !== fileName && request.active() === fileName) request.onroute(result.value);
+      else request.setMoving(null);
+    }
+    return result.ok;
+  }, request.isValid).open();
+}
+
+export interface DeleteItemRequest extends OpenItemRequest {
+  noun: ItemNoun;
+  fileName: string;
+  title: string;
+  remove: (store: ProjectStore) => Promise<void>;
+}
+
+/** Asks, then deletes a diagram or sketch. If it is open, the module goes back to its list. */
+export async function deleteItem(request: DeleteItemRequest): Promise<void> {
+  const { host, project, noun, fileName } = request;
+  const sure = await confirmAction(host.app, {
+    title: `Delete this ${noun}?`,
+    message: `"${request.title}" will be removed from the project folder.`,
+    confirmText: "Delete",
+  });
+  if (!sure) return;
+  const open = await releaseOpenItem(request, (path) => path === fileName, false);
+  const result = await project.run(request.remove);
+  if (open === null) return;
+  if (result.ok && request.active() === fileName) request.onroute(null);
+  else request.setMoving(null);
+}
+
+export interface DeleteFolderRequest extends OpenItemRequest {
+  module: FolderModule;
+  folder: string;
+  noun: ItemNoun;
+  /** How many diagrams, sketches or notes are in it, at any depth. */
+  count: number;
+}
+
+/** Asks, then deletes a folder with everything in it. If the open item is inside, the module goes back to its list. */
+export async function deleteFolder(request: DeleteFolderRequest): Promise<void> {
+  const { host, project, module, folder, noun, count } = request;
+  const plural = `${noun}${noun === "sketch" ? "es" : "s"}`;
+  // The folder goes with everything in it, not only what the list shows.
+  const others = Math.max(0, project.store.folderFileCount(module, folder) - count);
+  const parts = [count > 0 ? `${count} ${count === 1 ? noun : plural}` : "", others > 0 ? `${others} other file${others === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const what = parts.length === 0 ? "It is empty." : `Its ${parts.join(" and ")}, and any folders inside it, will be deleted too.`;
+  const sure = await confirmAction(host.app, {
+    title: `Delete ${folderLabel(folder)}?`,
+    message: `The folder will be removed from the project folder. ${what}`,
+    confirmText: "Delete",
+  });
+  if (!sure) return;
+  const open = await releaseOpenItem(request, (path) => isUnder(path, folder), false);
+  const result = await project.run((store) => store.deleteFolder(module, folder));
+  if (result.ok) {
+    const closed = project.closedFolders[module];
+    for (const path of [...closed]) if (isUnder(path, folder)) closed.delete(path);
+  }
+  if (open === null) return;
+  if (result.ok && request.active() === open) request.onroute(null);
   else request.setMoving(null);
 }

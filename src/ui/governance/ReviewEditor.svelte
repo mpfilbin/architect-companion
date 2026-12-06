@@ -2,7 +2,7 @@
   import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
-  import { REVIEW_OUTCOMES, REVIEW_STATUSES, blankReview, isUnjudged } from "../../domain/reviews";
+  import { blankReview, missingReviewFields, REVIEW_OUTCOMES, REVIEW_STATUSES } from "../../domain/reviews";
   import type { ComplianceReview } from "../../domain/types";
   import ChoiceField from "../components/ChoiceField.svelte";
   import DateField from "../components/DateField.svelte";
@@ -47,7 +47,8 @@
     requirements: $current?.snapshot.requirements ?? { items: [] },
     quality: $current?.snapshot.quality ?? { items: [], tradeoffs: [] },
   });
-  let complete = $derived($draft.name.trim() !== "");
+  let missing = $derived(missingReviewFields($draft));
+  let complete = $derived(!missing.name && !missing.outcome && !missing.departure);
   let done = $derived($draft.status === "done");
 
   const statuses = REVIEW_STATUSES.map((status) => ({ id: status.value, label: status.label }));
@@ -109,15 +110,13 @@
 {/if}
 
 <div class="ac-form">
-  {#if isUnjudged($draft)}<div class="ac-callout ac-callout-orange">A review that is done should say what it found: choose an outcome.</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Name" help="review.name" />
-    <input name="name" type="text" placeholder="Payments split, release 1" bind:value={$draft.name} />
+    <input name="name" type="text" placeholder="Payments split, release 1" class:ac-invalid={missing.name} aria-invalid={missing.name} bind:value={$draft.name} />
   </label>
-  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Review name is required</div>{/if}
   <div class="ac-form-row">
     <ChoiceField label="Status" name="status" help="review.status" bind:value={$draft.status} options={statuses} />
-    {#if done}<ChoiceField label="Outcome" name="outcome" help="review.outcome" bind:value={$draft.outcome} options={outcomes} />{/if}
+    {#if done}<ChoiceField label="Outcome" name="outcome" help="review.outcome" invalid={missing.outcome} bind:value={$draft.outcome} options={outcomes} />{/if}
   </div>
   <div class="ac-form-row">
     <DateField label="Date" name="date" help="review.date" bind:value={$draft.date} />
@@ -149,7 +148,7 @@
   {#if $draft.outcome === "departure" || $draft.departure.trim()}
     <label class="ac-field">
       <FieldLabel label="Departure" help="review.departure" />
-      <textarea name="departure" bind:value={$draft.departure}></textarea>
+      <textarea name="departure" class:ac-invalid={missing.departure} aria-invalid={missing.departure} bind:value={$draft.departure}></textarea>
     </label>
   {/if}
   <LinksField

@@ -6,7 +6,7 @@ import { blankWorkPackage } from "../../src/domain/roadmap";
 import { buildReport } from "../../src/domain/report";
 import {
   REVIEW_OUTCOMES, REVIEW_STATUSES, blankReview, brokenReviewReferences, isUnjudged, nonCompliant, outcomeTone,
-  reviewOutcomeLabel, reviewStatusLabel, unrecordedFindings,
+  missingReviewFields, reviewOutcomeLabel, reviewStatusLabel, unrecordedFindings,
 } from "../../src/domain/reviews";
 import { summarize } from "../../src/domain/summary";
 import type { ComplianceReview } from "../../src/domain/types";
@@ -122,5 +122,26 @@ describe("reviews elsewhere in the project", () => {
     snapshot.reviews.items = [review({ outcome: "compliant" })];
     expect(buildReport("md", summarize("P", snapshot), snapshot, [])).toContain("Status: Planned");
     expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("Outcome:");
+  });
+});
+
+describe("missingReviewFields", () => {
+  const base = { ...blankReview([]), name: "R" };
+  it("needs a name", () => {
+    expect(missingReviewFields({ ...base, name: "  " }).name).toBe(true);
+    expect(missingReviewFields(base).name).toBe(false);
+  });
+  it("needs an outcome only once the review is done", () => {
+    expect(missingReviewFields({ ...base, status: "in-progress" }).outcome).toBe(false);
+    expect(missingReviewFields({ ...base, status: "done", outcome: "not-assessed" }).outcome).toBe(true);
+    expect(missingReviewFields({ ...base, status: "done", outcome: "compliant" }).outcome).toBe(false);
+  });
+  it("needs the departure said only for a done review that departs", () => {
+    const departs = { ...base, status: "done" as const, outcome: "departure" as const };
+    expect(missingReviewFields(departs).departure).toBe(true);
+    expect(missingReviewFields({ ...departs, departure: "  " }).departure).toBe(true);
+    expect(missingReviewFields({ ...departs, departure: "Old queue" }).departure).toBe(false);
+    expect(missingReviewFields({ ...departs, status: "planned" }).departure).toBe(false);
+    expect(missingReviewFields({ ...departs, outcome: "non-compliant" }).departure).toBe(false);
   });
 });

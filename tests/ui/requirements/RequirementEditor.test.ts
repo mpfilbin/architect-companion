@@ -84,11 +84,13 @@ describe("RequirementEditor", () => {
     expect(notices).toContain("That requirement no longer exists");
   });
 
-  it("shows the required-statement message while the statement is blank", async () => {
+  it("marks the statement red while it is blank, with no message under it", async () => {
     const { target } = await setup("");
-    expect(target.querySelector(".ac-required")?.textContent).toBe("Requirement statement is required");
-    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export CSV");
+    const statement = target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!;
+    expect(statement.classList.contains("ac-invalid")).toBe(true);
     expect(target.textContent).not.toContain("Requirement statement is required");
+    type(statement, "Export CSV");
+    expect(statement.classList.contains("ac-invalid")).toBe(false);
   });
 
   it("gives two new requirements opened from the same snapshot different ids", async () => {

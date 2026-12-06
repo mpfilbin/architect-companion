@@ -1,5 +1,6 @@
 import { Setting, type App, type ButtonComponent, type SearchComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 import type { CharacteristicDef } from "../../domain/catalog";
 import { searchCharacteristics } from "../../domain/quality";
@@ -26,6 +27,7 @@ export class AddCharacteristicModal extends FormModal {
       const typed = search.getValue().trim().toLowerCase();
       return this.available.find((def) => def.name.toLowerCase() === typed);
     };
+    let recheck = (): void => {};
     const refresh = (): void => {
       const def = chosen();
       const typed = search.getValue().trim();
@@ -37,6 +39,7 @@ export class AddCharacteristicModal extends FormModal {
     fieldHelp(new Setting(this.contentEl).setName("Characteristic"), "quality.characteristic").addSearch((component) => {
       search = component;
       component.setPlaceholder("Type to search").onChange(() => refresh());
+      recheck = markRequired(component.inputEl, () => chosen() !== undefined);
     });
     description = this.contentEl.createDiv({ cls: "ac-muted ac-characteristic-description", attr: { "aria-live": "polite" } });
     new Setting(this.contentEl).setName("Add").addButton((button) => {
@@ -54,13 +57,22 @@ export class AddCharacteristicModal extends FormModal {
     const suggest = new CharacteristicSuggest(this.app, search.inputEl, this.available);
     suggest.onSelect((def) => {
       search.setValue(def.name);
+      // Setting the value sends no input event; the required marking is told directly (an event would reopen the list).
+      recheck();
       suggest.close();
       refresh();
       add.buttonEl.focus(); // so a second Enter adds it
     });
     this.suggest = suggest;
     // Obsidian's clear button empties the box without an input event, which would leave the old list showing.
-    search.clearButtonEl.addEventListener("click", () => suggest.close());
+    search.clearButtonEl.addEventListener("click", () => {
+      suggest.close();
+      // After Obsidian has emptied the box.
+      window.setTimeout(() => {
+        recheck();
+        refresh();
+      }, 0);
+    });
     refresh();
     // After Obsidian's own initial focus, which would land on the help icon.
     window.setTimeout(() => search.inputEl.focus(), 0);

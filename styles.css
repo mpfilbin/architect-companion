@@ -95,6 +95,9 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-setting-stacked .setting-item-control { width: 100%; }
 .ac-setting-stacked textarea { width: 100%; min-height: 8em; resize: vertical; }
 .ac-field textarea { min-height: 6em; resize: vertical; }
+/* A required field that is empty or otherwise not valid yet; the class goes as soon as it is. */
+input.ac-invalid.ac-invalid, textarea.ac-invalid.ac-invalid, select.ac-invalid.ac-invalid { border-color: var(--background-modifier-error); }
+input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.ac-invalid.ac-invalid:focus { border-color: var(--background-modifier-error); box-shadow: 0 0 0 2px var(--background-modifier-error); }
 .ac-hint { font-size: var(--font-ui-smaller); color: var(--text-faint); }
 .ac-characteristic-description { margin-bottom: var(--size-4-3); }
 /* The dropdown button sits at the end of the search box, with Obsidian's clear button moved in beside it. */
@@ -267,6 +270,11 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-tone-red .ac-dot.is-on { background: var(--color-red); }
 
 .ac-blocks-actions { margin-bottom: var(--size-4-3); }
+.ac-block-help { margin: 0 0 var(--size-4-4); padding: var(--size-4-3) var(--size-4-4); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); color: var(--text-muted); font-size: var(--font-ui-small); }
+.ac-block-help-header { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); margin-bottom: var(--size-4-2); }
+.ac-block-help h4 { margin: 0; color: var(--text-normal); }
+.ac-block-help p, .ac-block-help ul { margin: 0 0 var(--size-4-2); }
+.ac-block-help ul { padding-left: var(--size-4-5); }
 .ac-block-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
 .ac-table-static tbody tr { cursor: default; }
 .ac-table-static tbody tr:hover { background: transparent; }
@@ -276,7 +284,9 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-diagram-image { display: block; max-width: 100%; background: var(--background-primary); }
 /* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
 .ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ac-zoom-view { flex: 1; min-height: 0; overflow: auto; }
+.ac-zoom-view { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* Fitted, the image fills the view as large as it can be without being cropped, so it follows the view's size. */
+.ac-zoom-view:not(.is-zoomed) .ac-diagram-image { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
 .ac-zoom-view:focus-visible { outline: 2px solid var(--background-modifier-border-focus); outline-offset: -2px; }
 .ac-zoom-view.is-zoomed { overflow: hidden; cursor: grab; touch-action: none; }
 .ac-zoom-view.is-zoomed:active { cursor: grabbing; }
@@ -284,16 +294,40 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-zoom-controls { position: absolute; top: var(--size-2-2); right: var(--size-4-4); display: flex; flex-direction: column; gap: var(--size-2-1); padding: var(--size-2-1); background: var(--background-primary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); }
 .ac-zoom-controls button:disabled { opacity: 0.35; cursor: default; }
 .ac-kroki-off { display: flex; flex-direction: column; gap: var(--size-4-2); align-items: flex-start; }
-.ac-diagram-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--size-4-4); align-items: start; }
+/* A menu bar under a header: buttons that open drop-down menus, as in a desktop app. */
+.ac-menubar { display: flex; align-items: center; gap: var(--size-2-1); padding: var(--size-2-1) 0; margin-bottom: var(--size-4-2); border-bottom: var(--border-width) solid var(--background-modifier-border); }
+.ac-menubar .ac-spacer { flex: 1; }
+button.ac-menubar-item { display: inline-flex; align-items: center; gap: var(--size-2-1); height: auto; padding: var(--size-2-1) var(--size-4-2); font-size: var(--font-ui-small); background: transparent; box-shadow: none; }
+button.ac-menubar-item:hover, button.ac-menubar-item[aria-expanded="true"] { background: var(--background-modifier-hover); }
+.ac-menubar-item .ac-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
+.ac-menubar-status { font-size: var(--font-ui-smaller); padding-right: var(--size-4-2); }
+.ac-diagram-editor { display: grid; grid-template-columns: minmax(0, var(--ac-source-fr, 1fr)) 12px minmax(0, var(--ac-preview-fr, 1fr)); align-items: start; }
 /* The diagram editor fills the module panel: source and preview share the free height and scroll on their own. */
 .ac-module:has(> .ac-diagrams) { display: flex; flex-direction: column; }
 .ac-diagrams { align-items: stretch; flex: 1; min-height: 0; }
 .ac-diagrams > .ac-file-list { min-height: 0; overflow-y: auto; }
 .ac-diagrams > .ac-diagram-main { display: flex; flex-direction: column; }
 .ac-diagrams .ac-diagram-editor { flex: 1; min-height: 320px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+/* View → Editor below diagram: the diagram on top and the source under it, each taking half the height. */
+.ac-diagrams .ac-diagram-editor.is-below { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, var(--ac-preview-fr, 1fr)) 12px minmax(0, var(--ac-source-fr, 1fr)); min-height: 480px; }
+.ac-diagram-editor.is-below > .ac-diagram-preview { grid-row: 1; }
+.ac-diagram-editor.is-below > .ac-diagram-divider { grid-row: 2; }
+.ac-diagram-editor.is-below > .ac-source { grid-row: 3; }
+/* The divider between the source and the diagram: drag it, or focus it and use the arrow keys. */
+.ac-diagram-divider { display: flex; align-items: center; justify-content: center; align-self: stretch; cursor: col-resize; touch-action: none; }
+.ac-diagram-divider::before { content: ""; width: 2px; height: 100%; border-radius: 1px; background: var(--background-modifier-border); }
+.ac-diagram-divider:hover::before, .ac-diagram-divider:focus-visible::before, .ac-diagram-editor.is-resizing .ac-diagram-divider::before { background: var(--interactive-accent); }
+.ac-diagram-divider:focus-visible { outline: none; }
+.ac-diagram-editor.is-below > .ac-diagram-divider { cursor: row-resize; align-self: auto; justify-self: stretch; }
+.ac-diagram-editor.is-below > .ac-diagram-divider::before { width: 100%; height: 2px; }
+.ac-diagram-editor.is-resizing { user-select: none; }
+.ac-diagram-editor.is-resizing > .ac-source, .ac-diagram-editor.is-resizing > .ac-diagram-preview { pointer-events: none; }
 /* Obsidian's Mermaid zoom expands to the .mermaid element, so it (and any wrapper) takes the preview's height. */
-.ac-mermaid, .ac-mermaid :has(> .mermaid) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.ac-mermaid .mermaid { flex: 1; min-height: 0; overflow: auto; }
+.ac-mermaid, .ac-mermaid :has(> .mermaid) { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.ac-mermaid { overflow: hidden; }
+.ac-mermaid .mermaid { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+/* The diagram fills what the editor leaves it, larger as well as smaller: DiagramPreview sets its size from the viewBox. */
+.ac-mermaid svg { display: block; flex: none; width: 100%; height: 100%; max-width: none !important; }
 /* Diagram source editor: Obsidian's CodeMirror, coloured with Obsidian's code variables so it follows the theme. */
 .ac-source { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-primary); overflow: hidden; }
 .ac-source:focus-within { border-color: var(--background-modifier-border-focus); }
@@ -320,11 +354,43 @@ button.ac-link:focus-visible { outline: 2px solid var(--background-modifier-bord
 .ac-file-list-header { display: flex; align-items: center; gap: var(--size-4-2); }
 .ac-diagram-main { flex: 1; min-width: 0; }
 .ac-file-list-header .ac-spacer { flex: 1; }
+/*
+ * The Diagrams and Sketches lists look like a file explorer: one compact line per folder or item, nested folders
+ * indented under a guide line, and a folder's buttons shown only while it is hovered or focused.
+ */
+.ac-explorer { --ac-row-gap: 3px; gap: var(--ac-row-gap); padding: var(--size-4-2); background: var(--background-secondary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); }
+.ac-explorer.is-collapsed { padding: 0; background: transparent; border: none; }
+.ac-explorer .ac-file-list-header { gap: var(--size-2-1); padding: 0 var(--size-2-2) var(--size-4-2); margin-bottom: var(--size-4-1); border-bottom: var(--border-width) solid var(--background-modifier-border); }
+.ac-explorer .ac-file-list-header strong { font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.ac-explorer > .ac-muted { padding: var(--size-4-2); margin: 0; }
+.ac-explorer .ac-folder, .ac-explorer .ac-folder-contents { gap: var(--ac-row-gap); }
+.ac-explorer .ac-folder-contents { margin-left: 15px; padding-left: 0; border-left: var(--border-width) solid var(--nav-indentation-guide-color, var(--background-modifier-border)); }
+.ac-explorer .ac-folder-header { gap: 0; border-radius: var(--radius-s); }
+.ac-explorer .ac-folder-header:hover { background: var(--background-modifier-hover); }
+.ac-explorer button.ac-folder-toggle:hover { background: transparent; }
+.ac-explorer button.ac-folder-toggle, .ac-explorer .ac-style-row { min-height: 28px; padding: var(--size-2-1) var(--size-4-2); gap: var(--size-4-1); align-items: center; border-radius: var(--radius-s); font-size: var(--font-ui-small); }
+.ac-explorer .ac-folder-toggle .ac-muted { margin-left: auto; padding-left: var(--size-4-2); font-size: var(--font-ui-smaller); }
+.ac-explorer .ac-folder-header .clickable-icon { opacity: 0; }
+.ac-explorer .ac-folder-header:hover .clickable-icon, .ac-explorer .ac-folder-header:focus-within .clickable-icon { opacity: 1; }
+@media (hover: none) { .ac-explorer .ac-folder-header .clickable-icon { opacity: 1; } }
+.ac-explorer .ac-item-icon { margin-top: 0; }
+.ac-explorer .ac-style-text { flex-direction: row; align-items: baseline; justify-content: space-between; gap: var(--size-4-2); min-width: 0; }
+.ac-explorer .ac-file-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-explorer .ac-file-title strong { font-weight: var(--font-normal); }
+/* Every other file in a list (and in each folder) is shaded. Hover and the open file show over the shading. */
+.ac-explorer .ac-style-row:nth-of-type(even) { background: color-mix(in srgb, var(--text-normal) 5%, transparent); }
+.ac-explorer .ac-style-row:hover { background: var(--background-modifier-hover); }
+.ac-explorer .ac-style-row.is-active { background: var(--nav-item-background-active, var(--background-modifier-active-hover)); color: var(--nav-item-color-active, var(--text-normal)); }
+.ac-explorer .ac-style-row.is-active .ac-file-title strong { font-weight: var(--font-medium); }
+.ac-explorer .ac-style-text > .ac-muted { flex-shrink: 0; font-size: var(--font-ui-smaller); }
+.ac-explorer .ac-folder-empty { padding: var(--size-2-2) var(--size-4-2) var(--size-2-2) var(--size-4-4); font-size: var(--font-ui-smaller); }
 /* Folders in the Diagrams and Sketches lists. A drag highlights where the item would land. */
 .ac-folder { display: flex; flex-direction: column; flex-shrink: 0; gap: var(--size-2-2); border-radius: var(--radius-s); }
 .ac-folder-header { display: flex; align-items: center; gap: var(--size-2-2); }
 button.ac-folder-toggle { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: flex-start; gap: var(--size-4-1); height: auto; padding: var(--size-4-1) var(--size-4-2); background: transparent; box-shadow: none; }
 button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
+.ac-folder-icon, .ac-item-icon { display: inline-flex; flex-shrink: 0; align-items: center; color: var(--text-muted); }
+.ac-item-icon { margin-top: var(--size-2-1); }
 .ac-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-medium); }
 .ac-folder-contents { display: flex; flex-direction: column; gap: var(--size-2-2); margin-left: var(--size-4-3); padding-left: var(--size-4-1); border-left: var(--border-width) solid var(--background-modifier-border); }
 .ac-folder-empty { margin: 0; padding: var(--size-2-2) var(--size-4-2); }
@@ -429,10 +495,10 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 /* The sketch canvas fills the module panel: the module becomes a column and the split takes the free height. */
 .ac-module:has(> .ac-sketches) { display: flex; flex-direction: column; }
 .ac-sketches { align-items: stretch; flex: 1; min-height: 0; }
+.ac-sketches > .ac-file-list { min-height: 0; overflow-y: auto; }
 .ac-sketch-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 /* Notes module: grouped list with search, and a rendered preview. */
-.ac-notes-list { display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-notes-search { width: 100%; }
 .ac-notes-group h4 { margin: var(--size-4-2) 0 var(--size-2-2); font-size: var(--font-ui-smaller); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
 .ac-note-main { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--size-4-3); }

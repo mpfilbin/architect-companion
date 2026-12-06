@@ -17,7 +17,7 @@ describe("NewNoteModal", () => {
     settingNamed("Name").texts[0].change("Platform sync");
     settingNamed("Template").dropdowns[0].change("meeting");
     await settingNamed("Create").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("Platform sync", "meeting");
+    expect(onsubmit).toHaveBeenCalledWith("Platform sync", "meeting", "");
     expect(modals[0].isOpen).toBe(false);
   });
 

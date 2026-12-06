@@ -56,4 +56,12 @@ describe("SketchHost", () => {
     expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ licenseKey: "tldraw-key" });
     unmountAll();
   });
+
+  it("hands the editor's menu actions to the island", () => {
+    const env = makeApp();
+    const menu = { onExport: vi.fn(), onDelete: vi.fn() };
+    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), menu });
+    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ menu });
+    unmountAll();
+  });
 });
