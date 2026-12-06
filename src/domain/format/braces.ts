@@ -136,7 +136,8 @@ export function braceLanguage(rules: BraceRules): LineLanguage {
 const RULES: Record<string, BraceRules> = {
   graphviz: { brackets: "{[", lineComments: ["//", "#"], blockComments: [["/*", "*/"]], quotes: ['"'], multilineStrings: true, htmlLabels: true },
   d2: { brackets: "{[", lineComments: ["#"], blockComments: [['"""', '"""']], quotes: ['"', "'"], blockStrings: true },
-  structurizr: { brackets: "{", lineComments: ["//", "#"], blockComments: [["/*", "*/"]], quotes: ['"'], continuations: true },
+  // `"""` opens a text block (a description): its lines are text, copied exactly like a comment's.
+  structurizr: { brackets: "{", lineComments: ["//", "#"], blockComments: [["/*", "*/"], ['"""', '"""']], quotes: ['"'], continuations: true },
   blockdiag: { brackets: "{[", lineComments: ["//", "#"], blockComments: [["/*", "*/"]], quotes: ['"', "'"] },
 };
 

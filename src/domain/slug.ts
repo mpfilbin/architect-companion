@@ -1,5 +1,8 @@
 // src/domain/slug.ts
-/** Ported from the app's fs-utils.ts; file names depend on it, so keep it identical. */
+/**
+ * Ported from the app's fs-utils.ts; file names depend on it, so its output for ASCII text stays identical. Accents are
+ * removed first (`Café` is `cafe`, not `caf`). Titles with no Latin letters at all (`支付系统`) still become `untitled`.
+ */
 /**
  * The file name a renamed diagram or sketch gets: its new title as a slug, with the extension it has. Throws when
  * the title is blank.
@@ -12,9 +15,13 @@ export function renamedFileName(title: string, extension: string, noun: string):
 
 export function slugify(input: string): string {
   const slug = input
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
+    .slice(0, 60)
+    // The cut can land just after a dash.
+    .replace(/-+$/, "");
   return slug || "untitled";
 }

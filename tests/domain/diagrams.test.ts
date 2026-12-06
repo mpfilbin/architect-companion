@@ -25,6 +25,7 @@ describe("diagram rules", () => {
 
   it("titles files like the app", () => {
     expect(diagramTitle("checkout-flow.mmd")).toBe("Checkout Flow");
+    expect(diagramTitle("context.v2.puml")).toBe("Context.v2");
     expect(diagramTitle("context-2.puml")).toBe("Context 2");
   });
 

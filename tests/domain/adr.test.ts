@@ -122,6 +122,7 @@ describe("numbering and naming", () => {
   });
   it("derives titles from file names", () => {
     expect(titleFromFile("0003-use-postgresql.md")).toBe("0003 Use Postgresql");
+    expect(titleFromFile("0003-use-v1.5.md")).toBe("0003 Use V1.5");
   });
   it("creates blank drafts", () => {
     expect(blankAdr("2026-11-28")).toMatchObject({ fileName: "", id: "", status: "proposed", date: "2026-11-28" });

@@ -39,7 +39,7 @@ export function adrIdFromFileName(fileName: string): string {
 }
 
 export function titleFromFile(fileName: string): string {
-  const base = fileName.replace(/\.[^.]+$/, "").replace(/\.[^.]+$/, "");
+  const base = fileName.replace(/\.[^.]+$/, "");
   return base
     .split("-")
     .filter(Boolean)

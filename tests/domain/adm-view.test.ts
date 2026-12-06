@@ -99,7 +99,8 @@ describe("admRows", () => {
       workPackages: [wp("WP-001", { blockIds: ["a"], status: "done" }), wp("WP-002", { blockIds: ["b"], status: "dropped" })],
     };
     expect(row(data, "E").line).toBe("2 work packages · 1 gap without one");
-    expect(row(data, "F").line).toBe("1 transition · 1 of 2 work packages done");
+    // A dropped work package is not counted: the work is not going to happen.
+    expect(row(data, "F").line).toBe("1 transition · 1 of 1 work package done");
   });
 
   it("counts compliance reviews and those that found non-compliance on phase G, opening Governance", () => {

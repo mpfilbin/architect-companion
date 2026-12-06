@@ -132,3 +132,6 @@ export function roadmapSubtitle(doc: RoadmapDoc): string {
 }
 
 export const doneCount = (doc: RoadmapDoc): number => doc.workPackages.filter((item) => item.status === "done").length;
+
+/** The work packages still counted in "N of M done": the ones that were not dropped. */
+export const liveCount = (doc: RoadmapDoc): number => doc.workPackages.filter(live).length;

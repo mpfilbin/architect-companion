@@ -451,7 +451,7 @@ function buildBlocks(
   // Decisions
   blocks.push({ kind: "h2", text: "Architecture decisions" });
   if (adrs.length) {
-    const ordered = [...adrs].sort((left, right) => left.id.localeCompare(right.id));
+    const ordered = [...adrs].sort((left, right) => left.id.localeCompare(right.id, undefined, { numeric: true }));
     blocks.push({
       kind: "table",
       head: ["ID", "Title", "Status", "Date"],

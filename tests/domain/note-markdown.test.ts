@@ -9,6 +9,25 @@ import { INLINE_MAX_CHARS, inlineText, noteToBlocks } from "../../src/domain/not
 const MEGABYTE_BUDGET_MS = 2000;
 
 describe("noteToBlocks", () => {
+  it("does not read a comment marker inside an inline code span as a comment", () => {
+    const text = (markdown: string) => noteToBlocks(markdown).map((block) => ("text" in block ? block.text : "")).join("\n");
+    expect(text('Use `printf("%%d")` here')).toContain("%%d");
+    expect(text('Use `printf("%%d")` here')).toContain("here");
+    expect(text("Keep ``a <!-- b`` and hide %% this %% text")).toContain("<!-- b");
+    expect(text("Keep ``a <!-- b`` and hide %% this %% text")).not.toContain("this");
+    // An unclosed backtick is plain text, so a comment after it is still a comment.
+    expect(text("An unclosed ` tick then %% hidden %% shown")).not.toContain("hidden");
+    expect(text("An unclosed ` tick then %% hidden %% shown")).toContain("shown");
+  });
+
+  it("scans lines full of backtick runs in bounded time", () => {
+    const line = `${"`a``b```c````".repeat(150)}%% x`;
+    const note = `${line.slice(0, INLINE_MAX_CHARS - 1)}\n`.repeat(Math.ceil((512 * 1024) / INLINE_MAX_CHARS));
+    const start = performance.now();
+    noteToBlocks(note);
+    expect(performance.now() - start).toBeLessThan(MEGABYTE_BUDGET_MS);
+  });
+
   it("strips frontmatter and maps headings to h4 and paragraphs", () => {
     expect(noteToBlocks("---\ndate: 2026-11-29\n---\n# Title\n\nFirst line\nsecond line\n\n### Sub ###\n")).toEqual([
       { kind: "h4", text: "Title" },
