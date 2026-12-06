@@ -67,4 +67,33 @@ describe("ProjectShell navigation", () => {
     await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "decisions", item: "0001-use-kafka.md", tab: null }));
     expect(host.confirmLeave).toHaveBeenCalled();
   });
+
+  it("opens the tab an Overview issue names, not the module's first tab", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/stakeholders/stakeholders.json", JSON.stringify({ items: [{ id: "STK-001", name: "CFO", influence: "high", interest: "low" }] }));
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: { rememberProject: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: vi.fn(async () => true) };
+    const target = render(ProjectShell, { host, project, initialRoute: { module: "overview", item: null, tab: null } });
+    const issue = [...target.querySelectorAll<HTMLButtonElement>(".ac-link")].find((b) => b.textContent?.includes("no concerns recorded"))!;
+    click(issue);
+    await vi.waitFor(() => expect(host.persist).toHaveBeenCalledWith({ module: "vision", item: null, tab: "stakeholders" }));
+  });
+
+  it("says so on a module screen when a data file could not be read, instead of looking empty", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P");
+    await env.vault.seed("P/risks/risks.json", "{ <<<<<<< conflict");
+    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    await project.reload();
+    const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: vi.fn(async () => true) };
+    const risks = render(ProjectShell, { host, project, initialRoute: { module: "risks", item: null, tab: null } });
+    expect(risks.querySelector(".ac-problem")?.textContent).toContain("risks/risks.json could not be read");
+    expect(risks.querySelector(".ac-problem")?.textContent).toContain("Your data is untouched");
+    const overview = render(ProjectShell, { host, project, initialRoute: { module: "overview", item: null, tab: null } });
+    expect(overview.querySelector(".ac-problem")).toBeNull();
+    expect(overview.textContent).toContain("risks/risks.json could not be read");
+  });
 });
+
