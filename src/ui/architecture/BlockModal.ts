@@ -1,9 +1,9 @@
-import { Setting, type App, type DropdownComponent } from "obsidian";
+import { Setting, type App, type ButtonComponent, type DropdownComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
 import { markRequired } from "../components/required";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
-import { BUSINESS_BLOCK_KINDS, blockKindGroups, businessKindGroups } from "../../domain/architecture";
+import { BUSINESS_BLOCK_KINDS, blockKindGroups, blockNeedsChange, businessKindGroups } from "../../domain/architecture";
 import { BLOCK_DOMAINS, BLOCK_STATES } from "../../domain/gaps";
 import type { BlockDomain, BlockState, BuildingBlock } from "../../domain/types";
 
@@ -31,8 +31,16 @@ export class BlockModal extends FormModal {
     const { mode, kinds, others } = this.options;
     const { contentEl } = this;
     this.titleEl.setText(mode === "add" ? "Add building block" : "Edit building block");
+    // The button stays off until the block can be saved: it has a name, and says what changes unless it is retained.
+    let confirmButton: ButtonComponent | null = null;
+    const updateConfirm = (): void => {
+      confirmButton?.setDisabled(this.draft.name.trim() === "" || blockNeedsChange(this.draft));
+    };
     fieldHelp(new Setting(contentEl).setName("Name"), "block.name").addText((text) => {
-      text.setValue(this.draft.name).onChange((value) => (this.draft.name = value));
+      text.setValue(this.draft.name).onChange((value) => {
+        this.draft.name = value;
+        updateConfirm();
+      });
       markRequired(text.inputEl);
     });
     // The domain decides which kinds are offered, so it comes first. A business block has its own kinds.
@@ -78,20 +86,34 @@ export class BlockModal extends FormModal {
     });
     // What the block is changed to is only asked for once it is not simply retained.
     let change: Setting | null = null;
+    let changeInput: HTMLTextAreaElement | null = null;
     const showChange = () => change?.settingEl.classList.toggle("ac-hidden", this.draft.state === "retained");
+    const markChange = () => {
+      const invalid = blockNeedsChange(this.draft);
+      changeInput?.classList.toggle("ac-invalid", invalid);
+      changeInput?.setAttribute("aria-invalid", String(invalid));
+    };
     fieldHelp(new Setting(contentEl).setName("State"), "block.state").addDropdown((dropdown) => {
       for (const state of BLOCK_STATES) dropdown.addOption(state.value, `${state.label}: ${state.detail}`);
       dropdown.setValue(this.draft.state).onChange((value) => {
         this.draft.state = value as BlockState;
         showChange();
+        markChange();
+        updateConfirm();
       });
     });
     change = fieldHelp(new Setting(contentEl).setName("What changes"), "block.change").addTextArea((text) => {
       text.inputEl.rows = 3;
-      text.setValue(this.draft.change).onChange((value) => (this.draft.change = value));
+      changeInput = text.inputEl as HTMLTextAreaElement;
+      text.setValue(this.draft.change).onChange((value) => {
+        this.draft.change = value;
+        markChange();
+        updateConfirm();
+      });
     });
     change.settingEl.classList.add("ac-setting-stacked");
     showChange();
+    markChange();
     // Stacked: the label on top and a full-width, taller text box below.
     const responsibility = fieldHelp(new Setting(contentEl).setName("Responsibility"), "block.responsibility").addTextArea((text) => {
       text.inputEl.rows = 6;
@@ -119,7 +141,11 @@ export class BlockModal extends FormModal {
       }
     }
     const confirm = mode === "add" ? "Add" : "Save";
-    new Setting(contentEl).setName(confirm).addButton((button) => button.setButtonText(confirm).setCta().onClick(() => this.submit()));
+    new Setting(contentEl).setName(confirm).addButton((button) => {
+      confirmButton = button;
+      button.setButtonText(confirm).setCta().onClick(() => this.submit());
+      updateConfirm();
+    });
   }
 
   onClose(): void {

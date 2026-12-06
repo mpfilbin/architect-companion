@@ -3,6 +3,8 @@ import {
   ORDERED_STYLES, newBlock, ratingTone, styleDecision, styleDrivers, topologyLabel,
 } from "../../src/domain/architecture";
 import { STYLES, styleById } from "../../src/domain/catalog";
+import { blockNeedsChange } from "../../src/domain/architecture";
+import { visionNeedsApprover } from "../../src/domain/vision";
 import { newQualityItem } from "../../src/domain/quality";
 
 describe("architecture rules", () => {
@@ -48,5 +50,25 @@ describe("architecture rules", () => {
     expect(newBlock({ name: " API ", kind: "Layer", responsibility: " Requests " }, "b1")).toEqual({
       id: "b1", name: "API", kind: "Layer", responsibility: "Requests", technology: "", dependsOn: [], state: "retained", domain: "", change: "",
     });
+  });
+});
+
+describe("blockNeedsChange", () => {
+  it("is true for a changed, retired or new block with nothing said, and never for a retained one", () => {
+    for (const state of ["changed", "retired", "new"] as const) {
+      expect(blockNeedsChange({ state, change: "" }), state).toBe(true);
+      expect(blockNeedsChange({ state, change: "   " }), `${state} blanks`).toBe(true);
+      expect(blockNeedsChange({ state, change: "Moves" }), `${state} said`).toBe(false);
+    }
+    expect(blockNeedsChange({ state: "retained", change: "" })).toBe(false);
+  });
+});
+
+describe("visionNeedsApprover", () => {
+  it("is true only for an approved vision with nobody named", () => {
+    expect(visionNeedsApprover({ status: "approved", approvedBy: "" })).toBe(true);
+    expect(visionNeedsApprover({ status: "approved", approvedBy: "  " })).toBe(true);
+    expect(visionNeedsApprover({ status: "approved", approvedBy: "The board" })).toBe(false);
+    expect(visionNeedsApprover({ status: "draft", approvedBy: "" })).toBe(false);
   });
 });

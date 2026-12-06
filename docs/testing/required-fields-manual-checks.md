@@ -17,3 +17,9 @@ Build and install into a test vault, reload the plugin and open a project. In ea
   - **Settings → Kroki server:** plain when empty or an `http://` or `https://` address, red for `kroki.io` or `ftp://…`. Save still works as before.
   - **Settings → Stencil folder:** red when blank, starting with `/`, or with a part that starts with a dot.
   - **Dates** (decision date, vision approved on, review date, raised on) use the browser's date picker, which only accepts a real date or nothing, so they need no red state.
+- [ ] **10. Required in certain cases.** Each is red, and Save (or Add) is off, until filled in:
+  - **Building block → What changes:** appears when the state is changed, retired or new. Switching the state back to Retained hides it and turns Add/Save back on. The Name must also be filled in for Add/Save to work.
+  - **Vision → Approved by:** red once the status is Approved. Changing the status back to Draft clears it.
+  - **Governance → Compliance review → Outcome:** red once the status is Done and the outcome is Not assessed. The orange "choose an outcome" box is gone.
+  - **Compliance review → Departure:** red once the status is Done and the outcome is Departure. It is not required for a Non-compliant outcome.
+  - An existing review, vision or block that already breaks one of these opens with the field red and Save off until it is fixed.

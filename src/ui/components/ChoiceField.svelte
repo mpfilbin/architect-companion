@@ -7,14 +7,15 @@
     value = $bindable(),
     options,
     help,
-  }: { label: string; name: string; value: T; options: { id: T; label: string; detail?: string }[]; help: FieldHelpKey } =
+    invalid = false,
+  }: { label: string; name: string; value: T; options: { id: T; label: string; detail?: string }[]; help: FieldHelpKey; invalid?: boolean } =
     $props();
   let detail = $derived(options.find((option) => option.id === value)?.detail ?? "");
 </script>
 
 <label class="ac-field">
   <FieldLabel {label} {help} />
-  <select class="dropdown" {name} bind:value>
+  <select class="dropdown" class:ac-invalid={invalid} aria-invalid={invalid} {name} bind:value>
     {#each options as option (option.id)}
       <option value={option.id}>{option.label}</option>
     {/each}

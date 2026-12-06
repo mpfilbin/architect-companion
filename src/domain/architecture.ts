@@ -81,3 +81,8 @@ export function businessKindGroups(current: string): { style: string[]; common: 
   const offList = current !== "" && !BUSINESS_BLOCK_KINDS.includes(current);
   return { style: offList ? [...BUSINESS_BLOCK_KINDS, current] : [...BUSINESS_BLOCK_KINDS], common: [] };
 }
+
+/** A block that is changed, retired or new has to say what happens to it; one that is simply retained does not. */
+export function blockNeedsChange(block: Pick<BuildingBlock, "state" | "change">): boolean {
+  return block.state !== "retained" && block.change.trim() === "";
+}

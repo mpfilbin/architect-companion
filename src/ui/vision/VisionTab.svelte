@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { today } from "../../domain/adr";
-  import { VISION_STATUSES, blankVision, hasVisionContent } from "../../domain/vision";
+  import { VISION_STATUSES, blankVision, hasVisionContent, visionNeedsApprover } from "../../domain/vision";
   import type { VisionDoc } from "../../domain/types";
   import ChoiceField from "../components/ChoiceField.svelte";
   import FieldLabel from "../components/FieldLabel.svelte";
@@ -27,6 +27,7 @@
     guard: host.guard,
   });
   const { draft, conflict, saving, dirty } = editor;
+  let needsApprover = $derived(visionNeedsApprover($draft));
 
   // A vision that has been written opens to read; an empty one opens ready to write.
   let mode = $state<"view" | "edit">(hasVisionContent(get(editor.draft)) ? "view" : "edit");
@@ -51,7 +52,7 @@
 
 <div class="ac-actions ac-vision-actions">
   {#if mode === "edit"}
-    <button class="mod-cta ac-save" disabled={$saving} onclick={save}>Save</button>
+    <button class="mod-cta ac-save" disabled={$saving || needsApprover} onclick={save}>Save</button>
   {:else}
     <button class="ac-edit" onclick={() => (mode = "edit")}>Edit</button>
   {/if}
@@ -74,7 +75,7 @@
       <div class="ac-form-row">
         <label class="ac-field">
           <FieldLabel label="Approved by" help="vision.approvedBy" />
-          <input name="approvedBy" type="text" bind:value={$draft.approvedBy} />
+          <input name="approvedBy" type="text" class:ac-invalid={needsApprover} aria-invalid={needsApprover} bind:value={$draft.approvedBy} />
         </label>
         <label class="ac-field">
           <FieldLabel label="Approved on" help="vision.approvedOn" />

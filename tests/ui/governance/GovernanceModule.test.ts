@@ -137,15 +137,37 @@ describe("ReviewEditor", () => {
     expect(() => input.dispatchEvent(new FocusEvent("focus"))).not.toThrow();
   });
 
-  it("asks for the outcome only once the review is done, and warns when it is done without one", async () => {
-    const { target, choose } = await editor("REV-001");
+  it("asks for the outcome only once the review is done, which is then required", async () => {
+    const { target, choose, type, save } = await editor("REV-001");
     expect(target.querySelector("select[name=outcome]")).toBeNull();
-    expect(target.querySelector(".ac-callout-orange")).toBeNull();
+    type("input[name=name]", "Orders split");
+    expect(save().disabled).toBe(false);
     choose("select[name=status]", "done");
-    expect(target.querySelector("select[name=outcome]")).not.toBeNull();
-    expect(target.querySelector(".ac-callout-orange")?.textContent).toContain("choose an outcome");
-    choose("select[name=outcome]", "compliant");
+    const outcome = target.querySelector<HTMLSelectElement>("select[name=outcome]")!;
+    expect(outcome).not.toBeNull();
+    expect([outcome.classList.contains("ac-invalid"), outcome.getAttribute("aria-invalid")]).toEqual([true, "true"]);
+    expect(save().disabled).toBe(true);
     expect(target.querySelector(".ac-callout-orange")).toBeNull();
+    choose("select[name=outcome]", "compliant");
+    expect([outcome.classList.contains("ac-invalid"), outcome.getAttribute("aria-invalid")]).toEqual([false, "false"]);
+    expect(save().disabled).toBe(false);
+  });
+
+  it("makes the departure required for a done review with that outcome, and nothing else", async () => {
+    const { target, choose, type, save } = await editor("REV-001");
+    choose("select[name=status]", "done");
+    choose("select[name=outcome]", "departure");
+    const departure = target.querySelector<HTMLTextAreaElement>("textarea[name=departure]")!;
+    expect(departure.classList.contains("ac-invalid")).toBe(true);
+    expect(save().disabled).toBe(true);
+    type("textarea[name=departure]", "Old queue until Q3.");
+    expect(departure.classList.contains("ac-invalid")).toBe(false);
+    expect(save().disabled).toBe(false);
+    choose("select[name=outcome]", "non-compliant");
+    expect(save().disabled).toBe(false);
+    for (const field of ["findings", "notes"]) {
+      expect(target.querySelector(`textarea[name=${field}]`)!.classList.contains("ac-invalid"), field).toBe(false);
+    }
   });
 
   it("asks what differs only for a departure", async () => {

@@ -40,12 +40,39 @@ describe("BlocksTab", () => {
     expect(modals[0].isOpen).toBe(false);
   });
 
-  it("keeps the modal open and shows the error for a blank name", async () => {
-    const { target } = await setup();
+  it("keeps the Add button off, and the modal open, until the block has a name", async () => {
+    const { target, read } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-add-block")!);
+    expect(settingNamed("Add").buttons[0].disabled).toBe(true);
     await settingNamed("Add").buttons[0].click();
-    expect(notices).toContain("Block name is required");
+    expect(read()).toEqual([]);
     expect(modals[0].isOpen).toBe(true);
+    settingNamed("Name").texts[0].change("API");
+    expect(settingNamed("Add").buttons[0].disabled).toBe(false);
+    settingNamed("Name").texts[0].change("  ");
+    expect(settingNamed("Add").buttons[0].disabled).toBe(true);
+  });
+
+  it("makes What changes required unless the block is retained", async () => {
+    const { target, read } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-add-block")!);
+    const change = settingNamed("What changes").textAreas[0];
+    const red = () => [change.inputEl.classList.contains("ac-invalid"), settingNamed("Add").buttons[0].disabled];
+    settingNamed("Name").texts[0].change("API");
+    expect(red()).toEqual([false, false]);
+    for (const state of ["changed", "retired", "new"]) {
+      settingNamed("State").dropdowns[0].change(state);
+      expect(red(), state).toEqual([true, true]);
+      change.change("Moves to its own database");
+      expect(red(), `${state} filled`).toEqual([false, false]);
+      change.change("");
+    }
+    settingNamed("State").dropdowns[0].change("retained");
+    expect(red()).toEqual([false, false]);
+    settingNamed("State").dropdowns[0].change("new");
+    change.change("A new queue");
+    await settingNamed("Add").buttons[0].click();
+    await vi.waitFor(() => expect(read()).toMatchObject([{ name: "API", state: "new", change: "A new queue" }]));
   });
 
   it("lists, edits and removes blocks", async () => {
