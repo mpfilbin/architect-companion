@@ -97,7 +97,6 @@
     <FieldLabel label="Name" help="principle.name" />
     <input name="name" type="text" placeholder="Buy before build" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
-  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Principle name is required</div>{/if}
   <div class="ac-form-row">
     <ChoiceField label="Category" name="category" help="principle.category" bind:value={$draft.category} options={PRINCIPLE_CATEGORIES.map((c) => ({ id: c.value, label: c.label }))} />
     <ChoiceField label="Status" name="status" help="principle.status" bind:value={$draft.status} options={PRINCIPLE_STATUSES.map((s) => ({ id: s.value, label: s.label }))} />
@@ -106,7 +105,6 @@
     <FieldLabel label="Statement" help="principle.statement" />
     <textarea name="statement" class:ac-invalid={!$draft.statement.trim()} aria-invalid={!$draft.statement.trim()} bind:value={$draft.statement}></textarea>
   </label>
-  {#if !$draft.statement.trim()}<div class="ac-hint ac-required">Principle statement is required</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Rationale" help="principle.rationale" />
     <textarea name="rationale" bind:value={$draft.rationale}></textarea>

@@ -114,7 +114,6 @@
     <FieldLabel label="Name" help="review.name" />
     <input name="name" type="text" placeholder="Payments split, release 1" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
-  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Review name is required</div>{/if}
   <div class="ac-form-row">
     <ChoiceField label="Status" name="status" help="review.status" bind:value={$draft.status} options={statuses} />
     {#if done}<ChoiceField label="Outcome" name="outcome" help="review.outcome" bind:value={$draft.outcome} options={outcomes} />{/if}

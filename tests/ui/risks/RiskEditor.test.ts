@@ -63,14 +63,15 @@ describe("RiskEditor", () => {
     expect(target.querySelector(".ac-residual-class")?.textContent).toBe("Unacceptable");
   });
 
-  it("shows the required-name message while the name is blank", async () => {
+  it("marks the name red while it is blank, with no message under it", async () => {
     const { target } = await setup();
-    expect(target.querySelector(".ac-required")?.textContent).toBe("Risk name is required");
     const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
+    expect(name.classList.contains("ac-invalid")).toBe(true);
+    expect(target.textContent).not.toContain("Risk name is required");
     name.value = "Vendor lock-in";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
-    expect(target.textContent).not.toContain("Risk name is required");
+    expect(name.classList.contains("ac-invalid")).toBe(false);
   });
 
   it("gives two new risks opened from the same snapshot different ids", async () => {

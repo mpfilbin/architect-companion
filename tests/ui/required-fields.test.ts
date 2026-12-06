@@ -69,6 +69,8 @@ describe("required fields in the editors", () => {
     it(`marks the ${label} red while it is empty, and plain once it has a value`, async () => {
       const { state: current, host } = await project();
       const target = render(component as never, { host, project: current, onclose: vi.fn(), onsaved: vi.fn(), ...props("") }, navigationContext(vi.fn()));
+      expect(target.querySelector(".ac-required"), "no message under the field").toBeNull();
+      expect(target.textContent).not.toMatch(/is required/);
       for (const selector of fields) {
         const field = target.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
         expect(state(field), `${selector} when empty`).toEqual(RED);

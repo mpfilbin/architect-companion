@@ -119,7 +119,6 @@
     <FieldLabel label="Statement" help="requirement.statement" />
     <textarea name="statement" class:ac-invalid={!$draft.statement.trim()} aria-invalid={!$draft.statement.trim()} bind:value={$draft.statement}></textarea>
   </label>
-  {#if !$draft.statement.trim()}<div class="ac-hint ac-required">Requirement statement is required</div>{/if}
   <div class="ac-form-row">
     <ChoiceField label="Type" name="type" help="requirement.type" bind:value={$draft.type} options={REQUIREMENT_TYPES.map((t) => ({ id: t.value, label: t.label }))} />
     <ChoiceField label="Priority" name="priority" help="requirement.priority" bind:value={$draft.priority} options={REQUIREMENT_PRIORITIES.map((p) => ({ id: p.value, label: p.label }))} />

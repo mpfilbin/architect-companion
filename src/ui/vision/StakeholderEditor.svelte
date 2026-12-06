@@ -98,7 +98,6 @@
     <FieldLabel label="Name" help="stakeholder.name" />
     <input name="name" type="text" placeholder="Head of Finance" class:ac-invalid={!$draft.name.trim()} aria-invalid={!$draft.name.trim()} bind:value={$draft.name} />
   </label>
-  {#if !$draft.name.trim()}<div class="ac-hint ac-required">Stakeholder name is required</div>{/if}
   <label class="ac-field">
     <FieldLabel label="Role" help="stakeholder.role" />
     <input name="role" type="text" bind:value={$draft.role} />
