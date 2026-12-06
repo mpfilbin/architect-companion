@@ -30,6 +30,28 @@ describe("BlocksTab", () => {
     expect(target.textContent).toContain("Add the layers, modules, services, or processing units that make up the system.");
   });
 
+  it("explains what a building block is, and baseline and target, under the blocks", async () => {
+    const empty = await setup();
+    const help = empty.target.querySelector<HTMLElement>(".ac-block-help")!;
+    expect(help.querySelector("h4")?.textContent).toBe("About building blocks");
+    expect(help.textContent).toContain("A building block is a distinct part of the system");
+    expect(help.textContent).toContain("The baseline is the architecture as it is today. The target is the architecture you are moving to.");
+    expect([...help.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "Retained. Exists today and stays as it is. Shown in both Baseline and Target.",
+      "Changed. Exists today and will be modified. Shown in both Baseline and Target.",
+      "Retired. Exists today and will be removed. Shown in Baseline only.",
+      "New. Does not exist yet and will be built or bought. Shown in Target only.",
+    ]);
+    expect(help.textContent).toContain("Gap analysis");
+    expect(empty.target.querySelector(".ac-empty")!.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the explanation below the list once there are blocks", async () => {
+    const { target } = await setup([{ id: "b1", name: "API", kind: "Tier", responsibility: "", technology: "", dependsOn: [], state: "new", domain: "", change: "" }]);
+    const list = target.querySelector(".ac-list")!;
+    expect(list.compareDocumentPosition(target.querySelector(".ac-block-help")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("adds a block with the first style kind preselected", async () => {
     const { target, read } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-add-block")!);

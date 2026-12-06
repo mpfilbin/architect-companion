@@ -13,6 +13,13 @@
     { id: "baseline", label: "Baseline" },
     { id: "target", label: "Target" },
   ];
+  /** Which of the Baseline and Target buttons shows a block in each state. */
+  const STATE_VIEWS: Record<BuildingBlock["state"], string> = {
+    retained: "Shown in both Baseline and Target.",
+    changed: "Shown in both Baseline and Target.",
+    retired: "Shown in Baseline only.",
+    new: "Shown in Target only.",
+  };
   let view = $state<BlockView>("all");
   let shown = $derived(viewBlocks(blocks, view));
 
@@ -59,3 +66,26 @@
     {/each}
   </ul>
 {/if}
+
+<section class="ac-block-help" aria-labelledby="ac-block-help-title">
+  <h4 id="ac-block-help-title">About building blocks</h4>
+  <p>
+    A <strong>building block</strong> is a distinct part of the system that you can name and reason about on its own:
+    a layer, module, service, database, queue or external system, or on the business side a capability, process or role.
+    Give each one a kind, a domain (business, application, data or technology), what it is responsible for, and the blocks it depends on.
+  </p>
+  <p>
+    The <strong>baseline</strong> is the architecture as it is today. The <strong>target</strong> is the architecture you are moving to.
+    Each block's state says where it belongs:
+  </p>
+  <ul>
+    {#each BLOCK_STATES as option (option.value)}
+      <li><strong>{option.label}.</strong> {option.detail} {STATE_VIEWS[option.value]}</li>
+    {/each}
+  </ul>
+  <p>
+    The <em>Baseline</em> and <em>Target</em> buttons above show each side. A block that is not retained is a <em>gap</em>:
+    the <em>Gap analysis</em> tab lists them, and the Roadmap turns them into work.
+  </p>
+</section>
+
