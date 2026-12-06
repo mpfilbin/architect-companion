@@ -13,6 +13,7 @@
     onselectionchange,
     onlicenseblocked,
     mountstencilpanel,
+    menu,
   }: {
     app: App;
     snapshot: unknown | null;
@@ -27,6 +28,8 @@
     onlicenseblocked?: () => void;
     /** Fills the editor's stencil panel; without it the editor has no Stencils button. */
     mountstencilpanel?: (el: HTMLElement) => () => void;
+    /** What the editor's menu offers besides tldraw's own entries: Export and Delete. */
+    menu?: { onExport: () => void; onDelete: () => void };
   } = $props();
 
   let el: HTMLDivElement | null = null;
@@ -40,7 +43,7 @@
   onMount(() => {
     if (!el) return;
     // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel, layers: true });
+    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel, menu, layers: true });
     onready(island);
     themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });

@@ -16,6 +16,7 @@ let props: {
   onLicenseBlocked(): void;
   onSelectionChange(has: boolean): void;
   mountStencilPanel(el: HTMLElement): () => void;
+  menu: { onExport(): void; onDelete(): void };
 } | null = null;
 const island = {
   update: vi.fn(),
@@ -105,7 +106,7 @@ describe("SketchEditor", () => {
     outside.save = save;
     const { env, target } = await setup();
     await env.vault.seed("P/sketches/exports/s.tldr.svg", "old");
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     settingNamed("Save to").dropdowns[0].change("outside");
     await settingNamed("Export").buttons[0].click();
     expect(save).toHaveBeenCalledWith({ defaultName: "sketches/exports/s.tldr.svg", filters: [{ name: "SVG image", extensions: ["svg"] }], data: "<svg/>" });
@@ -119,7 +120,7 @@ describe("SketchEditor", () => {
     const save = vi.fn(async (): Promise<unknown> => ({ status: "cancelled" }));
     outside.save = save;
     const { env, target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     settingNamed("Save to").dropdowns[0].change("outside");
     await settingNamed("Export").buttons[0].click();
     expect(modals[0].isOpen).toBe(true);
@@ -140,13 +141,13 @@ describe("SketchEditor", () => {
 
   it("offers no Save to choice where saving outside the vault is unavailable", async () => {
     const { target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     expect(() => settingNamed("Save to")).toThrow();
   });
 
   it("exports SVG and PNG into sketches/exports, refusing an empty page", async () => {
     const { env, target } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     expect(modals.at(-1)!.titleEl.textContent).toBe("Export sketch");
     expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (white background)", "PNG (transparent)"]);
     await settingNamed("Export").buttons[0].click();
@@ -154,7 +155,7 @@ describe("SketchEditor", () => {
     expect(notices).toContain("Sketch exported");
 
     resetObsidianStandIn();
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     settingNamed("Format").dropdowns[0].change("png-transparent");
     await settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(env.vault.binary("P/sketches/exports/s.tldr.transparent.png")).toBeDefined());
@@ -162,7 +163,7 @@ describe("SketchEditor", () => {
 
     resetObsidianStandIn();
     island.exportSvg.mockResolvedValueOnce(null);
-    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    props!.menu.onExport();
     settingNamed("Format").dropdowns[0].change("svg");
     const exporting = settingNamed("Export").buttons[0].click();
     await vi.waitFor(() => expect(modals.at(-1)?.titleEl.textContent).toBe("Replace the existing export?"));
@@ -171,9 +172,18 @@ describe("SketchEditor", () => {
     expect(notices).toContain("Draw something before exporting.");
   });
 
+  it("has no Export or Delete buttons in its header: they are in tldraw's menu", async () => {
+    const { target } = await setup();
+    expect(target.querySelector(".ac-export, .ac-delete, .ac-actions")).toBeNull();
+    expect(Object.keys(props!.menu).sort()).toEqual(["onDelete", "onExport"]);
+    expect(modals).toHaveLength(0);
+    props!.menu.onExport();
+    expect(modals.map((m) => m.titleEl.textContent)).toEqual(["Export sketch"]);
+  });
+
   it("deletes after confirmation", async () => {
     const { env, target, onclose } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
+    props!.menu.onDelete();
     expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this sketch?");
     expect(modals.at(-1)!.contentEl.textContent).toContain("The sketch file will be removed from the project folder.");
     await settingNamed("Delete").buttons[1].click();

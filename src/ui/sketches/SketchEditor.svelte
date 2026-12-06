@@ -130,11 +130,6 @@
   <div class="ac-module-header">
     <button class="clickable-icon" aria-label="All sketches" onclick={() => onclose()}>←</button>
     <h2>{doc.title}</h2>
-    <span class="ac-spacer"></span>
-    <div class="ac-actions">
-      <button class="ac-export" onclick={openExport}>Export</button>
-      <button class="mod-warning ac-delete" onclick={confirmDelete}>Delete</button>
-    </div>
   </div>
 
   {#if $problem}<div class="ac-callout ac-callout-orange ac-sketch-problem">{$problem}</div>{/if}
@@ -168,6 +163,7 @@
       onselectionchange={(has) => (hasSelection = has)}
       onlicenseblocked={() => (unlicensed = true)}
       mountstencilpanel={mountStencilPanel}
+      menu={{ onExport: openExport, onDelete: confirmDelete }}
     />
   </div>
 </div>
