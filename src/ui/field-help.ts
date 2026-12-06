@@ -119,7 +119,7 @@ export const FIELD_HELP = {
   "review.name": "What was reviewed, such as \"Payments split, release 1\". It identifies the review in the list and in the report.",
   "review.status": "Planned while the review is being arranged, in progress while it is held, done once it has been judged.",
   "review.outcome": "What the review found: compliant, compliant with a departure that was accepted, or non-compliant. Not assessed means it has not been judged yet.",
-  "review.date": "When the review was held, in your own words or as a date, such as 2027-03-14.",
+  "review.date": "When the review was held. Click the field to pick the day from a calendar, or type it.",
   "review.reviewer": "The person or group who carried out the review.",
   "review.workPackages": "The work packages whose delivered work was checked against the architecture.",
   "review.blocks": "The building blocks that were checked, whether they changed or stayed as they were.",

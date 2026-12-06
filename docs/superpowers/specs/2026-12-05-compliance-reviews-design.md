@@ -26,7 +26,7 @@ bump. Each review makes sense on its own and tolerates ids that point at nothing
 | `name` | What was reviewed, such as "Payments split, release 1". Required |
 | `status` | Planned, In progress, Done |
 | `outcome` | Not assessed (default), Compliant, Compliant with a departure, Non-compliant |
-| `date` | When the review was held, free text, optional |
+| `date` | When the review was held, a calendar date (`YYYY-MM-DD`) chosen from a date picker that opens when the field is entered, optional |
 | `reviewer` | Who reviewed, optional |
 | `workPackageIds` | The work packages reviewed |
 | `blockIds` | The building blocks reviewed |

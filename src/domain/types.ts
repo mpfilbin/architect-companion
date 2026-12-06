@@ -186,7 +186,7 @@ export interface ComplianceReview {
   name: string;
   status: ReviewStatus;
   outcome: ReviewOutcome;
-  /** When it was held, as the user writes it. */
+  /** When it was held, as a date (YYYY-MM-DD); empty when not set. Text written by hand in an earlier build is kept as it is. */
   date: string;
   reviewer: string;
   workPackageIds: string[];

@@ -61,6 +61,16 @@
     ...$draft.blockIds.filter((entry) => !blocks.some((block) => block.id === entry)).map((entry) => ({ id: entry, label: `${entry} (missing block)` })),
   ]);
 
+  /** Opens the calendar as soon as the field is entered; the browser closes it again when the field is left. */
+  function openPicker(event: FocusEvent): void {
+    const input = event.currentTarget as HTMLInputElement;
+    try {
+      input.showPicker?.();
+    } catch {
+      // The browser only opens it for a click or a key press; Tab can still use the field by typing.
+    }
+  }
+
   onMount(() => {
     // svelte-ignore state_referenced_locally -- checked once at mount
     if (id && !initial) {
@@ -121,7 +131,7 @@
   <div class="ac-form-row">
     <label class="ac-field">
       <FieldLabel label="Date" help="review.date" />
-      <input name="date" type="text" placeholder="2027-03-14" bind:value={$draft.date} />
+      <input name="date" type="date" bind:value={$draft.date} onfocus={openPicker} />
     </label>
     <label class="ac-field">
       <FieldLabel label="Reviewer" help="review.reviewer" />

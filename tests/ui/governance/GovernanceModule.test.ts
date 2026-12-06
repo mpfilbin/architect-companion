@@ -107,6 +107,30 @@ describe("ReviewEditor", () => {
     expectFieldsHelped(target, 11);
   });
 
+  it("takes the date from a date field that opens its calendar when entered", async () => {
+    const { target, type, save, saved } = await editor("REV-001");
+    const input = target.querySelector<HTMLInputElement>("input[name=date]")!;
+    expect(input.type).toBe("date");
+    const showPicker = vi.fn();
+    input.showPicker = showPicker;
+    input.dispatchEvent(new FocusEvent("focus"));
+    expect(showPicker).toHaveBeenCalledTimes(1);
+    input.showPicker = () => {
+      throw new DOMException("needs a user gesture", "NotAllowedError");
+    };
+    expect(() => input.dispatchEvent(new FocusEvent("focus"))).not.toThrow();
+    type("input[name=date]", "2027-03-14");
+    click(save());
+    await vi.waitFor(() => expect(saved()[0].date).toBe("2027-03-14"));
+  });
+
+  it("works where the browser cannot open a calendar", async () => {
+    const { target } = await editor("REV-001");
+    const input = target.querySelector<HTMLInputElement>("input[name=date]")!;
+    expect(input.showPicker).toBeUndefined();
+    expect(() => input.dispatchEvent(new FocusEvent("focus"))).not.toThrow();
+  });
+
   it("asks for the outcome only once the review is done, and warns when it is done without one", async () => {
     const { target, choose } = await editor("REV-001");
     expect(target.querySelector("select[name=outcome]")).toBeNull();
