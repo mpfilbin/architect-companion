@@ -375,6 +375,8 @@ export interface ProjectMeta {
   description: string;
   created: string;
   updated: string;
+  /** Ids of items that were deleted; a new item never takes one, so a stale link cannot attach to it. */
+  retiredIds: string[];
 }
 
 /** Every structured document in a project; input to health and traceability. */

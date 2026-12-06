@@ -213,11 +213,18 @@ function visionProblem(parsed: unknown): string | null {
   return null;
 }
 
-/** `id` if no item in `items` has it, otherwise the same prefix with the next free number (blankRequirement/blankRisk rule). */
-function freeId<T extends { id: string }>(id: string, items: T[], next: (items: T[]) => string): string {
-  if (!items.some((existing) => existing.id === id)) return id;
-  const number = next(items).split("-")[1];
-  return `${id.split("-")[0]}-${number}`;
+/**
+ * `id` if no item in `items` has it and no deleted item had it, otherwise the same prefix with the next free number
+ * (blankRequirement/blankRisk rule, skipping deleted ones).
+ */
+function freeId<T extends { id: string }>(id: string, items: T[], next: (items: T[]) => string, retired: ReadonlySet<string>): string {
+  const taken = (candidate: string) => retired.has(candidate) || items.some((existing) => existing.id === candidate);
+  if (!taken(id)) return id;
+  const prefix = id.split("-")[0];
+  const digits = next(items).split("-")[1];
+  let number = Number.parseInt(digits, 10);
+  while (taken(`${prefix}-${String(number).padStart(digits.length, "0")}`)) number += 1;
+  return `${prefix}-${String(number).padStart(digits.length, "0")}`;
 }
 
 async function ensureFolder(app: App, path: string): Promise<void> {
@@ -381,7 +388,7 @@ export class ProjectStore {
     let fileName = input.fileName;
     let id = input.id;
     if (!fileName) {
-      id = nextAdrId(existing);
+      id = nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]);
       fileName = adrFileName(id, title);
       if (this.app.vault.getAbstractFileByPath(decisionPath(this.root, fileName))) {
         throw new Error("A decision with that file name already exists");
@@ -394,7 +401,7 @@ export class ProjectStore {
       ...input,
       fileName,
       // A decision whose file name carries no number is numbered now, so that links to it are unambiguous.
-      id: id || adrIdFromFileName(fileName) || nextAdrId(existing),
+      id: id || adrIdFromFileName(fileName) || nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]),
       title,
       status: ADR_STATUSES.includes(input.status) ? input.status : "proposed",
       date: input.date || today(),
@@ -415,7 +422,9 @@ export class ProjectStore {
     await this.assertKnownFormat();
     const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
+    const retiring = parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr.id;
     await this.app.fileManager.trashFile(file);
+    if (retiring) await this.retire(retiring);
     await this.touchMeta();
   }
 
@@ -1150,8 +1159,9 @@ export class ProjectStore {
       if (!item.name.trim()) throw new Error("Principle name is required");
       if (!item.statement.trim()) throw new Error("Principle statement is required");
       let saved = item;
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankPrinciple(items).id) };
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankPrinciple(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
@@ -1170,8 +1180,9 @@ export class ProjectStore {
         // The outcome only means something once the review is done.
         outcome: item.status === "done" ? item.outcome : "not-assessed",
       };
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankReview(items).id) };
+        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankReview(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
@@ -1181,6 +1192,7 @@ export class ProjectStore {
   deleteReview(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => ({ items: removeById(d.items, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1189,8 +1201,9 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.name.trim()) throw new Error("Change request name is required");
       let saved: ChangeRequest = { ...item, name: item.name.trim(), source: item.source.trim(), raisedOn: item.raisedOn.trim() };
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankChangeRequest(items).id) };
+        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankChangeRequest(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
@@ -1200,6 +1213,7 @@ export class ProjectStore {
   deleteChangeRequest(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => ({ items: removeById(d.items, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1208,8 +1222,9 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.name.trim()) throw new Error("Stakeholder name is required");
       let saved = item;
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankStakeholder(items).id) };
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankStakeholder(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
@@ -1219,6 +1234,7 @@ export class ProjectStore {
   deleteStakeholder(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1227,8 +1243,9 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.name.trim()) throw new Error("Work package name is required");
       let saved = item;
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.workPackages, (items) => blankWorkPackage(items).id) };
+        if (options.isNew) saved = { ...item, id: freeId(item.id, d.workPackages, (items) => blankWorkPackage(items).id, retired) };
         saved = {
           ...saved,
           name: saved.name.trim(),
@@ -1244,6 +1261,7 @@ export class ProjectStore {
   deleteWorkPackage(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, workPackages: removeById(d.workPackages, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1252,8 +1270,9 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.name.trim()) throw new Error("Transition name is required");
       let saved = { ...item, name: item.name.trim(), timing: item.timing.trim() };
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.transitions, (items) => blankTransition(items).id) };
+        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.transitions, (items) => blankTransition(items).id, retired) };
         return { ...d, transitions: replaceById(d.transitions, saved) };
       });
       return doc.transitions.find((existing) => existing.id === saved.id) ?? saved;
@@ -1268,6 +1287,7 @@ export class ProjectStore {
         transitions: removeById(d.transitions, id),
         workPackages: d.workPackages.map((item) => (item.transitionId === id ? { ...item, transitionId: "" } : item)),
       }));
+      await this.retire(id);
     });
   }
 
@@ -1285,6 +1305,7 @@ export class ProjectStore {
   deletePrinciple(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => ({ items: removeById(d.items, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1296,9 +1317,10 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!item.statement.trim()) throw new Error("Requirement statement is required");
       let saved = item;
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
         if (options.isNew) {
-          saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id) };
+          saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id, retired) };
         }
         return { items: replaceById(d.items, saved) };
       });
@@ -1311,6 +1333,7 @@ export class ProjectStore {
       await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
         items: removeById(d.items, id),
       }));
+      await this.retire(id);
     });
   }
 
@@ -1362,8 +1385,9 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!risk.name.trim()) throw new Error("Risk name is required");
       let saved = risk;
+      const retired = await this.retiredIds();
       const doc = await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
-        if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id) };
+        if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
@@ -1373,6 +1397,7 @@ export class ProjectStore {
   deleteRisk(id: string): Promise<void> {
     return this.serialize(async () => {
       await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
+      await this.retire(id);
     });
   }
 
@@ -1432,6 +1457,26 @@ export class ProjectStore {
     if (file && isNewerFormat(parsedOr(await this.app.vault.cachedRead(file), null))) throw new Error(NEWER_FORMAT);
   }
 
+  /** Ids of items that were deleted (see `ProjectMeta.retiredIds`). */
+  private async retiredIds(): Promise<Set<string>> {
+    try {
+      return new Set((await this.readMeta()).retiredIds);
+    } catch {
+      // An unreadable architect.json is reported on load; numbering falls back to the items that exist.
+      return new Set();
+    }
+  }
+
+  /** Remembers that `id` belonged to an item that is gone, best-effort like touchMeta: the delete has happened. */
+  private async retire(id: string): Promise<void> {
+    try {
+      const meta = await this.readMeta();
+      if (!meta.retiredIds.includes(id)) await this.writeMeta({ ...meta, retiredIds: [...meta.retiredIds, id] });
+    } catch {
+      // architect.json is unreadable or couldn't be written; the next load reports it.
+    }
+  }
+
   /** Rewrites architect.json, keeping fields this version does not know. Refuses a file that doesn't parse. */
   /** Stamps the project with at least this format version, so an older version opens it read-only. Fails the save if it cannot. */
   private async requireFormat(version: number): Promise<void> {
@@ -1455,7 +1500,9 @@ export class ProjectStore {
         throw new Error(cannotSave(PROJECT_FILES.meta));
       }
       if (isNewerFormat(onDisk)) throw new Error(NEWER_FORMAT);
-      return json(keepUnknownFields(onDisk, meta));
+      // Nothing is written for a project that has never deleted a numbered item.
+      const { retiredIds, ...rest } = meta;
+      return json(keepUnknownFields(onDisk, retiredIds.length > 0 ? meta : rest));
     });
   }
 

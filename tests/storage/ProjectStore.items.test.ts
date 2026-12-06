@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { blankAdr } from "../../src/domain/adr";
 import { newQualityItem } from "../../src/domain/quality";
 import { blankRequirement } from "../../src/domain/requirements";
+import { blankWorkPackage } from "../../src/domain/roadmap";
 import type { ArchitectureRisk } from "../../src/domain/types";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { makeApp, seedProject } from "../support/vault";
@@ -340,3 +341,42 @@ describe("decisions that change under an open editor", () => {
   });
 });
 
+
+describe("ids of deleted items", () => {
+  const META = "P/architect.json";
+
+  it("are not given to the next new item, so a stale link cannot attach to it", async () => {
+    const one = await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "One" }, { isNew: true });
+    const two = await store.upsertRequirement({ ...blankRequirement("functional", [one]), statement: "Two" }, { isNew: true });
+    await store.deleteRequirement(two.id);
+    const three = await store.upsertRequirement({ ...blankRequirement("functional", [one]), statement: "Three" }, { isNew: true });
+    expect(three.id).not.toBe(two.id);
+    expect(read(META).retiredIds).toEqual([two.id]);
+  });
+
+  it("are skipped for every kind of numbered item", async () => {
+    const wp = await store.upsertWorkPackage({ ...blankWorkPackage([]), name: "A" }, { isNew: true });
+    await store.deleteWorkPackage(wp.id);
+    expect((await store.upsertWorkPackage({ ...blankWorkPackage([]), name: "B" }, { isNew: true })).id).not.toBe(wp.id);
+    const risk1 = await store.upsertRisk(risk("RSK-001"), { isNew: true });
+    await store.deleteRisk(risk1.id);
+    expect((await store.upsertRisk(risk("RSK-001", "Other"), { isNew: true })).id).not.toBe("RSK-001");
+  });
+
+  it("are not reused for decisions either", async () => {
+    const first = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "First" });
+    const second = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Second" });
+    await store.deleteAdr(second.fileName);
+    const third = await store.saveAdr({ ...blankAdr("2026-01-01"), title: "Third" });
+    expect([first.id, second.id, third.id]).toEqual(["0001", "0002", "0003"]);
+  });
+
+  it("add nothing to architect.json when nothing numbered was deleted, and survive other edits to it", async () => {
+    await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "One" }, { isNew: true });
+    expect(read(META)).not.toHaveProperty("retiredIds");
+    const made = await store.upsertRequirement({ ...blankRequirement("functional", []), statement: "Two" }, { isNew: true });
+    await store.deleteRequirement(made.id);
+    await store.updateMeta("Renamed", "d");
+    expect(read(META).retiredIds).toEqual([made.id]);
+  });
+});
