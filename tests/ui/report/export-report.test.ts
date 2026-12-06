@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { KrokiClient } from "../../../src/services/kroki";
 import { openExportReport } from "../../../src/ui/report/export-report";
@@ -9,11 +9,13 @@ import { makeApp, seedProject } from "../../support/vault";
 
 const exportPdf = vi.hoisted(() => vi.fn());
 const exportNote = vi.hoisted(() => vi.fn());
+const buildPdf = vi.hoisted(() => vi.fn());
+const buildPortable = vi.hoisted(() => vi.fn());
 vi.mock("../../../src/services/report-export", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../src/services/report-export")>();
   exportPdf.mockImplementation(actual.exportReportPdf);
   exportNote.mockImplementation(actual.exportReportNote);
-  return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote };
+  return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote, buildReportPdf: buildPdf, buildPortableReport: buildPortable };
 });
 vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
 
@@ -88,5 +90,71 @@ describe("openExportReport", () => {
     expect(exportNote.mock.calls[0][0]).not.toHaveProperty("tldrawPng");
     await exportNote.mock.calls[0][0].tldrawSvg({ document: {} });
     expect(renderSketchSvg).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
+  });
+
+  describe("saving outside the vault", () => {
+    const saved = (path: string) => vi.fn(async () => ({ status: "saved" as const, path }));
+
+    it("offers Save to only where it can work", async () => {
+      const { env, project, plugin } = await setup();
+      openExportReport(env.app, plugin, project, () => null, null);
+      expect(() => settingNamed("Save to")).toThrow();
+      resetObsidianStandIn();
+      openExportReport(env.app, plugin, project, () => null, saved("/x"));
+      expect(settingNamed("Save to").dropdowns[0].getValue()).toBe("project");
+    });
+
+    it("saves one portable Markdown file, with no replace prompt, no vault note and no tab", async () => {
+      const { env, project, plugin } = await setup();
+      await env.vault.seed("P/Architecture report.md", "old note");
+      buildPortable.mockClear();
+      buildPortable.mockResolvedValueOnce("# Payments\n");
+      const save = saved("/Users/me/out/Architecture report.md");
+      openExportReport(env.app, plugin, project, () => null, save);
+      settingNamed("Save to").dropdowns[0].change("outside");
+      await settingNamed("Export").buttons[0].click();
+      expect(save).toHaveBeenCalledWith({ defaultName: "Architecture report.md", filters: [{ name: "Markdown", extensions: ["md"] }], data: "# Payments\n" });
+      expect(notices).toContain("Saved to /Users/me/out/Architecture report.md");
+      expect(env.vault.text("P/Architecture report.md")).toBe("old note");
+      expect(env.workspace.leaves).toHaveLength(0);
+      expect(modals.map((m) => m.titleEl.textContent)).toEqual(["Export report"]);
+      expect(modals[0].isOpen).toBe(false);
+      // The hidden renderers get the user's tldraw license key.
+      const input = buildPortable.mock.calls[0][0];
+      await input.tldrawSvg({ document: {} });
+      expect(renderSketchSvg).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
+    });
+
+    it("saves the PDF at the chosen place, built from the same pieces as the vault PDF", async () => {
+      const { env, project, plugin } = await setup();
+      buildPdf.mockClear();
+      const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
+      buildPdf.mockResolvedValueOnce(bytes);
+      const save = saved("/Users/me/out/Architecture report.pdf");
+      const BrowserWindow = (function () {}) as never;
+      openExportReport(env.app, plugin, project, () => BrowserWindow, save);
+      settingNamed("Format").dropdowns[0].change("pdf");
+      settingNamed("Save to").dropdowns[0].change("outside");
+      await settingNamed("Export").buttons[0].click();
+      expect(buildPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow });
+      expect(save).toHaveBeenCalledWith({ defaultName: "Architecture report.pdf", filters: [{ name: "PDF document", extensions: ["pdf"] }], data: bytes });
+      expect(env.app.vault.getFileByPath("P/Architecture report.pdf")).toBeNull();
+    });
+
+    it("keeps the dialog open when the Save dialog is cancelled or the report can't be built", async () => {
+      const { env, project, plugin } = await setup();
+      buildPortable.mockResolvedValueOnce("# R\n");
+      const save = vi.fn(async () => ({ status: "cancelled" as const }));
+      openExportReport(env.app, plugin, project, () => null, save);
+      settingNamed("Save to").dropdowns[0].change("outside");
+      await settingNamed("Export").buttons[0].click();
+      expect(modals[0].isOpen).toBe(true);
+
+      save.mockClear();
+      buildPortable.mockRejectedValueOnce(new Error("render failed"));
+      await settingNamed("Export").buttons[0].click();
+      expect(save).not.toHaveBeenCalled();
+      expect(modals[0].isOpen).toBe(true);
+    });
   });
 });

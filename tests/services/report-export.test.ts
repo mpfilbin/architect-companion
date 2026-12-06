@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { KrokiClient } from "../../src/services/kroki";
-import { REPORT_NOTE, REPORT_PDF, budgetStages, exportReportNote, exportReportPdf } from "../../src/services/report-export";
+import { REPORT_NOTE, REPORT_PDF, budgetStages, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../src/services/report-export";
 import type { PdfWindow } from "../../src/services/pdf";
 import { makeApp, seedProject } from "../support/vault";
 import { pngHeader } from "../support/png";
@@ -281,5 +281,80 @@ describe("budgetStages", () => {
       [null, null, null, "data:m"],
       [null, null, null, null],
     ]);
+  });
+});
+
+describe("portable report", () => {
+  const images = (markdown: string) => markdown.match(/!\[[^\]]*\]\(data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+\)/g) ?? [];
+
+  it("is one Markdown file with every diagram as an inline image, and nothing for Obsidian", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    const markdown = await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app });
+    expect(images(markdown)).toHaveLength(2);
+    expect(markdown).not.toContain("![[");
+    expect(markdown.startsWith("---")).toBe(false);
+    expect(markdown).not.toContain("cssclasses");
+    expect(markdown).toContain("# Payments");
+    expect(markdown).not.toContain("```mermaid");
+  });
+
+  it("writes nothing to the vault", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    await env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
+    await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app, tldrawSvg: async () => "<svg>t</svg>" });
+    expect(env.vault.text(`P/${REPORT_NOTE}`)).toBeUndefined();
+    expect(env.vault.text("P/report-assets/a.tldr.svg")).toBeUndefined();
+    expect(env.vault.text("P/report-assets/context.puml.svg")).toBeUndefined();
+  });
+
+  it("keeps a diagram's fenced source when it can't be rendered, such as a Kroki type while Kroki is off", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    const markdown = await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app });
+    expect(images(markdown)).toHaveLength(1);
+    expect(markdown).toContain("```plantuml\n@startuml\nA->B\n@enduml\n```");
+  });
+
+  it("inlines each sketch as an image under its title, or says it could not be rendered", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
+    await env.vault.seed("P/sketches/map.tldr", '{"document":{"map":true}}');
+    const markdown = await buildPortableReport({
+      store, kroki, snapshot, now: AT, app: env.app,
+      tldrawSvg: async (snapshotValue) => ((snapshotValue as { document: { map?: boolean } }).document.map ? null : "<svg>a</svg>"),
+    });
+    const svgA = Buffer.from("<svg>a</svg>").toString("base64");
+    expect(markdown).toContain(`### A\n\n![A](data:image/svg+xml;base64,${svgA})`);
+    expect(markdown).toContain("### Map\n\n_Sketch could not be rendered: Map_");
+    expect(markdown).not.toContain("![[");
+  });
+
+  it("includes the report's notes as content instead of a link to a vault note", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/notes/Kickoff.md", "# Agenda\n\n- one\n");
+    await env.vault.seed("P/notes/_index.md", '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n');
+    const markdown = await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app });
+    expect(markdown).toContain("### Kickoff");
+    expect(markdown).toContain("#### Agenda");
+    expect(markdown).toContain("- one");
+    expect(markdown).not.toContain("![[Kickoff]]");
+  });
+
+  it("keeps brackets in a title out of the image text", async () => {
+    const { env, store, snapshot, kroki } = await setup(false);
+    await env.vault.seed("P/sketches/a[1].tldr", '{"document":{}}');
+    const markdown = await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app, tldrawSvg: async () => "<svg/>" });
+    expect(markdown).toMatch(/!\[A1\]\(data:image\/svg\+xml/);
+  });
+});
+
+describe("buildReportPdf", () => {
+  it("returns the PDF bytes without writing a file, and exportReportPdf writes those same bytes", async () => {
+    const { env, store, snapshot, kroki } = await setup(true);
+    const { BrowserWindow } = pdfWindow();
+    const bytes = await buildReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app });
+    expect(new Uint8Array(bytes)).toEqual(new Uint8Array([37, 80, 68, 70]));
+    expect(env.vault.binary(`P/${REPORT_PDF}`)).toBeUndefined();
+    await exportReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow: pdfWindow().BrowserWindow, app: env.app });
+    expect(new Uint8Array(env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array(bytes));
   });
 });

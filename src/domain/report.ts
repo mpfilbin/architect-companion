@@ -523,6 +523,9 @@ function toMarkdown(blocks: ReportBlock[]): string {
       case "image": {
         if (block.embed) {
           out.push(`![[${block.embed}]]`);
+        } else if (block.url) {
+          // A portable report carries the rendered picture itself.
+          out.push(`![${mdAlt(block.alt)}](${block.url})`);
         } else {
           const marks = fence(block.source);
           out.push(`${marks}${block.lang}\n${block.source}\n${marks}`);
@@ -530,7 +533,7 @@ function toMarkdown(blocks: ReportBlock[]): string {
         break;
       }
       case "picture":
-        out.push(`_${block.placeholder}_`);
+        out.push(block.url ? `![${mdAlt(block.alt)}](${block.url})` : `_${block.placeholder}_`);
         break;
       case "embed":
         out.push(`![[${block.link}]]`);
@@ -635,6 +638,11 @@ ${body}
 </main></body>
 </html>
 `;
+}
+
+/** Alt text for a Markdown image: no brackets or line breaks to end it early. */
+function mdAlt(text: string): string {
+  return text.replace(/[[\]]/g, "").replace(/\r?\n/g, " ");
 }
 
 export function buildReport(

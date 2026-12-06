@@ -32,12 +32,15 @@ vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
     return island;
   },
 }));
+const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
+vi.mock("../../../src/services/save-outside", async (importOriginal) => ({ ...(await importOriginal<object>()), resolveSaveOutside: () => outside.save }));
 const { default: SketchEditor } = await import("../../../src/ui/sketches/SketchEditor.svelte");
 
 beforeEach(() => {
   resetObsidianStandIn();
   vi.clearAllMocks();
   props = null;
+  outside.save = null;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -95,6 +98,50 @@ describe("SketchEditor", () => {
     expect(env.vault.text("P/sketches/s.tldr")).toBe("{broken");
     click(target.querySelector<HTMLButtonElement>(".ac-save-anyway")!);
     await vi.waitFor(() => expect(env.vault.text("P/sketches/s.tldr")).toContain('"document"'));
+  });
+
+  it("saves outside the vault when asked, with no replace prompt and nothing written to the project", async () => {
+    const save = vi.fn(async () => ({ status: "saved", path: "/Users/me/out/s.tldr.svg" }));
+    outside.save = save;
+    const { env, target } = await setup();
+    await env.vault.seed("P/sketches/exports/s.tldr.svg", "old");
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    settingNamed("Save to").dropdowns[0].change("outside");
+    await settingNamed("Export").buttons[0].click();
+    expect(save).toHaveBeenCalledWith({ defaultName: "sketches/exports/s.tldr.svg", filters: [{ name: "SVG image", extensions: ["svg"] }], data: "<svg/>" });
+    expect(notices).toContain("Saved to /Users/me/out/s.tldr.svg");
+    expect(env.vault.text("P/sketches/exports/s.tldr.svg")).toBe("old");
+    expect(modals.map((m) => m.titleEl.textContent)).toEqual(["Export sketch"]);
+    expect(modals[0].isOpen).toBe(false);
+  });
+
+  it("keeps the dialog open when the Save dialog is cancelled, and says so when a save fails or there is nothing to save", async () => {
+    const save = vi.fn(async (): Promise<unknown> => ({ status: "cancelled" }));
+    outside.save = save;
+    const { env, target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    settingNamed("Save to").dropdowns[0].change("outside");
+    await settingNamed("Export").buttons[0].click();
+    expect(modals[0].isOpen).toBe(true);
+    expect(notices).toEqual([]);
+
+    save.mockRejectedValueOnce(new Error("Could not save the file: EACCES"));
+    await settingNamed("Export").buttons[0].click();
+    expect(notices).toContain("Could not save the file: EACCES");
+    expect(modals[0].isOpen).toBe(true);
+
+    save.mockClear();
+    island.exportSvg.mockResolvedValueOnce(null);
+    await settingNamed("Export").buttons[0].click();
+    expect(notices).toContain("Draw something before exporting.");
+    expect(save).not.toHaveBeenCalled();
+    expect(env.app.vault.getFileByPath("P/sketches/exports/s.tldr.svg")).toBeNull();
+  });
+
+  it("offers no Save to choice where saving outside the vault is unavailable", async () => {
+    const { target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    expect(() => settingNamed("Save to")).toThrow();
   });
 
   it("exports SVG and PNG into sketches/exports, refusing an empty page", async () => {

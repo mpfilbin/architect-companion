@@ -111,7 +111,18 @@ describe("ExportFormatModal", () => {
     expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (white background)"]);
     settingNamed("Format").dropdowns[0].change("png");
     await settingNamed("Export").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("png");
+    expect(onsubmit).toHaveBeenCalledWith("png", "project");
     expect(modal.isOpen).toBe(false);
+    expect(() => settingNamed("Save to")).toThrow();
+  });
+
+  it("offers where to save only when saving outside the vault is possible, and passes the choice on", async () => {
+    const onsubmit = vi.fn(async () => true);
+    new ExportFormatModal(makeApp().app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG (vector)" }], saveOutside: true, help: "sketch.format", onsubmit }).open();
+    expect([...settingNamed("Save to").dropdowns[0].options.entries()]).toEqual([["project", "Project folder"], ["outside", "Choose a location…"]]);
+    expect(settingNamed("Save to").dropdowns[0].getValue()).toBe("project");
+    settingNamed("Save to").dropdowns[0].change("outside");
+    await settingNamed("Export").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith("svg", "outside");
   });
 });

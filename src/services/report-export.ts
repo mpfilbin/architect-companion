@@ -185,14 +185,8 @@ export function budgetStages(notes: ReportNote[], diagrams: ReportDiagram[], ske
   ];
 }
 
-/**
- * The report as a PDF, printed from self-contained HTML in a sandboxed window (C-13). tldraw sketches are
- * rasterized (`tldrawPng`) rather than embedded as SVG, so print layout can't reflow their text.
- */
-export async function exportReportPdf(
-  input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null },
-): Promise<TFile> {
-  const now = input.now ?? new Date();
+/** Each diagram with its rendered picture as a data URL: Mermaid locally, other types through Kroki when it is on. */
+async function renderedDiagrams(input: ReportInput): Promise<ReportDiagram[]> {
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
     let imageUrl: string | null = null;
@@ -204,13 +198,51 @@ export async function exportReportPdf(
     }
     entries.push({ diagram, imageUrl, embed: null });
   }
+  return entries;
+}
+
+/**
+ * The report as PDF bytes, printed from self-contained HTML in a sandboxed window (C-13). tldraw sketches are
+ * rasterized (`tldrawPng`) rather than embedded as SVG, so print layout can't reflow their text.
+ */
+export async function buildReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<ArrayBuffer> {
+  const now = input.now ?? new Date();
+  const entries = await renderedDiagrams(input);
   const sketches = await renderedSketches(input.store, input.tldrawPng ?? null);
   const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
   // Too big for Chromium's URL limit: trim the report in stages until it fits.
   const summary = summarize(input.store.root, input.snapshot);
   for (const stage of budgetStages(notes, entries, sketches)) {
     const html = buildReport("html", summary, input.snapshot, stage.diagrams, now, stage.notes, stage.sketches);
-    if (pdfDataUrl(html).length <= PDF_MAX_URL_CHARS) return input.store.writeExport(REPORT_PDF, await htmlToPdf(html, input.BrowserWindow));
+    if (pdfDataUrl(html).length <= PDF_MAX_URL_CHARS) return htmlToPdf(html, input.BrowserWindow);
   }
   throw new Error(PDF_TOO_LARGE);
+}
+
+/** The report as a PDF in the project folder. */
+export async function exportReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<TFile> {
+  return input.store.writeExport(REPORT_PDF, await buildReportPdf(input));
+}
+
+/** The Sketches section for a portable Markdown file: each sketch as a data-URL SVG, or a placeholder. */
+async function inlineSketches(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+  const sketches: ReportSketch[] = [];
+  for (const info of store.listSketches()) {
+    const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
+    sketches.push({ title: titleInFolder(info.fileName, info.title), url: svg ? svgToDataUrl(svg) : null, embed: null });
+  }
+  return sketches;
+}
+
+/**
+ * The report as one self-contained Markdown file for use outside Obsidian: every diagram and sketch is an image
+ * carried in the file as a data URL, and the report's notes are included as content, as in the PDF. There is no
+ * front matter and no `![[…]]`, and nothing is written to the vault.
+ */
+export async function buildPortableReport(input: ReportInput & { app: App; tldrawSvg?: TldrawSvg | null; tldrawPng?: TldrawPng | null }): Promise<string> {
+  const now = input.now ?? new Date();
+  const entries = await renderedDiagrams(input);
+  const sketches = await inlineSketches(input.store, input.tldrawSvg ?? null);
+  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
+  return buildReport("md", summarize(input.store.root, input.snapshot), input.snapshot, entries, now, notes, sketches);
 }

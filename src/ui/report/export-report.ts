@@ -2,8 +2,10 @@ import { Notice, type App } from "obsidian";
 import { get } from "svelte/store";
 import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
 import { resolveBrowserWindow, type BrowserWindowCtor } from "../../services/pdf";
-import { REPORT_NOTE, REPORT_PDF, exportReportNote, exportReportPdf } from "../../services/report-export";
+import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../services/report-export";
+import { resolveSaveOutside, type SaveOutside } from "../../services/save-outside";
 import { confirmAction } from "../modals/ConfirmModal";
+import { saveOutsideVault } from "../modals/export-destination";
 import { openInNewTab } from "../obsidian-actions";
 import { renderSketchPng, renderSketchSvg } from "../sketches/react/render-sketch-svg";
 import type { ProjectState } from "../state";
@@ -15,13 +17,16 @@ export function openExportReport(
   plugin: ArchitectCompanionPluginLike,
   project: ProjectState,
   resolve: () => BrowserWindowCtor | null = () => resolveBrowserWindow(),
+  saveOutside: SaveOutside | null = resolveSaveOutside(),
 ): void {
   const BrowserWindow = resolve();
   new ExportReportModal(app, {
     pdfAvailable: BrowserWindow !== null,
-    onsubmit: async (format) => {
+    saveOutside: saveOutside !== null,
+    onsubmit: async (format, destination) => {
       const relative = format === "pdf" ? REPORT_PDF : REPORT_NOTE;
-      if (project.store.exportExists(relative)) {
+      const outside = destination === "outside" && saveOutside !== null;
+      if (!outside && project.store.exportExists(relative)) {
         const replace = await confirmAction(app, { title: "Replace the existing report?", message: `${relative} will be replaced.`, confirmText: "Replace" });
         if (!replace) return false;
       }
@@ -29,6 +34,15 @@ export function openExportReport(
       if (!view) return false;
       const input = { kroki: plugin.kroki, snapshot: view.snapshot };
       const licenseKey = plugin.settings.tldrawLicenseKey;
+      if (outside) {
+        // Outside the vault: one file at the chosen place; nothing is written to the project and no note is opened.
+        const built = await project.run(async (store) =>
+          format === "pdf" && BrowserWindow
+            ? buildReportPdf({ ...input, store, BrowserWindow, app, tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) })
+            : buildPortableReport({ ...input, store, app, tldrawSvg: (snapshot) => renderSketchSvg(snapshot, undefined, licenseKey), tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) }),
+        );
+        return built.ok ? saveOutsideVault(saveOutside, { name: relative, data: built.value }) : false;
+      }
       // The PDF rasterizes tldraw sketches (print layout can reflow their text); the note embeds SVG assets.
       const result = await project.run((store) =>
         format === "pdf" && BrowserWindow

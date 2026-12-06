@@ -4,13 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mermaidStub, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { KrokiClient } from "../../../src/services/kroki";
+const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
+vi.mock("../../../src/services/save-outside", async (importOriginal) => ({ ...(await importOriginal<object>()), resolveSaveOutside: () => outside.save }));
 import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { stubCanvas } from "../../support/canvas";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
-beforeEach(() => resetObsidianStandIn());
+beforeEach(() => {
+  resetObsidianStandIn();
+  outside.save = null;
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -93,6 +98,30 @@ describe("DiagramEditor", () => {
     flushSync();
     expect(message()).toContain("syntax error");
     expect(target.querySelector(".ac-check-result")?.getAttribute("role")).toBe("alert");
+  });
+
+  it("saves a diagram outside the vault when asked, without a replace prompt or a project file", async () => {
+    const save = vi.fn(async () => ({ status: "saved", path: "/Users/me/out/flow.puml.svg" }));
+    outside.save = save;
+    const { env, target } = await setup();
+    await env.vault.seed("P/diagrams/exports/flow.puml.svg", "old");
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    settingNamed("Save to").dropdowns[0].change("outside");
+    await settingNamed("Export").buttons[0].click();
+    expect(save).toHaveBeenCalledWith({ defaultName: "diagrams/exports/flow.puml.svg", filters: [{ name: "SVG image", extensions: ["svg"] }], data: "<svg/>" });
+    expect(notices).toContain("Saved to /Users/me/out/flow.puml.svg");
+    expect(env.vault.text("P/diagrams/exports/flow.puml.svg")).toBe("old");
+    expect(modals.map((m) => m.titleEl.textContent)).toEqual(["Export diagram"]);
+  });
+
+  it("keeps the dialog open when the Save dialog is cancelled, and nothing is written", async () => {
+    outside.save = vi.fn(async () => ({ status: "cancelled" }));
+    const { env, target } = await setup();
+    click(target.querySelector<HTMLButtonElement>(".ac-export")!);
+    settingNamed("Save to").dropdowns[0].change("outside");
+    await settingNamed("Export").buttons[0].click();
+    expect(modals[0].isOpen).toBe(true);
+    expect(env.app.vault.getFileByPath("P/diagrams/exports/flow.puml.svg")).toBeNull();
   });
 
   it("exports SVG into diagrams/exports, confirming a replace", async () => {

@@ -1,12 +1,14 @@
 import { Modal, Setting, type App } from "obsidian";
 import { fieldHelp } from "../components/help";
+import { addDestinationSetting, type ExportDestination } from "../modals/export-destination";
 
 export type ReportExportFormat = "md" | "pdf";
 
 export class ExportReportModal extends Modal {
   private format: ReportExportFormat = "md";
+  private destination: ExportDestination = "project";
 
-  constructor(app: App, private readonly options: { pdfAvailable: boolean; onsubmit: (format: ReportExportFormat) => Promise<boolean> }) {
+  constructor(app: App, private readonly options: { pdfAvailable: boolean; saveOutside?: boolean; onsubmit: (format: ReportExportFormat, destination: ExportDestination) => Promise<boolean> }) {
     super(app);
   }
 
@@ -23,12 +25,13 @@ export class ExportReportModal extends Modal {
         text: "PDF export isn't available in this Obsidian version. Export the Markdown note and use Obsidian's Export to PDF.",
       });
     }
+    if (this.options.saveOutside) addDestinationSetting(this.contentEl, (destination) => (this.destination = destination));
     new Setting(this.contentEl).setName("Export").addButton((button) =>
       button
         .setButtonText("Export")
         .setCta()
         .onClick(async () => {
-          if (await this.options.onsubmit(this.format)) this.close();
+          if (await this.options.onsubmit(this.format, this.destination)) this.close();
         }),
     );
   }
