@@ -114,7 +114,7 @@
       ondrop={(event) => drop(event, folder.path)}
     >
       <div class="ac-folder-header">
-        <button class="ac-folder-toggle" aria-expanded={open} onclick={() => toggle(folder.path)}>
+        <button class="ac-folder-toggle" aria-expanded={open} title={folderLabel(folder.path)} onclick={() => toggle(folder.path)}>
           <Icon name={open ? "chevron-down" : "chevron-right"} />
           <span class="ac-folder-icon"><Icon name={open ? "folder-open" : "folder"} /></span>
           <span class="ac-folder-name">{folder.name}</span>
@@ -142,6 +142,7 @@
       class="ac-style-row ac-{kind}-row"
       class:is-active={item.fileName === active}
       class:is-dragging={item.fileName === dragging}
+      title={item.detail ? `${item.title} (${item.detail})` : item.title}
       draggable={onmove ? "true" : undefined}
       ondragstart={onmove ? (event) => dragStart(event, item.fileName) : undefined}
       ondragend={dragEnd}
@@ -157,7 +158,7 @@
 {/snippet}
 
 <aside
-  class="ac-file-list ac-{kind}-list"
+  class="ac-file-list ac-explorer ac-{kind}-list"
   class:is-collapsed={collapsed}
   class:is-drop-target={dropTarget === ""}
   ondragover={(event) => dragOver(event, "")}
@@ -165,16 +166,16 @@
   ondrop={(event) => drop(event, "")}
 >
   {#if collapsed}
-    <button class="clickable-icon" aria-label="Expand {noun} list" title="Expand {noun} list" onclick={() => (collapsed = false)}>›</button>
+    <button class="clickable-icon" aria-label="Expand {noun} list" title="Expand {noun} list" onclick={() => (collapsed = false)}><Icon name="chevrons-right" /></button>
   {:else}
     <div class="ac-file-list-header ac-{kind}-list-header">
       <strong>{heading}</strong>
       <span class="ac-spacer"></span>
-      <button class="ac-new-{kind}" onclick={() => onnew("")}>New</button>
+      <button class="clickable-icon ac-new-{kind}" aria-label="New {noun}" title="New {noun}" onclick={() => onnew("")}><Icon name="file-plus" /></button>
       {#if onnewfolder}
         <button class="clickable-icon ac-new-folder" aria-label="New folder" title="New folder" onclick={() => onnewfolder()}><Icon name="folder-plus" /></button>
       {/if}
-      <button class="clickable-icon" aria-label="Collapse {noun} list" title="Collapse {noun} list" onclick={() => (collapsed = true)}>‹</button>
+      <button class="clickable-icon" aria-label="Collapse {noun} list" title="Collapse {noun} list" onclick={() => (collapsed = true)}><Icon name="chevrons-left" /></button>
     </div>
     {#if items.length === 0 && folders.length === 0 && empty}<p class="ac-muted">{empty}</p>{/if}
     {@render branch(tree)}

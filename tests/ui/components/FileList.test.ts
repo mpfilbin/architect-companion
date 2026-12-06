@@ -184,3 +184,48 @@ describe("FileList icons and renaming", () => {
     expect(render(FileList, base).querySelector(".ac-folder-rename")).toBeNull();
   });
 });
+
+describe("FileList as a file explorer", () => {
+  const props = {
+    heading: "Diagrams", noun: "diagram", kind: "diagram", active: "A/in.mmd", closed: new SvelteSet<string>(), folders: ["A"], itemIcon: "workflow",
+    items: [{ fileName: "top.mmd", title: "A very long diagram title", detail: "Mermaid" }, { fileName: "A/in.mmd", title: "In A", detail: "PlantUML" }],
+    onopen: vi.fn(), onnew: vi.fn(), onnewfolder: vi.fn(), onrenamefolder: vi.fn(), onmove: vi.fn(),
+  };
+  const icon = (el: Element | null) => el?.querySelector("[data-icon]")?.getAttribute("data-icon");
+
+  it("is marked as an explorer, so the notes list that shares its classes is left alone", () => {
+    expect(render(FileList, props).querySelector("aside")!.classList.contains("ac-explorer")).toBe(true);
+  });
+
+  it("has icon buttons for a new item, a new folder and collapsing, each named for screen readers", () => {
+    const target = render(FileList, props);
+    const header = target.querySelector(".ac-file-list-header")!;
+    expect(icon(header.querySelector(".ac-new-diagram"))).toBe("file-plus");
+    expect(header.querySelector(".ac-new-diagram")!.getAttribute("aria-label")).toBe("New diagram");
+    expect(icon(header.querySelector(".ac-new-folder"))).toBe("folder-plus");
+    expect(icon(header.querySelector("[aria-label='Collapse diagram list']"))).toBe("chevrons-left");
+    click(header.querySelector<HTMLButtonElement>("[aria-label='Collapse diagram list']")!);
+    expect(icon(target.querySelector("[aria-label='Expand diagram list']"))).toBe("chevrons-right");
+  });
+
+  it("shows each item on one line: its title, and its kind beside it, with both in the tooltip", () => {
+    const target = render(FileList, props);
+    const rows = [...target.querySelectorAll<HTMLElement>(".ac-diagram-row")];
+    // A folder's items come before the top level's, as the folders do.
+    expect(rows.map((row) => row.querySelector(".ac-file-title")!.textContent)).toEqual(["In A", "A very long diagram title"]);
+    expect(rows.map((row) => row.querySelector(".ac-style-text > .ac-muted")!.textContent)).toEqual(["PlantUML", "Mermaid"]);
+    expect(rows.map((row) => row.getAttribute("title"))).toEqual(["In A (PlantUML)", "A very long diagram title (Mermaid)"]);
+  });
+
+  it("marks the open item, and names a folder in full in its tooltip", () => {
+    const target = render(FileList, props);
+    expect([...target.querySelectorAll(".ac-diagram-row")].map((row) => row.classList.contains("is-active"))).toEqual([true, false]);
+    expect(target.querySelector(".ac-folder-toggle")!.getAttribute("title")).toBe("A");
+  });
+
+  it("gives an item without a kind a plain tooltip", () => {
+    const target = render(FileList, { ...props, items: [{ fileName: "x.tldr", title: "Plain" }] });
+    expect(target.querySelector(".ac-diagram-row")!.getAttribute("title")).toBe("Plain");
+    expect(target.querySelector(".ac-style-text > .ac-muted")).toBeNull();
+  });
+});
