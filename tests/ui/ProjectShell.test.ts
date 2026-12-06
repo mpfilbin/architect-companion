@@ -53,6 +53,15 @@ describe("ProjectShell navigation", () => {
     expect(navButton(target, "Overview").classList.contains("is-active")).toBe(true);
   });
 
+  it("tells assistive technology which module is current", async () => {
+    const { target } = await setup(true);
+    expect(navButton(target, "Overview").getAttribute("aria-current")).toBe("page");
+    expect(navButton(target, "Risks").hasAttribute("aria-current")).toBe(false);
+    click(navButton(target, "Risks"));
+    await vi.waitFor(() => expect(navButton(target, "Risks").getAttribute("aria-current")).toBe("page"));
+    expect(navButton(target, "Overview").hasAttribute("aria-current")).toBe(false);
+  });
+
   it("follows a linked decision from a risk to the decision, through the guarded navigation", async () => {
     const env = makeApp();
     await seedProject(env.vault, "P");

@@ -8,6 +8,15 @@ describe("slugify", () => {
   it("falls back to untitled", () => {
     expect(slugify("!!!")).toBe("untitled");
   });
+  it("removes accents instead of dropping the letter", () => {
+    expect(slugify("Café")).toBe("cafe");
+    expect(slugify("Zahlungsüberwachung")).toBe("zahlungsuberwachung");
+    expect(slugify("Señor Niño")).toBe("senor-nino");
+  });
+  it("does not end in a dash when the cap falls after one", () => {
+    expect(slugify(`${"a".repeat(59)} word`)).toBe("a".repeat(59));
+    expect(slugify(`${"a".repeat(59)} word`).endsWith("-")).toBe(false);
+  });
   it("caps the length at 60", () => {
     expect(slugify("a".repeat(80))).toHaveLength(60);
   });

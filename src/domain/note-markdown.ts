@@ -135,6 +135,13 @@ function stripHidden(lines: string[]): string[] {
         kept += rest;
         break;
       }
+      // A comment marker inside an inline code span (`printf("%%d")`) is code: Obsidian does not hide it either.
+      const through = rest.length <= INLINE_MAX_CHARS ? codeSpanAround(rest, start) : -1;
+      if (through > 0) {
+        kept += rest.slice(0, through);
+        rest = rest.slice(through);
+        continue;
+      }
       kept += rest.slice(0, start);
       if (start === percent) {
         comment = "%%";
@@ -148,6 +155,40 @@ function stripHidden(lines: string[]): string[] {
     if (visible.trim() || !line.trim()) out.push(visible);
   }
   return out;
+}
+
+/**
+ * The index just after the inline code span of `text` that contains position `at` (not counting its opening
+ * backticks), or -1 when none does. A span runs from a run of backticks to the next run of the same length. A run
+ * with no partner is plain text, remembered by length so that each length is searched for once: the scan stays linear.
+ */
+function codeSpanAround(text: string, at: number): number {
+  const unmatched = new Set<number>();
+  let from = 0;
+  while (from < at) {
+    const open = text.indexOf("`", from);
+    if (open < 0 || open >= at) return -1;
+    let length = 1;
+    while (text[open + length] === "`") length += 1;
+    from = open + length;
+    if (unmatched.has(length)) continue;
+    const runs = /`+/g;
+    runs.lastIndex = from;
+    let close = -1;
+    for (let found = runs.exec(text); found; found = runs.exec(text)) {
+      if (found[0].length === length) {
+        close = found.index + length;
+        break;
+      }
+    }
+    if (close < 0) {
+      unmatched.add(length);
+      continue;
+    }
+    if (close > at) return close;
+    from = close;
+  }
+  return -1;
 }
 
 /** A line-based reading of a note, enough for the report. Anything unrecognised is paragraph text. */

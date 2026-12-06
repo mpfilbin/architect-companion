@@ -25,6 +25,7 @@ describe("CompareTab", () => {
     }));
     const target = render(CompareTab, { doc, items });
     expect(target.querySelector(".ac-callout-orange")).toBeNull();
+    expect(target.querySelector(".ac-compare-note")?.textContent).toBe("Fit uses all 5 drivers; the first 4 are shown.");
     const heads = [...target.querySelectorAll("thead th")].map((th) => th.textContent);
     expect(heads).toEqual(["Style", "Topology", "Cost", "Fit", "Performance", "Security", "Scalability", "Cost"]);
     const centred = (cells: Element[]) => cells.map((cell) => cell.classList.contains("ac-driver-col"));

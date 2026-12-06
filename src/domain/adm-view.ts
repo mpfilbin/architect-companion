@@ -1,6 +1,6 @@
 import { ADM_PHASES } from "./adm";
 import { isGap } from "./gaps";
-import { uncoveredGaps } from "./roadmap";
+import { doneCount, liveCount, uncoveredGaps } from "./roadmap";
 import { isOpen } from "./risks";
 import { nonCompliant } from "./reviews";
 import { openChangeRequests } from "./change-requests";
@@ -39,7 +39,7 @@ export function admRows(data: ProjectData): PhaseRow[] {
   const business = inDomains(["business"]);
   const information = inDomains(["application", "data"]);
   const technology = inDomains(["technology"]);
-  const done = roadmap.workPackages.filter((item) => item.status === "done").length;
+  const done = doneCount(roadmap);
   const uncovered = uncoveredGaps(blocks, roadmap).length;
 
   const lines: Record<string, { line: string; covered: boolean; target: PhaseTarget | null }> = {
@@ -74,7 +74,7 @@ export function admRows(data: ProjectData): PhaseRow[] {
       target: { module: "roadmap", tab: "packages" },
     },
     F: {
-      line: `${count(roadmap.transitions.length, "transition", "transitions")} · ${done} of ${count(roadmap.workPackages.length, "work package", "work packages")} done`,
+      line: `${count(roadmap.transitions.length, "transition", "transitions")} · ${done} of ${count(liveCount(roadmap), "work package", "work packages")} done`,
       covered: true,
       target: { module: "roadmap", tab: "roadmap" },
     },

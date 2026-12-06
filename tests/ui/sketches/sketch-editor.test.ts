@@ -46,6 +46,24 @@ describe("SketchEditorModel", () => {
     await vi.waitFor(() => expect(env.vault.text(FILE)).toBe(text(snap(2))));
   });
 
+  it("does not write the sketch out as text for every change, only when it saves", async () => {
+    vi.useFakeTimers();
+    const { env, model } = await setup();
+    let serialised = 0;
+    const counted = (n: number) => ({
+      ...snap(n),
+      toJSON() {
+        serialised += 1;
+        return snap(n);
+      },
+    });
+    for (let n = 1; n <= 100; n += 1) model.changed(counted(n));
+    expect(serialised).toBe(0);
+    await vi.advanceTimersByTimeAsync(800);
+    await vi.waitFor(() => expect(env.vault.text(FILE)).toBe(text(snap(100))));
+    expect(serialised).toBeLessThanOrEqual(2);
+  });
+
   it("reloads a clean canvas when the file changes on disk", async () => {
     const { env, project, onreload } = await setup();
     await env.vault.seed(FILE, text(snap(9)));

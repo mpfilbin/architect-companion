@@ -62,7 +62,15 @@ describe("parseAdr", () => {
   it("applies the app's defaults", () => {
     const { adr } = parseAdr("0012-pick-a-queue.md", "No frontmatter here.", parseYaml);
     expect(adr).toMatchObject({ id: "0012", title: "0012 Pick A Queue", status: "proposed", preamble: "No frontmatter here." });
-    expect(adr.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // No date is not today: a date made up on each read changes every day and keeps the decision from ever going stale.
+    expect(adr.date).toBe("");
+    expect(parseAdr("0012-pick-a-queue.md", "No frontmatter here.", parseYaml).adr.date).toBe("");
+  });
+
+  it("gives today's date on the user's clock, not the UTC date", () => {
+    // Late evening on 6 December in a zone west of Greenwich is already 7 December in UTC.
+    expect(today(new Date(2026, 11, 6, 23, 30))).toBe("2026-12-06");
+    expect(today(new Date(2026, 0, 5, 0, 10))).toBe("2026-01-05");
   });
 
   it("reports invalid YAML but still returns an ADR", () => {
@@ -114,9 +122,7 @@ describe("numbering and naming", () => {
   });
   it("derives titles from file names", () => {
     expect(titleFromFile("0003-use-postgresql.md")).toBe("0003 Use Postgresql");
-  });
-  it("formats today in UTC", () => {
-    expect(today(new Date("2026-11-28T23:30:00Z"))).toBe("2026-11-28");
+    expect(titleFromFile("0003-use-v1.5.md")).toBe("0003 Use V1.5");
   });
   it("creates blank drafts", () => {
     expect(blankAdr("2026-11-28")).toMatchObject({ fileName: "", id: "", status: "proposed", date: "2026-11-28" });

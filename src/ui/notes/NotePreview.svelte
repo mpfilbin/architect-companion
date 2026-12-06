@@ -84,7 +84,7 @@
   }
 
   async function remove(): Promise<void> {
-    const ok = await confirmAction(host.app, { title: "Delete this note?", message: `${note.title} will be moved to the trash.`, confirmText: "Delete" });
+    const ok = await confirmAction(host.app, { title: "Delete this note?", message: `${note.title} will be removed from the project folder.`, confirmText: "Delete" });
     if (!ok) return;
     const result = await project.run((store) => store.deleteNote(note.path));
     if (result.ok) onclosed();

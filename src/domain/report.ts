@@ -12,8 +12,9 @@ import { CHANGE_STATUSES, changeAssessmentLabel } from "./change-requests";
 import { reviewOutcomeLabel, reviewStatusLabel } from "./reviews";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
 import { VISION_STATUSES, hasVisionContent } from "./vision";
-import { fence } from "./markdown";
+import { escapeHeadings, fence } from "./markdown";
 import { ADM_PHASES } from "./adm";
+import { today } from "./adr";
 import {
   CATEGORIES, RISK_STATUSES, classificationMeta, impactMeta, initialImpact, isOpen, labelOf,
   residualClass, residualImpact, sortedRisks,
@@ -116,7 +117,7 @@ function buildBlocks(
   blocks.push({
     kind: "p",
     muted: true,
-    text: `Architecture report generated ${generatedAt.toISOString().slice(0, 10)} by Architect Companion.`,
+    text: `Architecture report generated ${today(generatedAt)} by Architect Companion.`,
   });
 
   // Attention
@@ -438,6 +439,11 @@ function buildBlocks(
         linksCell(risk.adrIds, adrs),
       ]),
     });
+    // The cause and consequence the user wrote, and any notes, are what makes a row of the table make sense.
+    for (const risk of sortedRisks(risks.items)) {
+      const text = [risk.description.trim(), risk.notes.trim() ? `Notes: ${risk.notes.trim()}` : ""].filter(Boolean).join("\n\n");
+      if (text) blocks.push({ kind: "labeled", label: `${risk.id} ${risk.name}`.trim(), text });
+    }
   } else {
     blocks.push({ kind: "p", text: "No risks recorded." });
   }
@@ -445,7 +451,7 @@ function buildBlocks(
   // Decisions
   blocks.push({ kind: "h2", text: "Architecture decisions" });
   if (adrs.length) {
-    const ordered = [...adrs].sort((left, right) => left.id.localeCompare(right.id));
+    const ordered = [...adrs].sort((left, right) => left.id.localeCompare(right.id, undefined, { numeric: true }));
     blocks.push({
       kind: "table",
       head: ["ID", "Title", "Status", "Date"],
@@ -554,7 +560,8 @@ function toMarkdown(blocks: ReportBlock[]): string {
         out.push(block.muted ? `_${block.text}_` : block.text);
         break;
       case "labeled":
-        out.push(block.text.trim() ? `**${block.label}**\n\n${block.text.trim()}` : `**${block.label}**`);
+        // A heading line in free text would become a heading of the report and flatten its outline.
+        out.push(block.text.trim() ? `**${block.label}**\n\n${escapeHeadings(block.text.trim())}` : `**${block.label}**`);
         break;
       case "list":
         out.push(

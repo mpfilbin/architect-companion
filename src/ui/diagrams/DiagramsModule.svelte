@@ -106,6 +106,7 @@
     ondeleteitem={deleteOne}
     ondeletefolder={deleteFolderWithItems}
     onmove={move}
+    app={host.app}
   />
   <div class="ac-diagram-main">
     {#if item && item !== moving}

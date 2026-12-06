@@ -106,6 +106,21 @@ describe("formatDiagram", () => {
     expect(formatDiagram("excalidraw", "{")).toBe("{");
   });
 
+  it("copies Structurizr text blocks as they are", () => {
+    const source = 'workspace {\n  model {\n    s = softwareSystem "S" {\n      description """\n  line one {\n    indented }\n"""\n    }\n  }\n}\n';
+    expect(formatDiagram("structurizr", source)).toBe(source);
+    expect(formatDiagram("structurizr", flat(source).replace('"""\nline one {\nindented }\n"""', '"""\n  line one {\n    indented }\n"""'))).toContain('"""\n  line one {\n    indented }\n"""');
+  });
+
+  it("leaves PlantUML alone when the indentation is part of the text", () => {
+    const description = "@startuml\ncomponent Foo [\n  line one\n    indented creole\n]\n@enduml\n";
+    expect(formatDiagram("plantuml", description)).toBe(description);
+    const several = "@startuml\n  A -> B\n@enduml\n@startmindmap\n* root\n** child\n@endmindmap\n";
+    expect(formatDiagram("plantuml", several)).toBe(several);
+    // An ordinary one is still tidied.
+    expect(formatDiagram("plantuml", "@startuml\nif (x) then (yes)\nA\nendif\n@enduml\n")).toBe("@startuml\nif (x) then (yes)\n  A\nendif\n@enduml\n");
+  });
+
   it("stays linear on long hostile input", () => {
     const started = Date.now();
     for (const type of ["mermaid", "plantuml", "graphviz", "d2", "bpmn"]) {

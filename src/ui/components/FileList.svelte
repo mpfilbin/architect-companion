@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Menu } from "obsidian";
+  import { Menu, type App } from "obsidian";
   import { untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
+  import { MoveItemModal } from "../modals/MoveItemModal";
   import Icon from "./Icon.svelte";
 
   type Item = { fileName: string; title: string; detail?: string; badge?: string };
@@ -25,6 +26,7 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    app,
     forceOpen = false,
     actions,
     toolbar,
@@ -55,6 +57,8 @@
     ondeletefolder?: (folder: string) => void;
     /** Moving an item by dragging it; items can't be dragged without it. */
     onmove?: (fileName: string, folder: string) => void;
+    /** With `onmove`, gives each item a "Move to…" entry in its menu: moving without dragging, for the keyboard. */
+    app?: App;
     /** Shows every folder open, whatever was closed: for a list narrowed by a search. */
     forceOpen?: boolean;
     /** Extra icon buttons in the header, before the collapse button. */
@@ -102,8 +106,21 @@
   function itemMenu(event: MouseEvent, fileName: string): void {
     showMenu(event, [
       { label: "Rename…", icon: "pencil", run: onrenameitem && (() => onrenameitem(fileName)) },
+      { label: "Move to…", icon: "folder-input", run: app && onmove && folders.length > 0 ? () => moveTo(app, fileName) : undefined },
       { label: `Delete ${noun}…`, icon: "trash-2", warning: true, run: ondeleteitem && (() => ondeleteitem(fileName)) },
     ]);
+  }
+
+  function moveTo(host: App, fileName: string): void {
+    new MoveItemModal(host, {
+      title: `Move ${noun}`,
+      fileName,
+      folders,
+      onsubmit: (folder) => {
+        revealFolder(closed, folder);
+        onmove?.(fileName, folder);
+      },
+    }).open();
   }
 
   function folderMenu(event: MouseEvent, folder: string): void {

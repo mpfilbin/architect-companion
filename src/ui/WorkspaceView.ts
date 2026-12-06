@@ -42,6 +42,8 @@ export class WorkspaceView extends ItemView {
   private project: ProjectState | null = null;
   private stopWatching: (() => void) | null = null;
   private renderToken = 0;
+  /** The title the tab header was last drawn with, so it is redrawn when the project is renamed. */
+  private shownTitle = "";
   readonly guard = new NavigationGuard();
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: ArchitectCompanionPluginLike) {
@@ -85,7 +87,18 @@ export class WorkspaceView extends ItemView {
 
   async onClose(): Promise<void> {
     this.renderToken++;
+    // Obsidian offers no veto here (closing the tab, quitting), so at least say what was lost.
+    if (this.guard.hasUnsavedChanges()) new Notice(`Unsaved edits in ${this.getDisplayText()} were discarded.`);
     this.teardown();
+  }
+
+  /** Asks Obsidian to redraw the tab header when the project's name changed (it only does so on its own for a new state). */
+  private refreshTitle(project: ProjectState): void {
+    if (this.project !== project) return;
+    const title = this.getDisplayText();
+    if (title === this.shownTitle) return;
+    this.shownTitle = title;
+    (this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
   }
 
   /** Asks before anything replaces this view's content while an editor has unsaved changes. */
@@ -120,7 +133,7 @@ export class WorkspaceView extends ItemView {
         project = new ProjectState(store);
         await project.reload();
         const loaded = project;
-        stopWatching = store.watch(() => void loaded.reload());
+        stopWatching = store.watch(() => void loaded.reload().then(() => this.refreshTitle(loaded)));
       } catch (error) {
         stopWatching?.();
         stopWatching = null;
@@ -156,6 +169,7 @@ export class WorkspaceView extends ItemView {
     }
     this.teardown();
     this.project = project;
+    this.shownTitle = this.getDisplayText();
     this.stopWatching = stopWatching;
     this.contentEl.empty();
     this.contentEl.addClass("ac-root");

@@ -27,11 +27,17 @@ export class FakeVault {
   getAllFolders(includeRoot = false): TFolder[] {
     return [...this.folders.values()].filter((folder) => includeRoot || folder.path !== "/");
   }
+  /** Paths whose cached read is held at an older text, as Obsidian's can be when a file changed outside it. */
+  private staleCache = new Map<string, string>();
+  /** From now on `cachedRead` of this file returns what it holds now, whatever is written later; `read` stays true. */
+  holdStale(path: string): void {
+    this.staleCache.set(normalizePath(path), this.contents.get(normalizePath(path)) ?? "");
+  }
   async cachedRead(file: TFile): Promise<string> {
-    return this.contents.get(file.path) ?? "";
+    return this.staleCache.get(file.path) ?? this.contents.get(file.path) ?? "";
   }
   async read(file: TFile): Promise<string> {
-    return this.cachedRead(file);
+    return this.contents.get(file.path) ?? "";
   }
   async create(path: string, data: string): Promise<TFile> {
     const p = normalizePath(path);
@@ -224,8 +230,11 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   const workspace: any = {
     leaves: [] as unknown[],
     activeView: null as unknown,
-    getLeavesOfType: () => [] as unknown[],
-    getActiveViewOfType: () => workspace.activeView,
+    /** Leaves a test puts in the workspace, each `{ viewType, view }`: what getLeavesOfType finds. */
+    typedLeaves: [] as { viewType: string }[],
+    getLeavesOfType: (type: string) => workspace.typedLeaves.filter((leaf: { viewType: string }) => leaf.viewType === type),
+    /** The active view when it is of the type asked for, as Obsidian's is (null for another kind of view). */
+    getActiveViewOfType: (ctor: new (...args: never[]) => unknown) => (workspace.activeView instanceof ctor ? workspace.activeView : null),
     getLeaf: () => {
       const leaf = { viewState: null as unknown, setViewState: async (s: unknown) => { leaf.viewState = s; }, openFile: async (f: TFile) => { leaf.viewState = { file: f.path }; } };
       workspace.leaves.push(leaf);

@@ -57,6 +57,39 @@ describe("DecisionEditor", () => {
     expect(guard.hasUnsavedChanges()).toBe(true); // back button leaves the question to the guard
   });
 
+  it("does not count other spacing of the same tags as a change", async () => {
+    const { props, target } = await setup("0001-use-kafka.md");
+    const tags = target.querySelector<HTMLInputElement>("input[name=tags]")!;
+    type(tags, "a, b");
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    await vi.waitFor(() => expect(notices).toContain("Decision saved"));
+    expect(props.host.guard.hasUnsavedChanges()).toBe(false);
+    type(tags, "a,b,");
+    expect(props.host.guard.hasUnsavedChanges()).toBe(false);
+    type(tags, "a, c");
+    expect(props.host.guard.hasUnsavedChanges()).toBe(true);
+  });
+
+  it("keeps what was typed while the save was running", async () => {
+    const { env, props, target } = await setup("0001-use-kafka.md");
+    const context = target.querySelector<HTMLTextAreaElement>("textarea[name=context]")!;
+    type(context, "Saved context");
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const real = env.app.vault.process.bind(env.app.vault);
+    env.app.vault.process = (async (file: { path: string }, fn: (data: string) => string) => {
+      await gate;
+      return real(file as never, fn);
+    }) as never;
+    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
+    type(context, "Saved context, and more typed during the save");
+    release();
+    await vi.waitFor(() => expect(notices).toContain("Decision saved"));
+    expect(env.vault.text("P/decisions/0001-use-kafka.md")).toContain("Saved context\n");
+    expect(context.value).toBe("Saved context, and more typed during the save");
+    expect(props.host.guard.hasUnsavedChanges()).toBe(true);
+  });
+
   it("reports no unsaved changes after a confirmed delete", async () => {
     const { props, target } = await setup("0001-use-kafka.md");
     const guard = props.host.guard;
@@ -73,10 +106,16 @@ describe("DecisionEditor", () => {
     expect(props.host.guard.hasUnsavedChanges()).toBe(false);
   });
 
-  it("refuses to save without a title", async () => {
+  it("does not offer Save for a decision with no title", async () => {
     const { target } = await setup("");
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(notices).toContain("Decision title is required"));
+    const save = target.querySelector<HTMLButtonElement>(".ac-save")!;
+    expect(save.disabled).toBe(true);
+    type(target.querySelector<HTMLInputElement>("input[name=title]")!, "Use Kafka");
+    flushSync();
+    expect(save.disabled).toBe(false);
+    type(target.querySelector<HTMLInputElement>("input[name=title]")!, "   ");
+    flushSync();
+    expect(save.disabled).toBe(true);
   });
 
   it("edits an existing decision in place", async () => {

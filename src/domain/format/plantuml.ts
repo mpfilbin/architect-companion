@@ -110,7 +110,9 @@ function plantumlLanguage(): LineLanguage {
 
 export function formatPlantuml(source: string): string {
   // Mind maps, YAML, JSON, Salt, Ditaa and the like read their indentation, so they are left alone.
-  const start = /^[ \t]*@start(\w+)/m.exec(source)?.[1].toLowerCase();
-  if (start !== undefined && start !== "uml") return source;
+  const starts = [...source.matchAll(/^[ \t]*@start(\w+)/gm)].map((match) => match[1].toLowerCase());
+  if (starts.some((start) => start !== "uml")) return source;
+  // A description that runs over several lines (`component Foo [` ... `]`) is text whose indentation is meant.
+  if (/\[[ \t]*$/m.test(source)) return source;
   return reindent(source, plantumlLanguage());
 }

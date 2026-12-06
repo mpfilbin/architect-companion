@@ -4,8 +4,8 @@ import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
 import { brokenReferences, plannedTooEarly, uncoveredGaps } from "./roadmap";
 import { isUnexplained } from "./principles";
-import { needingNewCycle } from "./change-requests";
-import { unrecordedFindings } from "./reviews";
+import { brokenChangeReferences, needingNewCycle } from "./change-requests";
+import { brokenReviewReferences, unrecordedFindings } from "./reviews";
 import { isUnheard } from "./stakeholders";
 import type { ProjectData } from "./types";
 import { isOpen, residualClass } from "./risks";
@@ -112,7 +112,7 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
     });
   }
 
-  const unrecorded = unrecordedFindings(data.reviews.items);
+  const unrecorded = unrecordedFindings(data.reviews.items, data);
   if (unrecorded.length) {
     issues.push({
       id: "reviews-unrecorded",
@@ -205,6 +205,50 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: `${gone.map((entry) => `${entry.item.id} to ${entry.missing.join(", ")}`).join("; ")}. Open ${plural(gone.length, "it", "them")} to fix the reference.`,
       count: gone.length,
       to: "/roadmap",
+    });
+  }
+
+  // A link to a missing decision is already reported by links-dangling above.
+  const notDecision = (missing: string) => !dangling.includes(missing);
+  const brokenReviews = data.reviews.items.flatMap((item) =>
+    brokenReviewReferences(item, data.roadmap, data.architecture.blocks, data).filter(notDecision).map((missing) => `${item.id} to ${missing}`),
+  );
+  if (brokenReviews.length) {
+    issues.push({
+      id: "reviews-broken",
+      tone: "orange",
+      title: `${brokenReviews.length} compliance review ${plural(brokenReviews.length, "reference points", "references point")} to something that no longer exists`,
+      detail: `${brokenReviews.join(", ")}. Open the review to fix ${plural(brokenReviews.length, "it", "them")}.`,
+      count: brokenReviews.length,
+      to: "/governance",
+    });
+  }
+
+  const brokenChanges = data.changeRequests.items.flatMap((item) =>
+    brokenChangeReferences(item, data.reviews.items, data.roadmap, data.architecture.blocks, data).filter(notDecision).map((missing) => `${item.id} to ${missing}`),
+  );
+  if (brokenChanges.length) {
+    issues.push({
+      id: "changes-broken",
+      tone: "orange",
+      title: `${brokenChanges.length} change request ${plural(brokenChanges.length, "reference points", "references point")} to something that no longer exists`,
+      detail: `${brokenChanges.join(", ")}. Open the request to fix ${plural(brokenChanges.length, "it", "them")}.`,
+      count: brokenChanges.length,
+      to: "/governance/changes",
+    });
+  }
+
+  const brokenPrincipleLinks = data.principles.items.flatMap((item) =>
+    brokenLinks(item.links, data).filter((link) => link.kind !== "decision").map((link) => `${item.id} to ${link.id}`),
+  );
+  if (brokenPrincipleLinks.length) {
+    issues.push({
+      id: "principle-links-broken",
+      tone: "orange",
+      title: `${brokenPrincipleLinks.length} principle ${plural(brokenPrincipleLinks.length, "link points", "links point")} to something that no longer exists`,
+      detail: `${brokenPrincipleLinks.join(", ")}. Relink or remove ${plural(brokenPrincipleLinks.length, "it", "them")}.`,
+      count: brokenPrincipleLinks.length,
+      to: "/principles",
     });
   }
 

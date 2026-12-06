@@ -23,6 +23,10 @@
   // svelte-ignore state_referenced_locally -- seeded once; later disk changes apply only when no save is pending
   let pattern = $state(doc.integrationPattern);
   let recording = $state(false);
+  // svelte-ignore state_referenced_locally -- the project does not change for the life of the panel
+  const current = project.current;
+  /** The decision already recorded for this style, so recording again does not make a second one. */
+  let recorded = $derived($current?.snapshot.adrs.find((adr) => adr.title === styleDecision(style, "").title));
 
   // A save that has left the debounce but not finished writing. A reload that lands meanwhile
   // still carries the old value, so adoption waits for it too.
@@ -74,7 +78,11 @@
 <div class="ac-style-detail">
   <div class="ac-actions">
     <button class="mod-cta ac-use-style" disabled={isPrimary} onclick={usePrimary}>{isPrimary ? "Primary style" : "Use this style"}</button>
-    <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
+    {#if recorded}
+      <button class="ac-record ac-open-decision" onclick={() => onopenadr(recorded.fileName)}>Open decision {recorded.id}</button>
+    {:else}
+      <button class="ac-record" disabled={recording} onclick={record}>Record as decision</button>
+    {/if}
   </div>
   <div class="ac-actions">
     <span class="ac-badge {style.topology === 'distributed' ? 'ac-badge-purple' : 'ac-badge-blue'}">{topologyLabel(style)}</span>

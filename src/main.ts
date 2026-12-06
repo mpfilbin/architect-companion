@@ -78,10 +78,25 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.stores.release(store);
   }
 
-  async openProject(path: string): Promise<void> {
+  /**
+   * The workspace tab the commands, the ribbon and the folder menu work with: the active one, else an open one
+   * (preferring one that has a project). The same rule for all of them, so a note open in another tab does not make
+   * "New risk" claim no project is open, and a second workspace tab is not opened each time.
+   */
+  private findWorkspace(): WorkspaceView | null {
     const active = this.app.workspace.getActiveViewOfType(WorkspaceView);
-    if (active && !(await active.confirmLeave())) return;
-    const leaf = active?.leaf ?? this.app.workspace.getLeaf("tab");
+    if (active) return active;
+    const views = this.app.workspace
+      .getLeavesOfType(VIEW_TYPE_WORKSPACE)
+      .map((leaf) => leaf.view)
+      .filter((view): view is WorkspaceView => view instanceof WorkspaceView);
+    return views.find((view) => view.projectPath) ?? views[0] ?? null;
+  }
+
+  async openProject(path: string): Promise<void> {
+    const existing = this.findWorkspace();
+    if (existing && !(await existing.confirmLeave())) return;
+    const leaf = existing?.leaf ?? this.app.workspace.getLeaf("tab");
     await leaf.setViewState({
       type: VIEW_TYPE_WORKSPACE,
       active: true,
@@ -91,7 +106,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   }
 
   private activeWorkspace(): WorkspaceView | null {
-    const view = this.app.workspace.getActiveViewOfType(WorkspaceView);
+    const view = this.findWorkspace();
     if (!view || !view.projectPath) {
       new Notice("Open an Architect Companion project first");
       return null;
@@ -108,6 +123,8 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
       active: true,
       state: { projectPath: view.projectPath, ...route },
     });
+    // The workspace may be a tab that was not in front.
+    await this.app.workspace.revealLeaf(view.leaf);
     return true;
   }
 

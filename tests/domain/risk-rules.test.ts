@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchesCell, riskSubtitle, warningsFor } from "../../src/domain/risk-rules";
+import { sortedRisks } from "../../src/domain/risks";
 import type { ArchitectureRisk } from "../../src/domain/types";
 
 const risk = (overrides: Partial<ArchitectureRisk> = {}): ArchitectureRisk => ({
@@ -38,5 +39,13 @@ describe("riskSubtitle", () => {
     expect(riskSubtitle([])).toBe("No risks yet");
     expect(riskSubtitle([risk()])).toBe("1 unacceptable");
     expect(riskSubtitle([risk({ residualEffect: "negligible", residualFrequency: "unlikely", mitigation: "x" })])).toBe("1 open");
+  });
+});
+
+describe("sortedRisks", () => {
+  it("orders equal risks by the number in their id, so RSK-1000 follows RSK-999", () => {
+    expect(sortedRisks([risk({ id: "RSK-1000" }), risk({ id: "RSK-999" }), risk({ id: "RSK-100" })]).map((item) => item.id)).toEqual([
+      "RSK-100", "RSK-999", "RSK-1000",
+    ]);
   });
 });

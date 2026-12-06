@@ -14,10 +14,12 @@ import {
   isValidPairId,
   isValidStencilContent,
   validStencilSize,
+  unreadableItemCount,
   type StencilGroup,
   type StencilItem,
   type StencilView,
 } from "../domain/stencils";
+import { pathTaken } from "./path-taken";
 import { overBytes } from "../domain/encoding";
 
 /** `pair` links the picture and the shapes item that are two versions of one library item. */
@@ -28,6 +30,7 @@ export type NewStencil = { name: string; pair?: string } & (
 
 const NAME_MESSAGE = "Enter a name of 80 characters or fewer";
 const TOO_LARGE = "That stencil is too large to save";
+const UNREADABLE_ENTRIES = "That stencil file has entries this version cannot read; fix or remove it before changing it";
 const THUMBNAIL = /^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]*$/;
 
 function taken(name: string): Error {
@@ -145,7 +148,7 @@ export class StencilStore {
         const created = change(null);
         if (!created) return;
         await ensureFolder(this.app, root);
-        const fileName = groupFileName(created.name, (name) => this.app.vault.getFileByPath(`${root}/${name}`) !== null);
+        const fileName = groupFileName(created.name, (name) => pathTaken(this.app.vault, `${root}/${name}`));
         await this.app.vault.create(`${root}/${fileName}`, serializeGroup(created));
         return;
       }
@@ -157,6 +160,7 @@ export class StencilStore {
       await this.app.vault.process(existing.file, (text) => {
         const live = parseGroup(text);
         if (!live) throw new Error("That stencil file changed; try again");
+        if (unreadableItemCount(text) > 0) throw new Error(UNREADABLE_ENTRIES);
         // Re-run on the live content, so an edit made since the read is not lost.
         return serializeGroup(change(live) ?? live);
       });
@@ -236,6 +240,7 @@ export class StencilStore {
       await this.app.vault.process(entry.file, (text) => {
         const live = parseGroup(text);
         if (!live) throw new Error("That stencil file changed; try again");
+        if (unreadableItemCount(text) > 0) throw new Error(UNREADABLE_ENTRIES);
         return serializeGroup({ ...live, name: clean });
       });
     });

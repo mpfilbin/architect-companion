@@ -1,4 +1,4 @@
-import { brokenLinks, type LinkData } from "./links";
+import { brokenLinks, resolveLink, type LinkData } from "./links";
 import type { BuildingBlock, ComplianceReview, ReviewOutcome, ReviewStatus, RoadmapDoc } from "./types";
 
 export const REVIEW_STATUSES: { value: ReviewStatus; label: string }[] = [
@@ -56,11 +56,13 @@ export function isUnjudged(item: ComplianceReview): boolean {
   return item.status === "done" && item.outcome === "not-assessed";
 }
 
-const hasDecision = (item: ComplianceReview): boolean => item.links.some((link) => link.kind === "decision");
+/** With `data`, a link to a decision that no longer exists does not count as recording the finding. */
+const hasDecision = (item: ComplianceReview, data?: LinkData): boolean =>
+  item.links.some((link) => link.kind === "decision" && (!data || resolveLink(link, data) !== null));
 
 /** Done reviews that found a departure or a failure and point at no decision recording it. */
-export function unrecordedFindings(items: ComplianceReview[]): ComplianceReview[] {
-  return items.filter((item) => item.status === "done" && (item.outcome === "departure" || item.outcome === "non-compliant") && !hasDecision(item));
+export function unrecordedFindings(items: ComplianceReview[], data?: LinkData): ComplianceReview[] {
+  return items.filter((item) => item.status === "done" && (item.outcome === "departure" || item.outcome === "non-compliant") && !hasDecision(item, data));
 }
 
 /** The work packages and blocks a review names that no longer exist, and its links that lead nowhere. */

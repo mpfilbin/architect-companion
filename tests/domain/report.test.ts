@@ -4,7 +4,10 @@ import { pngHeader } from "../support/png";
 import { summarize } from "../../src/domain/summary";
 import { emptySnapshot, sampleAdr } from "../support/fixtures";
 
-const AT = new Date("2026-11-29T12:00:00.000Z");
+// Local noon, so the report's "generated" date (the user's local date) is 2026-11-29 in any time zone.
+const AT = new Date(2026, 10, 29, 12, 0, 0);
+// An instant that does not depend on the zone, for the note front matter's ISO timestamp.
+const AT_UTC = new Date("2026-11-29T12:00:00.000Z");
 
 function fixture() {
   const snapshot = emptySnapshot();
@@ -22,6 +25,34 @@ function fixture() {
 const diagram = (type: string, source: string, extra: Partial<ReportDiagram> = {}): ReportDiagram => ({
   diagram: { fileName: `d.${type}`, title: "Flow", type, updatedAt: 1, source },
   imageUrl: null, embed: null, ...extra,
+});
+
+describe("buildReport free text", () => {
+  it("includes each risk's description and notes", () => {
+    const snapshot = fixture();
+    snapshot.risks.items = [{
+      id: "RSK-001", name: "Lock-in", description: "The vendor may disappear and we lose everything", category: "technical", admPhase: "G",
+      initialEffect: "marginal", initialFrequency: "occasional", mitigation: "", residualEffect: "marginal", residualFrequency: "occasional",
+      owner: "", status: "identified", adrIds: [], notes: "Review in Q3", 
+    }];
+    for (const format of ["md", "html"] as const) {
+      const report = buildReport(format, summarize("P", snapshot), snapshot, [], AT);
+      expect(report).toContain("The vendor may disappear and we lose everything");
+      expect(report).toContain("Notes: Review in Q3");
+    }
+  });
+
+  it("keeps a heading line in a decision's text from becoming a heading of the report, outside code fences only", () => {
+    const snapshot = fixture();
+    snapshot.adrs = [sampleAdr({ alternatives: "### Option A\nfoo\n\n```\n### not touched\n```\n\n#### Option B" })];
+    const md = buildReport("md", summarize("P", snapshot), snapshot, [], AT);
+    const lines = md.split("\n");
+    expect(lines).not.toContain("### Option A");
+    expect(lines).not.toContain("#### Option B");
+    expect(lines).toContain("### not touched");
+    expect(md).toContain("\\### Option A");
+    expect(md).toContain("\\#### Option B");
+  });
 });
 
 describe("buildReport", () => {
@@ -84,7 +115,7 @@ describe("buildReport", () => {
   });
 
   it("wraps the note with front matter", () => {
-    expect(reportNote("# Payments\n", AT)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
+    expect(reportNote("# Payments\n", AT_UTC)).toBe("---\ngenerated: 2026-11-29T12:00:00.000Z\ncssclasses: [architect-report]\n---\n\n# Payments\n");
   });
 });
 

@@ -36,6 +36,10 @@ describe("notes index", () => {
 describe("note file names", () => {
   it("keeps readable titles, strips illegal characters, and suffixes clashes", () => {
     expect(noteFileName("  Platform sync: Q4  ", () => false)).toBe("Platform sync Q4.md");
+    expect(noteFileName("x".repeat(300), () => false)).toBe(`${"x".repeat(100)}.md`);
+    expect(() => noteFileName("CON", () => false)).toThrow("reserved file name on Windows");
+    expect(() => noteFileName("nul", () => false)).toThrow("reserved");
+    expect(noteFileName("Console", () => false)).toBe("Console.md");
     expect(noteFileName('a/b\\c*d?e"f<g>h|i#j^k[l]m', () => false)).toBe("abcdefghijklm.md");
     const taken = new Set(["Sync.md", "Sync 2.md"]);
     expect(noteFileName("Sync", (name) => taken.has(name))).toBe("Sync 3.md");

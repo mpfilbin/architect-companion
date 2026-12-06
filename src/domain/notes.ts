@@ -68,12 +68,16 @@ export function parseNotesIndex(frontmatter: unknown): NotesIndex {
 }
 
 const ILLEGAL = /[\\/:*?"<>|#^[\]]/g;
+/** Device names that Windows does not allow as a file name, with any extension. */
+const RESERVED_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
+const MAX_NOTE_NAME = 100;
 
 /** A readable file name from a typed title; " 2", " 3", … on a clash. */
 export function noteFileName(title: string, taken: (name: string) => boolean): string {
-  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim();
+  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_NAME).trim();
   if (!base) throw new Error("Note name is required");
   if (base.startsWith(".")) throw new Error("Note name can't start with a dot");
+  if (RESERVED_NAME.test(base)) throw new Error(`"${base}" is a reserved file name on Windows; choose another`);
   let name = `${base}.md`;
   for (let suffix = 2; taken(name); suffix += 1) name = `${base} ${suffix}.md`;
   return name;

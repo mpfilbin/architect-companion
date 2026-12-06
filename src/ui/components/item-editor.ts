@@ -13,6 +13,12 @@ export function sameValue<T>(a: T, b: T): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** An edited draft with the id the saved item got (a new item may have been renumbered), so its next save updates it. */
+function keepingSavedId<T>(draft: T, saved: T): T {
+  const id = (saved as { id?: unknown } | null)?.id;
+  return typeof id === "string" && typeof draft === "object" && draft !== null ? { ...draft, id } : draft;
+}
+
 export type DiskSync<T> =
   | { kind: "unchanged" }
   | { kind: "replace"; value: T }
@@ -131,8 +137,9 @@ export class ItemEditor<T> {
     this.saving.set(true);
     try {
       const result = await this.options.project.run(async (store) => {
-        const value = await work(store, cloneValue(get(this.draft)));
-        this.setFromDisk(value);
+        const sent = cloneValue(get(this.draft));
+        const value = await work(store, cloneValue(sent));
+        this.setFromDisk(value, sent);
         return value;
       });
       if (!result.ok) return undefined;
@@ -156,9 +163,15 @@ export class ItemEditor<T> {
     return false;
   }
 
-  private setFromDisk(value: T): void {
+  /**
+   * `sent` is the draft that was saved. When the form has been edited since (typing during the save), those edits stay
+   * in the draft, which is then unsaved again, instead of being replaced by what was saved.
+   */
+  private setFromDisk(value: T, sent?: T): void {
     this.loaded.set(cloneValue(value));
-    this.draft.set(cloneValue(value));
+    const current = get(this.draft);
+    if (sent === undefined || sameValue(current, sent)) this.draft.set(cloneValue(value));
+    else this.draft.set(keepingSavedId(current, value));
     this.conflict.set(null);
   }
 }

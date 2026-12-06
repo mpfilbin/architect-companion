@@ -1,5 +1,6 @@
 import { diagramTitle } from "./diagrams";
 import { baseName, isValidItemPath } from "./folders";
+import { parseJsonText } from "./json-text";
 import { slugify } from "./slug";
 
 export const SKETCH_EXTENSION = ".tldr";
@@ -62,7 +63,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseSketch(text: string): { snapshot: unknown | null; problem?: string } {
   let value: unknown;
   try {
-    value = JSON.parse(text);
+    value = parseJsonText(text);
   } catch {
     return { snapshot: null, problem: "not valid JSON" };
   }

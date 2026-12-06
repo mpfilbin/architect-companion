@@ -20,8 +20,9 @@ export const ADR_SECTIONS: { key: AdrSectionKey; heading: string; hint: string }
 const KNOWN_KEYS = new Set(["id", "title", "status", "date", "supersedes", "supersededBy", "tags"]);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The date on the user's clock (not the UTC date, which is already tomorrow in the evening west of Greenwich), as YYYY-MM-DD. */
 export function today(now = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 /**
@@ -38,7 +39,7 @@ export function adrIdFromFileName(fileName: string): string {
 }
 
 export function titleFromFile(fileName: string): string {
-  const base = fileName.replace(/\.[^.]+$/, "").replace(/\.[^.]+$/, "");
+  const base = fileName.replace(/\.[^.]+$/, "");
   return base
     .split("-")
     .filter(Boolean)
@@ -177,7 +178,8 @@ export function parseAdr(fileName: string, raw: string, parseYaml: ParseYaml): {
     id,
     title: scalar(data.title) || titleFromFile(fileName),
     status: ADR_STATUSES.includes(status) ? status : "proposed",
-    date: scalar(data.date) || today(),
+    // A decision with no date stays without one (saving fills it in), so it does not get a new date on every read.
+    date: scalar(data.date),
     supersedes: scalar(data.supersedes),
     supersededBy: scalar(data.supersededBy),
     tags: tagList(data.tags),

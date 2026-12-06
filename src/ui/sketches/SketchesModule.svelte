@@ -97,6 +97,7 @@
     ondeleteitem={deleteOne}
     ondeletefolder={deleteFolderWithItems}
     onmove={move}
+    app={host.app}
   />
   <div class="ac-sketch-main">
     {#if item && item !== moving}

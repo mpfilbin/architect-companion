@@ -33,7 +33,8 @@
   const current = project.current;
   let active = $derived(tab && TABS.some((t) => t.id === tab) ? tab : "register");
   let items = $derived($current?.snapshot.requirements.items ?? []);
-  let flags = $derived(qualifyAll(items));
+  // A rejected requirement is not going to be built, so it is not asked to be qualified (the Overview agrees).
+  let flags = $derived(qualifyAll(items.filter((item) => item.status !== "rejected")));
   let seed = $state<{ type: RequirementType; notes: string } | null>(null);
 
   const label = <T extends string>(list: { value: T; label: string }[], value: T) =>
@@ -78,7 +79,8 @@
           {#each items as entry, index (`${index}-${entry.id}`)}
             <tr onclick={() => onroute(entry.id, active)}>
               <td class="ac-adr-id">{entry.id}</td>
-              <td>{entry.statement}</td>
+              <!-- A button, so the register can be opened from the keyboard; its click reaches the row's handler. -->
+              <td><button class="ac-link">{entry.statement || "Untitled"}</button></td>
               <td>{label(REQUIREMENT_TYPES, entry.type)}</td>
               <td>{label(REQUIREMENT_PRIORITIES, entry.priority)}</td>
               <td>{label(REQUIREMENT_STATUSES, entry.status)}</td>

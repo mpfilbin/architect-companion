@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { App } from "obsidian";
   import type { SvelteSet } from "svelte/reactivity";
   import { diagramTypeLabel } from "../../domain/catalog";
   import type { DiagramInfo } from "../../domain/diagrams";
@@ -17,6 +18,7 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    app,
   }: {
     diagrams: DiagramInfo[];
     folders: string[];
@@ -30,8 +32,9 @@
     ondeleteitem: (fileName: string) => void;
     ondeletefolder: (folder: string) => void;
     onmove: (fileName: string, folder: string) => void;
+    app?: App;
   } = $props();
   let items = $derived(diagrams.map((d) => ({ fileName: d.fileName, title: d.title, detail: diagramTypeLabel(d.type) })));
 </script>
 
-<FileList heading="Diagrams" noun="diagram" kind="diagram" itemIcon="workflow" {items} {folders} {closed} {active} {onopen} {onnew} {onnewfolder} {onrenamefolder} {onrenameitem} {ondeleteitem} {ondeletefolder} {onmove} />
+<FileList heading="Diagrams" noun="diagram" kind="diagram" itemIcon="workflow" {items} {folders} {closed} {active} {onopen} {onnew} {onnewfolder} {onrenamefolder} {onrenameitem} {ondeleteitem} {ondeletefolder} {onmove} {app} />

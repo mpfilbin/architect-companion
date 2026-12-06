@@ -13,6 +13,8 @@ export function addHelpIcon(parent: HTMLElement, text: string): HTMLElement {
   setIcon(icon, "help-circle");
   setTooltip(icon, text, { placement: "top" });
   icon.setAttribute("aria-label", text);
+  // Inside a <label>, a click would be passed on to the field: on a date field that opens the calendar.
+  icon.addEventListener("click", (event) => event.preventDefault());
   parent.appendChild(icon);
   return icon;
 }

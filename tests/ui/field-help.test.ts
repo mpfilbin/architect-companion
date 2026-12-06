@@ -45,6 +45,19 @@ describe("help icons", () => {
     expectHelpIcon(addHelpIcon(parent, "What this field collects."));
   });
 
+  it("does not pass a click on the icon to the field its label belongs to", () => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    const onclick = vi.fn();
+    input.addEventListener("click", onclick);
+    label.append(input);
+    const icon = addHelpIcon(label, "Help.");
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    icon.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onclick).not.toHaveBeenCalled();
+  });
+
   it("marks a Setting row as a field, keeping its name", () => {
     const setting = fieldHelp(new Setting(document.createElement("div")).setName("Name"), "project.name");
     expect(setting.nameEl.textContent).toBe("Name");

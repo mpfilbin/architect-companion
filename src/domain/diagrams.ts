@@ -44,9 +44,9 @@ export function diagramExtension(type: string): string {
   return DIAGRAM_TYPE_EXTENSIONS[type];
 }
 
-/** The app's titleFromFile: drop extensions, split on "-", capitalize each part. */
+/** The app's titleFromFile: drop the extension, split on "-", capitalize each part. */
 export function diagramTitle(fileName: string): string {
-  const base = fileName.replace(/\.[^.]+$/, "").replace(/\.[^.]+$/, "");
+  const base = fileName.replace(/\.[^.]+$/, "");
   return base
     .split("-")
     .filter(Boolean)

@@ -140,6 +140,19 @@ describe("ProjectStore notes", () => {
     expect(await store.readNote("Team/B.md")).toBe("beta");
   });
 
+  it("does not offer, and refuses to link or report, a note whose name a link cannot hold", async () => {
+    const { vault, store } = await setup();
+    await vault.seed("Team/C# guidelines.md", "c");
+    await vault.seed("Team/Plain.md", "p");
+    await vault.seed("P/notes/Q|A.md", "q");
+    expect(store.linkCandidates().map((f) => f.path)).toEqual(["Team/Plain.md"]);
+    await expect(store.linkNote("Team/C# guidelines.md")).rejects.toThrow("has characters a link cannot hold (# ^ [ ] |); rename it first");
+    await expect(store.setInReport("P/notes/Q|A.md", true)).rejects.toThrow("rename it first");
+    const index = vault.text(`P/${NOTES_INDEX}`)!;
+    expect(index).toContain("linked: []");
+    expect(index).toContain("report: []");
+  });
+
   it("offers link candidates outside the project, not already linked", async () => {
     const { vault, store } = await setup();
     await vault.seed("Team/B.md", "b");

@@ -2,6 +2,8 @@ import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, 
 import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
+import { parseJsonText } from "../domain/json-text";
+import { pathTaken } from "./path-taken";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
 import { blankChangeRequest } from "../domain/change-requests";
@@ -156,11 +158,14 @@ function withoutRetired(relative: string, parsed: unknown): unknown {
 
 function parsedOr(text: string, fallback: unknown): unknown {
   try {
-    return JSON.parse(text);
+    return parseJsonText(text);
   } catch {
     return fallback;
   }
 }
+
+/** Characters that end a note's name inside a [[wikilink]]. */
+const CANNOT_BE_LINKED = /[#^[\]|]/;
 
 function cannotSave(relative: string): string {
   return `${relative} could not be read; fix or remove it before saving`;
@@ -195,6 +200,13 @@ function shapeProblem(relative: string, parsed: unknown, normalized: unknown): s
     if (!Array.isArray(raw)) return `"${key}" is not a list`;
     const dropped = raw.length - doc[key].length;
     if (dropped > 0) return `${dropped} ${dropped === 1 ? "entry" : "entries"} in "${key}" could not be loaded (missing an id?)`;
+    // Deleting or replacing goes by id, so two entries with one id would be deleted together or only one of them edited.
+    const seen = new Set<string>();
+    for (const entry of doc[key] as { id?: unknown }[]) {
+      if (typeof entry.id !== "string") continue;
+      if (seen.has(entry.id)) return `"${key}" has more than one entry with the id ${entry.id}`;
+      seen.add(entry.id);
+    }
   }
   return null;
 }
@@ -261,7 +273,7 @@ export class ProjectStore {
     if (!trimmed) throw new Error("Project name is required");
     const parent = normalizePath(parentPath || "/");
     const root = parent === "/" ? slugify(trimmed) : `${parent}/${slugify(trimmed)}`;
-    if (app.vault.getAbstractFileByPath(root)) {
+    if (pathTaken(app.vault, root)) {
       throw new Error("A folder with that name already exists in the chosen location");
     }
     const store = new ProjectStore(app, root);
@@ -289,11 +301,11 @@ export class ProjectStore {
     if (!file) throw new Error(NOT_A_PROJECT);
     let value: unknown;
     try {
-      value = JSON.parse(await this.app.vault.cachedRead(file));
+      value = parseJsonText(await this.app.vault.cachedRead(file));
       this.unreadable.delete(PROJECT_FILES.meta);
-    } catch {
+    } catch (error) {
       this.unreadable.add(PROJECT_FILES.meta);
-      throw new Error(`${PROJECT_FILES.meta} could not be read`);
+      throw new Error(`${PROJECT_FILES.meta} could not be read: ${errorText(error)}`);
     }
     return normalizeMeta(value, this.root);
   }
@@ -390,7 +402,7 @@ export class ProjectStore {
     if (!fileName) {
       id = nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]);
       fileName = adrFileName(id, title);
-      if (this.app.vault.getAbstractFileByPath(decisionPath(this.root, fileName))) {
+      if (pathTaken(this.app.vault, decisionPath(this.root, fileName))) {
         throw new Error("A decision with that file name already exists");
       }
     }
@@ -411,7 +423,12 @@ export class ProjectStore {
     await this.writeText(`decisions/${fileName}`, text);
     const superseded = applySupersede(adr, existing);
     // Never rewrite a decision whose frontmatter could not be parsed: that would discard it.
-    if (superseded && !this.problemMap.has(`decisions/${superseded.fileName}`)) {
+    // ...or one that was deleted meanwhile: writing it would bring it back.
+    if (
+      superseded &&
+      !this.problemMap.has(`decisions/${superseded.fileName}`) &&
+      this.app.vault.getFileByPath(decisionPath(this.root, superseded.fileName))
+    ) {
       await this.writeText(`decisions/${superseded.fileName}`, serializeAdr(superseded, stringifyYaml));
     }
     await this.touchMeta();
@@ -431,10 +448,7 @@ export class ProjectStore {
   private async doUpdateMeta(name: string, description: string): Promise<ProjectMeta> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
-    const current = await this.readMeta();
-    const next: ProjectMeta = { ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() };
-    await this.writeMeta(next);
-    return next;
+    return this.changeMeta((current) => ({ ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() }));
   }
 
   listDiagrams(): DiagramInfo[] {
@@ -458,7 +472,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
       this.requireFolder("diagrams", folder);
-      const fileName = joinPath(folder, diagramFileName(title, type, (name) => this.file(`diagrams/${joinPath(folder, name)}`) !== null));
+      const fileName = joinPath(folder, diagramFileName(title, type, (name) => pathTaken(this.app.vault, projectPath(this.root, `diagrams/${joinPath(folder, name)}`))));
       await this.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
       await this.touchMeta();
       return this.readDiagram(fileName);
@@ -596,7 +610,7 @@ export class ProjectStore {
     if (name === baseName(fileName)) return fileName;
     const target = joinPath(folderOf(fileName), name);
     const path = projectPath(this.root, `${module}/${target}`);
-    if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
+    if (pathTaken(this.app.vault, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
     await this.app.fileManager.renameFile(file, path);
     await this.touchMeta();
     return target;
@@ -608,7 +622,7 @@ export class ProjectStore {
     if (folderOf(fileName) === folder) return fileName;
     const target = joinPath(folder, baseName(fileName));
     const path = projectPath(this.root, `${module}/${target}`);
-    if (this.app.vault.getAbstractFileByPath(path)) throw new Error(`That folder already has a file named ${file.name}`);
+    if (pathTaken(this.app.vault, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
     await this.app.fileManager.renameFile(file, path);
     await this.touchMeta();
     return target;
@@ -631,7 +645,7 @@ export class ProjectStore {
   createSketch(title: string, folder = ""): Promise<SketchDoc> {
     return this.serialize(async () => {
       this.requireFolder("sketches", folder);
-      const fileName = joinPath(folder, sketchFileName(title, (name) => this.file(`sketches/${joinPath(folder, name)}`) !== null));
+      const fileName = joinPath(folder, sketchFileName(title, (name) => pathTaken(this.app.vault, projectPath(this.root, `sketches/${joinPath(folder, name)}`))));
       await this.writeText(`sketches/${fileName}`, "{}\n");
       await this.touchMeta();
       return this.readSketch(fileName);
@@ -689,6 +703,8 @@ export class ProjectStore {
    * same name (for example in notes/, next to the index) can't take the link over.
    */
   private indexEntry(file: TFile): string {
+    // Obsidian reads # as a heading, ^ as a block, | as an alias in a link, so such a note cannot be named by one.
+    if (CANNOT_BE_LINKED.test(file.path)) throw new Error(`"${file.name}" has characters a link cannot hold (# ^ [ ] |); rename it first`);
     return this.entryForPath(file.path);
   }
 
@@ -851,7 +867,7 @@ export class ProjectStore {
       const directory = folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER;
       // The index's own name counts as taken even before the index exists (case-insensitively, as on macOS/Windows).
       const taken = (candidate: string) =>
-        `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || this.file(`${directory}/${candidate}`) !== null;
+        `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || pathTaken(this.app.vault, projectPath(this.root, `${directory}/${candidate}`));
       const name = noteFileName(title, taken);
       await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
       await this.touchMeta();
@@ -871,7 +887,7 @@ export class ProjectStore {
       const name = noteFileName(title, () => false);
       if (name === file.name) return path;
       const target = joinPath(folderOf(file.path), name);
-      if (target.toLowerCase() === this.indexPath().toLowerCase() || this.app.vault.getAbstractFileByPath(target)) {
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.app.vault, target, file.path)) {
         throw new Error(`A note named ${name} already exists in that folder`);
       }
       return this.relocateNote(file, target);
@@ -885,7 +901,7 @@ export class ProjectStore {
       this.requireFolder("notes", folder);
       const target = `${projectPath(this.root, folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER)}/${file.name}`;
       if (target === file.path) return path;
-      if (target.toLowerCase() === this.indexPath().toLowerCase() || this.app.vault.getAbstractFileByPath(target)) {
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.app.vault, target, file.path)) {
         throw new Error(`That folder already has a file named ${file.name}`);
       }
       return this.relocateNote(file, target);
@@ -965,7 +981,7 @@ export class ProjectStore {
     const linked = new Set(this.lastLinked.map((file) => file.path));
     return this.app.vault
       .getFiles()
-      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path))
+      .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path) && !CANNOT_BE_LINKED.test(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
   }
 
@@ -1101,7 +1117,7 @@ export class ProjectStore {
     const file = this.file(relative);
     if (!file) return normalize(null);
     try {
-      const parsed: unknown = JSON.parse(await this.app.vault.cachedRead(file));
+      const parsed: unknown = parseJsonText(await this.app.vault.cachedRead(file));
       const normalized = normalize(parsed);
       const problem = shapeProblem(relative, parsed, normalized);
       if (problem) {
@@ -1133,7 +1149,7 @@ export class ProjectStore {
       await this.app.vault.process(existing, (data) => {
         let parsed: unknown;
         try {
-          parsed = JSON.parse(data);
+          parsed = parseJsonText(data);
         } catch {
           this.unreadable.add(relative);
           throw new Error(cannotSave(relative));
@@ -1470,40 +1486,46 @@ export class ProjectStore {
   /** Remembers that `id` belonged to an item that is gone, best-effort like touchMeta: the delete has happened. */
   private async retire(id: string): Promise<void> {
     try {
-      const meta = await this.readMeta();
-      if (!meta.retiredIds.includes(id)) await this.writeMeta({ ...meta, retiredIds: [...meta.retiredIds, id] });
+      await this.changeMeta((meta) => (meta.retiredIds.includes(id) ? meta : { ...meta, retiredIds: [...meta.retiredIds, id] }));
     } catch {
       // architect.json is unreadable or couldn't be written; the next load reports it.
     }
   }
 
-  /** Rewrites architect.json, keeping fields this version does not know. Refuses a file that doesn't parse. */
   /** Stamps the project with at least this format version, so an older version opens it read-only. Fails the save if it cannot. */
   private async requireFormat(version: number): Promise<void> {
-    const meta = await this.readMeta();
-    if (meta.schemaVersion >= version) return;
-    await this.writeMeta({ ...meta, schemaVersion: version });
+    await this.changeMeta((meta) => (meta.schemaVersion >= version ? meta : { ...meta, schemaVersion: version }));
   }
 
-  private async writeMeta(meta: ProjectMeta): Promise<void> {
+  /**
+   * Changes architect.json from the text on disk, read inside `vault.process`, never from a cached read (which can be
+   * older than the file when it was changed outside Obsidian: a stale copy would write an old name or format back).
+   * Fields this version does not know are kept. Refuses a file that doesn't parse, or one a newer version stamped.
+   */
+  private async changeMeta(change: (current: ProjectMeta) => ProjectMeta): Promise<ProjectMeta> {
     if (this.unreadable.has(PROJECT_FILES.meta)) {
       throw new Error(cannotSave(PROJECT_FILES.meta));
     }
     const file = this.file(PROJECT_FILES.meta);
     if (!file) throw new Error(NOT_A_PROJECT);
+    let result!: ProjectMeta;
     await this.app.vault.process(file, (data) => {
       let onDisk: unknown;
       try {
-        onDisk = JSON.parse(data);
+        onDisk = parseJsonText(data);
       } catch {
         this.unreadable.add(PROJECT_FILES.meta);
         throw new Error(cannotSave(PROJECT_FILES.meta));
       }
       if (isNewerFormat(onDisk)) throw new Error(NEWER_FORMAT);
+      const current = normalizeMeta(onDisk, this.root);
+      result = change(current);
+      if (result === current) return data;
       // Nothing is written for a project that has never deleted a numbered item.
-      const { retiredIds, ...rest } = meta;
-      return json(keepUnknownFields(onDisk, retiredIds.length > 0 ? meta : rest));
+      const { retiredIds, ...rest } = result;
+      return json(keepUnknownFields(onDisk, retiredIds.length > 0 ? result : rest));
     });
+    return result;
   }
 
   private async writeText(relative: string, text: string): Promise<void> {
@@ -1524,8 +1546,7 @@ export class ProjectStore {
    */
   private async touchMeta(): Promise<void> {
     try {
-      const meta = await this.readMeta();
-      await this.writeMeta({ ...meta, updated: new Date().toISOString() });
+      await this.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString() }));
     } catch {
       // architect.json is unreadable or couldn't be written; the next load reports it.
     }

@@ -298,7 +298,7 @@ export function sortedRisks(items: ArchitectureRisk[]): ArchitectureRisk[] {
     if (closed !== 0) return closed;
     const impact = impactRank(residualImpact(right)) - impactRank(residualImpact(left));
     if (impact !== 0) return impact;
-    return left.id.localeCompare(right.id);
+    return left.id.localeCompare(right.id, undefined, { numeric: true });
   });
 }
 
