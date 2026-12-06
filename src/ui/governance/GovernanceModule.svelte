@@ -64,7 +64,7 @@
     <span class="ac-spacer"></span>
     <button class="mod-cta ac-add" onclick={() => onroute("", active)}>{active === "changes" ? "Add change request" : "Add compliance review"}</button>
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "changes"}
     {#if requests.length === 0}
       <div class="ac-empty">
@@ -108,4 +108,5 @@
       </tbody>
     </table>
   {/if}
+  </Tabs>
 {/if}

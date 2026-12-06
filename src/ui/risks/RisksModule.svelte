@@ -66,7 +66,7 @@
         : `${unacceptable.length} open risks still have an unacceptable residual impact.`}{" "}Each needs a further mitigation, or an explicit decision to proceed.
     </div>
   {/if}
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
 
   {#if active === "register"}
     {#if filter}
@@ -110,4 +110,5 @@
   {:else}
     <ProcessTab />
   {/if}
+  </Tabs>
 {/if}

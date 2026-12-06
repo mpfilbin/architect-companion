@@ -43,10 +43,11 @@
     <span class="ac-spacer"></span>
     {#if active === "stakeholders"}<button class="mod-cta ac-add" onclick={() => onroute("", "stakeholders")}>Add</button>{/if}
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "stakeholders"}
     <StakeholdersTab {project} onopen={(id) => onroute(id, "stakeholders")} />
   {:else}
     <VisionTab {host} {project} />
   {/if}
+  </Tabs>
 {/if}

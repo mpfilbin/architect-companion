@@ -167,6 +167,8 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-link { background: none; box-shadow: none; border: none; padding: 0; height: auto; color: var(--text-accent); cursor: pointer; text-align: left; white-space: normal; }
 .ac-link:hover { text-decoration: underline; }
 
+/* The panel of a tab group is a wrapper for assistive technology only; its content lays out as if it were not there. */
+.ac-tabpanel { display: contents; }
 .ac-tabs { display: flex; gap: var(--size-2-2); border-bottom: var(--border-width) solid var(--background-modifier-border); margin-bottom: var(--size-4-4); }
 .ac-tab { background: transparent; box-shadow: none; border-radius: var(--radius-s) var(--radius-s) 0 0; color: var(--text-muted); }
 .ac-tab.is-active { color: var(--text-normal); border-bottom: 2px solid var(--interactive-accent); }

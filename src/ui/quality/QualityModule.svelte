@@ -135,7 +135,7 @@
     <span class="ac-spacer"></span>
     <button class="mod-cta ac-add" disabled={available.length === 0} onclick={openAdd}>Add characteristic</button>
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "attributes"}
     {#if driving > 3}
       <div class="ac-callout ac-callout-orange">
@@ -206,4 +206,5 @@
       {/each}
     {/if}
   {/if}
+  </Tabs>
 {/if}

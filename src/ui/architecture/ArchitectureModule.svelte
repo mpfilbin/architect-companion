@@ -49,7 +49,7 @@
     <h2>Architecture</h2>
     <span class="ac-muted">{styleById(doc.primaryStyleId)?.name || "No primary style"}</span>
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "styles"}
     <div class="ac-split">
       <StyleList {selectedId} primaryStyleId={doc.primaryStyleId} onselect={(id) => (selectedId = id)} />
@@ -64,4 +64,5 @@
   {:else}
     <CompareTab {doc} {items} />
   {/if}
+  </Tabs>
 {/if}

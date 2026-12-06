@@ -64,7 +64,7 @@
     <span class="ac-spacer"></span>
     <button class="mod-cta ac-add" onclick={() => openNew()}>Add</button>
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
 
   {#if active === "register"}
     {#if items.length === 0}
@@ -130,4 +130,5 @@
       {/each}
     {/if}
   {/if}
+  </Tabs>
 {/if}
