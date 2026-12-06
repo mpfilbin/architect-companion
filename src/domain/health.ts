@@ -4,13 +4,14 @@ import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
 import { brokenReferences, plannedTooEarly, uncoveredGaps } from "./roadmap";
 import { isUnexplained } from "./principles";
+import { unrecordedFindings } from "./reviews";
 import { isUnheard } from "./stakeholders";
 import type { ProjectData } from "./types";
 import { isOpen, residualClass } from "./risks";
 import { danglingLinks } from "./traceability";
 
 export type HealthTone = "red" | "orange" | "yellow";
-export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps" | "/roadmap";
+export type HealthTarget = "/architecture" | "/risks" | "/decisions" | "/quality" | "/requirements" | "/principles" | "/vision/stakeholders" | "/architecture/gaps" | "/roadmap" | "/governance";
 
 export interface HealthIssue {
   id: string;
@@ -93,6 +94,7 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
     ...data.requirements.items.flatMap((item) => item.adrIds),
     ...data.quality.items.flatMap((item) => item.adrIds),
     ...data.principles.items.flatMap((item) => linkedIds(item.links, "decision")),
+    ...data.reviews.items.flatMap((item) => linkedIds(item.links, "decision")),
   ];
   const dangling = danglingLinks(allLinks, data.adrs);
   if (dangling.length) {
@@ -103,6 +105,18 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
       detail: `Decision ${[...new Set(dangling)].join(", ")} no longer exists. Relink or remove it.`,
       count: dangling.length,
       to: "/decisions",
+    });
+  }
+
+  const unrecorded = unrecordedFindings(data.reviews.items);
+  if (unrecorded.length) {
+    issues.push({
+      id: "reviews-unrecorded",
+      tone: "yellow",
+      title: `${unrecorded.length} ${plural(unrecorded.length, "review", "reviews")} with a departure or non-compliance ${plural(unrecorded.length, "has", "have")} no decision recorded`,
+      detail: unrecorded.map((item) => `${item.id} ${item.name}`).join(", "),
+      count: unrecorded.length,
+      to: "/governance",
     });
   }
 

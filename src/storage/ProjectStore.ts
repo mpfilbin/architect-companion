@@ -4,6 +4,7 @@ import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
+import { blankReview } from "../domain/reviews";
 import { blankTransition, blankWorkPackage } from "../domain/roadmap";
 import { blankStakeholder } from "../domain/stakeholders";
 import {
@@ -48,6 +49,7 @@ import {
   normalizeArchitecture,
   normalizeMeta,
   normalizePrinciples,
+  normalizeReviews,
   normalizeRoadmap,
   normalizeStakeholders,
   normalizeVision,
@@ -68,6 +70,8 @@ import {
   type BuildingBlock,
   type Principle,
   type PrinciplesDoc,
+  type ComplianceReview,
+  type ReviewsDoc,
   type RoadmapDoc,
   type Stakeholder,
   type StakeholdersDoc,
@@ -166,6 +170,7 @@ const COLLECTIONS: Record<string, string[]> = {
   [PROJECT_FILES.principles]: ["items"],
   [PROJECT_FILES.stakeholders]: ["items"],
   [PROJECT_FILES.roadmap]: ["transitions", "workPackages"],
+  [PROJECT_FILES.reviews]: ["items"],
 };
 
 /**
@@ -269,11 +274,12 @@ export class ProjectStore {
     const meta = await this.readMeta();
     if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
     else this.problemMap.delete(PROJECT_FILES.meta);
-    const [vision, stakeholders, principles, roadmap, architecture, quality, requirements, risks, adrs] = await Promise.all([
+    const [vision, stakeholders, principles, roadmap, reviews, architecture, quality, requirements, risks, adrs] = await Promise.all([
       this.readJson(PROJECT_FILES.vision, normalizeVision),
       this.readJson(PROJECT_FILES.stakeholders, normalizeStakeholders),
       this.readJson(PROJECT_FILES.principles, normalizePrinciples),
       this.readJson(PROJECT_FILES.roadmap, normalizeRoadmap),
+      this.readJson(PROJECT_FILES.reviews, normalizeReviews),
       this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
       this.readJson(PROJECT_FILES.quality, normalizeQuality),
       this.readJson(PROJECT_FILES.requirements, normalizeRequirements),
@@ -287,6 +293,7 @@ export class ProjectStore {
       stakeholders,
       principles,
       roadmap,
+      reviews,
       architecture,
       quality,
       requirements,
@@ -964,6 +971,32 @@ export class ProjectStore {
         return { items: replaceById(d.items, saved) };
       });
       return doc.items.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  /** Saves a compliance review by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertReview(item: ComplianceReview, options: { isNew?: boolean } = {}): Promise<ComplianceReview> {
+    return this.serialize(async () => {
+      if (!item.name.trim()) throw new Error("Review name is required");
+      let saved: ComplianceReview = {
+        ...item,
+        name: item.name.trim(),
+        date: item.date.trim(),
+        reviewer: item.reviewer.trim(),
+        // The outcome only means something once the review is done.
+        outcome: item.status === "done" ? item.outcome : "not-assessed",
+      };
+      const doc = await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => {
+        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankReview(items).id) };
+        return { items: replaceById(d.items, saved) };
+      });
+      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
+    });
+  }
+
+  deleteReview(id: string): Promise<void> {
+    return this.serialize(async () => {
+      await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => ({ items: removeById(d.items, id) }));
     });
   }
 

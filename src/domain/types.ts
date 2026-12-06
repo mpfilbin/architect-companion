@@ -11,6 +11,7 @@ export interface ProjectSummary {
     workPackagesDone: number;
     stakeholders: number;
     principles: number;
+    reviews: number;
     decisions: number;
     characteristics: number;
     requirements: number;
@@ -175,6 +176,32 @@ export interface PrinciplesDoc {
   items: Principle[];
 }
 
+export type ReviewStatus = "planned" | "in-progress" | "done";
+/** What a compliance review found. "Not assessed" until it is done and judged. */
+export type ReviewOutcome = "not-assessed" | "compliant" | "departure" | "non-compliant";
+
+/** A check, in ADM phase G, that delivered work conforms to the architecture. */
+export interface ComplianceReview {
+  id: string;
+  name: string;
+  status: ReviewStatus;
+  outcome: ReviewOutcome;
+  /** When it was held, as a date (YYYY-MM-DD); empty when not set. Text written by hand in an earlier build is kept as it is. */
+  date: string;
+  reviewer: string;
+  workPackageIds: string[];
+  blockIds: string[];
+  findings: string;
+  /** For a departure: what differs and why it is accepted. */
+  departure: string;
+  links: ItemLink[];
+  notes: string;
+}
+
+export interface ReviewsDoc {
+  items: ComplianceReview[];
+}
+
 export type Level = "high" | "medium" | "low";
 
 export interface Stakeholder {
@@ -328,6 +355,7 @@ export interface ProjectData {
   stakeholders: StakeholdersDoc;
   principles: PrinciplesDoc;
   roadmap: RoadmapDoc;
+  reviews: ReviewsDoc;
   architecture: ArchitectureDoc;
   adrs: Adr[];
   quality: QualityDoc;

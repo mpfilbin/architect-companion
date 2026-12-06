@@ -62,7 +62,7 @@ describe("AdmModule", () => {
 
   it("offers nothing to open for a phase that is not covered yet, and says so plainly", async () => {
     const { row } = await setup();
-    for (const id of ["G", "H"]) {
+    for (const id of ["H"]) {
       expect(row(id).querySelector(".ac-adm-open")).toBeNull();
       expect(row(id).querySelector(".ac-adm-line")?.textContent).toBe("Not covered yet");
       expect(row(id).classList.contains("is-uncovered")).toBe(true);
@@ -76,6 +76,14 @@ describe("AdmModule", () => {
     expect(target.querySelector(".ac-adm-note")).toBeNull();
     click(row("B").querySelector<HTMLButtonElement>(".ac-adm-open")!);
     expect(onnavigate).toHaveBeenCalledWith("architecture", null, "blocks");
+  });
+
+  it("covers phase G with the compliance reviews, opening Governance", async () => {
+    const { row, onnavigate } = await setup();
+    expect(row("G").querySelector(".ac-adm-line")?.textContent).toBe("0 reviews · 0 non-compliant");
+    expect(row("G").classList.contains("is-uncovered")).toBe(false);
+    click(row("G").querySelector<HTMLButtonElement>(".ac-adm-open")!);
+    expect(onnavigate).toHaveBeenCalledWith("governance", null, null);
   });
 
   it("shows open risks on their phase, opening the Risks module, but not closed ones", async () => {
@@ -183,7 +191,7 @@ describe("AdmModule", () => {
 
     it("says a phase is not covered yet, with its guidance but nothing to open", async () => {
       const { target } = await setup();
-      for (const id of ["G", "H"]) {
+      for (const id of ["H"]) {
         choose(target, id);
         expect(details(target).querySelector(".ac-adm-detail-line")?.textContent, id).toBe("Not covered yet");
         expect(details(target).querySelector(".ac-adm-detail-open"), id).toBeNull();

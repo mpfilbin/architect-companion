@@ -3,8 +3,10 @@ import type {
   ArchitectureRisk,
   BuildingBlock,
   ItemLink,
+  ComplianceReview,
   Principle,
   PrinciplesDoc,
+  ReviewsDoc,
   RoadmapDoc,
   Stakeholder,
   StakeholdersDoc,
@@ -237,6 +239,32 @@ function normalizePrinciple(value: unknown): Principle | null {
 export function normalizePrinciples(value: unknown): PrinciplesDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizePrinciple) };
+}
+
+const REVIEW_STATUS_IDS = ["planned", "in-progress", "done"] as const;
+const REVIEW_OUTCOME_IDS = ["not-assessed", "compliant", "departure", "non-compliant"] as const;
+
+function normalizeReview(value: unknown): ComplianceReview | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    status: oneOf(value.status, REVIEW_STATUS_IDS, "planned"),
+    outcome: oneOf(value.outcome, REVIEW_OUTCOME_IDS, "not-assessed"),
+    date: asString(value.date),
+    reviewer: asString(value.reviewer),
+    workPackageIds: asStringList(value.workPackageIds),
+    blockIds: asStringList(value.blockIds),
+    findings: asString(value.findings),
+    departure: asString(value.departure),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeReviews(value: unknown): ReviewsDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeReview) };
 }
 
 const LEVEL_IDS = ["high", "medium", "low"] as const;
