@@ -99,6 +99,9 @@ export function openRenameFolder(request: RenameFolderRequest): void {
   }).open();
 }
 
+/** What a module's items are called. */
+export type ItemNoun = "diagram" | "sketch" | "note";
+
 /** What renaming or deleting an item or a folder needs to know about the module showing it. */
 interface OpenItemRequest {
   host: WorkspaceHost;
@@ -128,9 +131,11 @@ async function releaseOpenItem(request: OpenItemRequest, affected: (path: string
 }
 
 export interface RenameItemRequest extends OpenItemRequest {
-  noun: "diagram" | "sketch";
+  noun: ItemNoun;
   fileName: string;
   title: string;
+  /** Whether a typed name can be used; by default, anything not blank. */
+  isValid?: (value: string) => boolean;
   /** Renames the file and resolves to its new path. */
   rename: (store: ProjectStore, title: string) => Promise<string>;
 }
@@ -147,11 +152,11 @@ export function openRenameItem(request: RenameItemRequest): void {
       else request.setMoving(null);
     }
     return result.ok;
-  }).open();
+  }, request.isValid).open();
 }
 
 export interface DeleteItemRequest extends OpenItemRequest {
-  noun: "diagram" | "sketch";
+  noun: ItemNoun;
   fileName: string;
   title: string;
   remove: (store: ProjectStore) => Promise<void>;
@@ -176,15 +181,15 @@ export async function deleteItem(request: DeleteItemRequest): Promise<void> {
 export interface DeleteFolderRequest extends OpenItemRequest {
   module: FolderModule;
   folder: string;
-  noun: "diagram" | "sketch";
-  /** How many diagrams or sketches are in it, at any depth. */
+  noun: ItemNoun;
+  /** How many diagrams, sketches or notes are in it, at any depth. */
   count: number;
 }
 
 /** Asks, then deletes a folder with everything in it. If the open item is inside, the module goes back to its list. */
 export async function deleteFolder(request: DeleteFolderRequest): Promise<void> {
   const { host, project, module, folder, noun, count } = request;
-  const plural = noun === "sketch" ? "sketches" : "diagrams";
+  const plural = `${noun}${noun === "sketch" ? "es" : "s"}`;
   const what = count === 0 ? "It is empty." : `Its ${count} ${count === 1 ? noun : plural}, and any folders inside it, will be deleted too.`;
   const sure = await confirmAction(host.app, {
     title: `Delete ${folderLabel(folder)}?`,

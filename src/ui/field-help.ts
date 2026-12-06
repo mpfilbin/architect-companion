@@ -155,6 +155,7 @@ export const FIELD_HELP = {
   "diagram.format": "SVG keeps the diagram as sharp vector graphics; PNG makes an image that works anywhere.",
   "diagram.mermaidFormat": "PNG (image) has a white background; PNG (transparent) has none. SVG keeps the diagram as sharp vector graphics.",
   "sketch.name": "The sketch's name. It becomes the .tldr file name in the project's sketches folder.",
+  "note.folder": "The folder in the project's notes folder to create the note in. Top level means no folder.",
   "sketch.folder": "The folder in the project's sketches folder to create the sketch in. Top level means no folder.",
   "sketch.format": "SVG keeps the sketch as vector graphics. PNG makes an image, with a white or a transparent background.",
   "folder.name": "The folder's name, such as \"Payments\". It is created as a folder in your vault, spelled as you type it.",

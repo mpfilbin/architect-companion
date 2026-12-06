@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Menu } from "obsidian";
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
   import Icon from "./Icon.svelte";
 
-  type Item = { fileName: string; title: string; detail?: string };
+  type Item = { fileName: string; title: string; detail?: string; badge?: string };
 
   let {
     heading,
@@ -25,6 +25,10 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    forceOpen = false,
+    actions,
+    toolbar,
+    footer,
   }: {
     heading: string;
     noun: string;
@@ -51,6 +55,14 @@
     ondeletefolder?: (folder: string) => void;
     /** Moving an item by dragging it; items can't be dragged without it. */
     onmove?: (fileName: string, folder: string) => void;
+    /** Shows every folder open, whatever was closed: for a list narrowed by a search. */
+    forceOpen?: boolean;
+    /** Extra icon buttons in the header, before the collapse button. */
+    actions?: Snippet;
+    /** Below the header, above the tree: a search box. */
+    toolbar?: Snippet;
+    /** Below the tree: other lists that belong with this one. */
+    footer?: Snippet;
   } = $props();
   let collapsed = $state(false);
   /** The item of this list being dragged. Drags from anywhere else are ignored. */
@@ -144,7 +156,7 @@
 
 {#snippet branch(node: FolderNode<Item>)}
   {#each node.folders as folder (folder.path)}
-    {@const open = !closed.has(folder.path)}
+    {@const open = forceOpen || !closed.has(folder.path)}
     <div
       class="ac-folder"
       class:is-drop-target={dropTarget === folder.path}
@@ -191,7 +203,7 @@
     >
       {#if itemIcon}<span class="ac-item-icon"><Icon name={itemIcon} /></span>{/if}
       <span class="ac-style-text">
-        <span class="ac-file-title"><strong>{item.title}</strong></span>
+        <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-blue ac-file-badge">{item.badge}</span>{/if}</span>
         {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}
       </span>
     </button>
@@ -216,10 +228,13 @@
       {#if onnewfolder}
         <button class="clickable-icon ac-new-folder" aria-label="New folder" title="New folder" onclick={() => onnewfolder()}><Icon name="folder-plus" /></button>
       {/if}
+      {@render actions?.()}
       <button class="clickable-icon" aria-label="Collapse {noun} list" title="Collapse {noun} list" onclick={() => (collapsed = true)}><Icon name="chevrons-left" /></button>
     </div>
+    {@render toolbar?.()}
     {#if items.length === 0 && folders.length === 0 && empty}<p class="ac-muted">{empty}</p>{/if}
     {@render branch(tree)}
+    {@render footer?.()}
     <!-- Below the items, so showing it doesn't shift the one being dragged. -->
     {#if dragging !== null && folderOf(dragging) !== ""}<div class="ac-drop-top">Move to top level</div>{/if}
   {/if}

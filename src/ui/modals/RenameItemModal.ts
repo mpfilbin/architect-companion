@@ -10,9 +10,10 @@ export class RenameItemModal extends FormModal {
 
   constructor(
     app: App,
-    private readonly noun: "diagram" | "sketch",
+    private readonly noun: "diagram" | "sketch" | "note",
     title: string,
     private readonly onsubmit: (name: string) => Promise<boolean>,
+    private readonly isValid: (value: string) => boolean = (value) => value.trim() !== "",
   ) {
     super(app);
     this.name = title;
@@ -22,7 +23,7 @@ export class RenameItemModal extends FormModal {
     this.titleEl.setText(`Rename ${this.noun}`);
     fieldHelp(new Setting(this.contentEl).setName("Name"), `${this.noun}.name`).addText((text) => {
       text.setValue(this.name).onChange((value) => (this.name = value));
-      markRequired(text.inputEl);
+      markRequired(text.inputEl, this.isValid);
       // Starts on the current name, selected, so typing replaces it.
       window.setTimeout(() => {
         text.inputEl.focus();
