@@ -188,8 +188,10 @@ describe("DiagramEditor", () => {
 
   it("has a menu bar with Diagram and Tools menus, and no loose action buttons in the header", async () => {
     const { target } = await setup();
-    const bar = target.querySelector("nav.ac-menubar")!;
+    const bar = target.querySelector(".ac-menubar")!;
+    expect(bar.getAttribute("role")).toBe("menubar");
     expect(bar.getAttribute("aria-label")).toBe("Diagram menu");
+    expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.getAttribute("role"))).toEqual(["menuitem", "menuitem"]);
     expect([...bar.querySelectorAll(".ac-menubar-item")].map((button) => button.textContent?.trim())).toEqual(["Diagram", "Tools"]);
     expect(target.querySelector(".ac-module-header")!.querySelectorAll("button")).toHaveLength(1);
     expect(target.querySelector(".ac-module-header .ac-actions")).toBeNull();
@@ -235,7 +237,7 @@ describe("DiagramEditor", () => {
     const { target } = await setup();
     const [first, second] = [...target.querySelectorAll<HTMLButtonElement>(".ac-menubar-item")];
     first.focus();
-    const press = (key: string) => target.querySelector("nav")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    const press = (key: string) => target.querySelector(".ac-menubar")!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     press("ArrowRight");
     expect(document.activeElement).toBe(second);
     press("ArrowRight");

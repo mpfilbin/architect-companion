@@ -44,10 +44,11 @@
   }
 </script>
 
-<nav class="ac-menubar" aria-label={label} bind:this={bar} {onkeydown}>
+<div class="ac-menubar" role="menubar" aria-label={label} tabindex="-1" bind:this={bar} {onkeydown}>
   {#each menus as spec (spec.id)}
     <button
       class="ac-menubar-item ac-menu-{spec.id}"
+      role="menuitem"
       aria-haspopup="menu"
       aria-expanded={openId === spec.id}
       onclick={(event) => open(spec, event.currentTarget)}
@@ -58,4 +59,4 @@
   {/each}
   <span class="ac-spacer"></span>
   {@render children?.()}
-</nav>
+</div>
