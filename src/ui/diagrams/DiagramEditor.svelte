@@ -25,7 +25,7 @@
 
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard });
-  const { source, conflict } = model;
+  const { source, conflict, reloads } = model;
 
   /** How long a success message stays; warnings and errors stay until the source changes. */
   const SUCCESS_MESSAGE_MS = 4000;
@@ -232,7 +232,7 @@
   style="--ac-source-fr: {share}fr; --ac-preview-fr: {rest}fr"
   bind:this={area}
 >
-  <SourceEditor text={$source} type={doc.type} onchange={(text) => model.edit(text)} />
+  <SourceEditor text={$source} type={doc.type} reloads={$reloads} onchange={(text) => model.edit(text)} />
   <!-- A window splitter: a focusable separator that the arrow keys move. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div

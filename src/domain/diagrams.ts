@@ -75,6 +75,11 @@ export function diagramFileName(title: string, type: string, taken: (name: strin
   return name;
 }
 
+/** Line breaks as "\n": CodeMirror reads "\r\n" and a bare "\r" as breaks too, so the editor and the file must agree. */
+export function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, "\n");
+}
+
 export function withTrailingNewline(text: string): string {
   return text.endsWith("\n") ? text : `${text}\n`;
 }

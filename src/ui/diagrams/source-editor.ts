@@ -2,6 +2,7 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@
 import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
 import { Annotation, EditorState, RangeSetBuilder, type Text } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { normalizeLineEndings } from "../../domain/diagrams";
 import { diagramSyntax } from "./syntax";
 
 /**
@@ -94,17 +95,22 @@ const tab = (view: EditorView): boolean => {
 };
 
 export interface SourceEditor {
-  /** Replaces the text without reporting it as an edit; does nothing when the text is unchanged. */
-  setText(text: string): void;
+  /**
+   * Replaces the text without reporting it as an edit; does nothing when the text is unchanged. A change that is
+   * undoable (the default, as for Format) can be undone with the keyboard; a `fresh` one (a reload from disk)
+   * starts the history again, because undoing back past a reload would bring back text the file no longer holds
+   * and save it over the newer file.
+   */
+  setText(text: string, options?: { fresh?: boolean }): void;
   destroy(): void;
 }
 
 export function createSourceEditor(parent: HTMLElement, options: { text: string; type: string; onchange: (text: string) => void }): SourceEditor {
   const syntax = diagramSyntax(options.type);
-  const view = new EditorView({
-    parent,
-    state: EditorState.create({
-      doc: options.text,
+  const createState = (doc: string, anchor = 0) =>
+    EditorState.create({
+      doc,
+      selection: { anchor: Math.min(anchor, doc.length) },
       extensions: [
         lineNumbers(),
         history(),
@@ -120,12 +126,18 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
           }
         }),
       ],
-    }),
-  });
+    });
+  const view = new EditorView({ parent, state: createState(normalizeLineEndings(options.text)) });
   return {
-    setText(text) {
-      if (text === view.state.doc.toString()) return;
-      view.dispatch({ changes: changesTo(view.state.doc, text), annotations: external.of(true) });
+    setText(text, { fresh = false } = {}) {
+      const next = normalizeLineEndings(text);
+      if (next === view.state.doc.toString()) return;
+      if (fresh) {
+        // A new state has no history; the cursor stays where it was, as far as the new text allows.
+        view.setState(createState(next, view.state.selection.main.head));
+        return;
+      }
+      view.dispatch({ changes: changesTo(view.state.doc, next), annotations: external.of(true) });
     },
     destroy() {
       view.destroy();

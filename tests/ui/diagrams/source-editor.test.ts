@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { undo } from "@codemirror/commands";
+import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSourceEditor, type SourceEditor } from "../../../src/ui/diagrams/source-editor";
 
@@ -77,5 +79,35 @@ describe("createSourceEditor", () => {
     editor!.setText("graph LR");
     expect(content.textContent).toBe("graph LR");
     expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it("holds a CRLF file with one line break per line, and setting the same text does nothing", () => {
+    const { content, onchange } = mount("graph TD\r\n  A-->B\r\n");
+    expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
+    editor!.setText("graph TD\r\n  A-->B\r\n");
+    editor!.setText("graph TD\n  A-->B\n");
+    expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
+    expect(onchange).not.toHaveBeenCalled();
+    editor!.setText("graph TD\r\n  A-->C\r\n");
+    expect(content.textContent).toBe("graph TD  A-->C");
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it("lets a replacement be undone, as Format is, but not a fresh one, as a reload from disk is", () => {
+    const { content, onchange } = mount("graph TD");
+    const view = EditorView.findFromDOM(content)!;
+    editor!.setText("graph LR");
+    expect(undo(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe("graph TD");
+    expect(onchange).toHaveBeenCalledTimes(1); // the undo is an edit, and is reported
+
+    onchange.mockClear();
+    tab(content);
+    expect(onchange).toHaveBeenCalledTimes(1);
+    editor!.setText("graph FROM DISK", { fresh: true });
+    expect(view.state.doc.toString()).toBe("graph FROM DISK");
+    expect(undo(view)).toBe(false);
+    expect(view.state.doc.toString()).toBe("graph FROM DISK");
+    expect(onchange).toHaveBeenCalledTimes(1); // the reload itself is not reported
   });
 });

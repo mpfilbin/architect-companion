@@ -1,10 +1,13 @@
 import { derived, get, writable, type Readable, type Writable } from "svelte/store";
-import { withTrailingNewline, type DiagramDoc } from "../../domain/diagrams";
+import { normalizeLineEndings, withTrailingNewline, type DiagramDoc } from "../../domain/diagrams";
 import { AutosaveFile } from "../components/autosave-file";
 import type { NavigationGuard } from "../navigation-guard";
 import type { ProjectState } from "../state";
 
 export const DIAGRAM_SAVE_DELAY = 600;
+
+/** The file's text as the editor holds it: "\n" line breaks (so a CRLF file does not look edited), newline-terminated. */
+const lf = (text: string): string => withTrailingNewline(normalizeLineEndings(text));
 const GONE = "That diagram no longer exists";
 
 /**
@@ -13,6 +16,8 @@ const GONE = "That diagram no longer exists";
  */
 export class DiagramEditorModel {
   readonly source: Writable<string>;
+  /** How many times the text was replaced from disk; the editor starts its undo history again each time. */
+  readonly reloads: Writable<number> = writable(0);
   readonly loaded: Writable<string>;
   readonly conflict: Writable<string | null>;
   readonly dirty: Readable<boolean>;
@@ -20,16 +25,19 @@ export class DiagramEditorModel {
 
   constructor(private readonly options: { project: ProjectState; doc: DiagramDoc; onclose: () => void; guard?: NavigationGuard; delay?: number }) {
     const { doc } = options;
-    this.source = writable(doc.source);
+    this.source = writable(normalizeLineEndings(doc.source));
     this.file = new AutosaveFile({
       project: options.project,
       title: doc.title,
-      initial: withTrailingNewline(doc.source),
-      draft: () => withTrailingNewline(get(this.source)),
-      read: async (store) => withTrailingNewline((await store.readDiagram(doc.fileName)).source),
+      initial: lf(doc.source),
+      draft: () => lf(get(this.source)),
+      read: async (store) => lf((await store.readDiagram(doc.fileName)).source),
       write: async (store, text) => (await store.saveDiagramSource(doc.fileName, text)).source,
       remove: (store) => store.deleteDiagram(doc.fileName),
-      apply: (disk) => this.source.set(disk),
+      apply: (disk) => {
+        this.source.set(disk);
+        this.reloads.update((count) => count + 1);
+      },
       goneMessage: GONE,
       onclose: options.onclose,
       guard: options.guard,
@@ -37,7 +45,7 @@ export class DiagramEditorModel {
     });
     this.loaded = this.file.loaded;
     this.conflict = this.file.conflict;
-    this.dirty = derived([this.source, this.loaded], ([source, loaded]) => withTrailingNewline(source) !== loaded);
+    this.dirty = derived([this.source, this.loaded], ([source, loaded]) => lf(source) !== loaded);
   }
 
   get fileName(): string {

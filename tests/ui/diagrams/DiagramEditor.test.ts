@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
+import { undo } from "@codemirror/commands";
+import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { menus, mermaidStub, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -65,6 +67,30 @@ describe("DiagramEditor", () => {
     await vi.waitFor(() => expect(target.querySelector(".ac-source .cm-content")!.textContent).toBe("@startumlactor A@enduml"));
     expect(target.querySelector(".ac-banner")).toBeNull();
     expect(env.vault.text("P/diagrams/flow.puml")).toBe("@startuml\nactor A\n@enduml\n");
+  });
+
+  it("opens a CRLF file with one line break per line, and the first edit adds none", async () => {
+    const { env, target } = await setup("flow.mmd", "graph TD\r\n  A-->B\r\n");
+    const content = target.querySelector<HTMLElement>(".ac-source .cm-content")!;
+    expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
+    content.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/flow.mmd")).toBe("  graph TD\n  A-->B\n"));
+  });
+
+  it("does not offer to undo a reload from disk, so a reload cannot be undone over the newer file", async () => {
+    const { env, project, target } = await setup("flow.mmd", "graph TD\n");
+    const content = target.querySelector<HTMLElement>(".ac-source .cm-content")!;
+    content.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    await vi.waitFor(() => expect(env.vault.text("P/diagrams/flow.mmd")).toBe("  graph TD\n"));
+    await env.vault.seed("P/diagrams/flow.mmd", "graph LR\n  A-->B\n");
+    await project.reload();
+    await vi.waitFor(() => expect(content.textContent).toBe("graph LR  A-->B"));
+    expect(undo(EditorView.findFromDOM(content)!)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(content.textContent).toBe("graph LR  A-->B");
+    expect(env.vault.text("P/diagrams/flow.mmd")).toBe("graph LR\n  A-->B\n");
   });
 
   it("validates on request without changing the source, and the message goes when the source changes", async () => {
