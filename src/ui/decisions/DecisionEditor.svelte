@@ -50,7 +50,8 @@
   function hasUnsavedChanges(): boolean {
     if (closed || deleting) return false;
     const base = loaded ?? pristine;
-    return !sameAdr(draft, base) || tags !== tagsText(base.tags);
+    // The tags as typed matter only when they mean other tags: "a,b" for "a, b" is not a change.
+    return !sameAdr(draft, base) || !sameAdr({ ...draft, tags: parseTags(tags) }, { ...draft, tags: base.tags });
   }
   // svelte-ignore state_referenced_locally -- the host is fixed for the life of the editor
   const unregister = host.guard?.register(hasUnsavedChanges);
@@ -100,6 +101,9 @@
       setFromDisk(result.adr);
     } else if (result.kind === "conflict") {
       conflict = result.adr;
+    } else {
+      // The file is back to what this form started from, so the banner has nothing left to offer.
+      conflict = null;
     }
   });
   onDestroy(unsubscribe);
@@ -112,8 +116,15 @@
     let saved: Adr | undefined;
     try {
       const result = await project.run(async (store) => {
-        const value = await store.saveAdr(cloneAdr(draft));
-        setFromDisk(value);
+        const sent = cloneAdr(draft);
+        const value = await store.saveAdr(cloneAdr(sent));
+        if (sameAdr(draft, sent) && tags === tagsText(sent.tags)) setFromDisk(value);
+        else {
+          // Typed while the save ran: keep it as the draft (unsaved again), under the file the decision now has.
+          loaded = cloneAdr(value);
+          draft = { ...cloneAdr(draft), fileName: value.fileName, id: value.id };
+          conflict = null;
+        }
         return value;
       });
       if (result.ok) saved = result.value;
@@ -139,7 +150,7 @@
     const target = loaded;
     new ConfirmModal(
       host.app,
-      { title: "Delete this decision?", message: `${target.id} ${target.title} will be moved to the trash.`, confirmText: "Delete" },
+      { title: "Delete this decision?", message: `${target.id} ${target.title} will be removed from the project folder.`, confirmText: "Delete" },
       () => {
         deleting = true;
         void project.run((store) => store.deleteAdr(target.fileName)).then((result) => {
@@ -170,7 +181,7 @@
   {#if !isNew}<span class="ac-muted">{draft.id} · {draft.status}</span>{/if}
   <span class="ac-spacer"></span>
   <div class="ac-actions">
-    <button class="mod-cta ac-save" disabled={!dirty || saving} onclick={save}>Save</button>
+    <button class="mod-cta ac-save" disabled={!dirty || saving || !draft.title.trim()} onclick={save}>Save</button>
     {#if !isNew}
       <button class="ac-open-note" onclick={openNote}>Open as note</button>
       <button class="ac-reveal" onclick={reveal}>Reveal in file explorer</button>

@@ -34,12 +34,21 @@
     if (item !== moving) moving = null;
   });
 
+  // Each change of the project lists the notes again; a slower, older list must not replace a newer one.
+  let listings = 0;
   $effect(() => {
     void $current;
-    void project.store.listNotes().then((result) => {
-      notes = result.notes;
-      missing = result.missing;
-    });
+    const mine = ++listings;
+    void project.store
+      .listNotes()
+      .then((result) => {
+        if (mine !== listings) return;
+        notes = result.notes;
+        missing = result.missing;
+      })
+      .catch(() => {
+        // Keep the list that is shown; an unreadable notes index is reported by the project.
+      });
   });
 
   let selected = $derived(item ? notes.find((note) => note.path === item) ?? null : null);

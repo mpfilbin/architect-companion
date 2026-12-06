@@ -39,6 +39,8 @@
   let doc = $derived($current?.snapshot.architecture ?? null);
   let items = $derived($current?.snapshot.quality.items ?? []);
   let selected = $derived(styleById(selectedId) ?? ORDERED_STYLES[0]);
+  // The kinds a block can be given follow the project's style, not whichever style was last browsed.
+  let blockKinds = $derived((styleById(doc?.primaryStyleId ?? "") ?? selected).blockKinds);
   let active = $derived(tab && TABS.some((t) => t.id === tab) ? tab : "styles");
 </script>
 
@@ -56,9 +58,9 @@
       {/key}
     </div>
   {:else if active === "blocks"}
-    <BlocksTab {host} {project} blocks={doc.blocks} kinds={selected.blockKinds} />
+    <BlocksTab {host} {project} blocks={doc.blocks} kinds={blockKinds} />
   {:else if active === "gaps"}
-    <GapTab {host} {project} {doc} kinds={selected.blockKinds} />
+    <GapTab {host} {project} {doc} kinds={blockKinds} />
   {:else}
     <CompareTab {doc} {items} />
   {/if}

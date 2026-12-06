@@ -19,6 +19,9 @@
 {#if drivers.length === 0}
   <div class="ac-callout ac-callout-orange">Mark driving or high-priority characteristics to score styles against this project.</div>
 {/if}
+{#if drivers.length > columns.length}
+  <p class="ac-hint ac-compare-note">Fit uses all {drivers.length} drivers; the first {columns.length} are shown.</p>
+{/if}
 <table class="ac-table ac-table-static">
   <thead>
     <tr>
