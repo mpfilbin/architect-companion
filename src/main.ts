@@ -6,6 +6,7 @@ import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import { findProjects } from "./storage/discovery";
 import { KrokiClient } from "./services/kroki";
+import { isKrokiHostTrusted } from "./services/kroki-trust";
 import { PROJECT_FILES } from "./storage/paths";
 import type { ProjectStore } from "./storage/ProjectStore";
 import { StencilStore } from "./storage/StencilStore";
@@ -21,7 +22,8 @@ import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
   settings: ArchitectCompanionSettings = mergeSettings(null);
 
-  kroki = new KrokiClient(() => this.settings.kroki);
+  /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
+  kroki = new KrokiClient(() => ({ url: this.settings.kroki.url, enabled: this.settings.kroki.enabled && isKrokiHostTrusted(this.app, this.settings.kroki.url) }));
 
   stencils = new StencilStore(this.app, () => this.settings.stencilFolder);
 
@@ -182,6 +184,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
 
   async loadSettings(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
+    const { enabled, url } = this.settings.kroki;
+    if (enabled && !isKrokiHostTrusted(this.app, url)) {
+      new Notice(`Kroki is switched on in this vault's settings for ${url}, but this device has not confirmed that server, so diagrams are not sent to it. Turn it on in the Architect Companion settings to confirm.`, 15000);
+    }
   }
 
   async saveSettings(): Promise<void> {

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { KrokiClient } from "../src/services/kroki";
+import { isKrokiHostTrusted, trustKrokiHost } from "../src/services/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "../src/settings";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 
@@ -25,19 +26,21 @@ describe("ArchitectCompanionSettingTab", () => {
 });
 
 describe("Diagrams settings", () => {
-  function setup(enabled = false) {
+  /** `trusted`: this device has confirmed the server (when data.json says on and this is false, Kroki is off). */
+  function setup(enabled = false, trusted = enabled) {
     resetObsidianStandIn();
     const app = new App();
+    if (trusted) trustKrokiHost(app, "https://kroki.io");
     const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: new TextEncoder().encode("<svg/>").buffer as ArrayBuffer }));
     const plugin: any = {
       settings: { recentProjects: [], kroki: { enabled, url: "https://kroki.io" } },
       saveSettings: vi.fn(async () => {}),
       clearRecentProjects: vi.fn(async () => {}),
     };
-    plugin.kroki = new KrokiClient(() => plugin.settings.kroki, request);
+    plugin.kroki = new KrokiClient(() => ({ ...plugin.settings.kroki, enabled: plugin.settings.kroki.enabled && isKrokiHostTrusted(app, plugin.settings.kroki.url) }), request);
     const tab = new ArchitectCompanionSettingTab(app as any, plugin);
     tab.display();
-    return { plugin, request, tab };
+    return { plugin, request, tab, app };
   }
 
   it("shows the section, off by default", () => {
@@ -66,6 +69,60 @@ describe("Diagrams settings", () => {
     await settingNamed("Enable").buttons[1].click();
     await vi.waitFor(() => expect(plugin.settings.kroki.enabled).toBe(true));
     expect(plugin.saveSettings).toHaveBeenCalled();
+  });
+
+  it("remembers the confirmed server on this device, outside data.json, so the setting is not what turns Kroki on", async () => {
+    const { plugin, app } = setup();
+    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(false);
+    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
+    await settingNamed("Enable").buttons[1].click();
+    await vi.waitFor(() => expect(plugin.settings.kroki.enabled).toBe(true));
+    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true);
+    expect(plugin.kroki.enabled).toBe(true);
+    expect(JSON.stringify(plugin.settings)).not.toContain("trusted");
+  });
+
+  it("shows Kroki off, and sends nothing, when data.json says on but this device has not confirmed the server", async () => {
+    const { plugin, request } = setup(true, false);
+    expect(plugin.settings.kroki.enabled).toBe(true);
+    expect(settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].getValue()).toBe(false);
+    expect(plugin.kroki.enabled).toBe(false);
+    await expect(plugin.kroki.svg("plantuml", "@startuml\n@enduml")).rejects.toThrow();
+    await settingNamed("Test connection").buttons[0].click();
+    expect(notices).toContain("Turn on Kroki rendering first.");
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("asks again, and starts sending, when the user turns it on for a server this device has not confirmed", async () => {
+    const { plugin, app, request } = setup(true, false);
+    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
+    expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.io");
+    await settingNamed("Enable").buttons[1].click();
+    await vi.waitFor(() => expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true));
+    expect(plugin.kroki.enabled).toBe(true);
+    await plugin.kroki.svg("plantuml", "@startuml\n@enduml");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not confirm a new host on this device when the user declines it", async () => {
+    const { app } = setup(true);
+    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
+    const declined = settingNamed("Kroki server").buttons[0].click();
+    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
+    await settingNamed("Enable").buttons[0].click();
+    await declined;
+    expect(isKrokiHostTrusted(app, "https://kroki.example.com")).toBe(false);
+    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true);
+  });
+
+  it("confirms a new host on this device when it is saved while enabled", async () => {
+    const { app } = setup(true);
+    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
+    const saving = settingNamed("Kroki server").buttons[0].click();
+    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
+    await settingNamed("Enable").buttons[1].click();
+    await saving;
+    expect(isKrokiHostTrusted(app, "https://kroki.example.com")).toBe(true);
   });
 
   it("validates and saves the server URL, confirming a new host while enabled", async () => {

@@ -6,6 +6,7 @@ import { writable } from "svelte/store";
 import { CHARACTERISTICS } from "../src/domain/catalog";
 import { newQualityItem } from "../src/domain/quality";
 import ArchitectCompanionPlugin from "../src/main";
+import { trustKrokiHost } from "../src/services/kroki-trust";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 import { NavigationGuard } from "../src/ui/navigation-guard";
 import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
@@ -46,6 +47,25 @@ describe("ArchitectCompanionPlugin", () => {
   it("validates stored settings", async () => {
     const { plugin } = await load({ recentProjects: [{ path: 1 }] });
     expect(plugin.settings).toEqual({ recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils", diagramEditorLayout: "beside", diagramEditorSplit: { beside: 0.5, below: 0.5 } });
+  });
+
+  it("keeps Kroki off, and says so, when stored settings switch it on for a server this device has not confirmed", async () => {
+    const { plugin } = await load({ kroki: { enabled: true, url: "https://kroki.example.com" } });
+    expect(plugin.settings.kroki).toEqual({ enabled: true, url: "https://kroki.example.com" });
+    expect(plugin.kroki.enabled).toBe(false);
+    expect(notices.some((text) => text.includes("https://kroki.example.com") && text.includes("not confirmed"))).toBe(true);
+  });
+
+  it("turns Kroki on only for the server this device confirmed", async () => {
+    const env = makeApp();
+    trustKrokiHost(env.app, "https://kroki.example.com");
+    const plugin = new ArchitectCompanionPlugin(env.app, {} as never) as any;
+    plugin.data = { kroki: { enabled: true, url: "https://kroki.example.com" } };
+    await plugin.onload();
+    expect(plugin.kroki.enabled).toBe(true);
+    expect(notices).toEqual([]);
+    plugin.settings.kroki.url = "https://elsewhere.example.com";
+    expect(plugin.kroki.enabled).toBe(false);
   });
 
   it("loads a stored tldraw license key and keeps it when settings are saved", async () => {
