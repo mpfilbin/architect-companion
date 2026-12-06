@@ -58,6 +58,7 @@
       <button
         class="ac-nav-item"
         class:is-active={item.id === route.module}
+        aria-current={item.id === route.module ? "page" : undefined}
         disabled={!item.enabled}
         title={item.enabled ? item.title : "Coming in a later version"}
         onclick={() => go(item.id as ModuleId)}

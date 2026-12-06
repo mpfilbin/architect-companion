@@ -47,6 +47,39 @@ describe("syncFromDisk", () => {
 });
 
 describe("ItemEditor", () => {
+  it("keeps what was typed while the save was running, and then counts as unsaved", async () => {
+    const { editor } = await setup("RSK-001");
+    editor.draft.update((d) => ({ ...d, name: "Sent" }));
+    let finish: () => void = () => {};
+    const saving = editor.save(async (store, draft) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return store.upsertRisk(draft);
+    }, "Risk saved");
+    await vi.waitFor(() => expect(get(editor.saving)).toBe(true));
+    editor.draft.update((d) => ({ ...d, description: "Typed during the save" }));
+    finish();
+    await saving;
+    expect(get(editor.draft)).toMatchObject({ name: "Sent", description: "Typed during the save" });
+    expect(get(editor.loaded)).toMatchObject({ name: "Sent", description: "" });
+    expect(get(editor.dirty)).toBe(true);
+  });
+
+  it("gives a new item's edited draft the id it was saved under", async () => {
+    const { editor } = await setup(null);
+    editor.draft.update((d) => ({ ...d, name: "First" }));
+    let finish: () => void = () => {};
+    const saving = editor.save(async (store, draft) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return store.upsertRisk(draft, { isNew: true });
+    }, "Risk saved");
+    await vi.waitFor(() => expect(get(editor.saving)).toBe(true));
+    editor.draft.update((d) => ({ ...d, description: "More" }));
+    finish();
+    const saved = await saving;
+    expect(get(editor.draft).id).toBe(saved!.id);
+    expect(get(editor.draft).description).toBe("More");
+  });
+
   it("starts a new draft and saves it", async () => {
     const { editor } = await setup(null);
     expect(get(editor.isNew)).toBe(true);

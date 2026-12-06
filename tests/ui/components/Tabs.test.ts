@@ -14,6 +14,41 @@ describe("Tabs", () => {
     expect(onselect).toHaveBeenCalledWith("b");
   });
 
+  it("makes only the selected tab a tab stop, and moves between tabs with the arrow keys, Home and End", () => {
+    const onselect = vi.fn();
+    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }];
+    const target = render(Tabs, { tabs, active: "b", onselect });
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(buttons.map((button) => button.tabIndex)).toEqual([-1, 0, -1]);
+    const press = (key: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      buttons[1].dispatchEvent(event);
+      return event;
+    };
+    expect(press("ArrowRight").defaultPrevented).toBe(true);
+    expect(onselect).toHaveBeenLastCalledWith("c");
+    press("ArrowLeft");
+    expect(onselect).toHaveBeenLastCalledWith("a");
+    press("Home");
+    expect(onselect).toHaveBeenLastCalledWith("a");
+    press("End");
+    expect(onselect).toHaveBeenLastCalledWith("c");
+    onselect.mockClear();
+    expect(press("x").defaultPrevented).toBe(false);
+    expect(onselect).not.toHaveBeenCalled();
+  });
+
+  it("wraps from the last tab to the first, and back", () => {
+    const onselect = vi.fn();
+    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+    const last = render(Tabs, { tabs, active: "b", onselect });
+    last.querySelectorAll<HTMLElement>('[role="tab"]')[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(onselect).toHaveBeenLastCalledWith("a");
+    const first = render(Tabs, { tabs, active: "a", onselect });
+    first.querySelectorAll<HTMLElement>('[role="tab"]')[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(onselect).toHaveBeenLastCalledWith("b");
+  });
+
   it("renders a ChoiceField with the selected option's detail", () => {
     const target = render(ChoiceField, { label: "Category", name: "category", value: "b", options: [{ id: "a", label: "A" }, { id: "b", label: "B", detail: "Bee" }] });
     expect(target.querySelector("select")!.value).toBe("b");

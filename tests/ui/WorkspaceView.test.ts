@@ -148,4 +148,39 @@ describe("WorkspaceView", () => {
       vi.useRealTimers();
     }
   });
+
+  it("asks Obsidian to redraw the tab header when the project is renamed, and only then", async () => {
+    vi.useFakeTimers();
+    try {
+      const env = makeApp();
+      await seedProject(env.vault, "P", "Payments");
+      const leaf = new WorkspaceLeaf(env.app);
+      const updateHeader = vi.fn();
+      (leaf as unknown as { updateHeader: () => void }).updateHeader = updateHeader;
+      const view = new WorkspaceView(leaf, plugin(env.app) as any);
+      await view.setState({ projectPath: "P" }, {} as any);
+      await env.vault.seed("P/notes.json", "{}");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(updateHeader).not.toHaveBeenCalled();
+      await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
+      await vi.waitFor(() => expect(updateHeader).toHaveBeenCalledTimes(1));
+      expect(view.getDisplayText()).toBe("Renamed");
+      await view.onClose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says that unsaved edits were discarded when the tab is closed with some", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Payments");
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+    await view.setState({ projectPath: "P" }, {} as any);
+    await view.onClose();
+    expect(notices).toEqual([]);
+    await view.setState({ projectPath: "P" }, {} as any);
+    view.guard.register(() => true);
+    await view.onClose();
+    expect(notices).toEqual(["Unsaved edits in Payments were discarded."]);
+  });
 });

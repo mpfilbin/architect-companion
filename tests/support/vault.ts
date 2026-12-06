@@ -230,8 +230,11 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   const workspace: any = {
     leaves: [] as unknown[],
     activeView: null as unknown,
-    getLeavesOfType: () => [] as unknown[],
-    getActiveViewOfType: () => workspace.activeView,
+    /** Leaves a test puts in the workspace, each `{ viewType, view }`: what getLeavesOfType finds. */
+    typedLeaves: [] as { viewType: string }[],
+    getLeavesOfType: (type: string) => workspace.typedLeaves.filter((leaf: { viewType: string }) => leaf.viewType === type),
+    /** The active view when it is of the type asked for, as Obsidian's is (null for another kind of view). */
+    getActiveViewOfType: (ctor: new (...args: never[]) => unknown) => (workspace.activeView instanceof ctor ? workspace.activeView : null),
     getLeaf: () => {
       const leaf = { viewState: null as unknown, setViewState: async (s: unknown) => { leaf.viewState = s; }, openFile: async (f: TFile) => { leaf.viewState = { file: f.path }; } };
       workspace.leaves.push(leaf);

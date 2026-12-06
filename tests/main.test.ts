@@ -168,6 +168,36 @@ describe("ArchitectCompanionPlugin", () => {
     );
   });
 
+  it("works with a workspace tab that is open but not the active one", async () => {
+    const { plugin, workspace } = await load();
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    const view = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    // A note has the focus; the workspace is another tab.
+    workspace.activeView = { notAWorkspace: true };
+    workspace.typedLeaves.push({ viewType: VIEW_TYPE_WORKSPACE, view });
+    plugin.commands.find((c: any) => c.id === "new-risk").callback();
+    await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalled());
+    expect(notices).not.toContain("Open an Architect Companion project first");
+    expect(leaf.setViewState).toHaveBeenCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: expect.objectContaining({ projectPath: "P", module: "risks" }),
+    });
+  });
+
+  it("opens a project in the open workspace tab instead of adding another each time", async () => {
+    const { plugin, workspace } = await load();
+    const leaf = { setViewState: vi.fn(async () => {}) };
+    const view = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard: new NavigationGuard(), project: { store: { root: "P" } } });
+    workspace.activeView = { notAWorkspace: true };
+    workspace.typedLeaves.push({ viewType: VIEW_TYPE_WORKSPACE, view });
+    const getLeaf = vi.spyOn(workspace, "getLeaf");
+    await plugin.openProject("Q");
+    await plugin.openProject("R");
+    expect(getLeaf).not.toHaveBeenCalled();
+    expect(leaf.setViewState).toHaveBeenLastCalledWith({
+      type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "R", module: "overview", item: null, tab: null },
+    });
+  });
+
   it("openRoute keeps the view when the user cancels the discard prompt", async () => {
     const { plugin, workspace } = await load();
     const leaf = { setViewState: vi.fn(async () => {}) };

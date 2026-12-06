@@ -24,13 +24,19 @@ export class ProjectState {
 
   constructor(readonly store: ProjectStore) {}
 
+  /** Counts reloads, so a slow load that was started earlier cannot publish over a newer one. */
+  private reloads = 0;
+
   async reload(): Promise<void> {
+    const mine = ++this.reloads;
     try {
       const snapshot = await this.store.loadAll();
+      // A reload started after this one has its own result; this one may already be older than the files.
+      if (mine !== this.reloads) return;
       this.current.set({ snapshot, summary: summarize(this.store.root, snapshot), problems: this.store.problems() });
       this.error.set(null);
     } catch (error) {
-      this.error.set(errorText(error));
+      if (mine === this.reloads) this.error.set(errorText(error));
     }
   }
 
