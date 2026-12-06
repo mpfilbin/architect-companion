@@ -1,9 +1,10 @@
 // src/ui/notes/NewNoteModal.ts
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { NOTE_TEMPLATES } from "../../domain/notes";
 import { fieldHelp } from "../components/help";
 
-export class NewNoteModal extends Modal {
+export class NewNoteModal extends FormModal {
   private title = "";
   private templateId = NOTE_TEMPLATES[0].id;
   private submitting = false;

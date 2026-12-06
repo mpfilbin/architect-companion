@@ -1,7 +1,8 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "./FormModal";
 import { fieldHelp } from "../components/help";
 
-export class EditDetailsModal extends Modal {
+export class EditDetailsModal extends FormModal {
   private name: string;
   private description: string;
 

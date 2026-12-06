@@ -1,8 +1,9 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 
-export class NewSketchModal extends Modal {
+export class NewSketchModal extends FormModal {
   private title = "";
 
   private folder: string;

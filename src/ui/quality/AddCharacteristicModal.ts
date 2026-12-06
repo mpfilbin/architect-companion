@@ -1,10 +1,11 @@
-import { Modal, Setting, type App, type ButtonComponent, type SearchComponent } from "obsidian";
+import { Setting, type App, type ButtonComponent, type SearchComponent } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { fieldHelp } from "../components/help";
 import type { CharacteristicDef } from "../../domain/catalog";
 import { searchCharacteristics } from "../../domain/quality";
 import { CharacteristicSuggest } from "./CharacteristicSuggest";
 
-export class AddCharacteristicModal extends Modal {
+export class AddCharacteristicModal extends FormModal {
   private readonly available: CharacteristicDef[];
 
   private suggest: CharacteristicSuggest | null = null;

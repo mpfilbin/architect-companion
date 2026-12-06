@@ -209,7 +209,23 @@ export class PluginSettingTab {
   }
 }
 
+/** The keys a dialog listens for. As in Obsidian, a handler that returns false has dealt with the key press. */
+export class Scope {
+  handlers: { modifiers: string[]; key: string | null; handler: (event: KeyboardEvent) => unknown }[] = [];
+  register(modifiers: string[], key: string | null, handler: (event: KeyboardEvent) => unknown): unknown {
+    const entry = { modifiers, key, handler };
+    this.handlers.push(entry);
+    return entry;
+  }
+  /** Test helper: presses a key with no modifiers. Returns what the handler returned, or undefined when none is listening. */
+  press(key: string, event: KeyboardEvent): unknown {
+    const entry = this.handlers.find((candidate) => candidate.key === key && candidate.modifiers.length === 0);
+    return entry?.handler(event);
+  }
+}
+
 export class Modal {
+  scope = new Scope();
   titleEl: HTMLElement = document.createElement("div");
   contentEl: HTMLElement = document.createElement("div");
   isOpen = false;
@@ -423,14 +439,18 @@ export class ButtonComponent {
   }
   setCta(): this {
     this.cta = true;
+    if (typeof document !== "undefined") this.buttonEl.classList.add("mod-cta");
     return this;
   }
   setWarning(): this {
     this.warning = true;
+    if (typeof document !== "undefined") this.buttonEl.classList.add("mod-warning");
     return this;
   }
   onClick(handler: () => unknown): this {
     this.clickHandler = handler;
+    // A click on the element, as a key press that activates it would cause, runs the handler as well.
+    if (typeof document !== "undefined") this.buttonEl.addEventListener("click", () => void handler());
     return this;
   }
   /** Test helper. As in Obsidian, a disabled button does nothing. */
@@ -459,6 +479,7 @@ export class Setting {
   }
   constructor(public containerEl: HTMLElement) {
     createdSettings.push(this);
+    if (typeof document !== "undefined" && typeof containerEl?.appendChild === "function") containerEl.appendChild(this.settingEl);
   }
   setName(name: string): this {
     this.name = name;
@@ -503,6 +524,7 @@ export class Setting {
   addButton(cb: (button: ButtonComponent) => unknown): this {
     const component = new ButtonComponent();
     this.buttons.push(component);
+    if (typeof document !== "undefined") this.settingEl.appendChild(component.buttonEl);
     cb(component);
     return this;
   }

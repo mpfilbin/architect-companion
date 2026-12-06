@@ -1,8 +1,9 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "./FormModal";
 import { addFolderField } from "../components/folder-field";
 import { fieldHelp } from "../components/help";
 
-export class NewFolderModal extends Modal {
+export class NewFolderModal extends FormModal {
   private name = "";
   private parent = "";
   private submitting = false;

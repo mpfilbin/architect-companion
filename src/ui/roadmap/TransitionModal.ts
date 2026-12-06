@@ -1,4 +1,5 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import type { Transition } from "../../domain/types";
 import { fieldHelp } from "../components/help";
 
@@ -9,7 +10,7 @@ export interface TransitionModalOptions {
 }
 
 /** The dialog for a transition architecture: a stage on the way to the target. */
-export class TransitionModal extends Modal {
+export class TransitionModal extends FormModal {
   private draft: Transition;
 
   constructor(app: App, private readonly options: TransitionModalOptions) {

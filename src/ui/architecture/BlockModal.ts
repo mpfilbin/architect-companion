@@ -1,4 +1,5 @@
-import { Modal, Setting, type App, type DropdownComponent } from "obsidian";
+import { Setting, type App, type DropdownComponent } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { addHelpIcon, fieldHelp } from "../components/help";
 import { FIELD_HELP } from "../field-help";
 import { BUSINESS_BLOCK_KINDS, blockKindGroups, businessKindGroups } from "../../domain/architecture";
@@ -17,7 +18,7 @@ export interface BlockModalOptions {
 const KIND_DIVIDER = "__divider__";
 
 /** The app's "Add building block" dialog; edit mode adds technology and dependencies. */
-export class BlockModal extends Modal {
+export class BlockModal extends FormModal {
   private draft: BuildingBlock;
 
   constructor(app: App, private readonly options: BlockModalOptions) {

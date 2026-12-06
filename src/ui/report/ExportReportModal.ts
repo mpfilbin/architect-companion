@@ -1,10 +1,11 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Setting, type App } from "obsidian";
+import { FormModal } from "../modals/FormModal";
 import { fieldHelp } from "../components/help";
 import { addDestinationSetting, type ExportDestination } from "../modals/export-destination";
 
 export type ReportExportFormat = "md" | "pdf";
 
-export class ExportReportModal extends Modal {
+export class ExportReportModal extends FormModal {
   private format: ReportExportFormat = "md";
   private destination: ExportDestination = "project";
 
