@@ -25,6 +25,8 @@ export interface HealthIssue {
 
 const STALE_PROPOSAL_DAYS = 30;
 
+const TONE_RANK: Record<HealthTone, number> = { red: 0, orange: 1, yellow: 2 };
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -279,5 +281,7 @@ export function projectHealth(data: ProjectData, now = new Date()): HealthIssue[
     });
   }
 
-  return issues;
+  // The checks are written in the order they were added, so their tones interleave: most severe first, and in
+  // the order written within a tone (the sort is stable).
+  return issues.map((issue, index) => ({ issue, index })).sort((a, b) => TONE_RANK[a.issue.tone] - TONE_RANK[b.issue.tone] || a.index - b.index).map(({ issue }) => issue);
 }
