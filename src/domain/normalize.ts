@@ -3,6 +3,8 @@ import type {
   ArchitectureRisk,
   BuildingBlock,
   ItemLink,
+  ChangeRequest,
+  ChangeRequestsDoc,
   ComplianceReview,
   Principle,
   PrinciplesDoc,
@@ -260,6 +262,33 @@ function normalizeReview(value: unknown): ComplianceReview | null {
     links: list(value.links, normalizeLink),
     notes: asString(value.notes),
   };
+}
+
+const CHANGE_STATUS_IDS = ["raised", "assessed", "approved", "rejected", "implemented"] as const;
+const CHANGE_ASSESSMENT_IDS = ["not-assessed", "simplification", "incremental", "re-architecting"] as const;
+
+function normalizeChangeRequest(value: unknown): ChangeRequest | null {
+  if (!isRecord(value) || typeof value.id !== "string") return null;
+  return {
+    id: value.id,
+    name: asString(value.name),
+    status: oneOf(value.status, CHANGE_STATUS_IDS, "raised"),
+    assessment: oneOf(value.assessment, CHANGE_ASSESSMENT_IDS, "not-assessed"),
+    source: asString(value.source),
+    raisedOn: asString(value.raisedOn),
+    description: asString(value.description),
+    impact: asString(value.impact),
+    reviewIds: asStringList(value.reviewIds),
+    workPackageIds: asStringList(value.workPackageIds),
+    blockIds: asStringList(value.blockIds),
+    links: list(value.links, normalizeLink),
+    notes: asString(value.notes),
+  };
+}
+
+export function normalizeChangeRequests(value: unknown): ChangeRequestsDoc {
+  const record = isRecord(value) ? value : {};
+  return { items: list(record.items, normalizeChangeRequest) };
 }
 
 export function normalizeReviews(value: unknown): ReviewsDoc {

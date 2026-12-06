@@ -128,6 +128,20 @@ export const FIELD_HELP = {
   "review.links": "The decisions and requirements the work was judged against, and the decision that records an accepted departure.",
   "review.notes": "Follow-ups, evidence, or anything else worth remembering about this review.",
 
+  // Governance: change requests
+  "change.name": "The change asked for, such as \"Add a second payment provider\". It identifies the request in the list and in the report.",
+  "change.status": "Raised when first recorded, assessed once its size is judged, approved or rejected when decided, implemented once it has been carried out.",
+  "change.assessment": "How big the change is: a simplification stays inside the current architecture, an incremental change needs work but no new cycle, a re-architecting change needs a new ADM cycle.",
+  "change.source": "Who or what raised the request, such as a stakeholder, an incident, a regulation or a supplier.",
+  "change.raisedOn": "When the request was raised. Click the field to pick the day from a calendar, or type it.",
+  "change.description": "What is asked for and why, so someone can judge it without asking.",
+  "change.impact": "What the change affects and what it costs, and what happens if it is not made.",
+  "change.reviews": "The compliance reviews whose findings led to this request.",
+  "change.workPackages": "The work packages this change affects, or that will deliver it.",
+  "change.blocks": "The building blocks this change affects.",
+  "change.links": "The decisions and requirements the change touches, and any decision that records the outcome.",
+  "change.notes": "Why it was approved or rejected, follow-ups, or anything else worth remembering.",
+
   // Projects
   "project.name": "The project's display name. It names the project folder when the project is created.",
   "project.description": "What the system is for, in a sentence. It appears on the overview and in the report.",

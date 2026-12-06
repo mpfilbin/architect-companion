@@ -84,7 +84,7 @@
     {:else if route.module === "roadmap"}
       <RoadmapModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("roadmap", item, tab)} />
     {:else if route.module === "governance"}
-      <GovernanceModule {host} {project} item={route.item} onroute={(item) => go("governance", item)} />
+      <GovernanceModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("governance", item, tab)} />
     {:else if route.module === "requirements"}
       <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "risks"}

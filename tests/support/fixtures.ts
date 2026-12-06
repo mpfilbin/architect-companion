@@ -8,6 +8,7 @@ export function emptyData(): ProjectData {
     roadmap: { transitions: [], workPackages: [] },
     principles: { items: [] },
     reviews: { items: [] },
+    changeRequests: { items: [] },
     architecture: { primaryStyleId: "", integrationPattern: "", blocks: [] },
     adrs: [],
     quality: { items: [], tradeoffs: [] },

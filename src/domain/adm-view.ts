@@ -3,6 +3,7 @@ import { isGap } from "./gaps";
 import { uncoveredGaps } from "./roadmap";
 import { isOpen } from "./risks";
 import { nonCompliant } from "./reviews";
+import { openChangeRequests } from "./change-requests";
 import type { ProjectData } from "./types";
 import { visionState } from "./vision";
 
@@ -25,14 +26,13 @@ export interface PhaseRow {
 }
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
-const NOT_COVERED = "Not covered yet";
 
 /**
  * One row per ADM phase saying what the project holds for it. Nothing is stored: every line is read from the
- * project's documents. Phase H is not modelled, so its row says so.
+ * project's documents. Every phase is modelled, so no row says it is not covered.
  */
 export function admRows(data: ProjectData): PhaseRow[] {
-  const { principles, vision, stakeholders, architecture, roadmap, reviews, requirements, risks } = data;
+  const { principles, vision, stakeholders, architecture, roadmap, reviews, changeRequests, requirements, risks } = data;
   const blocks = architecture.blocks;
   const inDomains = (domains: string[]) => blocks.filter((block) => domains.includes(block.domain));
   const gapsIn = (domains: string[]) => inDomains(domains).filter(isGap).length;
@@ -83,7 +83,11 @@ export function admRows(data: ProjectData): PhaseRow[] {
       covered: true,
       target: { module: "governance", tab: null },
     },
-    H: { line: NOT_COVERED, covered: false, target: null },
+    H: {
+      line: `${count(changeRequests.items.length, "change request", "change requests")} · ${openChangeRequests(changeRequests.items).length} open`,
+      covered: true,
+      target: { module: "governance", tab: "changes" },
+    },
     requirements: {
       line: count(requirements.items.length, "requirement", "requirements"),
       covered: true,

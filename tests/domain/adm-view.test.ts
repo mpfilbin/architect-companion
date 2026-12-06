@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { newBlock } from "../../src/domain/architecture";
 import { ADM_PHASES } from "../../src/domain/adm";
 import { admRows, blocksWithoutDomain } from "../../src/domain/adm-view";
+import { blankChangeRequest } from "../../src/domain/change-requests";
 import { blankReview } from "../../src/domain/reviews";
 import { blankRisk } from "../../src/domain/risks";
 import { blankWorkPackage } from "../../src/domain/roadmap";
-import type { ArchitectureRisk, BuildingBlock, ProjectData, WorkPackage } from "../../src/domain/types";
+import type { ArchitectureRisk, BuildingBlock, ChangeRequest, ProjectData, WorkPackage } from "../../src/domain/types";
 import { emptyData } from "../support/fixtures";
 
 const block = (id: string, overrides: Partial<BuildingBlock> = {}): BuildingBlock => ({ ...newBlock({ name: id, kind: "Service", responsibility: "" }, id), ...overrides });
@@ -30,7 +31,7 @@ describe("admRows", () => {
       ["E", "0 work packages · 0 gaps without one"],
       ["F", "0 transitions · 0 of 0 work packages done"],
       ["G", "0 reviews · 0 non-compliant"],
-      ["H", "Not covered yet"],
+      ["H", "0 change requests · 0 open"],
       ["requirements", "0 requirements"],
     ]);
     expect(rows.map((r) => [r.id, r.covered, r.target?.module ?? null])).toEqual([
@@ -42,7 +43,7 @@ describe("admRows", () => {
       ["E", true, "roadmap"],
       ["F", true, "roadmap"],
       ["G", true, "governance"],
-      ["H", false, null],
+      ["H", true, "governance"],
       ["requirements", true, "requirements"],
     ]);
   });
@@ -112,6 +113,16 @@ describe("admRows", () => {
     expect(row(data, "G")).toMatchObject({ covered: true, target: { module: "governance", tab: null } });
     data.reviews.items = [data.reviews.items[1]];
     expect(row(data, "G").line).toBe("1 review · 0 non-compliant");
+  });
+
+  it("counts change requests and those still open on phase H, opening the Change requests tab", () => {
+    const data = emptyData();
+    const request = (id: string, status: ChangeRequest["status"]) => ({ ...blankChangeRequest([]), id, status });
+    data.changeRequests.items = [request("CHG-001", "raised"), request("CHG-002", "approved"), request("CHG-003", "rejected"), request("CHG-004", "implemented"), request("CHG-005", "assessed")];
+    expect(row(data, "H").line).toBe("5 change requests · 3 open");
+    expect(row(data, "H")).toMatchObject({ covered: true, target: { module: "governance", tab: "changes" } });
+    data.changeRequests.items = [request("CHG-001", "implemented")];
+    expect(row(data, "H").line).toBe("1 change request · 0 open");
   });
 
   it("counts requirements", () => {
