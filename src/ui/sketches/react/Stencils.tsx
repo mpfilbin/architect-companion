@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { DefaultToolbar, DefaultToolbarContent, TldrawUiToolbarButton, useEditor, useValue } from "tldraw";
+import { LayersButton, LayersContext } from "./Layers";
 
 /** Fills an element inside the editor with the stencil panel, which is not React; returns its teardown. */
 export type MountStencilPanel = (el: HTMLElement) => () => void;
@@ -28,18 +29,18 @@ const SHAPES_ICON = (
   </svg>
 );
 
-/**
- * One item more than tldraw's toolbar defaults (8 items at 470 px, 40 px each), so on a wide editor the added
- * button pushes no tool into the overflow menu.
- */
-const TOOLBAR_MAX_ITEMS = 9;
-const TOOLBAR_MAX_SIZE_PX = 510;
+/** tldraw's toolbar: 8 items at 470 px, 40 px each. Each button added here gets room, so no tool is pushed into the overflow menu. */
+const TOOLBAR_ITEMS = 8;
+const TOOLBAR_SIZE_PX = 470;
+const BUTTON_PX = 40;
 
-/** tldraw's toolbar with the Stencils button first, where no width pushes it into the overflow menu. */
+/** tldraw's toolbar with the Stencils and Layers buttons first, where no width pushes them into the overflow menu. */
 export function StencilsToolbar() {
+  const added = Number(useContext(StencilsContext) !== null) + Number(useContext(LayersContext) !== null);
   return (
-    <DefaultToolbar maxItems={TOOLBAR_MAX_ITEMS} maxSizePx={TOOLBAR_MAX_SIZE_PX}>
+    <DefaultToolbar maxItems={TOOLBAR_ITEMS + added} maxSizePx={TOOLBAR_SIZE_PX + added * BUTTON_PX}>
       <StencilsButton />
+      <LayersButton />
       <DefaultToolbarContent />
     </DefaultToolbar>
   );

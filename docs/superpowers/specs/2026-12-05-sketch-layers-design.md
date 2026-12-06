@@ -29,7 +29,11 @@ The file stays an ordinary tldraw file, and `SCHEMA_VERSION` is untouched.
 ## Behaviour
 
 - **New shapes** are stamped with the active layer as they are created, whatever made them: a tool, a paste, a
-  duplicate of a shape on another layer keeps that shape's layer, a stencil dropped from the panel.
+  duplicate of a shape on another layer keeps that shape's layer, a stencil dropped from the panel. A shape that
+  already names a layer keeps it, even one the sketch does not have: undo brings back what a deleted layer held
+  before it brings back the layer, so the name cannot be checked at that moment, and a name with no layer reads as
+  the Base layer. Grouping puts the new group on the active layer, and a shape taken out of a group keeps whatever
+  layer it had, or none (the Base layer).
 - **Order.** Shapes on a higher layer draw above shapes on a lower one. The editor keeps this true by re-indexing the
   page's top-level shapes whenever one is added, changes layer, or a layer moves, keeping the existing order within
   each layer. "Bring to front" and "Send to back" therefore work within a shape's own layer.
@@ -42,7 +46,8 @@ The file stays an ordinary tldraw file, and `SCHEMA_VERSION` is untouched.
 ## The panel
 
 A **Layers** button in the toolbar, beside Stencils, opens a floating panel in the editor, drawn in React like the
-Stencils panel and hidden in focus mode. Layers are listed top to bottom, as they draw. Each row has:
+Stencils panel and hidden in focus mode. It floats over the left of the canvas, beside the Stencils panel when both are
+open, because tldraw's style panel takes the right whenever something is selected. Layers are listed top to bottom, as they draw. Each row has:
 
 - an eye to show or hide it;
 - its name, which is renamed in place (double-click, or the rename button), with Enter to accept and Escape to cancel;
@@ -71,10 +76,11 @@ data when they save it, since tldraw preserves `meta`.
 
 Domain tests for the layer rules: reading the list, the Base layer implied and fixed, unknown layers resolving to Base,
 moving, renaming, adding names, counts, and the stacking order. Component tests for the panel: rows, rename, add,
-delete with its confirmation, show and hide, move, move selection, active layer. Editor-level tests, with a real tldraw
-editor where the suite already has one, that a new shape takes the active layer, that a hidden layer's shapes drop out
-of the export, and that the order holds after each change. The existing sketch tests must pass unchanged. A manual
-checklist in `docs/testing/`.
+delete with its confirmation, show and hide, move, move selection, active layer. Editor-level tests, with a fake editor,
+since the suite has no real tldraw editor, that a new shape takes the active layer, that a hidden layer's shapes drop
+out of the export, and that the order holds after each change. The existing sketch tests pass, but their tldraw mocks
+gain the calls the editor now makes (`isShapeHidden` and the side-effect hooks). The behaviour was also checked in a
+real tldraw editor in a headless browser, and a manual checklist is in `docs/testing/`.
 
 ## Delivery
 
