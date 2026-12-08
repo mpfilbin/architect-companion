@@ -347,6 +347,23 @@ describe("LayerController: side effects", () => {
     expect(restack).not.toHaveBeenCalled();
   });
 
+  it("gives up restoring the order when the editor keeps undoing it, rather than loop, and tries again later", async () => {
+    const up = controller.add();
+    editor.add("top", up);
+    editor.add("low");
+    const restack = vi.spyOn(controller, "restack");
+    // Something else (as tldraw does with a bound arrow) changes a shape again after every restack.
+    for (let i = 0; i < 30; i++) {
+      editor.handlers.afterChangeShape!(editor.shapes[0], { ...editor.shapes[0], index: `z${i}` }, "user");
+      editor.handlers.complete!();
+    }
+    expect(restack).toHaveBeenCalledTimes(10);
+    await Promise.resolve();
+    editor.handlers.afterChangeShape!(editor.shapes[0], { ...editor.shapes[0], index: "z" }, "user");
+    editor.handlers.complete!();
+    expect(restack).toHaveBeenCalledTimes(11);
+  });
+
   it("does not restack again for its own changes, and stops when torn down", () => {
     const up = controller.add();
     editor.add("top", up);
