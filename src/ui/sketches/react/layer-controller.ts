@@ -20,6 +20,13 @@ import {
 const isPageId = (id: string): boolean => id.startsWith("page:");
 
 /**
+ * How many times the order may be restored before the editor's changes settle. Each restack can set off tldraw's own
+ * side effects, which may move shapes again; past this the order is left as it is rather than looping until tldraw
+ * gives up and throws.
+ */
+const MAX_RESTACKS = 10;
+
+/**
  * Tells tldraw which shapes are hidden: a top-level shape on a hidden layer. What is inside a group or frame goes
  * with it, which tldraw does for 'inherit'. tldraw caches the answer and reads the page record to compute it, so
  * hiding a layer updates every shape on it.
@@ -75,6 +82,26 @@ export class LayerController {
   }
 
   counts = (): Record<string, number> => layerCounts(this.layers(), this.topLevel().map((shape) => shape.meta.layerId));
+
+  /**
+   * The layer a shape is drawn with. An arrow bound to shapes is drawn with the highest layer among them: tldraw always
+   * keeps a bound arrow just above the higher of the shapes it joins, and putting it anywhere else would only have
+   * tldraw move it back, each undoing the other. Whether it is hidden still follows its own layer.
+   */
+  private drawnLayer(shape: TLShape, layers: SketchLayer[]): unknown {
+    if (shape.type !== "arrow") return shape.meta.layerId;
+    const rank = new Map(layers.map((layer, index) => [layer.id, index]));
+    let highest: string | null = null;
+    for (const binding of this.editor.getBindingsFromShape(shape.id, "arrow")) {
+      // The bound shape, or the group or frame it is in, among the arrow's own siblings (as tldraw compares them).
+      let sibling = this.editor.getShape(binding.toId);
+      while (sibling && sibling.parentId !== shape.parentId) sibling = this.editor.getShape(sibling.parentId as TLShapeId);
+      if (!sibling) continue;
+      const id = layerIdOf(layers, sibling.meta.layerId);
+      if (highest === null || (rank.get(id) ?? 0) > (rank.get(highest) ?? 0)) highest = id;
+    }
+    return highest ?? shape.meta.layerId;
+  }
 
   private write(layers: SketchLayer[]): void {
     const page = this.editor.getCurrentPage();
@@ -146,7 +173,7 @@ export class LayerController {
   restack(): void {
     const shapes = this.topLevel();
     const layers = this.layers();
-    const items = shapes.map((shape) => ({ id: shape.id, layerId: shape.meta.layerId }));
+    const items = shapes.map((shape) => ({ id: shape.id, layerId: this.drawnLayer(shape, layers) }));
     if (isStacked(items, layers)) return;
     const order = stackedOrder(items, layers) as TLShapeId[];
     const indices = getIndices(order.length);
@@ -168,6 +195,8 @@ export class LayerController {
     const { sideEffects } = this.editor;
     let dirty = false;
     let restacking = false;
+    // Restacks since the editor last settled: counted within one burst of changes, back to 0 after it.
+    let rounds = 0;
     const stops = [
       sideEffects.registerBeforeCreateHandler("shape", (shape, source) => {
         if (source !== "user" || !isPageId(shape.parentId)) return shape;
@@ -186,6 +215,11 @@ export class LayerController {
       }),
       sideEffects.registerOperationCompleteHandler(() => {
         if (!dirty || restacking) return;
+        if (rounds >= MAX_RESTACKS) {
+          dirty = false;
+          return;
+        }
+        if (rounds++ === 0) queueMicrotask(() => (rounds = 0));
         restacking = true;
         try {
           this.restack();
