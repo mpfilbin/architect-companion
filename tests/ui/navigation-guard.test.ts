@@ -1,27 +1,50 @@
 import { describe, expect, it, vi } from "vitest";
 import { NavigationGuard } from "../../src/ui/navigation-guard";
 
-describe("NavigationGuard", () => {
-  it("proceeds without asking when nothing is unsaved", async () => {
-    const guard = new NavigationGuard();
-    const ask = vi.fn(async () => false);
-    guard.register(() => false);
-    expect(await guard.confirm(ask)).toBe(true);
-    expect(ask).not.toHaveBeenCalled();
+describe("Guarding navigation", () => {
+  describe("when nothing is unsaved", () => {
+    const guarded = () => {
+      const guard = new NavigationGuard();
+      const ask = vi.fn(async () => false);
+      guard.register(() => false);
+      return { guard, ask };
+    };
+
+    it("proceeds", async () => {
+      const { guard, ask } = guarded();
+      expect(await guard.confirm(ask)).toBe(true);
+    });
+
+    it("does not ask", async () => {
+      const { guard, ask } = guarded();
+      await guard.confirm(ask);
+      expect(ask).not.toHaveBeenCalled();
+    });
   });
 
-  it("asks when any registered check reports unsaved changes", async () => {
-    const guard = new NavigationGuard();
-    guard.register(() => false);
-    guard.register(() => true);
-    expect(await guard.confirm(async () => false)).toBe(false);
-    expect(await guard.confirm(async () => true)).toBe(true);
+  describe("when any registered check reports unsaved changes", () => {
+    const guarded = () => {
+      const guard = new NavigationGuard();
+      guard.register(() => false);
+      guard.register(() => true);
+      return guard;
+    };
+
+    it("stays when the user declines to discard", async () => {
+      expect(await guarded().confirm(async () => false)).toBe(false);
+    });
+
+    it("proceeds when the user agrees to discard", async () => {
+      expect(await guarded().confirm(async () => true)).toBe(true);
+    });
   });
 
-  it("forgets a check once unregistered", async () => {
-    const guard = new NavigationGuard();
-    const unregister = guard.register(() => true);
-    unregister();
-    expect(guard.hasUnsavedChanges()).toBe(false);
+  describe("when a check is unregistered", () => {
+    it("is forgotten", () => {
+      const guard = new NavigationGuard();
+      const unregister = guard.register(() => true);
+      unregister();
+      expect(guard.hasUnsavedChanges()).toBe(false);
+    });
   });
 });
