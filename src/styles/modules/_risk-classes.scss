@@ -1,0 +1,22 @@
+/*
+ * Risk classes.
+ * Scope: The risk class list and the impact rows in the risk editor.
+ */
+
+.ac-class-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-2-3) var(--size-4-3);
+  align-items: center;
+
+  > .ac-badge {
+    justify-self: start;
+  }
+}
+
+.ac-impact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}

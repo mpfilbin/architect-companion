@@ -1,0 +1,57 @@
+/*
+ * Architect Companion: the plugin's stylesheet.
+ * Scope: the entry point. Sass compiles this file, and everything it loads, into the single styles.css that Obsidian
+ * reads (see scripts/build-styles.mjs). It contains no rules of its own, only the order the partials load in.
+ * Only Obsidian CSS variables are used for colour, size and type, so the plugin follows the user's theme.
+ *
+ * Order matters where rules have equal specificity, so the layers go from the most general to the most specific:
+ *   base        the root container and helper classes
+ *   layout      the workspace and the frame of a module
+ *   components  parts several modules share (forms, tables, badges, the file explorer, ...)
+ *   modules     one module's own rules (or a part of it: a tab, a diagram, a panel)
+ * Values and patterns used by several partials live in abstracts/ and are loaded by the partials that need them.
+ */
+
+@use "base/base";
+@use "base/utilities";
+
+@use "layout/workspace";
+@use "layout/module";
+
+@use "components/list-rows";
+@use "components/link-button";
+@use "components/badges";
+@use "components/callouts";
+@use "components/forms";
+@use "components/field-help";
+@use "components/tabs";
+@use "components/tables";
+@use "components/heatmap";
+@use "components/item-rows";
+@use "components/menubar";
+@use "components/file-explorer";
+
+@use "modules/welcome";
+@use "modules/overview";
+@use "modules/vision";
+@use "modules/adm";
+@use "modules/adm-cycle";
+@use "modules/quality";
+@use "modules/requirements";
+@use "modules/decisions";
+@use "modules/blocks";
+@use "modules/gap-analysis";
+@use "modules/architecture-styles";
+@use "modules/compare";
+@use "modules/style-topology";
+@use "modules/risk-process";
+@use "modules/risk-classes";
+@use "modules/roadmap";
+@use "modules/transformation";
+@use "modules/diagram-editor";
+@use "modules/diagram-preview";
+@use "modules/diagram-source";
+@use "modules/sketch-editor";
+@use "modules/stencils";
+@use "modules/layers";
+@use "modules/notes";

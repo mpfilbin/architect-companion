@@ -1,0 +1,28 @@
+/*
+ * Badges.
+ * Scope: Small rounded status labels, plain or tinted by tone (green, yellow, orange, red, blue, purple).
+ */
+
+@use "../abstracts" as *;
+
+.ac-badge {
+  white-space: nowrap;
+  font-size: var(--font-ui-smaller);
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-l);
+  text-transform: capitalize;
+  background: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+// One tinted badge per tone: a translucent wash of the colour behind text in the colour itself.
+@each $tone in $tones {
+  .ac-badge-#{$tone} {
+    background: rgba(var(--color-#{$tone}-rgb), 0.2);
+    color: var(--color-#{$tone});
+  }
+}
+
+.ac-badge-plain {
+  text-transform: none;
+}

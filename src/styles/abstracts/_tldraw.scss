@@ -1,0 +1,61 @@
+/*
+ * tldraw layout.
+ * Scope: the measurements and mixins shared by the panels, toolbar buttons and toggles the plugin adds to the tldraw
+ * editor (the Stencils and Layers panels). They use tldraw's own variables (--tl-*), which can differ from Obsidian's.
+ * Nothing here emits CSS until a stylesheet includes a mixin.
+ */
+
+// Where the floating panels sit: under tldraw's menu bar, above its toolbar.
+$top: 52px;
+$toolbar: 64px;
+// Narrower editors stack an actions bar on the toolbar, so the panels stop higher.
+$toolbar-stacked: 112px;
+
+$stencil-width: 260px;
+$layers-width: 320px;
+
+// A button we add to tldraw's toolbar, with a divider after it.
+@mixin toolbar-tool {
+  display: flex;
+  margin-right: 2px;
+  border-right: 1px solid var(--tl-color-divider);
+}
+
+// An icon button that is pressed while its panel is open. Open is shown by a blue icon: tldraw's solid blue fill
+// would read as the selected tool.
+@mixin pressed-toggle($class) {
+  .ac-sketch-host button.tlui-button.#{$class}[aria-pressed="true"] {
+    color: var(--tl-color-selected);
+  }
+
+  .ac-sketch-host button.#{$class}[aria-pressed="true"]::after {
+    background: transparent;
+  }
+
+  .ac-sketch-host button.#{$class}[aria-pressed="true"]:hover::after {
+    background: var(--tl-color-muted-2);
+  }
+}
+
+// A panel floating over the canvas, on the left.
+@mixin floating-panel($width) {
+  position: absolute;
+  z-index: var(--tl-layer-panels);
+  top: $top;
+  left: var(--tl-space-3);
+  width: $width;
+  max-width: calc(100% - 2 * var(--tl-space-3));
+  padding: var(--tl-space-3);
+  background: var(--tl-color-panel);
+  border-radius: var(--tl-radius-4);
+  box-shadow: var(--tl-shadow-2);
+  pointer-events: all;
+  color: var(--tl-color-text);
+  font-size: var(--font-ui-small);
+}
+
+// Obsidian fills every button; the panels' buttons stay unfilled until pointed at.
+@mixin unfilled {
+  background-color: transparent;
+  box-shadow: none;
+}

@@ -1,0 +1,76 @@
+/*
+ * Architecture blocks.
+ * Scope: The Blocks tab: the view filter, building-block rows and titles, the actions bar, and the help panel that
+ * explains what a block is.
+ */
+
+@use "../abstracts" as *;
+
+.ac-view-filter {
+  display: inline-flex;
+  gap: 0;
+  margin-right: auto;
+}
+
+.ac-view-option {
+  border-radius: 0;
+  box-shadow: none;
+
+  &:first-child {
+    border-radius: var(--radius-s) 0 0 var(--radius-s);
+  }
+
+  &:last-child {
+    border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  }
+
+  &.is-active {
+    background: var(--interactive-accent);
+    color: var(--text-on-accent);
+  }
+}
+
+.ac-block-title {
+  @include inline-row;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.ac-blocks-actions {
+  margin-bottom: var(--size-4-3);
+}
+
+.ac-block-help {
+  margin: 0 0 var(--size-4-4);
+  padding: var(--size-4-3) var(--size-4-4);
+  @include outlined;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ac-block-help-header {
+  @include row;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+
+.ac-block-help h4 {
+  margin: 0;
+  color: var(--text-normal);
+}
+
+.ac-block-help p,
+.ac-block-help ul {
+  margin: 0 0 var(--size-4-2);
+}
+
+.ac-block-help ul {
+  padding-left: var(--size-4-5);
+}
+
+.ac-block-row {
+  @include row(var(--size-4-2));
+  padding: var(--size-4-2);
+  border-bottom: $border;
+}

@@ -79,7 +79,7 @@ Several Dependabot PRs open at the same time will conflict on the version lines 
 
 ### Releases
 
-The `Release` workflow (`.github/workflows/release.yml`) runs when `manifest.json` changes on `master`. It builds the plugin and creates a GitHub release named after the `manifest.json` version (attaching `main.js`, `manifest.json` and `styles.css`), skipping the step if that release already exists. Merging a PR with a version bump therefore publishes a release, so make sure the bump is correct before merge, and bump once per PR rather than once per commit.
+The `Release` workflow (`.github/workflows/release.yml`) runs when `manifest.json` changes on `master`. It builds the plugin and creates a GitHub release named after the `manifest.json` version (attaching `main.js`, `manifest.json` and `styles.css`, which the build compiles from `src/styles/`), skipping the step if that release already exists. Merging a PR with a version bump therefore publishes a release, so make sure the bump is correct before merge, and bump once per PR rather than once per commit.
 
 ## Handling Dependabot pull requests
 
@@ -132,7 +132,7 @@ npm test
 npm run build
 ```
 
-There is no linter. `npm run build` type-checks and then bundles with esbuild, and `npm run test:coverage` produces a coverage report if you want one. Do not commit build output (`main.js`) or `coverage/`.
+There is no linter. `npm run build` type-checks and then bundles with esbuild, and `npm run test:coverage` produces a coverage report if you want one. Do not commit build output (`main.js`, `styles.css`) or `coverage/`.
 
 CI only runs the tests in the runner's default timezone. When a change touches dates, times, or anything derived from `new Date()`, also run the tests in a couple of other zones:
 
@@ -155,7 +155,10 @@ TZ=Pacific/Auckland npm test
   - **Writes:** module JSON is written only through `ProjectStore.updateDoc`-based methods. These re-read the file inside `vault.process` and change one item, and all mutating store methods are serialized. A save keeps fields this version does not know (`domain/preserve.ts`): when you remove a stored field, add it to `RETIRED_FIELDS` in `ProjectStore.ts`, and when you change data in a way older versions would misread, raise `SCHEMA_VERSION` (projects in a newer format are read-only). Stamp a project with the new number only when it uses the new data, through `ProjectStore.requireFormat` before the write, so projects that never use it stay editable in older versions (the `business` block domain is stamped 2 this way; new projects are created at `BASE_SCHEMA_VERSION`).
   - **Shared stores:** they come from the plugin's `StoreRegistry` (`acquireStore`/`releaseStore`). Never call `ProjectStore.open` from UI code.
 - Tests live under `tests/`, mirroring `src/`. `obsidian` ships types only, so Vitest aliases it to the stand-in in `tests/support/obsidian.ts`; `tests/support/vault.ts` provides an in-memory vault (`makeApp`, `seedProject`). Use `tests/support/svelte.ts` (`render`, `click`) to mount components, and put `// @vitest-environment jsdom` at the top of tests that touch the DOM. Tests must use fake vault data.
-- Style with Obsidian's CSS variables in `styles.css`, with every class prefixed `ac-`.
+- Style with Obsidian's CSS variables, with every class prefixed `ac-`. Styles are SCSS in `src/styles/`, compiled to `styles.css` by `scripts/build-styles.mjs` (run by `npm run build` and `npm run dev`). `styles.css` is a build output and is not committed: never edit it.
+  - `styles.scss` is the entry and only lists the partials, in load order: `base/` (root and helper classes), `layout/` (workspace and module frame), `components/` (parts several modules share) and `modules/` (one module's, or one part of a module's, rules). Put a new rule in the partial for what it styles, or add a partial and list it in `styles.scss`. Order matters between rules of equal specificity, so keep a partial in the layer it belongs to.
+  - Every `.scss` file starts with a `/* ... */` comment: a title line, then `Scope: ...` saying what the file styles. `tests/build/styles.test.ts` fails without it, and when a partial is not listed in `styles.scss`.
+  - When two rules repeat the same declarations, share them from `src/styles/abstracts/` (`tokens` for values, `mixins` for patterns, `tldraw` for the Stencils and Layers panels) and load them with `@use "../abstracts" as *;`. Prefer a mixin or a variable to `@extend`. Abstracts emit no CSS on their own.
 
 ## Documentation to keep in sync
 

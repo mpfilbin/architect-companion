@@ -1,0 +1,39 @@
+/*
+ * Vision module.
+ * Scope: The vision text, its status and the scope and stakeholder lists.
+ */
+
+@use "../abstracts" as *;
+
+.ac-scope-row {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+}
+
+.ac-vision-status {
+  @include row(var(--size-4-2));
+  margin: 0 0 var(--size-4-3);
+}
+
+.ac-vision-section h3 {
+  margin: var(--size-4-3) 0 var(--size-2-2);
+}
+
+.ac-vision-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.ac-vision-list {
+  margin: 0;
+  padding-left: var(--size-4-6);
+
+  li {
+    margin: var(--size-2-1) 0;
+  }
+}
+
+.ac-vision-actions {
+  justify-content: flex-end;
+  margin-bottom: var(--size-4-3);
+}

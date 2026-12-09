@@ -1,0 +1,62 @@
+/*
+ * ADM cycle diagram.
+ * Scope: The SVG of the ADM cycle: phase circles and their labels, the centre, and the hover, focus and selected
+ * states of the phases that can be chosen.
+ */
+
+@use "../abstracts" as *;
+
+.ac-adm-cycle circle {
+  @include schematic-shape;
+}
+
+.ac-adm-cycle .is-accent circle {
+  @include schematic-accent;
+}
+
+.ac-adm-cycle .ac-adm-node text,
+.ac-adm-cycle .ac-adm-centre text {
+  @include schematic-label;
+}
+
+.ac-adm-cycle .ac-adm-node .ac-adm-letter {
+  font-size: 13px;
+  font-weight: var(--font-bold);
+}
+
+.ac-adm-cycle .ac-adm-node .ac-adm-name {
+  font-size: 8px;
+  fill: var(--text-muted);
+}
+
+// Phases that can be chosen. The chosen one takes the accent, like the centre does.
+.ac-adm-cycle .is-clickable {
+  cursor: pointer;
+}
+
+.ac-adm-cycle .ac-adm-node.is-clickable:hover circle,
+.ac-adm-cycle .ac-adm-centre.is-clickable:hover circle,
+.ac-adm-cycle .ac-adm-preliminary.is-clickable:hover rect {
+  stroke: var(--interactive-accent);
+}
+
+.ac-adm-cycle .is-clickable:focus {
+  outline: none;
+}
+
+.ac-adm-cycle .is-clickable:focus-visible circle,
+.ac-adm-cycle .is-clickable:focus-visible rect {
+  stroke: var(--interactive-accent);
+  stroke-width: 2.5;
+}
+
+.ac-adm-cycle .ac-adm-node.is-selected circle,
+.ac-adm-cycle .ac-adm-preliminary.is-selected rect {
+  fill: $accent-tint;
+  stroke: var(--interactive-accent);
+  stroke-width: 2;
+}
+
+.ac-adm-cycle .ac-adm-centre.is-selected circle {
+  stroke-width: 2.5;
+}

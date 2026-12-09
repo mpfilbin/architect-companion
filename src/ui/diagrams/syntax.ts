@@ -3,7 +3,7 @@ import type { StreamParser, StringStream } from "@codemirror/language";
 /**
  * Light syntax highlighting for diagram sources: per-language comment markers, quotes and keywords, plus shared
  * rules for arrows, numbers and brackets. Token names are CodeMirror's standard ones ("keyword", "string", …);
- * source-editor.ts maps them to classes that styles.css colours with Obsidian's --code-* variables.
+ * source-editor.ts maps them to classes that src/styles/modules/_diagram-source.scss colours with Obsidian's --code-* variables.
  * Type-only CodeMirror imports: this file has no runtime dependency, so it is tested with a plain stream.
  */
 

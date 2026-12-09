@@ -1,0 +1,166 @@
+/*
+ * Roadmap module.
+ * Scope: The journey from the baseline to the target: end cards, the transitions between them joined by arrows,
+ * progress, and the work package cards.
+ */
+
+@use "../abstracts" as *;
+
+.ac-roadmap-progress {
+  @include row(var(--size-4-2));
+  margin-bottom: var(--size-4-3);
+  @include hint;
+
+  progress {
+    flex: 0 1 18rem;
+  }
+}
+
+.ac-roadmap {
+  --ac-roadmap-gap: 2rem;
+  display: flex;
+  align-items: stretch;
+  gap: var(--ac-roadmap-gap);
+  overflow-x: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--size-4-2);
+
+  > li {
+    position: relative;
+  }
+}
+
+// The arrow into each stage from the one before: a line and a head, in the gap between them.
+
+.ac-roadmap > li + li::before {
+  content: "";
+  position: absolute;
+  top: 1.9rem;
+  left: calc(-1 * var(--ac-roadmap-gap) + 4px);
+  width: calc(var(--ac-roadmap-gap) - 12px);
+  height: 2px;
+  background: var(--text-faint);
+}
+
+.ac-roadmap > li + li::after {
+  content: "";
+  position: absolute;
+  top: calc(1.9rem - 4px);
+  left: -10px;
+  border: 5px solid transparent;
+  border-left: 7px solid var(--text-faint);
+}
+
+.ac-roadmap-kicker {
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ac-roadmap-end h3,
+.ac-roadmap-column h3,
+.ac-roadmap-unscheduled h3 {
+  margin: 0 0 var(--size-2-1);
+  font-size: var(--font-ui-medium);
+}
+
+.ac-roadmap-end {
+  flex: 0 0 11rem;
+  @include column(var(--size-2-1));
+  border-radius: var(--radius-l);
+  padding: var(--size-4-3);
+  font-size: var(--font-ui-small);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.ac-roadmap-baseline {
+  border: 1px dashed var(--background-modifier-border-hover);
+  background: var(--background-secondary);
+}
+
+.ac-roadmap-target {
+  border: 1px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+
+  .ac-roadmap-kicker {
+    color: var(--color-accent);
+  }
+}
+
+.ac-roadmap-change {
+  color: var(--text-normal);
+}
+
+// A transition: its top edge says how far it has got (grey: not started, accent: under way, green: done).
+
+.ac-roadmap-column {
+  flex: 0 0 15rem;
+  @include column(var(--size-2-3));
+  border: 1px solid var(--background-modifier-border);
+  border-top: 4px solid var(--background-modifier-border-hover);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+  background: var(--background-primary);
+
+  &.is-started {
+    border-top-color: var(--color-accent);
+  }
+
+  &.is-done {
+    border-top-color: var(--color-green);
+  }
+
+  header {
+    @include column(var(--size-2-1));
+  }
+}
+
+.ac-roadmap-stage-progress {
+  @include row(var(--size-2-3));
+  font-size: var(--font-ui-smaller);
+
+  progress {
+    @include grow;
+  }
+}
+
+.ac-roadmap-column.is-done progress::-webkit-progress-value {
+  background-color: var(--color-green);
+}
+
+.ac-roadmap-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-1);
+  margin-top: var(--size-2-2);
+}
+
+.ac-roadmap-unscheduled {
+  margin-top: var(--size-4-4);
+  @include column(var(--size-2-3));
+  max-width: 30rem;
+}
+
+.ac-wp-card {
+  @include column;
+  align-items: flex-start;
+  gap: var(--size-2-1);
+  text-align: left;
+  height: auto;
+  padding: var(--size-4-2);
+  white-space: normal;
+
+  .ac-wp-blocks {
+    font-size: var(--font-ui-smaller);
+  }
+}
+
+.ac-inline-field {
+  @include inline-row(var(--size-2-3));
+}

@@ -1,0 +1,30 @@
+/*
+ * Tabs.
+ * Scope: The tab bar a module uses to switch between its views, and the panel wrapper under it.
+ */
+
+@use "../abstracts" as *;
+
+// The panel of a tab group is a wrapper for assistive technology only; its content lays out as if it were not there.
+
+.ac-tabpanel {
+  display: contents;
+}
+
+.ac-tabs {
+  display: flex;
+  gap: var(--size-2-2);
+  border-bottom: $border;
+  margin-bottom: var(--size-4-4);
+}
+
+.ac-tab {
+  @include flat;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  color: var(--text-muted);
+
+  &.is-active {
+    color: var(--text-normal);
+    border-bottom: 2px solid var(--interactive-accent);
+  }
+}

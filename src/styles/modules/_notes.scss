@@ -1,0 +1,38 @@
+/*
+ * Notes module.
+ * Scope: The notes list with its search, and the rendered preview of a note.
+ */
+
+@use "../abstracts" as *;
+
+.ac-notes-search {
+  width: 100%;
+}
+
+.ac-notes-group h4 {
+  margin: var(--size-4-2) 0 var(--size-2-2);
+  @include eyebrow;
+}
+
+.ac-note-main {
+  @include grow;
+  overflow: auto;
+  padding: 0 var(--size-4-3);
+}
+
+.ac-note-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--size-4-3);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.ac-note-body {
+  margin-top: var(--size-4-3);
+  border-top: $border;
+  padding-top: var(--size-4-3);
+}

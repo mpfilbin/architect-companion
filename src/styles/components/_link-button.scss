@@ -1,0 +1,34 @@
+/*
+ * Link button.
+ * Scope: A button that looks and reads like a hyperlink.
+ */
+
+// A button that reads as a link: Obsidian's link colour, left-aligned, wrapping, no button chrome.
+
+button.ac-link {
+  display: inline;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+  color: var(--link-color);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: var(--cursor-link, pointer);
+
+  &:hover {
+    background: none;
+    box-shadow: none;
+    color: var(--link-color-hover);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-s);
+  }
+}

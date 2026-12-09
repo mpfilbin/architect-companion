@@ -1,0 +1,39 @@
+/*
+ * Gap analysis.
+ * Scope: The Gap tab: the baseline-to-target arrows between styles, target and count labels, and the grouped tables.
+ */
+
+@use "../abstracts" as *;
+
+.ac-gap-styles {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--size-4-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--size-4-4);
+}
+
+.ac-gap-arrow {
+  padding-bottom: var(--size-2-3);
+  color: var(--text-muted);
+}
+
+.ac-gap-target {
+  @include column(var(--size-2-1));
+  padding-bottom: var(--size-2-2);
+}
+
+.ac-gap-counts {
+  display: flex;
+  gap: var(--size-4-4);
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0 0 var(--size-4-3);
+  padding: 0;
+}
+
+.ac-gap-group th {
+  text-align: left;
+  background: var(--background-secondary);
+  @include eyebrow;
+}

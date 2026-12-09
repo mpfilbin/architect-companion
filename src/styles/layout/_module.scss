@@ -1,0 +1,41 @@
+/*
+ * Module layout.
+ * Scope: The frame inside a module panel: header row, toolbar, titled sections and side-by-side splits.
+ */
+
+.ac-module-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-4);
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.ac-toolbar {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+
+  input[type="search"] {
+    flex: 1;
+  }
+}
+
+.ac-section {
+  margin-bottom: var(--size-4-8);
+
+  h3 {
+    font-size: var(--font-ui-medium);
+    color: var(--text-muted);
+    margin: 0 0 var(--size-4-2);
+  }
+}
+
+.ac-split {
+  display: flex;
+  gap: var(--size-4-4);
+  align-items: flex-start;
+}

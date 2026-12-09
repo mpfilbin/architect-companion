@@ -1,0 +1,107 @@
+/*
+ * Shared patterns.
+ * Scope: mixins for the declarations that many rules repeat (layout rows and columns, truncated text, resets,
+ * small uppercase labels). Nothing here emits CSS until a stylesheet includes a mixin.
+ */
+
+@use "tokens" as *;
+
+// Lay children out in a column, optionally spaced.
+@mixin column($gap: null) {
+  display: flex;
+  flex-direction: column;
+  @if $gap {
+    gap: $gap;
+  }
+}
+
+// Lay children out in a row, vertically centred, optionally spaced.
+@mixin row($gap: null) {
+  display: flex;
+  align-items: center;
+  @if $gap {
+    gap: $gap;
+  }
+}
+
+// The same row, but sized to its content.
+@mixin inline-row($gap: null) {
+  display: inline-flex;
+  align-items: center;
+  @if $gap {
+    gap: $gap;
+  }
+}
+
+// One line of text that is cut off with an ellipsis rather than wrapping.
+@mixin truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// A button with Obsidian's chrome removed, so it reads as part of the surrounding row.
+@mixin flat {
+  background: transparent;
+  box-shadow: none;
+}
+
+// A list with no bullets or indentation.
+@mixin list-reset {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+// Upper case with the tracking the small labels share.
+@mixin uppercase-label {
+  text-transform: uppercase;
+  letter-spacing: $label-spacing;
+}
+
+// A small, muted, upper case heading above a group.
+@mixin eyebrow {
+  font-size: var(--font-ui-smaller);
+  @include uppercase-label;
+  color: var(--text-muted);
+}
+
+// The SVG diagrams the plugin draws itself (the ADM cycle, the style topology) share one look.
+// A shape: a quiet outline over the secondary background.
+@mixin schematic-shape {
+  fill: var(--background-secondary);
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+}
+
+// A shape picked out with the accent colour.
+@mixin schematic-accent {
+  fill: $accent-tint;
+  stroke: var(--interactive-accent);
+}
+
+// Text centred on its own coordinates, in the normal text colour.
+@mixin schematic-label($size: 10px) {
+  fill: var(--text-normal);
+  font-size: $size;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+// Small, muted text: a hint under a field, a count beside a name.
+@mixin hint {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+// A flex child that takes the free space and may shrink below its content (so its own text can truncate).
+@mixin grow {
+  flex: 1;
+  min-width: 0;
+}
+
+// A hairline-bordered, rounded box.
+@mixin outlined {
+  border: $border;
+  border-radius: var(--radius-m);
+}

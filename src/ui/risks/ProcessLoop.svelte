@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The risk process as a loop, drawn with the topology schematic's classes (see .ac-topology in styles.css).
+   * The risk process as a loop, drawn with the topology schematic's classes (see .ac-topology in src/styles/modules/_style-topology.scss).
    * Classify feeds the ring; Monitor leads back to Identify for new risks, and to Mitigate while a residual risk is
    * still unacceptable.
    */

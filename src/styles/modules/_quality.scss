@@ -1,0 +1,128 @@
+/*
+ * Quality module.
+ * Scope: Quality characteristics: the ranked, draggable list with measures and badges, the characteristic search,
+ * and the trade-off cards.
+ */
+
+@use "../abstracts" as *;
+
+.ac-tradeoff-actions {
+  align-items: flex-end;
+}
+
+.ac-tradeoff .ac-field {
+  margin-top: var(--size-4-2);
+}
+
+.ac-tradeoff + .ac-tradeoff {
+  margin-top: var(--size-4-4);
+}
+
+.ac-tradeoff > summary {
+  cursor: pointer;
+}
+
+.ac-tradeoff[open] > summary {
+  margin-bottom: var(--size-4-1);
+}
+
+// A ranked row: a drag handle, then the row button with its rank, name, measure and badges.
+
+.ac-quality-item {
+  @include row;
+  padding-bottom: var(--size-2-3);
+
+  > .ac-quality-row {
+    @include grow;
+    width: auto;
+  }
+
+  &.is-dragging {
+    opacity: 0.5;
+  }
+
+  &.ac-drop-before {
+    box-shadow: inset 0 2px 0 var(--interactive-accent);
+  }
+
+  &.ac-drop-end {
+    box-shadow: inset 0 -2px 0 var(--interactive-accent);
+  }
+}
+
+button.ac-drag-handle {
+  flex: none;
+  height: auto;
+  padding: var(--size-4-2) var(--size-2-3);
+  @include flat;
+  border: none;
+  color: var(--text-faint);
+  cursor: grab;
+  letter-spacing: -0.2em;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-normal);
+    @include flat;
+  }
+}
+
+.ac-quality-row {
+  grid-template-columns: 2em 12em minmax(0, 1fr) auto;
+}
+
+.ac-quality-rank {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ac-quality-name {
+  font-weight: var(--font-medium);
+  min-width: 0;
+  @include truncate;
+}
+
+.ac-quality-measure {
+  font-style: italic;
+  min-width: 0;
+  @include truncate;
+}
+
+.ac-quality-badges {
+  display: grid;
+  grid-template-columns: 9em 6em 6em;
+  gap: var(--size-4-2);
+  align-items: center;
+  justify-items: start;
+
+  .ac-badge {
+    padding: var(--size-2-2) var(--size-4-3);
+  }
+}
+
+.ac-characteristic-description {
+  margin-bottom: var(--size-4-3);
+}
+
+// The dropdown button sits at the end of the search box, with Obsidian's clear button moved in beside it.
+
+.ac-characteristic-search.search-input-container input {
+  padding-inline-end: 30px;
+
+  &:not(:placeholder-shown) {
+    padding-inline-end: 58px;
+  }
+}
+
+.ac-characteristic-search .search-input-clear-button {
+  inset-inline-end: 30px;
+}
+
+.ac-characteristic-search button.ac-characteristic-toggle {
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  height: fit-content;
+}

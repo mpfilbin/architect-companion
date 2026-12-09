@@ -1,0 +1,80 @@
+/*
+ * Sketch editor.
+ * Scope: The tldraw canvas host and the Sketches module's layout, plus the hidden editor that renders sketches for
+ * the report.
+ */
+
+@use "../abstracts" as *;
+
+.ac-sketch-editor {
+  @include column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ac-sketch-canvas {
+  @include column;
+  @include grow;
+  min-height: 0;
+}
+
+.ac-sketch-host {
+  position: relative;
+  flex: 1;
+  min-height: 320px;
+  border: $border;
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+// Obsidian gives every <button> a background and shadow that outrank tldraw's own (transparent) button
+// styles, so the style panel and toolbars showed a grey tile behind each button. Undo just those two.
+
+.ac-sketch-host button {
+  box-shadow: none;
+
+  &.tlui-button:not(.tlui-button__low) {
+    background-color: transparent;
+  }
+
+  &.tlui-button__low {
+    background-color: var(--tl-color-low);
+  }
+}
+
+.ac-sketch-blocked {
+  @include row(var(--size-4-2));
+}
+
+// The hidden tldraw editor that renders sketches for the PDF report (spec §5.4).
+
+.ac-offscreen-sketch {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 800px;
+  height: 600px;
+  pointer-events: none;
+}
+
+// The sketch canvas fills the module panel: the module becomes a column and the split takes the free height.
+
+.ac-module:has(> .ac-sketches) {
+  @include column;
+}
+
+.ac-sketches {
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+
+  > .ac-file-list {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+.ac-sketch-main {
+  @include grow;
+  @include column;
+}

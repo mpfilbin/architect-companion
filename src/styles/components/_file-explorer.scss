@@ -1,0 +1,286 @@
+/*
+ * File explorer.
+ * Scope: The collapsible tree of folders and files used by the Notes, Diagrams and Sketches modules: the list and
+ * its header, folder rows, file rows, drag-and-drop targets and the green "in report" check on an icon.
+ */
+
+@use "../abstracts" as *;
+
+.ac-file-list {
+  width: 260px;
+  flex-shrink: 0;
+  @include column(var(--size-2-2));
+
+  &.is-collapsed {
+    width: auto;
+  }
+}
+
+.ac-file-list-header {
+  @include row(var(--size-4-2));
+}
+
+// * The Diagrams and Sketches lists look like a file explorer: one compact line per folder or item, nested folders
+// * indented under a guide line, and a folder's buttons shown only while it is hovered or focused.
+
+.ac-explorer {
+  --ac-row-gap: 3px;
+  gap: var(--ac-row-gap);
+  padding: var(--size-4-2);
+  background: var(--background-secondary);
+  @include outlined;
+
+  &.is-collapsed {
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+
+  .ac-file-list-header {
+    gap: var(--size-2-1);
+    padding: 0 var(--size-2-2) var(--size-4-2);
+    margin-bottom: var(--size-4-1);
+    border-bottom: $border;
+
+    strong {
+      @include eyebrow;
+    }
+  }
+
+  > .ac-muted {
+    padding: var(--size-4-2);
+    margin: 0;
+  }
+
+  .ac-folder,
+  .ac-folder-contents {
+    gap: var(--ac-row-gap);
+  }
+
+  .ac-folder-contents {
+    margin-left: 15px;
+    padding-left: 0;
+    border-left: var(--border-width) solid var(--nav-indentation-guide-color, var(--background-modifier-border));
+  }
+
+  .ac-folder-header {
+    gap: 0;
+    border-radius: var(--radius-s);
+
+    &:hover {
+      background: var(--background-modifier-hover);
+    }
+  }
+
+  button.ac-folder-toggle:hover {
+    background: transparent;
+  }
+
+  button.ac-folder-toggle,
+  .ac-style-row {
+    min-height: 28px;
+    padding: var(--size-2-1) var(--size-4-2);
+    gap: var(--size-4-1);
+    align-items: center;
+    border-radius: var(--radius-s);
+    font-size: var(--font-ui-small);
+  }
+
+  .ac-folder-toggle .ac-muted {
+    margin-left: auto;
+    padding-left: var(--size-4-2);
+    font-size: var(--font-ui-smaller);
+  }
+
+  .ac-folder-header .clickable-icon {
+    opacity: 0;
+  }
+
+  .ac-folder-header:hover .clickable-icon,
+  .ac-folder-header:focus-within .clickable-icon {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .ac-explorer .ac-folder-header .clickable-icon {
+    opacity: 1;
+  }
+}
+
+.ac-explorer .ac-item-icon {
+  margin-top: 0;
+}
+
+.ac-explorer .ac-style-text {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.ac-explorer .ac-file-title {
+  display: block;
+  min-width: 0;
+  @include truncate;
+
+  strong {
+    font-weight: var(--font-normal);
+  }
+}
+
+// Every other file in a list (and in each folder) is shaded. Hover and the open file show over the shading.
+
+.ac-explorer .ac-style-row:nth-of-type(even) {
+  background: color-mix(in srgb, var(--text-normal) 5%, transparent);
+}
+
+.ac-explorer .ac-style-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.ac-explorer .ac-style-row.is-active {
+  background: var(--nav-item-background-active, var(--background-modifier-active-hover));
+  color: var(--nav-item-color-active, var(--text-normal));
+
+  .ac-file-title strong {
+    font-weight: var(--font-medium);
+  }
+}
+
+.ac-explorer .ac-style-text > .ac-muted {
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+}
+
+.ac-explorer .ac-folder-empty {
+  padding: var(--size-2-2) var(--size-4-2) var(--size-2-2) var(--size-4-4);
+  font-size: var(--font-ui-smaller);
+}
+
+// Folders in the Diagrams and Sketches lists. A drag highlights where the item would land.
+
+.ac-folder {
+  @include column;
+  flex-shrink: 0;
+  gap: var(--size-2-2);
+  border-radius: var(--radius-s);
+}
+
+.ac-folder-header {
+  @include row(var(--size-2-2));
+}
+
+button.ac-folder-toggle {
+  display: flex;
+  @include grow;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-1);
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+  @include flat;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ac-folder-icon,
+.ac-item-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--text-muted);
+}
+
+.ac-item-icon {
+  margin-top: var(--size-2-1);
+}
+
+// A small green check on the icon of an item that is in the report.
+
+.ac-item-icon {
+  position: relative;
+}
+
+.ac-included-mark {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  @include inline-row;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--color-green);
+  box-shadow: 0 0 0 1.5px var(--background-secondary);
+
+  .svg-icon {
+    width: 8px;
+    height: 8px;
+    stroke-width: 4px;
+    color: #fff;
+  }
+}
+
+.ac-style-row.is-active .ac-included-mark {
+  box-shadow: 0 0 0 1.5px var(--background-modifier-hover);
+}
+
+.ac-folder-name {
+  min-width: 0;
+  @include truncate;
+  font-weight: var(--font-medium);
+}
+
+.ac-folder-contents {
+  @include column(var(--size-2-2));
+  margin-left: var(--size-4-3);
+  padding-left: var(--size-4-1);
+  border-left: $border;
+}
+
+.ac-folder-empty {
+  margin: 0;
+  padding: var(--size-2-2) var(--size-4-2);
+}
+
+.ac-file-list .ac-style-row {
+  flex-shrink: 0;
+
+  &.is-dragging {
+    opacity: 0.5;
+  }
+}
+
+.ac-folder.is-drop-target {
+  background: var(--background-modifier-hover);
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.ac-file-list.is-drop-target .ac-drop-top {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.ac-drop-top {
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+  padding: var(--size-4-3) var(--size-4-2);
+  text-align: center;
+  @include hint;
+  background: var(--background-primary);
+  border: 2px dashed var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+// A list entry's title with an optional badge (a note in the report, or missing).
+
+.ac-file-title {
+  @include inline-row;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}

@@ -1,0 +1,236 @@
+/*
+ * Diagram source editor.
+ * Scope: The CodeMirror editor for diagram source: error lines, the active line, folding, the completion list, the
+ * find panel and the syntax colours.
+ */
+
+@use "../abstracts" as *;
+
+// The source line an error is about, and its line number.
+
+.ac-source .ac-source-error-line {
+  background-color: rgba(var(--color-red-rgb), 0.12);
+  text-decoration: underline wavy rgba(var(--color-red-rgb), 0.7);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+.ac-source .cm-lineNumbers .cm-gutterElement.ac-source-error-gutter {
+  color: var(--text-error);
+  font-weight: var(--font-semibold);
+}
+
+// The line the cursor is on, while the editor has focus. Its gutter gets the theme's shade too: CodeMirror's own is a
+// fixed light blue, which made the light line number of a dark theme unreadable.
+
+.ac-source .cm-focused .cm-activeLine {
+  background-color: var(--background-modifier-hover);
+}
+
+.ac-source .cm-focused .cm-activeLineGutter {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ac-source .cm-editor:not(.cm-focused) .cm-activeLine,
+.ac-source .cm-editor:not(.cm-focused) .cm-activeLineGutter {
+  background-color: transparent;
+}
+
+// Folding: the arrows in the gutter, and what stands in for folded lines.
+
+.ac-source .cm-foldGutter .cm-gutterElement {
+  padding: 0 var(--size-2-1);
+  color: var(--text-faint);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--text-normal);
+  }
+}
+
+.ac-source .cm-foldPlaceholder {
+  background-color: var(--background-modifier-hover);
+  border: $border;
+  color: var(--text-muted);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-2-2);
+  margin: 0 var(--size-2-1);
+  cursor: pointer;
+}
+
+// The completion list (in the document body, so not under .ac-source).
+
+.ac-source-completions.cm-tooltip {
+  background-color: var(--background-primary);
+  @include outlined;
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+
+  > ul {
+    max-height: 14em;
+
+    > li {
+      padding: var(--size-2-1) var(--size-4-2);
+
+      &[aria-selected] {
+        background-color: var(--interactive-accent);
+        color: var(--text-on-accent);
+      }
+    }
+  }
+}
+
+.ac-source-completions .cm-completionMatchedText {
+  text-decoration: none;
+  font-weight: var(--font-bold);
+}
+
+.ac-source-completions .cm-completionDetail {
+  color: var(--text-faint);
+  font-style: normal;
+}
+
+// CodeMirror's find and replace panel, in Obsidian's colours.
+
+.ac-source .cm-panels {
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  border-color: var(--background-modifier-border);
+}
+
+.ac-source .cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+  padding: var(--size-2-3) var(--size-4-2);
+  font-size: var(--font-ui-small);
+
+  input.cm-textfield {
+    font-size: var(--font-ui-small);
+    padding: var(--size-2-1) var(--size-2-3);
+  }
+
+  button.cm-button {
+    font-size: var(--font-ui-smaller);
+    padding: var(--size-2-1) var(--size-4-2);
+    height: auto;
+    background-image: none;
+  }
+
+  label {
+    @include inline-row(var(--size-2-1));
+  }
+
+  button[name=close] {
+    margin-left: auto;
+  }
+}
+
+.ac-source .cm-searchMatch {
+  background-color: rgba(var(--color-yellow-rgb), 0.35);
+}
+
+.ac-source .cm-searchMatch-selected {
+  background-color: rgba(var(--color-orange-rgb), 0.5);
+}
+
+// Diagram source editor: Obsidian's CodeMirror, coloured with Obsidian's code variables so it follows the theme.
+
+.ac-source {
+  @include column;
+  min-width: 0;
+  min-height: 0;
+  border: $border;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  overflow: hidden;
+
+  &:focus-within {
+    border-color: var(--background-modifier-border-focus);
+  }
+
+  .cm-editor {
+    flex: 1;
+    min-height: 0;
+    font-family: var(--font-monospace);
+    font-size: var(--code-size);
+    color: var(--code-normal);
+
+    &.cm-focused {
+      outline: none;
+    }
+  }
+
+  .cm-scroller {
+    overflow: auto;
+    font-family: inherit;
+    line-height: var(--line-height-normal);
+  }
+
+  .cm-content {
+    caret-color: var(--caret-color);
+    padding: var(--size-4-2) 0;
+  }
+
+  .cm-cursor {
+    border-left-color: var(--caret-color);
+  }
+
+  .cm-selectionBackground,
+  .cm-focused .cm-selectionBackground {
+    background: var(--text-selection) !important;
+  }
+
+  .cm-gutters {
+    background: var(--background-secondary);
+    color: var(--text-faint);
+    border-right: $border;
+  }
+
+  .cm-matchingBracket {
+    background: var(--background-modifier-hover);
+    color: inherit;
+  }
+
+  .ac-tok-keyword {
+    color: var(--code-keyword, var(--color-pink));
+  }
+
+  .ac-tok-string {
+    color: var(--code-string, var(--color-green));
+  }
+
+  .ac-tok-comment {
+    color: var(--code-comment, var(--text-faint));
+    font-style: italic;
+  }
+
+  .ac-tok-value {
+    color: var(--code-value, var(--color-purple));
+  }
+
+  .ac-tok-operator {
+    color: var(--code-operator, var(--color-red));
+  }
+
+  .ac-tok-punctuation {
+    color: var(--code-punctuation, var(--text-muted));
+  }
+
+  .ac-tok-meta {
+    color: var(--code-important, var(--color-orange));
+  }
+
+  .ac-tok-tag {
+    color: var(--code-tag, var(--color-red));
+  }
+
+  .ac-tok-property {
+    color: var(--code-property, var(--color-cyan));
+  }
+}

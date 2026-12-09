@@ -1,0 +1,157 @@
+/*
+ * Diagram editor layout.
+ * Scope: How the editor divides its space: source and preview side by side or stacked, the draggable divider, and
+ * the Mermaid container.
+ */
+
+@use "../abstracts" as *;
+
+.ac-check-result {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 9em;
+  overflow: auto;
+  flex-shrink: 0;
+  user-select: text;
+}
+
+.ac-diagram-editor {
+  display: grid;
+  grid-template-columns: minmax(0, var(--ac-source-fr, 1fr)) 12px minmax(0, var(--ac-preview-fr, 1fr));
+  align-items: start;
+}
+
+// The diagram editor fills the module panel: source and preview share the free height and scroll on their own.
+
+.ac-module:has(> .ac-diagrams) {
+  @include column;
+}
+
+.ac-diagrams {
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+
+  > .ac-file-list {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  > .ac-diagram-main {
+    @include column;
+  }
+
+  .ac-diagram-editor {
+    flex: 1;
+    min-height: 320px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+// View → Editor below diagram: the diagram on top and the source under it, each taking half the height.
+
+.ac-diagrams .ac-diagram-editor.is-below {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, var(--ac-preview-fr, 1fr)) 12px minmax(0, var(--ac-source-fr, 1fr));
+  min-height: 480px;
+}
+
+.ac-diagram-editor.is-below > .ac-diagram-preview {
+  grid-row: 1;
+}
+
+.ac-diagram-editor.is-below > .ac-diagram-divider {
+  grid-row: 2;
+}
+
+.ac-diagram-editor.is-below > .ac-source {
+  grid-row: 3;
+}
+
+// The divider between the source and the diagram: drag it, or focus it and use the arrow keys.
+
+.ac-diagram-divider {
+  @include row;
+  justify-content: center;
+  align-self: stretch;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::before {
+    content: "";
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--background-modifier-border);
+  }
+}
+
+.ac-diagram-divider:hover::before,
+.ac-diagram-divider:focus-visible::before,
+.ac-diagram-editor.is-resizing .ac-diagram-divider::before {
+  background: var(--interactive-accent);
+}
+
+.ac-diagram-divider:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+}
+
+.ac-diagram-editor.is-below > .ac-diagram-divider {
+  cursor: row-resize;
+  align-self: auto;
+  justify-self: stretch;
+
+  &::before {
+    width: 100%;
+    height: 2px;
+  }
+}
+
+.ac-diagram-editor.is-resizing {
+  user-select: none;
+
+  > .ac-source,
+  > .ac-diagram-preview {
+    pointer-events: none;
+  }
+}
+
+// Obsidian's Mermaid zoom expands to the .mermaid element, so it (and any wrapper) takes the preview's height.
+
+.ac-mermaid,
+.ac-mermaid :has(> .mermaid) {
+  @include column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ac-mermaid {
+  overflow: hidden;
+
+  .mermaid {
+    @include row;
+    justify-content: center;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+// The diagram fills what the editor leaves it, larger as well as smaller: DiagramPreview sets its size from the viewBox.
+
+.ac-mermaid svg {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+}
+
+.ac-diagram-main {
+  @include grow;
+}

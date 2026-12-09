@@ -1,0 +1,60 @@
+/*
+ * Field help.
+ * Scope: Field labels with a (?) icon, the Obsidian tooltip it opens, and the help text shown beside a field.
+ */
+
+@use "../abstracts" as *;
+
+// Field labels: bold, followed by a (?) icon whose Obsidian tooltip says what the field collects.
+
+.ac-field > .ac-field-label,
+.ac-field-label {
+  @include inline-row(var(--size-2-2));
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.ac-help-slot {
+  @include inline-row;
+}
+
+// The (?) icon: a small inline glyph on the form's own background, at the label's text height.
+
+.ac-help-icon {
+  @include inline-row;
+  color: var(--text-faint);
+  cursor: help;
+  border-radius: 50%;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text-accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+    outline-offset: 1px;
+  }
+}
+
+.ac-setting-field .setting-item-name {
+  @include row(var(--size-2-2));
+  font-weight: var(--font-semibold);
+}
+
+.ac-help {
+  @include column(var(--size-4-1));
+  padding: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+
+  p {
+    margin: 0;
+    font-size: var(--font-ui-small);
+  }
+}

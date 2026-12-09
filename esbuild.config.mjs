@@ -2,6 +2,7 @@ import esbuild from "esbuild";
 import esbuildSvelte from "esbuild-svelte";
 import { readFile } from "node:fs/promises";
 import process from "process";
+import { buildStyles, watchStyles } from "./scripts/build-styles.mjs";
 
 const production = process.argv[2] === "production";
 
@@ -42,9 +43,13 @@ const context = await esbuild.context({
   ],
 });
 
+// styles.css is compiled from src/styles/ (SCSS); Obsidian reads it from the plugin folder next to main.js.
+buildStyles();
+
 if (production) {
   await context.rebuild();
   process.exit(0);
 } else {
+  watchStyles();
   await context.watch();
 }

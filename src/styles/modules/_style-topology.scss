@@ -1,0 +1,68 @@
+/*
+ * Style topology.
+ * Scope: The schematic SVG that shows an architecture style's shape: boxes, databases, groups, edges and the accent
+ * on the defining element.
+ */
+
+@use "../abstracts" as *;
+
+.ac-topology {
+  margin: var(--size-4-3) auto;
+  width: 100%;
+  max-width: 420px;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: var(--font-interface);
+  }
+}
+
+.ac-topology-box rect,
+.ac-topology-db path,
+.ac-topology-db ellipse {
+  @include schematic-shape;
+}
+
+.ac-topology .is-accent rect,
+.ac-topology .is-accent path,
+.ac-topology .is-accent ellipse {
+  @include schematic-accent;
+}
+
+.ac-topology-box text,
+.ac-topology-db text {
+  @include schematic-label;
+}
+
+.ac-topology-group {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 3;
+}
+
+.ac-topology-group-label {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.ac-topology-edge {
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+
+  &.is-dashed {
+    stroke-dasharray: 4 3;
+  }
+}
+
+.ac-topology-arrowhead {
+  fill: var(--text-muted);
+}
+
+.ac-topology-edge-label {
+  fill: var(--text-muted);
+  font-size: 9px;
+  font-style: italic;
+}
