@@ -11,70 +11,125 @@ function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   el.value = value;
   el.dispatchEvent(new Event("input"));
 }
-const invalid = (el: HTMLElement) => [el.classList.contains("ac-invalid"), el.getAttribute("aria-invalid")];
+const INVALID = [true, "true"];
+const VALID = [false, "false"];
+const state = (el: HTMLElement) => [el.classList.contains("ac-invalid"), el.getAttribute("aria-invalid")];
 
-describe("markRequired", () => {
-  it("shows an empty field as invalid from the start", () => {
-    const el = field();
-    markRequired(el);
-    expect(invalid(el)).toEqual([true, "true"]);
+describe("Marking a field required", () => {
+  describe("when the field starts empty", () => {
+    it("shows it as invalid", () => {
+      const el = field();
+      markRequired(el);
+      expect(state(el)).toEqual(INVALID);
+    });
+
+    describe("and a value is typed", () => {
+      it("shows it as valid", () => {
+        const el = field();
+        markRequired(el);
+        type(el, "P");
+        expect(state(el)).toEqual(VALID);
+      });
+
+      it("shows it as valid when padded with blanks", () => {
+        const el = field();
+        markRequired(el);
+        type(el, " a ");
+        expect(state(el)).toEqual(VALID);
+      });
+    });
   });
 
-  it("shows a field that starts with a value as valid", () => {
-    const el = field("Payments");
-    markRequired(el);
-    expect(invalid(el)).toEqual([false, "false"]);
+  describe("when the field starts with a value", () => {
+    it("shows it as valid", () => {
+      const el = field("Payments");
+      markRequired(el);
+      expect(state(el)).toEqual(VALID);
+    });
+
+    it("shows it as invalid again when cleared", () => {
+      const el = field("Payments");
+      markRequired(el);
+      type(el, "");
+      expect(state(el)).toEqual(INVALID);
+    });
+
+    it("shows it as invalid when only blanks remain", () => {
+      const el = field("Payments");
+      markRequired(el);
+      type(el, "   ");
+      expect(state(el)).toEqual(INVALID);
+    });
   });
 
-  it("follows the typing: plain once there is a value, red again when it is cleared or only blanks", () => {
-    const el = field();
-    markRequired(el);
-    type(el, "P");
-    expect(invalid(el)).toEqual([false, "false"]);
-    type(el, "");
-    expect(invalid(el)).toEqual([true, "true"]);
-    type(el, "   ");
-    expect(invalid(el)).toEqual([true, "true"]);
-    type(el, " a ");
-    expect(invalid(el)).toEqual([false, "false"]);
+  describe("when the field is a text area", () => {
+    it("shows an empty one as invalid", () => {
+      const el = field("", "textarea");
+      markRequired(el);
+      expect(state(el)).toEqual(INVALID);
+    });
+
+    it("shows it as valid once filled", () => {
+      const el = field("", "textarea");
+      markRequired(el);
+      type(el, "x");
+      expect(state(el)).toEqual(VALID);
+    });
+
+    it("keeps the field's other classes", () => {
+      const el = field("", "textarea");
+      el.classList.add("keep");
+      markRequired(el);
+      type(el, "x");
+      expect(el.classList.contains("keep")).toBe(true);
+    });
   });
 
-  it("works on a text area, and keeps the field's other classes", () => {
-    const el = field("", "textarea");
-    el.classList.add("keep");
-    markRequired(el);
-    expect(el.classList.contains("keep")).toBe(true);
-    expect(invalid(el)).toEqual([true, "true"]);
-    type(el, "x");
-    expect(el.classList.contains("keep")).toBe(true);
-    expect(invalid(el)).toEqual([false, "false"]);
+  describe("when given its own rule", () => {
+    const ruled = () => {
+      const el = field("ab");
+      markRequired(el, (value) => value.length >= 3);
+      return el;
+    };
+
+    it("applies it to the starting value", () => {
+      expect(state(ruled())).toEqual(INVALID);
+    });
+
+    it("applies it as the user types", () => {
+      const el = ruled();
+      type(el, "abc");
+      expect(state(el)).toEqual(VALID);
+    });
   });
 
-  it("accepts its own rule for what is valid", () => {
-    const el = field("ab");
-    markRequired(el, (value) => value.length >= 3);
-    expect(invalid(el)).toEqual([true, "true"]);
-    type(el, "abc");
-    expect(invalid(el)).toEqual([false, "false"]);
-  });
+  describe("when the rule changes", () => {
+    const ruled = () => {
+      const el = field("exports");
+      let top = true;
+      const recheck = markRequired(el, (value) => !(top && value === "exports"));
+      top = false;
+      return { el, recheck };
+    };
 
-  it("returns a function that checks the field again when the rule has changed", () => {
-    const el = field("exports");
-    let top = true;
-    const recheck = markRequired(el, (value) => !(top && value === "exports"));
-    expect(invalid(el)).toEqual([true, "true"]);
-    top = false;
-    expect(invalid(el)).toEqual([true, "true"]);
-    recheck();
-    expect(invalid(el)).toEqual([false, "false"]);
+    it("does not notice by itself", () => {
+      expect(state(ruled().el)).toEqual(INVALID);
+    });
+
+    it("checks the field again when the returned function is called", () => {
+      const { el, recheck } = ruled();
+      recheck();
+      expect(state(el)).toEqual(VALID);
+    });
   });
 });
 
-describe("accepts", () => {
-  it("is true when the check returns, even with a falsy result, and false when it throws", () => {
-    expect(accepts(() => "x")).toBe(true);
-    expect(accepts(() => "")).toBe(true);
-    expect(accepts(() => undefined)).toBe(true);
+describe("Accepting a value", () => {
+  it.each([["a value", () => "x"], ["an empty string", () => ""], ["undefined", () => undefined]])("accepts a check that returns %s", (_what, check) => {
+    expect(accepts(check)).toBe(true);
+  });
+
+  it("rejects a check that throws", () => {
     expect(accepts(() => { throw new Error("no"); })).toBe(false);
   });
 });

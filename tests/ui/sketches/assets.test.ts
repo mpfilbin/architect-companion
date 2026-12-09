@@ -8,13 +8,16 @@ function urls(value: unknown): string[] {
   return [];
 }
 
-describe("tldraw asset URLs", () => {
-  it("cover fonts, icons, translations and embed icons, none of them remote", () => {
-    for (const group of ["fonts", "icons", "translations", "embedIcons"]) {
-      expect(TLDRAW_ASSET_URLS, group).toHaveProperty(group);
-    }
-    const all = urls(TLDRAW_ASSET_URLS);
-    expect(all.length).toBeGreaterThan(10);
-    expect(all.filter((url) => /^https?:/i.test(url))).toEqual([]);
+describe("The bundled tldraw asset URLs", () => {
+  it.each(["fonts", "icons", "translations", "embedIcons"])("cover %s", (group) => {
+    expect(TLDRAW_ASSET_URLS).toHaveProperty(group);
+  });
+
+  it("list more than a few assets", () => {
+    expect(urls(TLDRAW_ASSET_URLS).length).toBeGreaterThan(10);
+  });
+
+  it("are none of them remote", () => {
+    expect(urls(TLDRAW_ASSET_URLS).filter((url) => /^https?:/i.test(url))).toEqual([]);
   });
 });

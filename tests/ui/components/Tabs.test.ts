@@ -5,75 +5,133 @@ import ChoiceField from "../../../src/ui/components/ChoiceField.svelte";
 import Tabs from "../../../src/ui/components/Tabs.svelte";
 import { click, render } from "../../support/svelte";
 
+const ABC = [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }];
+const tabButtons = (target: HTMLElement) => [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+const keydown = (el: Element, key: string) => {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  el.dispatchEvent(event);
+  return event;
+};
+const panelText = createRawSnippet(() => ({ render: () => "<p>Panel text</p>" }));
+
 describe("Tabs", () => {
-  it("marks the active tab and reports selection", () => {
-    const onselect = vi.fn();
-    const target = render(Tabs, { tabs: [{ id: "a", label: "A" }, { id: "b", label: "B" }], active: "a", onselect });
-    const buttons = target.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    expect(buttons[0].getAttribute("aria-selected")).toBe("true");
-    click(buttons[1]);
-    expect(onselect).toHaveBeenCalledWith("b");
-  });
-
-  it("makes only the selected tab a tab stop, and moves between tabs with the arrow keys, Home and End", () => {
-    const onselect = vi.fn();
-    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "c", label: "C" }];
-    const target = render(Tabs, { tabs, active: "b", onselect });
-    const buttons = [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(buttons.map((button) => button.tabIndex)).toEqual([-1, 0, -1]);
-    const press = (key: string) => {
-      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-      buttons[1].dispatchEvent(event);
-      return event;
+  describe("when a tab is active", () => {
+    const shown = () => {
+      const onselect = vi.fn();
+      return { onselect, buttons: tabButtons(render(Tabs, { tabs: ABC.slice(0, 2), active: "a", onselect })) };
     };
-    expect(press("ArrowRight").defaultPrevented).toBe(true);
-    expect(onselect).toHaveBeenLastCalledWith("c");
-    press("ArrowLeft");
-    expect(onselect).toHaveBeenLastCalledWith("a");
-    press("Home");
-    expect(onselect).toHaveBeenLastCalledWith("a");
-    press("End");
-    expect(onselect).toHaveBeenLastCalledWith("c");
-    onselect.mockClear();
-    expect(press("x").defaultPrevented).toBe(false);
-    expect(onselect).not.toHaveBeenCalled();
+
+    it("marks it selected", () => {
+      expect(shown().buttons[0].getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("leaves the others unselected", () => {
+      expect(shown().buttons[1].getAttribute("aria-selected")).toBe("false");
+    });
+
+    it("reports a tab when it is clicked", () => {
+      const { onselect, buttons } = shown();
+      click(buttons[1]);
+      expect(onselect).toHaveBeenCalledWith("b");
+    });
   });
 
-  it("ties each tab to a panel holding the content, which is named by the selected tab", () => {
-    const children = createRawSnippet(() => ({ render: () => "<p>Panel text</p>" }));
-    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
-    const target = render(Tabs, { tabs, active: "b", onselect: vi.fn(), children });
-    const buttons = [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    const panel = target.querySelector<HTMLElement>('[role="tabpanel"]')!;
-    expect(panel.textContent).toContain("Panel text");
-    expect(buttons.map((button) => button.getAttribute("aria-controls"))).toEqual([panel.id, panel.id]);
-    expect(panel.getAttribute("aria-labelledby")).toBe(buttons[1].id);
-    expect(buttons[1].textContent?.trim()).toBe("B");
-    expect(new Set([buttons[0].id, buttons[1].id, panel.id]).size).toBe(3);
+  describe("when the middle tab is active", () => {
+    const shown = () => {
+      const onselect = vi.fn();
+      const buttons = tabButtons(render(Tabs, { tabs: ABC, active: "b", onselect }));
+      return { onselect, buttons, press: (key: string) => keydown(buttons[1], key) };
+    };
+
+    it("makes only it a tab stop", () => {
+      expect(shown().buttons.map((button) => button.tabIndex)).toEqual([-1, 0, -1]);
+    });
+
+    it.each([["ArrowRight", "c"], ["ArrowLeft", "a"], ["Home", "a"], ["End", "c"]])("selects %s's target, %s", (key, id) => {
+      const { onselect, press } = shown();
+      press(key);
+      expect(onselect).toHaveBeenLastCalledWith(id);
+    });
+
+    it("keeps the page from scrolling on an arrow key", () => {
+      expect(shown().press("ArrowRight").defaultPrevented).toBe(true);
+    });
+
+    it("leaves other keys alone", () => {
+      expect(shown().press("x").defaultPrevented).toBe(false);
+    });
+
+    it("selects nothing for other keys", () => {
+      const { onselect, press } = shown();
+      press("x");
+      expect(onselect).not.toHaveBeenCalled();
+    });
   });
 
-  it("gives two tab groups on the page ids of their own", () => {
-    const children = createRawSnippet(() => ({ render: () => "<p>x</p>" }));
-    const tabs = [{ id: "a", label: "A" }];
-    const first = render(Tabs, { tabs, active: "a", onselect: vi.fn(), children });
-    const second = render(Tabs, { tabs, active: "a", onselect: vi.fn(), children });
-    expect(first.querySelector("[role=tabpanel]")!.id).not.toBe(second.querySelector("[role=tabpanel]")!.id);
+  describe("when moving past the ends", () => {
+    const two = ABC.slice(0, 2);
+
+    it("wraps from the last tab to the first", () => {
+      const onselect = vi.fn();
+      keydown(tabButtons(render(Tabs, { tabs: two, active: "b", onselect }))[1], "ArrowRight");
+      expect(onselect).toHaveBeenLastCalledWith("a");
+    });
+
+    it("wraps from the first tab to the last", () => {
+      const onselect = vi.fn();
+      keydown(tabButtons(render(Tabs, { tabs: two, active: "a", onselect }))[0], "ArrowLeft");
+      expect(onselect).toHaveBeenLastCalledWith("b");
+    });
   });
 
-  it("wraps from the last tab to the first, and back", () => {
-    const onselect = vi.fn();
-    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
-    const last = render(Tabs, { tabs, active: "b", onselect });
-    last.querySelectorAll<HTMLElement>('[role="tab"]')[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    expect(onselect).toHaveBeenLastCalledWith("a");
-    const first = render(Tabs, { tabs, active: "a", onselect });
-    first.querySelectorAll<HTMLElement>('[role="tab"]')[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-    expect(onselect).toHaveBeenLastCalledWith("b");
+  describe("when it holds content", () => {
+    const shown = () => {
+      const target = render(Tabs, { tabs: ABC.slice(0, 2), active: "b", onselect: vi.fn(), children: panelText });
+      return { buttons: tabButtons(target), panel: target.querySelector<HTMLElement>('[role="tabpanel"]')! };
+    };
+
+    it("shows the content in a panel", () => {
+      expect(shown().panel.textContent).toContain("Panel text");
+    });
+
+    it("ties each tab to the panel", () => {
+      const { buttons, panel } = shown();
+      expect(buttons.map((button) => button.getAttribute("aria-controls"))).toEqual([panel.id, panel.id]);
+    });
+
+    it("names the panel by the selected tab", () => {
+      const { buttons, panel } = shown();
+      expect(panel.getAttribute("aria-labelledby")).toBe(buttons[1].id);
+    });
+
+    it("labels the selected tab", () => {
+      expect(shown().buttons[1].textContent?.trim()).toBe("B");
+    });
+
+    it("gives the tabs and the panel distinct ids", () => {
+      const { buttons, panel } = shown();
+      expect(new Set([buttons[0].id, buttons[1].id, panel.id]).size).toBe(3);
+    });
   });
 
-  it("renders a ChoiceField with the selected option's detail", () => {
-    const target = render(ChoiceField, { label: "Category", name: "category", value: "b", options: [{ id: "a", label: "A" }, { id: "b", label: "B", detail: "Bee" }] });
-    expect(target.querySelector("select")!.value).toBe("b");
-    expect(target.textContent).toContain("Bee");
+  describe("when there are two tab groups on the page", () => {
+    it("gives their panels ids of their own", () => {
+      const props = { tabs: ABC.slice(0, 1), active: "a", onselect: vi.fn(), children: panelText };
+      const first = render(Tabs, props);
+      const second = render(Tabs, props);
+      expect(first.querySelector("[role=tabpanel]")!.id).not.toBe(second.querySelector("[role=tabpanel]")!.id);
+    });
+  });
+});
+
+describe("A choice field", () => {
+  const shown = () => render(ChoiceField, { label: "Category", name: "category", value: "b", options: [{ id: "a", label: "A" }, { id: "b", label: "B", detail: "Bee" }] });
+
+  it("selects the current option", () => {
+    expect(shown().querySelector("select")!.value).toBe("b");
+  });
+
+  it("shows the selected option's detail", () => {
+    expect(shown().textContent).toContain("Bee");
   });
 });
