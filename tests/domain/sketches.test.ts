@@ -4,46 +4,88 @@ import {
   sanitizeSketchSnapshot, serializeSketch, sketchFileName, sketchTitle,
 } from "../../src/domain/sketches";
 
-describe("sketch rules", () => {
-  it("validates file names", () => {
+describe("Naming sketch files", () => {
+  it("uses the .tldr extension", () => {
     expect(SKETCH_EXTENSION).toBe(".tldr");
-    expect(isValidSketchFileName("context-sketch.tldr")).toBe(true);
-    for (const bad of [".tldr", ".x.tldr", "a/b.tldr", "a\\b.tldr", "a.json", ""]) {
-      expect(isValidSketchFileName(bad), bad).toBe(false);
-    }
   });
 
-  it("titles and names files like diagrams", () => {
-    expect(sketchTitle("context-sketch.tldr")).toBe("Context Sketch");
-    const taken = new Set(["context-sketch.tldr"]);
-    expect(sketchFileName("Context sketch", (n) => taken.has(n))).toBe("context-sketch-2.tldr");
-    expect(() => sketchFileName("   ", () => false)).toThrow("Sketch name is required");
-  });
+  describe("when validating a file name", () => {
+    it("accepts a name with the extension", () => {
+      expect(isValidSketchFileName("context-sketch.tldr")).toBe(true);
+    });
 
-  it("serializes with two-space JSON and a trailing newline", () => {
-    expect(serializeSketch({ a: 1 })).toBe('{\n  "a": 1\n}\n');
-  });
-
-  it("parses the app's snapshot, tldraw store snapshots and the .tldr file format", () => {
-    const app = { document: { store: {}, schema: {} }, session: {} };
-    expect(parseSketch(JSON.stringify(app))).toEqual({ snapshot: app });
-    const store = { store: {}, schema: { schemaVersion: 2 } };
-    expect(parseSketch(JSON.stringify(store))).toEqual({ snapshot: store });
-    const file = { tldrawFileFormatVersion: 1, schema: { schemaVersion: 2 }, records: [{ id: "page:a", typeName: "page" }] };
-    expect(parseSketch(JSON.stringify(file))).toEqual({
-      snapshot: { schema: { schemaVersion: 2 }, store: { "page:a": { id: "page:a", typeName: "page" } } },
+    it.each([".tldr", ".x.tldr", "a/b.tldr", "a\\b.tldr", "a.json", ""])("rejects %j", (name) => {
+      expect(isValidSketchFileName(name)).toBe(false);
     });
   });
 
-  it("treats {} as a blank canvas and reports unreadable files", () => {
-    expect(parseSketch("{}\n")).toEqual({ snapshot: null });
-    expect(parseSketch("{nope")).toEqual({ snapshot: null, problem: "not valid JSON" });
-    expect(parseSketch("[]")).toEqual({ snapshot: null, problem: "not a tldraw sketch" });
-    expect(parseSketch('{"x":1}')).toEqual({ snapshot: null, problem: "not a tldraw sketch" });
+  describe("when titling a file", () => {
+    it("capitalizes the words of the name", () => {
+      expect(sketchTitle("context-sketch.tldr")).toBe("Context Sketch");
+    });
+  });
+
+  describe("when building a file name", () => {
+    it("adds the next free number when the name is taken", () => {
+      expect(sketchFileName("Context sketch", (n) => n === "context-sketch.tldr")).toBe("context-sketch-2.tldr");
+    });
+
+    it("asks for a name when the title is blank", () => {
+      expect(() => sketchFileName("   ", () => false)).toThrow("Sketch name is required");
+    });
   });
 });
 
-describe("sketch snapshot sanitiser (C-15: no network)", () => {
+describe("Writing a sketch", () => {
+  it("uses two-space JSON and a trailing newline", () => {
+    expect(serializeSketch({ a: 1 })).toBe('{\n  "a": 1\n}\n');
+  });
+});
+
+describe("Reading a sketch", () => {
+  describe("when the file holds the app's snapshot", () => {
+    it("returns it as it is", () => {
+      const app = { document: { store: {}, schema: {} }, session: {} };
+      expect(parseSketch(JSON.stringify(app))).toEqual({ snapshot: app });
+    });
+  });
+
+  describe("when the file holds a tldraw store snapshot", () => {
+    it("returns it as it is", () => {
+      const store = { store: {}, schema: { schemaVersion: 2 } };
+      expect(parseSketch(JSON.stringify(store))).toEqual({ snapshot: store });
+    });
+  });
+
+  describe("when the file is in the .tldr file format", () => {
+    it("turns its records into a store snapshot", () => {
+      const file = { tldrawFileFormatVersion: 1, schema: { schemaVersion: 2 }, records: [{ id: "page:a", typeName: "page" }] };
+      expect(parseSketch(JSON.stringify(file))).toEqual({
+        snapshot: { schema: { schemaVersion: 2 }, store: { "page:a": { id: "page:a", typeName: "page" } } },
+      });
+    });
+  });
+
+  describe("when the file is an empty object", () => {
+    it("is a blank canvas", () => {
+      expect(parseSketch("{}\n")).toEqual({ snapshot: null });
+    });
+  });
+
+  describe("when the file is not valid JSON", () => {
+    it("reports that", () => {
+      expect(parseSketch("{nope")).toEqual({ snapshot: null, problem: "not valid JSON" });
+    });
+  });
+
+  describe("when the JSON is not a tldraw sketch", () => {
+    it.each(["[]", '{"x":1}'])("reports that %s is not a tldraw sketch", (text) => {
+      expect(parseSketch(text)).toEqual({ snapshot: null, problem: "not a tldraw sketch" });
+    });
+  });
+});
+
+describe("Sanitizing a sketch snapshot (C-15: no network)", () => {
   const PNG = "data:image/png;base64,iVBORw0KGgo=";
   const records = () => ({
     "asset:remote": { id: "asset:remote", typeName: "asset", type: "image", props: { src: "https://example.invalid/a.png", w: 1, h: 1 }, meta: {} },
@@ -73,36 +115,61 @@ describe("sketch snapshot sanitiser (C-15: no network)", () => {
     return r;
   };
 
-  it("neutralises remote media, bookmark images and embeds in the app's document format", () => {
-    const input = { document: { store: records(), schema: { schemaVersion: 2 } }, session: { version: 0 } };
-    const before = JSON.stringify(input);
-    expect(sanitizeSketchSnapshot(input)).toEqual({
-      document: { store: expected(), schema: { schemaVersion: 2 } },
-      session: { version: 0 },
+  describe("when the snapshot is in the app's document format", () => {
+    const input = () => ({ document: { store: records(), schema: { schemaVersion: 2 } }, session: { version: 0 } });
+
+    it("neutralises remote media, bookmark images and embeds, keeping the rest", () => {
+      expect(sanitizeSketchSnapshot(input())).toEqual({
+        document: { store: expected(), schema: { schemaVersion: 2 } },
+        session: { version: 0 },
+      });
     });
-    expect(JSON.stringify(input)).toBe(before); // the input is not mutated
+
+    it("does not change the input", () => {
+      const snapshot = input();
+      const before = JSON.stringify(snapshot);
+      sanitizeSketchSnapshot(snapshot);
+      expect(JSON.stringify(snapshot)).toBe(before);
+    });
   });
 
-  it("does the same for tldraw's {store, schema} format", () => {
-    expect(sanitizeSketchSnapshot({ store: records(), schema: { schemaVersion: 2 } })).toEqual({
-      store: expected(),
-      schema: { schemaVersion: 2 },
+  describe("when the snapshot is in tldraw's {store, schema} format", () => {
+    it("neutralises the same things", () => {
+      expect(sanitizeSketchSnapshot({ store: records(), schema: { schemaVersion: 2 } })).toEqual({
+        store: expected(),
+        schema: { schemaVersion: 2 },
+      });
     });
   });
 
-  it("keeps data: URLs, empty values and unrelated records intact", () => {
+  describe("when a record has nothing to neutralise", () => {
     const clean = records();
-    expect(sanitizeSketchRecord(clean["asset:inline"])).toBe(clean["asset:inline"]);
-    expect(sanitizeSketchRecord(clean["asset:bookmark-inline"])).toBe(clean["asset:bookmark-inline"]);
-    expect(sanitizeSketchRecord(clean["shape:geo"])).toBe(clean["shape:geo"]);
-    expect(sanitizeSketchRecord(clean["page:p"])).toBe(clean["page:p"]);
-    const blank = { ...clean["shape:embed"], props: { ...clean["shape:embed"].props, url: "" } };
-    expect(sanitizeSketchRecord(blank)).toBe(blank);
+
+    it("keeps an image with a data: URL intact", () => {
+      expect(sanitizeSketchRecord(clean["asset:inline"])).toBe(clean["asset:inline"]);
+    });
+
+    it("keeps a bookmark with a data: URL image intact", () => {
+      expect(sanitizeSketchRecord(clean["asset:bookmark-inline"])).toBe(clean["asset:bookmark-inline"]);
+    });
+
+    it("keeps an unrelated shape intact", () => {
+      expect(sanitizeSketchRecord(clean["shape:geo"])).toBe(clean["shape:geo"]);
+    });
+
+    it("keeps a page intact", () => {
+      expect(sanitizeSketchRecord(clean["page:p"])).toBe(clean["page:p"]);
+    });
+
+    it("keeps an embed with an empty URL intact", () => {
+      const blank = { ...clean["shape:embed"], props: { ...clean["shape:embed"].props, url: "" } };
+      expect(sanitizeSketchRecord(blank)).toBe(blank);
+    });
   });
 
-  it("passes through values that are not snapshots", () => {
-    for (const value of [null, 1, "x", [], {}, { document: {} }, { store: null }]) {
+  describe("when the value is not a snapshot", () => {
+    it.each([null, 1, "x", [], {}, { document: {} }, { store: null }])("passes %j through", (value) => {
       expect(sanitizeSketchSnapshot(value)).toEqual(value);
-    }
+    });
   });
 });

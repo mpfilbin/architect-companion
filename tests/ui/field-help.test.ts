@@ -30,66 +30,105 @@ import { makeApp } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-describe("FIELD_HELP", () => {
-  it("has a full sentence for every field", () => {
-    for (const [key, text] of Object.entries(FIELD_HELP)) {
-      expect(text.length, key).toBeGreaterThan(30);
-      expect(text, key).toMatch(/[.)]$/);
-    }
+describe("The field help texts", () => {
+  const entries = Object.entries(FIELD_HELP);
+
+  it.each(entries)("%s is a full sentence", (_key, text) => {
+    expect(text.length).toBeGreaterThan(30);
   });
 
-  it("covers every ADR section and quality scenario field, which are looked up by key", () => {
-    for (const section of ADR_SECTIONS) expect(FIELD_HELP).toHaveProperty(`decision.${section.key}`);
-    for (const key of ["source", "stimulus", "environment", "response", "measure"]) expect(FIELD_HELP).toHaveProperty(`quality.${key}`);
+  it.each(entries)("%s ends with a full stop", (_key, text) => {
+    expect(text).toMatch(/[.)]$/);
+  });
+
+  it.each(ADR_SECTIONS.map((section) => `decision.${section.key}`))("cover the decision section %s, which is looked up by key", (key) => {
+    expect(FIELD_HELP).toHaveProperty(key);
+  });
+
+  it.each(["source", "stimulus", "environment", "response", "measure"].map((key) => `quality.${key}`))("cover the quality scenario field %s", (key) => {
+    expect(FIELD_HELP).toHaveProperty(key);
   });
 });
 
-describe("help icons", () => {
-  it("adds a focusable (?) icon with the text as tooltip and accessible name", () => {
-    const parent = document.createElement("div");
-    expectHelpIcon(addHelpIcon(parent, "What this field collects."));
+describe("A help icon", () => {
+  it("is a focusable (?) with the text as tooltip and accessible name", () => {
+    expectHelpIcon(addHelpIcon(document.createElement("div"), "What this field collects."));
   });
 
-  it("does not pass a click on the icon to the field its label belongs to", () => {
-    const label = document.createElement("label");
-    const input = document.createElement("input");
-    const onclick = vi.fn();
-    input.addEventListener("click", onclick);
-    label.append(input);
-    const icon = addHelpIcon(label, "Help.");
-    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-    icon.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    expect(onclick).not.toHaveBeenCalled();
+  describe("when it is clicked inside a label", () => {
+    const clicked = () => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      const onclick = vi.fn();
+      input.addEventListener("click", onclick);
+      label.append(input);
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+      addHelpIcon(label, "Help.").dispatchEvent(event);
+      return { event, onclick };
+    };
+
+    it("is kept from its default action", () => {
+      expect(clicked().event.defaultPrevented).toBe(true);
+    });
+
+    it("does not pass the click to the field the label belongs to", () => {
+      expect(clicked().onclick).not.toHaveBeenCalled();
+    });
   });
 
-  it("gives a form field its help as a description, so the field's name is its label alone", () => {
-    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
-    const input = target.querySelector<HTMLInputElement>("input")!;
-    const label = target.querySelector("label")!;
-    expect(input.getAttribute("aria-description")).toBe(FIELD_HELP["decision.date"]);
-    expect(label.textContent?.trim()).toBe("Date");
-    const icon = label.querySelector<HTMLElement>(".ac-help-icon")!;
-    expect(icon.getAttribute("aria-hidden")).toBe("true");
-    expect(icon.getAttribute("tabindex")).toBeNull();
+  describe("on a form field", () => {
+    const field = () => render(DateField, { label: "Date", help: "decision.date", name: "date" });
+
+    it("gives the field its help as a description", () => {
+      expect(field().querySelector<HTMLInputElement>("input")!.getAttribute("aria-description")).toBe(FIELD_HELP["decision.date"]);
+    });
+
+    it("leaves the field's name as its label alone", () => {
+      expect(field().querySelector("label")!.textContent?.trim()).toBe("Date");
+    });
+
+    it("hides the icon from assistive technology", () => {
+      expect(field().querySelector(".ac-help-icon")!.getAttribute("aria-hidden")).toBe("true");
+    });
+
+    it("takes the icon out of the tab order", () => {
+      expect(field().querySelector(".ac-help-icon")!.getAttribute("tabindex")).toBeNull();
+    });
+
+    describe("when the icon is clicked on a date field", () => {
+      const clicked = () => {
+        const target = field();
+        const showPicker = vi.fn();
+        target.querySelector<HTMLInputElement>("input")!.showPicker = showPicker;
+        const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+        target.querySelector(".ac-help-icon")!.dispatchEvent(event);
+        return { event, showPicker };
+      };
+
+      it("is kept from its default action", () => {
+        expect(clicked().event.defaultPrevented).toBe(true);
+      });
+
+      it("does not open the calendar", () => {
+        expect(clicked().showPicker).not.toHaveBeenCalled();
+      });
+    });
   });
 
-  it("does not open the calendar when the help icon of a date field is clicked", () => {
-    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
-    const input = target.querySelector<HTMLInputElement>("input")!;
-    const showPicker = vi.fn();
-    input.showPicker = showPicker;
-    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-    target.querySelector(".ac-help-icon")!.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    expect(showPicker).not.toHaveBeenCalled();
-  });
+  describe("on a Setting row", () => {
+    const row = () => fieldHelp(new Setting(document.createElement("div")).setName("Name"), "project.name");
 
-  it("marks a Setting row as a field, keeping its name", () => {
-    const setting = fieldHelp(new Setting(document.createElement("div")).setName("Name"), "project.name");
-    expect(setting.nameEl.textContent).toBe("Name");
-    expectSettingHelped(setting);
-    expect(setting.nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["project.name"]);
+    it("keeps the row's name", () => {
+      expect(row().nameEl.textContent).toBe("Name");
+    });
+
+    it("marks the row as a helped field", () => {
+      expectSettingHelped(row());
+    });
+
+    it("has the help text as its tooltip", () => {
+      expect(row().nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["project.name"]);
+    });
   });
 });
 
@@ -100,92 +139,70 @@ function expectDialog(fields: string[], actions: string[]): void {
   expect(createdSettings.filter((s) => s.settingEl.classList.contains("ac-setting-field")).length).toBe(fields.length);
 }
 
-describe("dialogs", () => {
-  it("new project, initialize project and edit details", () => {
-    const { app } = makeApp();
-    new NewProjectModal(app, vi.fn()).open();
-    expectDialog(["Name", "Description", "Location"], ["Create"]);
-    resetObsidianStandIn();
-    new InitProjectModal(app, "Systems/Billing", vi.fn()).open();
-    expectDialog(["Name", "Description"], ["Initialize"]);
-    resetObsidianStandIn();
-    new EditDetailsModal(app, { name: "A", description: "B" }, vi.fn()).open();
-    expectDialog(["Name", "Description"], ["Save"]);
+const app = () => makeApp().app;
+const block = (name: string, id: string) => newBlock({ name, kind: "Layer", responsibility: "" }, id);
+const formats = [{ id: "svg", label: "SVG" }];
+
+describe("A dialog's fields", () => {
+  const dialogs: [string, () => unknown, string[], string[]][] = [
+    ["New project", () => new NewProjectModal(app(), vi.fn()).open(), ["Name", "Description", "Location"], ["Create"]],
+    ["Initialize project", () => new InitProjectModal(app(), "Systems/Billing", vi.fn()).open(), ["Name", "Description"], ["Initialize"]],
+    ["Edit details", () => new EditDetailsModal(app(), { name: "A", description: "B" }, vi.fn()).open(), ["Name", "Description"], ["Save"]],
+    ["Building block", () => new BlockModal(app(), { mode: "edit", block: block("API", "b1"), kinds: ["Layer"], others: [block("DB", "b2")], onsubmit: vi.fn() }).open(), ["Name", "Kind", "Domain", "State", "What changes", "Responsibility", "Technology"], ["Save", "DB"]],
+    ["Transition", () => new TransitionModal(app(), { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open(), ["Name", "Timing", "Description"], ["Add"]],
+    ["Add characteristic", () => new AddCharacteristicModal(app(), CHARACTERISTICS.slice(0, 2), vi.fn()).open(), ["Characteristic"], ["Add"]],
+    ["New diagram", () => new NewDiagramModal(app(), vi.fn()).open(), ["Name", "Syntax", "Starter"], ["Create"]],
+    ["New sketch", () => new NewSketchModal(app(), vi.fn()).open(), ["Name"], ["Create"]],
+    ["New sketch, with folders", () => new NewSketchModal(app(), vi.fn(), { folders: ["Payments"] }).open(), ["Name", "Folder"], ["Create"]],
+    ["New note", () => new NewNoteModal(app(), vi.fn()).open(), ["Name", "Template"], ["Create"]],
+    ["New folder", () => new NewFolderModal(app(), ["Payments"], vi.fn()).open(), ["Name", "Inside"], ["Create"]],
+    ["Export diagram", () => new ExportDiagramModal(app(), "mermaid", vi.fn()).open(), ["Format"], ["Export"]],
+    ["Export sketch", () => new ExportFormatModal(app(), { title: "Export sketch", formats, help: "sketch.format", onsubmit: vi.fn() }).open(), ["Format"], ["Export"]],
+    ["Export report", () => new ExportReportModal(app(), { pdfAvailable: true, onsubmit: vi.fn() }).open(), ["Format"], ["Export"]],
+    ["Save as stencil", () => new StencilGroupModal(app(), { title: "Save as stencil", groups: ["Mine"], defaultGroup: "Mine", askName: true, submitText: "Save", onsubmit: vi.fn() }).open(), ["Name", "Group", "Existing group"], ["Save"]],
+    ["Rename stencil", () => new StencilNameModal(app(), { title: "Rename stencil", label: "Name", value: "A", submitText: "Rename", onsubmit: vi.fn() }).open(), ["Name"], ["Rename"]],
+    ["Import library", () => void chooseImportMode(app(), { shapesAvailable: true, suggestion: { mode: "pictures", reason: "Because." } }), ["Import as"], ["Import"]],
+  ];
+
+  it.each(dialogs)("all have help in the %s dialog, and its actions do not", (_name, open, fields, actions) => {
+    open();
+    expectDialog(fields, actions);
   });
 
-  it("building block, including the Depends on heading", () => {
-    const { app } = makeApp();
-    const block = newBlock({ name: "API", kind: "Layer", responsibility: "" }, "b1");
-    const other = newBlock({ name: "DB", kind: "Layer", responsibility: "" }, "b2");
-    const modal = new BlockModal(app, { mode: "edit", block, kinds: ["Layer"], others: [other], onsubmit: vi.fn() });
-    modal.open();
-    expectDialog(["Name", "Kind", "Domain", "State", "What changes", "Responsibility", "Technology"], ["Save", "DB"]);
-    expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help-icon"));
+  describe("where saving outside the vault can work", () => {
+    const outside: [string, () => unknown][] = [
+      ["Export diagram", () => new ExportDiagramModal(app(), "mermaid", vi.fn(), true).open()],
+      ["Export sketch", () => new ExportFormatModal(app(), { title: "Export sketch", formats, help: "sketch.format", saveOutside: true, onsubmit: vi.fn() }).open()],
+      ["Export report", () => new ExportReportModal(app(), { pdfAvailable: true, saveOutside: true, onsubmit: vi.fn() }).open()],
+    ];
+
+    it.each(outside)("has a helped Save to field in the %s dialog", (_name, open) => {
+      open();
+      expectDialog(["Format", "Save to"], ["Export"]);
+    });
   });
 
-  it("transition", () => {
-    const { app } = makeApp();
-    new TransitionModal(app, { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open();
-    expectDialog(["Name", "Timing", "Description"], ["Add"]);
+  describe("the format fields' help", () => {
+    it("explains the Mermaid format for a diagram", () => {
+      new ExportDiagramModal(app(), "mermaid", vi.fn()).open();
+      expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["diagram.mermaidFormat"]);
+    });
+
+    it("explains the sketch format for a sketch", () => {
+      new ExportFormatModal(app(), { title: "Export sketch", formats, help: "sketch.format", onsubmit: vi.fn() }).open();
+      expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["sketch.format"]);
+    });
+
+    it("mentions the Save dialog for the report's destination", () => {
+      expect(FIELD_HELP["export.destination"]).toMatch(/Save dialog/);
+    });
   });
 
-  it("add characteristic, new diagram and new sketch", () => {
-    const { app } = makeApp();
-    new AddCharacteristicModal(app, CHARACTERISTICS.slice(0, 2), vi.fn()).open();
-    expectDialog(["Characteristic"], ["Add"]);
-    resetObsidianStandIn();
-    new NewDiagramModal(app, vi.fn()).open();
-    expectDialog(["Name", "Syntax", "Starter"], ["Create"]);
-    resetObsidianStandIn();
-    new NewSketchModal(app, vi.fn()).open();
-    expectDialog(["Name"], ["Create"]);
-    resetObsidianStandIn();
-    new NewNoteModal(app, vi.fn()).open();
-    expectDialog(["Name", "Template"], ["Create"]);
-    resetObsidianStandIn();
-    new NewFolderModal(app, ["Payments"], vi.fn()).open();
-    expectDialog(["Name", "Inside"], ["Create"]);
-    resetObsidianStandIn();
-    new NewSketchModal(app, vi.fn(), { folders: ["Payments"] }).open();
-    expectDialog(["Name", "Folder"], ["Create"]);
-  });
-
-  it("export formats for diagrams, sketches and the report", () => {
-    const { app } = makeApp();
-    new ExportDiagramModal(app, "mermaid", vi.fn()).open();
-    expectDialog(["Format"], ["Export"]);
-    expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["diagram.mermaidFormat"]);
-    resetObsidianStandIn();
-    new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", onsubmit: vi.fn() }).open();
-    expectDialog(["Format"], ["Export"]);
-    expect(settingNamed("Format").nameEl.querySelector(".ac-help-icon")!.getAttribute("data-tooltip")).toBe(FIELD_HELP["sketch.format"]);
-    resetObsidianStandIn();
-    new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
-    expectDialog(["Format"], ["Export"]);
-    expect(FIELD_HELP["export.destination"]).toMatch(/Save dialog/);
-  });
-
-  it("stencil dialogs: save, rename and import", () => {
-    const { app } = makeApp();
-    new StencilGroupModal(app, { title: "Save as stencil", groups: ["Mine"], defaultGroup: "Mine", askName: true, submitText: "Save", onsubmit: vi.fn() }).open();
-    expectDialog(["Name", "Group", "Existing group"], ["Save"]);
-    resetObsidianStandIn();
-    new StencilNameModal(app, { title: "Rename stencil", label: "Name", value: "A", submitText: "Rename", onsubmit: vi.fn() }).open();
-    expectDialog(["Name"], ["Rename"]);
-    resetObsidianStandIn();
-    void chooseImportMode(app, { shapesAvailable: true, suggestion: { mode: "pictures", reason: "Because." } });
-    expectDialog(["Import as"], ["Import"]);
-  });
-
-  it("offers a helped Save to field only where saving outside the vault can work", () => {
-    const { app } = makeApp();
-    new ExportDiagramModal(app, "mermaid", vi.fn(), true).open();
-    expectDialog(["Format", "Save to"], ["Export"]);
-    resetObsidianStandIn();
-    new ExportFormatModal(app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG" }], help: "sketch.format", saveOutside: true, onsubmit: vi.fn() }).open();
-    expectDialog(["Format", "Save to"], ["Export"]);
-    resetObsidianStandIn();
-    new ExportReportModal(app, { pdfAvailable: true, saveOutside: true, onsubmit: vi.fn() }).open();
-    expectDialog(["Format", "Save to"], ["Export"]);
+  describe("the building block dialog's Depends on heading", () => {
+    it("has a help icon", () => {
+      const modal = new BlockModal(app(), { mode: "edit", block: block("API", "b1"), kinds: ["Layer"], others: [block("DB", "b2")], onsubmit: vi.fn() });
+      modal.open();
+      expectHelpIcon(modal.contentEl.querySelector("h4 .ac-help-icon"));
+    });
   });
 });

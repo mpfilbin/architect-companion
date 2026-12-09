@@ -11,6 +11,8 @@ import { expectFieldsHelped } from "../../support/field-help";
 
 beforeEach(() => resetObsidianStandIn());
 
+const FILE = "P/risks/risks.json";
+
 async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
@@ -27,75 +29,125 @@ function choose(target: HTMLElement, name: string, value: string): void {
   flushSync();
 }
 
-describe("RiskEditor", () => {
-  it("creates a risk with RSK numbering and shows warnings live", async () => {
-    const { env, props, target } = await setup();
-    expect(target.querySelector("h2")?.textContent).toBe("New risk");
-    expect(target.textContent).toContain("Rate the risk before mitigation, then again after it.");
-    const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
-    expect(name.placeholder).toBe("What could go wrong");
-    name.value = "Vendor lock-in";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    choose(target, "residualEffect", "negligible");
-    choose(target, "residualFrequency", "unlikely");
-    expect(target.textContent).toContain("Residual impact is lower than the initial rating, but no mitigation is recorded.");
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("RSK-001"));
-    expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items[0]).toMatchObject({ id: "RSK-001", name: "Vendor lock-in" });
-    expect(notices).toContain("Risk saved");
+function typeName(target: HTMLElement, value: string): HTMLInputElement {
+  const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
+  name.value = value;
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+  return name;
+}
+
+const saved = (env: Awaited<ReturnType<typeof setup>>["env"]) => JSON.parse(env.vault.text(FILE)!).items as { id: string; name: string }[];
+
+describe("The risk editor", () => {
+  describe("when it opens on a new risk", () => {
+    it("is titled New risk", async () => {
+      expect((await setup()).target.querySelector("h2")?.textContent).toBe("New risk");
+    });
+
+    it("tells the user to rate before and after mitigation", async () => {
+      expect((await setup()).target.textContent).toContain("Rate the risk before mitigation, then again after it.");
+    });
+
+    it("suggests a name", async () => {
+      expect((await setup()).target.querySelector<HTMLInputElement>("input[name=name]")!.placeholder).toBe("What could go wrong");
+    });
+
+    it("keeps Save disabled", async () => {
+      expect((await setup()).target.querySelector<HTMLButtonElement>(".ac-save")!.disabled).toBe(true);
+    });
+
+    it("shows the help block", async () => {
+      expect((await setup()).target.querySelector(".ac-help")?.textContent).toContain("Before you record a risk");
+    });
+
+    it("explains when to use Closed", async () => {
+      expect((await setup()).target.querySelector(".ac-help")?.textContent).toContain("Status: use Closed only when the risk no longer exists");
+    });
+
+    it("has initial and residual assessment headings", async () => {
+      expect([...(await setup()).target.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["Initial assessment", "Residual assessment"]);
+    });
+
+    it("shows a residual class badge", async () => {
+      expect((await setup()).target.querySelector(".ac-residual-class")?.textContent).toBeTruthy();
+    });
+
+    it("labels every field in bold with a help icon", async () => {
+      expectFieldsHelped((await setup()).target, 13);
+    });
   });
 
-  it("keeps Save disabled without a name", async () => {
-    const { target } = await setup();
-    expect(target.querySelector<HTMLButtonElement>(".ac-save")!.disabled).toBe(true);
+  describe("when the name is blank", () => {
+    it("marks it red", async () => {
+      expect((await setup()).target.querySelector("input[name=name]")!.classList.contains("ac-invalid")).toBe(true);
+    });
+
+    it("shows no message under it", async () => {
+      expect((await setup()).target.textContent).not.toContain("Risk name is required");
+    });
   });
 
-  it("shows the help block, assessment headings and residual class badge", async () => {
-    const { target } = await setup();
-    expect(target.querySelector(".ac-help")?.textContent).toContain("Before you record a risk");
-    expect(target.querySelector(".ac-help")?.textContent).toContain("Status: use Closed only when the risk no longer exists");
-    const headings = [...target.querySelectorAll("h3")].map((h) => h.textContent);
-    expect(headings).toEqual(["Initial assessment", "Residual assessment"]);
-    expect(target.querySelector(".ac-residual-class")?.textContent).toBeTruthy();
-    choose(target, "residualEffect", "catastrophic");
-    choose(target, "residualFrequency", "frequent");
-    expect(target.querySelector(".ac-residual-class")?.textContent).toBe("Unacceptable");
+  describe("when a name is typed", () => {
+    it("clears the red mark", async () => {
+      const { target } = await setup();
+      expect(typeName(target, "Vendor lock-in").classList.contains("ac-invalid")).toBe(false);
+    });
   });
 
-  it("marks the name red while it is blank, with no message under it", async () => {
-    const { target } = await setup();
-    const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
-    expect(name.classList.contains("ac-invalid")).toBe(true);
-    expect(target.textContent).not.toContain("Risk name is required");
-    name.value = "Vendor lock-in";
-    name.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    expect(name.classList.contains("ac-invalid")).toBe(false);
+  describe("when the residual rating is catastrophic and frequent", () => {
+    it("classes it Unacceptable", async () => {
+      const { target } = await setup();
+      choose(target, "residualEffect", "catastrophic");
+      choose(target, "residualFrequency", "frequent");
+      expect(target.querySelector(".ac-residual-class")?.textContent).toBe("Unacceptable");
+    });
   });
 
-  it("gives two new risks opened from the same snapshot different ids", async () => {
-    const { env, props } = await setup();
-    const second = render(RiskEditor, { ...props, onsaved: vi.fn() });
-    const first = document.body.firstElementChild as HTMLElement;
-    for (const [target, value] of [[first, "First"], [second, "Second"]] as const) {
-      const name = target.querySelector<HTMLInputElement>("input[name=name]")!;
-      name.value = value;
-      name.dispatchEvent(new Event("input", { bubbles: true }));
-      flushSync();
-    }
-    click(first.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("RSK-001"));
-    click(second.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items).toHaveLength(2));
-    expect(JSON.parse(env.vault.text("P/risks/risks.json")!).items.map((r: { id: string; name: string }) => [r.id, r.name])).toEqual([
-      ["RSK-001", "First"],
-      ["RSK-002", "Second"],
-    ]);
+  describe("when the residual rating is lower but no mitigation is recorded", () => {
+    it("warns live", async () => {
+      const { target } = await setup();
+      choose(target, "residualEffect", "negligible");
+      choose(target, "residualFrequency", "unlikely");
+      expect(target.textContent).toContain("Residual impact is lower than the initial rating, but no mitigation is recorded.");
+    });
   });
 
-  it("labels every field in bold with a help icon", async () => {
-    const { target } = await setup();
-    expectFieldsHelped(target, 13);
+  describe("when a named risk is saved", () => {
+    const savedRisk = async () => {
+      const loaded = await setup();
+      typeName(loaded.target, "Vendor lock-in");
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-save")!);
+      await vi.waitFor(() => expect(loaded.props.onsaved).toHaveBeenCalled());
+      return loaded;
+    };
+
+    it("numbers it RSK-001", async () => {
+      expect((await savedRisk()).props.onsaved).toHaveBeenCalledWith("RSK-001");
+    });
+
+    it("writes it to the register", async () => {
+      expect(saved((await savedRisk()).env)[0]).toMatchObject({ id: "RSK-001", name: "Vendor lock-in" });
+    });
+
+    it("says it was saved", async () => {
+      await savedRisk();
+      expect(notices).toContain("Risk saved");
+    });
+  });
+
+  describe("when two new risks are opened from the same snapshot and both saved", () => {
+    it("gives them different ids", async () => {
+      const { env, props } = await setup();
+      const second = render(RiskEditor, { ...props, onsaved: vi.fn() });
+      const first = document.body.firstElementChild as HTMLElement;
+      typeName(first, "First");
+      typeName(second, "Second");
+      click(first.querySelector<HTMLButtonElement>(".ac-save")!);
+      await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("RSK-001"));
+      click(second.querySelector<HTMLButtonElement>(".ac-save")!);
+      await vi.waitFor(() => expect(saved(env)).toHaveLength(2));
+      expect(saved(env).map((r) => [r.id, r.name])).toEqual([["RSK-001", "First"], ["RSK-002", "Second"]]);
+    });
   });
 });

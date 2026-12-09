@@ -6,29 +6,38 @@ import { isKrokiHostTrusted, trustKrokiHost } from "../src/services/kroki-trust"
 import { MAX_LICENSE_KEY_LENGTH } from "../src/settings";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 
+const KROKI_TOGGLE = "Render non-Mermaid diagrams with Kroki";
+const NEW_HOST = "https://kroki.example.com";
+
 beforeEach(() => resetObsidianStandIn());
 
-describe("ArchitectCompanionSettingTab", () => {
-  it("clears recent projects", async () => {
+describe("Clearing recent projects in the settings", () => {
+  const shown = () => {
     const plugin = {
       settings: { recentProjects: [{ path: "A", name: "A", openedAt: "x" }], kroki: { enabled: false, url: "https://kroki.io" } },
       clearRecentProjects: vi.fn(async () => {
         plugin.settings.recentProjects = [];
       }),
     } as any;
-    const tab = new ArchitectCompanionSettingTab(new App() as any, plugin);
-    tab.display();
-    const setting = settingNamed("Recent projects");
-    expect(setting.desc).toBe("1 project remembered.");
-    await setting.buttons[0].click();
+    new ArchitectCompanionSettingTab(new App() as any, plugin).display();
+    return plugin;
+  };
+
+  it("counts the projects remembered", () => {
+    shown();
+    expect(settingNamed("Recent projects").desc).toBe("1 project remembered.");
+  });
+
+  it("clears them when the button is clicked", async () => {
+    const plugin = shown();
+    await settingNamed("Recent projects").buttons[0].click();
     expect(plugin.clearRecentProjects).toHaveBeenCalled();
   });
 });
 
-describe("Diagrams settings", () => {
+describe("The Diagrams settings", () => {
   /** `trusted`: this device has confirmed the server (when data.json says on and this is false, Kroki is off). */
   function setup(enabled = false, trusted = enabled) {
-    resetObsidianStandIn();
     const app = new App();
     if (trusted) trustKrokiHost(app, "https://kroki.io");
     const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: new TextEncoder().encode("<svg/>").buffer as ArrayBuffer }));
@@ -38,208 +47,439 @@ describe("Diagrams settings", () => {
       clearRecentProjects: vi.fn(async () => {}),
     };
     plugin.kroki = new KrokiClient(() => ({ ...plugin.settings.kroki, enabled: plugin.settings.kroki.enabled && isKrokiHostTrusted(app, plugin.settings.kroki.url) }), request);
-    const tab = new ArchitectCompanionSettingTab(app as any, plugin);
-    tab.display();
-    return { plugin, request, tab, app };
+    new ArchitectCompanionSettingTab(app as any, plugin).display();
+    return { plugin, request, app };
   }
 
-  it("shows the section, off by default", () => {
-    setup();
-    const toggle = settingNamed("Render non-Mermaid diagrams with Kroki");
-    expect(toggle.desc).toBe("Diagram source is sent to this server when you render or export. Mermaid always renders locally.");
-    expect(toggle.toggles[0].getValue()).toBe(false);
-    expect(settingNamed("Kroki server").texts[0].getValue()).toBe("https://kroki.io");
-    expect((settingNamed("Diagrams") as any).heading).toBe(true);
-  });
-
-  it("asks before enabling and stays off when declined", async () => {
-    const { plugin } = setup();
-    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Send diagrams to Kroki?");
-    expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.io");
-    await settingNamed("Enable").buttons[0].click(); // Cancel
-    await vi.waitFor(() => expect(settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].getValue()).toBe(false));
-    expect(plugin.settings.kroki.enabled).toBe(false);
-    expect(plugin.saveSettings).not.toHaveBeenCalled();
-  });
-
-  it("enables after confirmation", async () => {
-    const { plugin } = setup();
-    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
-    await settingNamed("Enable").buttons[1].click();
-    await vi.waitFor(() => expect(plugin.settings.kroki.enabled).toBe(true));
-    expect(plugin.saveSettings).toHaveBeenCalled();
-  });
-
-  it("remembers the confirmed server on this device, outside data.json, so the setting is not what turns Kroki on", async () => {
-    const { plugin, app } = setup();
-    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(false);
-    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
-    await settingNamed("Enable").buttons[1].click();
-    await vi.waitFor(() => expect(plugin.settings.kroki.enabled).toBe(true));
-    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true);
-    expect(plugin.kroki.enabled).toBe(true);
-    expect(JSON.stringify(plugin.settings)).not.toContain("trusted");
-  });
-
-  it("shows Kroki off, and sends nothing, when data.json says on but this device has not confirmed the server", async () => {
-    const { plugin, request } = setup(true, false);
-    expect(plugin.settings.kroki.enabled).toBe(true);
-    expect(settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].getValue()).toBe(false);
-    expect(plugin.kroki.enabled).toBe(false);
-    await expect(plugin.kroki.svg("plantuml", "@startuml\n@enduml")).rejects.toThrow();
-    await settingNamed("Test connection").buttons[0].click();
-    expect(notices).toContain("Turn on Kroki rendering first.");
-    expect(request).not.toHaveBeenCalled();
-  });
-
-  it("asks again, and starts sending, when the user turns it on for a server this device has not confirmed", async () => {
-    const { plugin, app, request } = setup(true, false);
-    settingNamed("Render non-Mermaid diagrams with Kroki").toggles[0].change(true);
-    expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.io");
-    await settingNamed("Enable").buttons[1].click();
-    await vi.waitFor(() => expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true));
-    expect(plugin.kroki.enabled).toBe(true);
-    await plugin.kroki.svg("plantuml", "@startuml\n@enduml");
-    expect(request).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not confirm a new host on this device when the user declines it", async () => {
-    const { app } = setup(true);
-    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
-    const declined = settingNamed("Kroki server").buttons[0].click();
-    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
-    await settingNamed("Enable").buttons[0].click();
-    await declined;
-    expect(isKrokiHostTrusted(app, "https://kroki.example.com")).toBe(false);
-    expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true);
-  });
-
-  it("confirms a new host on this device when it is saved while enabled", async () => {
-    const { app } = setup(true);
-    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
+  const toggle = () => settingNamed(KROKI_TOGGLE);
+  const modalText = () => modals.at(-1)!.contentEl.textContent;
+  const confirmEnable = () => settingNamed("Enable").buttons[1].click();
+  const cancelEnable = () => settingNamed("Enable").buttons[0].click();
+  /** Types a server URL and starts saving it; resolves with the pending save once the confirmation shows. */
+  async function startSavingServer(url: string) {
+    settingNamed("Kroki server").texts[0].change(url);
     const saving = settingNamed("Kroki server").buttons[0].click();
-    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
-    await settingNamed("Enable").buttons[1].click();
-    await saving;
-    expect(isKrokiHostTrusted(app, "https://kroki.example.com")).toBe(true);
+    await vi.waitFor(() => expect(modalText()).toContain(NEW_HOST));
+    return { saving };
+  }
+
+  describe("when it is shown with Kroki off", () => {
+    it("describes where diagram source goes", () => {
+      setup();
+      expect(toggle().desc).toBe("Diagram source is sent to this server when you render or export. Mermaid always renders locally.");
+    });
+
+    it("has the toggle off", () => {
+      setup();
+      expect(toggle().toggles[0].getValue()).toBe(false);
+    });
+
+    it("shows the default server", () => {
+      setup();
+      expect(settingNamed("Kroki server").texts[0].getValue()).toBe("https://kroki.io");
+    });
+
+    it("has a Diagrams heading", () => {
+      setup();
+      expect((settingNamed("Diagrams") as any).heading).toBe(true);
+    });
   });
 
-  it("validates and saves the server URL, confirming a new host while enabled", async () => {
-    const { plugin } = setup(true);
-    settingNamed("Kroki server").texts[0].change("ftp://x");
-    await settingNamed("Kroki server").buttons[0].click();
-    expect(notices).toContain("Kroki URL must start with http:// or https://");
-    expect(plugin.saveSettings).not.toHaveBeenCalled();
-    settingNamed("Kroki server").texts[0].change("https://kroki.example.com/");
-    const saving = settingNamed("Kroki server").buttons[0].click();
-    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
-    await settingNamed("Enable").buttons[1].click();
-    await saving;
-    expect(plugin.settings.kroki.url).toBe("https://kroki.example.com");
-    expect(notices).toContain("Kroki server saved");
+  describe("when the user turns Kroki on", () => {
+    it("asks first, naming the server", () => {
+      setup();
+      toggle().toggles[0].change(true);
+      expect([modals.at(-1)!.titleEl.textContent, modalText()]).toEqual(["Send diagrams to Kroki?", expect.stringContaining("https://kroki.io")]);
+    });
+
+    describe("and declines", () => {
+      const declined = async () => {
+        const loaded = setup();
+        toggle().toggles[0].change(true);
+        await cancelEnable();
+        return loaded;
+      };
+
+      it("turns the toggle back off", async () => {
+        await declined();
+        await vi.waitFor(() => expect(toggle().toggles[0].getValue()).toBe(false));
+      });
+
+      it("leaves Kroki disabled", async () => {
+        const { plugin } = await declined();
+        expect(plugin.settings.kroki.enabled).toBe(false);
+      });
+
+      it("saves nothing", async () => {
+        const { plugin } = await declined();
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("and confirms", () => {
+      const confirmed = async () => {
+        const loaded = setup();
+        toggle().toggles[0].change(true);
+        await confirmEnable();
+        await vi.waitFor(() => expect(loaded.plugin.settings.kroki.enabled).toBe(true));
+        return loaded;
+      };
+
+      it("enables Kroki", async () => {
+        expect((await confirmed()).plugin.settings.kroki.enabled).toBe(true);
+      });
+
+      it("saves the settings", async () => {
+        expect((await confirmed()).plugin.saveSettings).toHaveBeenCalled();
+      });
+
+      it("remembers the server on this device", async () => {
+        expect(isKrokiHostTrusted((await confirmed()).app, "https://kroki.io")).toBe(true);
+      });
+
+      it("turns the client on", async () => {
+        expect((await confirmed()).plugin.kroki.enabled).toBe(true);
+      });
+
+      it("keeps the confirmation out of data.json", async () => {
+        expect(JSON.stringify((await confirmed()).plugin.settings)).not.toContain("trusted");
+      });
+    });
+
+    describe("before confirming", () => {
+      it("has not confirmed the server on this device", () => {
+        const { app } = setup();
+        expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(false);
+      });
+    });
   });
 
-  it("puts the stored URL back in the field when the user declines a new host", async () => {
-    const { plugin } = setup(true);
-    settingNamed("Kroki server").texts[0].change("https://kroki.example.com");
-    const saving = settingNamed("Kroki server").buttons[0].click();
-    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.example.com"));
-    await settingNamed("Enable").buttons[0].click(); // Cancel
-    await saving;
-    expect(plugin.settings.kroki.url).toBe("https://kroki.io");
-    expect(settingNamed("Kroki server").texts[0].getValue()).toBe("https://kroki.io");
-    expect(plugin.saveSettings).not.toHaveBeenCalled();
+  describe("when data.json says on but this device has not confirmed the server", () => {
+    it("keeps the stored setting on", () => {
+      const { plugin } = setup(true, false);
+      expect(plugin.settings.kroki.enabled).toBe(true);
+    });
+
+    it("shows the toggle off", () => {
+      setup(true, false);
+      expect(toggle().toggles[0].getValue()).toBe(false);
+    });
+
+    it("keeps the client off", () => {
+      const { plugin } = setup(true, false);
+      expect(plugin.kroki.enabled).toBe(false);
+    });
+
+    it("refuses to render", async () => {
+      const { plugin } = setup(true, false);
+      await expect(plugin.kroki.svg("plantuml", "@startuml\n@enduml")).rejects.toThrow();
+    });
+
+    it("refuses to test the connection, asking to turn Kroki on", async () => {
+      setup(true, false);
+      await settingNamed("Test connection").buttons[0].click();
+      expect(notices).toContain("Turn on Kroki rendering first.");
+    });
+
+    it("sends nothing", async () => {
+      const { plugin, request } = setup(true, false);
+      await plugin.kroki.svg("plantuml", "@startuml\n@enduml").catch(() => undefined);
+      await settingNamed("Test connection").buttons[0].click();
+      expect(request).not.toHaveBeenCalled();
+    });
+
+    describe("and the user turns it on", () => {
+      const turnedOn = async () => {
+        const loaded = setup(true, false);
+        toggle().toggles[0].change(true);
+        return loaded;
+      };
+
+      it("asks again, naming the server", async () => {
+        await turnedOn();
+        expect(modalText()).toContain("https://kroki.io");
+      });
+
+      it("confirms the server on this device", async () => {
+        const { app } = await turnedOn();
+        await confirmEnable();
+        await vi.waitFor(() => expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true));
+      });
+
+      it("starts sending", async () => {
+        const { plugin, app, request } = await turnedOn();
+        await confirmEnable();
+        await vi.waitFor(() => expect(isKrokiHostTrusted(app, "https://kroki.io")).toBe(true));
+        await plugin.kroki.svg("plantuml", "@startuml\n@enduml");
+        expect(request).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 
-  it("does not store a new host the user declined, and resets to the default", async () => {
-    const { plugin } = setup(true);
-    plugin.settings.kroki.url = "https://kroki.example.com";
-    settingNamed("Reset to kroki.io").buttons[0].click();
-    await vi.waitFor(() => expect(modals.at(-1)!.contentEl.textContent).toContain("https://kroki.io"));
-    await settingNamed("Enable").buttons[0].click();
-    await vi.waitFor(() => expect(modals.length).toBeGreaterThan(0));
-    expect(plugin.settings.kroki.url).toBe("https://kroki.example.com");
-    expect(plugin.saveSettings).not.toHaveBeenCalled();
+  describe("when the user saves a server URL", () => {
+    describe("and the URL is not http or https", () => {
+      const rejected = async () => {
+        const loaded = setup(true);
+        settingNamed("Kroki server").texts[0].change("ftp://x");
+        await settingNamed("Kroki server").buttons[0].click();
+        return loaded;
+      };
+
+      it("says what it must start with", async () => {
+        await rejected();
+        expect(notices).toContain("Kroki URL must start with http:// or https://");
+      });
+
+      it("saves nothing", async () => {
+        expect((await rejected()).plugin.saveSettings).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("and it is a new host while Kroki is enabled", () => {
+      it("asks to confirm it, naming the host", async () => {
+        setup(true);
+        await startSavingServer(`${NEW_HOST}/`);
+        expect(modalText()).toContain(NEW_HOST);
+      });
+
+      describe("and the user confirms", () => {
+        const confirmed = async () => {
+          const loaded = setup(true);
+          const { saving } = await startSavingServer(`${NEW_HOST}/`);
+          await confirmEnable();
+          await saving;
+          return loaded;
+        };
+
+        it("saves the normalized URL", async () => {
+          expect((await confirmed()).plugin.settings.kroki.url).toBe(NEW_HOST);
+        });
+
+        it("confirms the host on this device", async () => {
+          expect(isKrokiHostTrusted((await confirmed()).app, NEW_HOST)).toBe(true);
+        });
+
+        it("says the server was saved", async () => {
+          await confirmed();
+          expect(notices).toContain("Kroki server saved");
+        });
+      });
+
+      describe("and the user declines", () => {
+        const declined = async () => {
+          const loaded = setup(true);
+          const { saving } = await startSavingServer(NEW_HOST);
+          await cancelEnable();
+          await saving;
+          return loaded;
+        };
+
+        it("does not confirm the new host", async () => {
+          expect(isKrokiHostTrusted((await declined()).app, NEW_HOST)).toBe(false);
+        });
+
+        it("keeps the old host confirmed", async () => {
+          expect(isKrokiHostTrusted((await declined()).app, "https://kroki.io")).toBe(true);
+        });
+
+        it("keeps the stored URL", async () => {
+          expect((await declined()).plugin.settings.kroki.url).toBe("https://kroki.io");
+        });
+
+        it("puts the stored URL back in the field", async () => {
+          await declined();
+          expect(settingNamed("Kroki server").texts[0].getValue()).toBe("https://kroki.io");
+        });
+
+        it("saves nothing", async () => {
+          expect((await declined()).plugin.saveSettings).not.toHaveBeenCalled();
+        });
+      });
+    });
   });
 
-  it("tests the connection only when enabled", async () => {
-    const off = setup(false);
-    await settingNamed("Test connection").buttons[0].click();
-    expect(notices).toContain("Turn on Kroki rendering first.");
-    expect(off.request).not.toHaveBeenCalled();
-    const on = setup(true);
-    await settingNamed("Test connection").buttons[0].click();
-    expect(notices).toContain("Kroki responded");
-    expect(on.request).toHaveBeenCalledTimes(1);
+  describe("when the user resets the server to kroki.io", () => {
+    describe("and declines the confirmation", () => {
+      const declined = async () => {
+        const loaded = setup(true);
+        loaded.plugin.settings.kroki.url = NEW_HOST;
+        settingNamed("Reset to kroki.io").buttons[0].click();
+        await vi.waitFor(() => expect(modalText()).toContain("https://kroki.io"));
+        await cancelEnable();
+        await vi.waitFor(() => expect(modals.length).toBeGreaterThan(0));
+        return loaded;
+      };
+
+      it("keeps the stored URL", async () => {
+        expect((await declined()).plugin.settings.kroki.url).toBe(NEW_HOST);
+      });
+
+      it("saves nothing", async () => {
+        expect((await declined()).plugin.saveSettings).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe("when the user tests the connection", () => {
+    describe("and Kroki is off", () => {
+      it("asks to turn Kroki on", async () => {
+        setup(false);
+        await settingNamed("Test connection").buttons[0].click();
+        expect(notices).toContain("Turn on Kroki rendering first.");
+      });
+
+      it("sends nothing", async () => {
+        const { request } = setup(false);
+        await settingNamed("Test connection").buttons[0].click();
+        expect(request).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("and Kroki is on", () => {
+      it("says Kroki responded", async () => {
+        setup(true);
+        await settingNamed("Test connection").buttons[0].click();
+        expect(notices).toContain("Kroki responded");
+      });
+
+      it("sends one request", async () => {
+        const { request } = setup(true);
+        await settingNamed("Test connection").buttons[0].click();
+        expect(request).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 });
 
-describe("Sketches settings", () => {
+describe("The Sketches settings", () => {
   function setup(tldrawLicenseKey = "") {
-    resetObsidianStandIn();
     const plugin: any = {
       settings: { recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey },
       saveSettings: vi.fn(async () => {}),
       clearRecentProjects: vi.fn(async () => {}),
     };
-    const tab = new ArchitectCompanionSettingTab(new App() as any, plugin);
-    tab.display();
-    return { plugin, tab };
+    new ArchitectCompanionSettingTab(new App() as any, plugin).display();
+    return plugin;
   }
 
-  it("shows a Sketches section with an empty, masked license key field", () => {
-    setup();
-    expect((settingNamed("Sketches") as any).heading).toBe(true);
-    const row = settingNamed("tldraw license key");
-    expect(row.texts[0].getValue()).toBe("");
-    expect(row.texts[0].inputEl.type).toBe("password");
+  const licenseRow = () => settingNamed("tldraw license key");
+  const typeKey = (value: string) => licenseRow().texts[0].change(value);
+  const save = () => licenseRow().buttons[0].click();
+
+  describe("when no key is stored", () => {
+    it("has a Sketches heading", () => {
+      setup();
+      expect((settingNamed("Sketches") as any).heading).toBe(true);
+    });
+
+    it("shows an empty license key field", () => {
+      setup();
+      expect(licenseRow().texts[0].getValue()).toBe("");
+    });
+
+    it("masks the field", () => {
+      setup();
+      expect(licenseRow().texts[0].inputEl.type).toBe("password");
+    });
   });
 
-  it("shows the stored key", () => {
-    setup("tldraw-key");
-    expect(settingNamed("tldraw license key").texts[0].getValue()).toBe("tldraw-key");
+  describe("when a key is stored", () => {
+    it("shows it", () => {
+      setup("tldraw-key");
+      expect(licenseRow().texts[0].getValue()).toBe("tldraw-key");
+    });
   });
 
-  it("saves the key trimmed and says when it takes effect", async () => {
-    const { plugin } = setup();
-    settingNamed("tldraw license key").texts[0].change("  tldraw-key  ");
-    await settingNamed("tldraw license key").buttons[0].click();
-    expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
-    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-    expect(notices).toContain("tldraw license key saved. Reopen a sketch to apply it.");
+  describe("when the user saves a key", () => {
+    const saved = async () => {
+      const plugin = setup();
+      typeKey("  tldraw-key  ");
+      await save();
+      return plugin;
+    };
+
+    it("stores it trimmed", async () => {
+      expect((await saved()).settings.tldrawLicenseKey).toBe("tldraw-key");
+    });
+
+    it("saves the settings once", async () => {
+      expect((await saved()).saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("says when it takes effect", async () => {
+      await saved();
+      expect(notices).toContain("tldraw license key saved. Reopen a sketch to apply it.");
+    });
   });
 
-  it("refuses a key that is too long, leaving the stored one alone", async () => {
-    const { plugin } = setup("tldraw-key");
-    settingNamed("tldraw license key").texts[0].change("x".repeat(MAX_LICENSE_KEY_LENGTH + 1));
-    await settingNamed("tldraw license key").buttons[0].click();
-    expect(plugin.settings.tldrawLicenseKey).toBe("tldraw-key");
-    expect(plugin.saveSettings).not.toHaveBeenCalled();
-    expect(notices).toContain("That license key is too long.");
+  describe("when the key is too long", () => {
+    const refused = async () => {
+      const plugin = setup("tldraw-key");
+      typeKey("x".repeat(MAX_LICENSE_KEY_LENGTH + 1));
+      await save();
+      return plugin;
+    };
+
+    it("leaves the stored key alone", async () => {
+      expect((await refused()).settings.tldrawLicenseKey).toBe("tldraw-key");
+    });
+
+    it("saves nothing", async () => {
+      expect((await refused()).saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("says it is too long", async () => {
+      await refused();
+      expect(notices).toContain("That license key is too long.");
+    });
   });
 
-  it("clears the key", async () => {
-    const { plugin } = setup("tldraw-key");
-    await settingNamed("tldraw license key").buttons[1].click();
-    expect(plugin.settings.tldrawLicenseKey).toBe("");
-    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-    expect(settingNamed("tldraw license key").texts[0].getValue()).toBe("");
-    expect(notices).toContain("tldraw license key cleared.");
+  describe("when the user clears the key", () => {
+    const cleared = async () => {
+      const plugin = setup("tldraw-key");
+      await licenseRow().buttons[1].click();
+      return plugin;
+    };
+
+    it("empties the stored key", async () => {
+      expect((await cleared()).settings.tldrawLicenseKey).toBe("");
+    });
+
+    it("saves the settings once", async () => {
+      expect((await cleared()).saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("empties the field", async () => {
+      await cleared();
+      expect(licenseRow().texts[0].getValue()).toBe("");
+    });
+
+    it("says it was cleared", async () => {
+      await cleared();
+      expect(notices).toContain("tldraw license key cleared.");
+    });
   });
 
-  it("treats saving a blank field as clearing", async () => {
-    const { plugin } = setup("tldraw-key");
-    settingNamed("tldraw license key").texts[0].change("   ");
-    await settingNamed("tldraw license key").buttons[0].click();
-    expect(plugin.settings.tldrawLicenseKey).toBe("");
-    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+  describe("when the user saves a blank field", () => {
+    const blank = async () => {
+      const plugin = setup("tldraw-key");
+      typeKey("   ");
+      await save();
+      return plugin;
+    };
+
+    it("clears the stored key", async () => {
+      expect((await blank()).settings.tldrawLicenseKey).toBe("");
+    });
+
+    it("saves the settings once", async () => {
+      expect((await blank()).saveSettings).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
-describe("Stencil folder setting", () => {
+describe("The Stencil folder setting", () => {
   function setup() {
-    resetObsidianStandIn();
     const plugin: any = {
       settings: { recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", stencilFolder: "Stencils" },
       saveSettings: vi.fn(async () => {}),
@@ -249,19 +489,53 @@ describe("Stencil folder setting", () => {
     return plugin;
   }
 
-  it("saves a valid folder and rejects an invalid one", async () => {
-    const plugin = setup();
-    expect(settingNamed("Stencil folder").texts[0].getValue()).toBe("Stencils");
-    settingNamed("Stencil folder").texts[0].change("Design/Stencils");
+  const saveFolder = async (value: string) => {
+    settingNamed("Stencil folder").texts[0].change(value);
     await settingNamed("Stencil folder").buttons[0].click();
-    expect(plugin.settings.stencilFolder).toBe("Design/Stencils");
-    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-    expect(notices.some((n) => n.includes("Stencil folder saved"))).toBe(true);
+  };
 
-    settingNamed("Stencil folder").texts[0].change("../x");
-    await settingNamed("Stencil folder").buttons[0].click();
-    expect(plugin.settings.stencilFolder).toBe("Design/Stencils");
-    expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
-    expect(notices.some((n) => n.includes("not a valid folder"))).toBe(true);
+  it("shows the stored folder", () => {
+    setup();
+    expect(settingNamed("Stencil folder").texts[0].getValue()).toBe("Stencils");
+  });
+
+  describe("when the folder is valid", () => {
+    it("stores it", async () => {
+      const plugin = setup();
+      await saveFolder("Design/Stencils");
+      expect(plugin.settings.stencilFolder).toBe("Design/Stencils");
+    });
+
+    it("saves the settings once", async () => {
+      const plugin = setup();
+      await saveFolder("Design/Stencils");
+      expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it("says it was saved", async () => {
+      setup();
+      await saveFolder("Design/Stencils");
+      expect(notices.some((n) => n.includes("Stencil folder saved"))).toBe(true);
+    });
+  });
+
+  describe("when the folder is not valid", () => {
+    it("keeps the stored folder", async () => {
+      const plugin = setup();
+      await saveFolder("../x");
+      expect(plugin.settings.stencilFolder).toBe("Stencils");
+    });
+
+    it("saves nothing", async () => {
+      const plugin = setup();
+      await saveFolder("../x");
+      expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it("says it is not a valid folder", async () => {
+      setup();
+      await saveFolder("../x");
+      expect(notices.some((n) => n.includes("not a valid folder"))).toBe(true);
+    });
   });
 });

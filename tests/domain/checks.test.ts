@@ -2,57 +2,74 @@ import { describe, expect, it } from "vitest";
 import { qualifyRequirement } from "../../src/domain/checks";
 import type { Requirement } from "../../src/domain/types";
 
-describe("qualifyRequirement", () => {
-  it("flags vague wording and a missing source", () => {
-    const issues = qualifyRequirement({
-      id: "R1", statement: "Search must be fast", type: "functional", priority: "should", source: "",
-      status: "captured", acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "",
-    });
-    expect(issues).toEqual([
-      "Wording is vague. Name the person, the condition, and the measure.",
-      "Source is missing. Who asked, or which constraint forces this?",
-    ]);
-  });
-});
-
 const requirement = (overrides: Partial<Requirement>): Requirement => ({
   id: "R1", statement: "", type: "non-functional", priority: "should", source: "Finance", status: "captured",
   acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "", ...overrides,
 });
 
-describe("the measure of a quality requirement", () => {
-  const noMeasure = "Quality requirement has no measure. Add a number, unit, or threshold.";
+const VAGUE = "Wording is vague. Name the person, the condition, and the measure.";
+const NO_MEASURE = "Quality requirement has no measure. Add a number, unit, or threshold.";
 
-  it("is a number: a unit or a noun alone is not one", () => {
-    for (const statement of ["The system must be responsive for all users", "Handle requests under heavy load", "Respond within seconds", "Keep it up for days"]) {
-      expect(qualifyRequirement(requirement({ statement })), statement).toContain(noMeasure);
-    }
+describe("Qualifying a requirement", () => {
+  describe("when the wording is vague and the source is missing", () => {
+    it("flags the wording, then the source", () => {
+      const issues = qualifyRequirement(requirement({ statement: "Search must be fast", type: "functional", source: "" }));
+      expect(issues).toEqual([VAGUE, "Source is missing. Who asked, or which constraint forces this?"]);
+    });
   });
 
-  it("is met by a digit or a spelled number, in the statement or the acceptance criteria", () => {
-    expect(qualifyRequirement(requirement({ statement: "Respond within 200 ms" }))).toEqual([]);
-    expect(qualifyRequirement(requirement({ statement: "Serve one hundred users", source: "Ops" }))).toEqual([]);
-    expect(qualifyRequirement(requirement({ statement: "Be fast under load", acceptanceCriteria: "p95 under 300 ms" }))).toEqual([
-      "Wording is vague. Name the person, the condition, and the measure.",
-    ]);
+  describe("when a quality requirement has no number", () => {
+    it.each([
+      "The system must be responsive for all users",
+      "Handle requests under heavy load",
+      "Respond within seconds",
+      "Keep it up for days",
+    ])("flags that %j has no measure, since a unit or a noun alone is not one", (statement) => {
+      expect(qualifyRequirement(requirement({ statement }))).toContain(NO_MEASURE);
+    });
   });
 
-  it("does not call a statement vague when its word carries a number", () => {
-    expect(qualifyRequirement(requirement({ statement: "99.9% reliable" }))).toEqual([]);
-    expect(qualifyRequirement(requirement({ statement: "Search must be fast" }))).toEqual([
-      "Wording is vague. Name the person, the condition, and the measure.",
-      noMeasure,
-    ]);
+  describe("when a quality requirement has a measure", () => {
+    it("is met by a digit in the statement", () => {
+      expect(qualifyRequirement(requirement({ statement: "Respond within 200 ms" }))).toEqual([]);
+    });
+
+    it("is met by a spelled number in the statement", () => {
+      expect(qualifyRequirement(requirement({ statement: "Serve one hundred users", source: "Ops" }))).toEqual([]);
+    });
+
+    it("is met by a number in the acceptance criteria, though the wording is still vague", () => {
+      expect(qualifyRequirement(requirement({ statement: "Be fast under load", acceptanceCriteria: "p95 under 300 ms" }))).toEqual([VAGUE]);
+    });
   });
 
-  it("asks a constraint for a number or criteria, not a unit", () => {
+  describe("when a vague word carries a number", () => {
+    it("does not call the statement vague", () => {
+      expect(qualifyRequirement(requirement({ statement: "99.9% reliable" }))).toEqual([]);
+    });
+  });
+
+  describe("when a statement has a vague word and no number", () => {
+    it("flags the wording and the missing measure", () => {
+      expect(qualifyRequirement(requirement({ statement: "Search must be fast" }))).toEqual([VAGUE, NO_MEASURE]);
+    });
+  });
+
+  describe("when a constraint has no acceptance criteria", () => {
     const constraint = { type: "technical-constraint" as const, statement: "Must integrate with the existing user directory" };
-    expect(qualifyRequirement(requirement(constraint))).toEqual(["Constraint is not testable. Say how you will know it is met."]);
-    expect(qualifyRequirement(requirement({ ...constraint, acceptanceCriteria: "LDAP bind succeeds" }))).toEqual([]);
+
+    it("asks how it will be known to be met, not for a unit", () => {
+      expect(qualifyRequirement(requirement(constraint))).toEqual(["Constraint is not testable. Say how you will know it is met."]);
+    });
+
+    it("is satisfied once it has criteria", () => {
+      expect(qualifyRequirement(requirement({ ...constraint, acceptanceCriteria: "LDAP bind succeeds" }))).toEqual([]);
+    });
   });
 
-  it("says an empty statement is empty", () => {
-    expect(qualifyRequirement(requirement({ statement: "  " }))).toContain("Statement is empty");
+  describe("when the statement is blank", () => {
+    it("says it is empty", () => {
+      expect(qualifyRequirement(requirement({ statement: "  " }))).toContain("Statement is empty");
+    });
   });
 });
-

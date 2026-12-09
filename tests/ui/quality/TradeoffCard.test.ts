@@ -15,21 +15,33 @@ import { navigationContext } from "../../../src/ui/navigation";
 import { sampleAdr } from "../../support/fixtures";
 
 beforeEach(() => resetObsidianStandIn());
-afterEach(() => vi.useRealTimers());
 
 const tension = TENSIONS[0]; // performance vs security
+const DECISIONS = "P/decisions/";
 
-async function setup() {
+async function openProject() {
   const env = makeApp();
   await seedProject(env.vault, "P");
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
+  return { env, project };
+}
+
+async function setup(note?: object, adrs: object[] = [], context?: Map<unknown, unknown>) {
+  const { env, project } = await openProject();
   const onopenadr = vi.fn();
-  const target = render(TradeoffCard, { project, tension, bothPresent: true, note: undefined, adrs: [], onopenadr });
+  const target = render(TradeoffCard, { project, tension, bothPresent: true, note, adrs, onopenadr }, context);
   return { env, project, target, onopenadr };
 }
 
 const tradeoffs = (env: ReturnType<typeof makeApp>) => JSON.parse(env.vault.text("P/quality/characteristics.json")!).tradeoffs;
+const textArea = (target: HTMLElement) => target.querySelector<HTMLTextAreaElement>("textarea")!;
+const decisionFiles = (env: ReturnType<typeof makeApp>) => env.vault.getFiles().filter((f) => f.path.startsWith(DECISIONS));
+function typeNow(text: HTMLTextAreaElement, value: string) {
+  text.value = value;
+  text.dispatchEvent(new Event("input", { bubbles: true }));
+  flushSync();
+}
 
 /** Renders the card through QualityModule, so each reload reaches it as a new note. */
 async function setupInModule(tradeoffs: object[] = []) {
@@ -57,134 +69,208 @@ async function type(text: HTMLTextAreaElement, value: string): Promise<void> {
   await tick();
 }
 
-describe("TradeoffCard", () => {
-  it("saves the lean text after a pause", async () => {
-    vi.useFakeTimers();
-    const { env, target } = await setup();
-    const text = target.querySelector<HTMLTextAreaElement>("textarea")!;
-    expect(text.placeholder).toBe("How will you lean, and what are you giving up?");
-    text.value = "Favor security";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(tradeoffs(env)[0]).toMatchObject({ leftId: "performance", rightId: "security", decision: "Favor security" }));
-  });
-
-  it("keeps the first keystroke across a microtask checkpoint and saves it", async () => {
-    vi.useFakeTimers();
-    const { env, target } = await setup();
-    const text = target.querySelector<HTMLTextAreaElement>("textarea")!;
-    await type(text, "F");
-    expect(text.value).toBe("F");
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
-    expect(text.value).toBe("F");
-  });
-
-  it("keeps the next keystroke after a completed save reloads the note", async () => {
-    vi.useFakeTimers();
-    const { env, text } = await setupInModule();
-    text.value = "F";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
-    await type(text, "Fa");
-    expect(text.value).toBe("Fa");
-    await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("Fa"));
-  });
-
-  it("does not revert to the old text when a reload lands while a save is still writing", async () => {
-    vi.useFakeTimers();
-    const saved = { id: "t1", leftId: "performance", rightId: "security", decision: "Old", adrFileName: "" };
-    const { env, project, text } = await setupInModule([saved]);
-    expect(text.value).toBe("Old");
-    const original = project.store.upsertTradeoff.bind(project.store);
-    let release = () => {};
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    vi.spyOn(project.store, "upsertTradeoff").mockImplementation(async (note) => {
-      await gate;
-      return original(note);
-    });
-    text.value = "F";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    await vi.advanceTimersByTimeAsync(600);
-    expect(project.store.upsertTradeoff).toHaveBeenCalledTimes(1);
-    await project.reload();
-    await tick();
-    expect(text.value).toBe("F");
-    release();
-    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
-    await tick();
-    expect(text.value).toBe("F");
-  });
-
-  it("flushes a pending save when it unmounts", async () => {
-    vi.useFakeTimers();
-    const { env, target } = await setup();
-    const text = target.querySelector<HTMLTextAreaElement>("textarea")!;
-    text.value = "Lean fast";
-    text.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    unmountAll();
-    await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("Lean fast"));
-  });
-
-  it("records a decision and links it", async () => {
-    const { env, target, onopenadr } = await setup();
-    click(target.querySelector<HTMLButtonElement>(".ac-record")!);
-    await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledWith("0001-trade-off-performance-and-security.md"));
-    const adr = env.vault.text("P/decisions/0001-trade-off-performance-and-security.md")!;
-    expect(adr).toContain('title: "Trade-off: Performance and Security"');
-    expect(adr).toContain('tags: ["trade-off"]');
-    expect(tradeoffs(env)[0].adrFileName).toBe("0001-trade-off-performance-and-security.md");
-  });
-
-  it("disables Record as decision while recording, so a double-click makes one decision", async () => {
-    const { env, target, onopenadr } = await setup();
-    const button = target.querySelector<HTMLButtonElement>(".ac-record")!;
-    click(button);
-    expect(button.disabled).toBe(true);
-    click(button);
-    await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledTimes(1));
-    flushSync();
-    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(1);
-  });
-
-  it("offers to open the linked decision instead of recording another, and records nothing for a blank resolution", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P");
-    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
-    await project.reload();
-    const adr = sampleAdr();
-    const onopenadr = vi.fn();
-    const blank = { id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: "" };
-    const unlinked = render(TradeoffCard, { project, tension, bothPresent: true, note: blank, adrs: [adr], onopenadr });
-    expect(unlinked.querySelector<HTMLButtonElement>(".ac-record")!.disabled).toBe(true);
-    const linked = render(TradeoffCard, { project, tension, bothPresent: true, note: { ...blank, decision: "Lean", adrFileName: adr.fileName }, adrs: [adr], onopenadr });
-    expect(linked.querySelector(".ac-record:not(.ac-open-decision)")).toBeNull();
-    click(linked.querySelector<HTMLButtonElement>(".ac-open-decision")!);
-    expect(onopenadr).toHaveBeenCalledWith(adr.fileName);
-    expect(env.vault.getFiles().filter((f) => f.path.startsWith("P/decisions/"))).toHaveLength(0);
+describe("The trade-off card", () => {
+  it("suggests what to write", async () => {
+    expect(textArea((await setup()).target).placeholder).toBe("How will you lean, and what are you giving up?");
   });
 
   it("labels the resolution and linked decision in bold with help icons", async () => {
-    const { target } = await setup();
-    expectFieldsHelped(target, 2);
+    expectFieldsHelped((await setup()).target, 2);
   });
 
-  it("links the trade-off's decision to its record", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P");
-    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
-    await project.reload();
-    const navigate = vi.fn();
-    const adr = sampleAdr();
-    const note = { id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: adr.fileName };
-    const target = render(TradeoffCard, { project, tension, bothPresent: true, note, adrs: [adr], onopenadr: vi.fn() }, navigationContext(navigate));
-    click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
-    expect(navigate).toHaveBeenCalledWith("decisions", adr.fileName);
+  describe("when the lean text is typed", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("saves it after a pause", async () => {
+      const { env, target } = await setup();
+      typeNow(textArea(target), "Favor security");
+      await vi.advanceTimersByTimeAsync(600);
+      await vi.waitFor(() => expect(tradeoffs(env)[0]).toMatchObject({ leftId: "performance", rightId: "security", decision: "Favor security" }));
+    });
+
+    it("keeps the first keystroke across a microtask checkpoint", async () => {
+      const { target } = await setup();
+      const text = textArea(target);
+      await type(text, "F");
+      expect(text.value).toBe("F");
+    });
+
+    it("saves the first keystroke", async () => {
+      const { env, target } = await setup();
+      await type(textArea(target), "F");
+      await vi.advanceTimersByTimeAsync(600);
+      await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+    });
+
+    it("keeps it once it is saved", async () => {
+      const { env, target } = await setup();
+      const text = textArea(target);
+      await type(text, "F");
+      await vi.advanceTimersByTimeAsync(600);
+      await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+      expect(text.value).toBe("F");
+    });
+
+    it("flushes a pending save when the card unmounts", async () => {
+      const { env, target } = await setup();
+      typeNow(textArea(target), "Lean fast");
+      unmountAll();
+      await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("Lean fast"));
+    });
+  });
+
+  describe("when a save completes and reloads the note", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const saved = async () => {
+      const loaded = await setupInModule();
+      typeNow(loaded.text, "F");
+      await vi.advanceTimersByTimeAsync(600);
+      await vi.waitFor(() => expect(tradeoffs(loaded.env)[0].decision).toBe("F"));
+      return loaded;
+    };
+
+    it("keeps the next keystroke", async () => {
+      const { text } = await saved();
+      await type(text, "Fa");
+      expect(text.value).toBe("Fa");
+    });
+
+    it("saves the next keystroke", async () => {
+      const { env, text } = await saved();
+      await type(text, "Fa");
+      await vi.advanceTimersByTimeAsync(600);
+      await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("Fa"));
+    });
+  });
+
+  describe("when a reload lands while a save is still writing", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const racing = async () => {
+      const loaded = await setupInModule([{ id: "t1", leftId: "performance", rightId: "security", decision: "Old", adrFileName: "" }]);
+      const original = loaded.project.store.upsertTradeoff.bind(loaded.project.store);
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      vi.spyOn(loaded.project.store, "upsertTradeoff").mockImplementation(async (note) => {
+        await gate;
+        return original(note);
+      });
+      typeNow(loaded.text, "F");
+      await vi.advanceTimersByTimeAsync(600);
+      return { ...loaded, release };
+    };
+
+    it("starts from the saved text", async () => {
+      expect((await setupInModule([{ id: "t1", leftId: "performance", rightId: "security", decision: "Old", adrFileName: "" }])).text.value).toBe("Old");
+    });
+
+    it("starts one save", async () => {
+      const { project } = await racing();
+      expect(project.store.upsertTradeoff).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not revert to the old text while writing", async () => {
+      const { project, text } = await racing();
+      await project.reload();
+      await tick();
+      expect(text.value).toBe("F");
+    });
+
+    it("does not revert once written", async () => {
+      const { env, text, release } = await racing();
+      release();
+      await vi.waitFor(() => expect(tradeoffs(env)[0].decision).toBe("F"));
+      await tick();
+      expect(text.value).toBe("F");
+    });
+  });
+
+  describe("when Record as decision is clicked", () => {
+    const recorded = async () => {
+      const loaded = await setup();
+      const button = loaded.target.querySelector<HTMLButtonElement>(".ac-record")!;
+      click(button);
+      return { ...loaded, button };
+    };
+
+    it("opens the new decision", async () => {
+      const { onopenadr } = await recorded();
+      await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledWith("0001-trade-off-performance-and-security.md"));
+    });
+
+    describe("and the decision is written", () => {
+      const written = async () => {
+        const loaded = await recorded();
+        await vi.waitFor(() => expect(loaded.onopenadr).toHaveBeenCalled());
+        return loaded;
+      };
+
+      it("titles it for the trade-off", async () => {
+        const { env } = await written();
+        expect(env.vault.text(`${DECISIONS}0001-trade-off-performance-and-security.md`)).toContain('title: "Trade-off: Performance and Security"');
+      });
+
+      it("tags it trade-off", async () => {
+        const { env } = await written();
+        expect(env.vault.text(`${DECISIONS}0001-trade-off-performance-and-security.md`)).toContain('tags: ["trade-off"]');
+      });
+
+      it("links it from the trade-off", async () => {
+        const { env } = await written();
+        expect(tradeoffs(env)[0].adrFileName).toBe("0001-trade-off-performance-and-security.md");
+      });
+    });
+
+    it("disables the button while recording", async () => {
+      expect((await recorded()).button.disabled).toBe(true);
+    });
+
+    it("makes one decision for a double-click", async () => {
+      const { env, button, onopenadr } = await recorded();
+      click(button);
+      await vi.waitFor(() => expect(onopenadr).toHaveBeenCalledTimes(1));
+      flushSync();
+      expect(decisionFiles(env)).toHaveLength(1);
+    });
+  });
+
+  describe("when the resolution is blank", () => {
+    const blank = (extra: object = {}) => ({ id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: "", ...extra });
+
+    it("cannot be recorded as a decision", async () => {
+      const { target } = await setup(blank(), [sampleAdr()]);
+      expect(target.querySelector<HTMLButtonElement>(".ac-record")!.disabled).toBe(true);
+    });
+  });
+
+  describe("when a decision is already linked", () => {
+    const adr = () => sampleAdr();
+    const linked = () => setup({ id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "Lean", adrFileName: adr().fileName }, [adr()]);
+
+    it("offers to open it instead of recording another", async () => {
+      expect((await linked()).target.querySelector(".ac-record:not(.ac-open-decision)")).toBeNull();
+    });
+
+    it("opens it", async () => {
+      const { target, onopenadr } = await linked();
+      click(target.querySelector<HTMLButtonElement>(".ac-open-decision")!);
+      expect(onopenadr).toHaveBeenCalledWith(adr().fileName);
+    });
+
+    it("records no new decision", async () => {
+      const { env } = await linked();
+      expect(decisionFiles(env)).toHaveLength(0);
+    });
+
+    it("links to its record", async () => {
+      const navigate = vi.fn();
+      const { target } = await setup({ id: "t1", leftId: tension.leftId, rightId: tension.rightId, decision: "", adrFileName: adr().fileName }, [adr()], navigationContext(navigate));
+      click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
+      expect(navigate).toHaveBeenCalledWith("decisions", adr().fileName);
+    });
   });
 });

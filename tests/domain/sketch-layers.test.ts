@@ -7,34 +7,57 @@ import {
 const base: SketchLayer = { id: BASE_LAYER_ID, name: BASE_LAYER_NAME, hidden: false };
 const layer = (id: string, overrides: Partial<SketchLayer> = {}): SketchLayer => ({ id, name: id.toUpperCase(), hidden: false, ...overrides });
 const ids = (layers: SketchLayer[]) => layers.map((l) => l.id);
+const stack = () => [base, layer("a"), layer("b")];
 
-describe("readLayers", () => {
-  it("is just the Base layer for a page that has none, whatever its meta is", () => {
-    for (const meta of [undefined, null, {}, { layers: "x" }, { layers: [] }, 42, []]) expect(readLayers(meta), String(meta)).toEqual([base]);
+describe("Reading a page's layers", () => {
+  describe("when the page has no layers, whatever its meta is", () => {
+    it.each([undefined, null, {}, { layers: "x" }, { layers: [] }, 42, []])("is just the Base layer for %j", (meta) => {
+      expect(readLayers(meta)).toEqual([base]);
+    });
   });
 
-  it("reads layers bottom to top, with the Base layer where it was put", () => {
-    const meta = { layers: [layer("a"), base, layer("b", { hidden: true })] };
-    expect(readLayers(meta)).toEqual([layer("a"), base, layer("b", { hidden: true })]);
+  describe("when the page has layers", () => {
+    it("reads them bottom to top, with the Base layer where it was put", () => {
+      const meta = { layers: [layer("a"), base, layer("b", { hidden: true })] };
+      expect(readLayers(meta)).toEqual([layer("a"), base, layer("b", { hidden: true })]);
+    });
   });
 
-  it("adds the Base layer at the bottom when it is missing", () => {
-    expect(ids(readLayers({ layers: [layer("a")] }))).toEqual([BASE_LAYER_ID, "a"]);
+  describe("when the Base layer is missing", () => {
+    it("adds it at the bottom", () => {
+      expect(ids(readLayers({ layers: [layer("a")] }))).toEqual([BASE_LAYER_ID, "a"]);
+    });
   });
 
-  it("leaves out entries that are not layers and repeated ids, and defaults what is missing", () => {
-    const meta = { layers: [null, "x", { name: "no id" }, { id: "" }, { id: 4 }, { id: "a", name: "  ", hidden: "yes" }, { id: "a", name: "again" }, { id: "b", name: "Named", hidden: true }] };
-    expect(readLayers(meta)).toEqual([base, { id: "a", name: "Layer", hidden: false }, { id: "b", name: "Named", hidden: true }]);
+  describe("when entries are not layers, repeat an id or lack fields", () => {
+    const layers = () => readLayers({ layers: [null, "x", { name: "no id" }, { id: "" }, { id: 4 }, { id: "a", name: "  ", hidden: "yes" }, { id: "a", name: "again" }, { id: "b", name: "Named", hidden: true }] });
+
+    it("leaves out the entries that are not layers and the repeated ids", () => {
+      expect(ids(layers())).toEqual([BASE_LAYER_ID, "a", "b"]);
+    });
+
+    it("defaults a blank name to Layer and a hidden flag that is not true to false", () => {
+      expect(layers()[1]).toEqual({ id: "a", name: "Layer", hidden: false });
+    });
+
+    it("keeps a layer that is fully given", () => {
+      expect(layers()[2]).toEqual({ id: "b", name: "Named", hidden: true });
+    });
   });
 
-  it("names a Base layer that has no name", () => {
-    expect(readLayers({ layers: [{ id: BASE_LAYER_ID }] })).toEqual([base]);
+  describe("when the Base layer has no name", () => {
+    it("names it", () => {
+      expect(readLayers({ layers: [{ id: BASE_LAYER_ID }] })).toEqual([base]);
+    });
   });
 });
 
-describe("withLayers", () => {
-  it("replaces the layers and keeps the rest of the meta, and copes with no meta", () => {
+describe("Writing layers into a page's meta", () => {
+  it("replaces the layers and keeps the rest of the meta", () => {
     expect(withLayers({ other: 1, layers: [] }, [base, layer("a")])).toEqual({ other: 1, layers: [base, layer("a")] });
+  });
+
+  it("copes with no meta", () => {
     expect(withLayers(undefined, [base])).toEqual({ layers: [base] });
   });
 
@@ -43,100 +66,207 @@ describe("withLayers", () => {
   });
 });
 
-describe("which layer a shape is on", () => {
+describe("Finding the layer a shape is on", () => {
   const layers = [base, layer("a")];
-  it("is the one it names, or the Base layer when there is none or it is gone", () => {
-    expect([layerIdOf(layers, "a"), layerIdOf(layers, "gone"), layerIdOf(layers, undefined), layerIdOf(layers, 4)]).toEqual(["a", BASE_LAYER_ID, BASE_LAYER_ID, BASE_LAYER_ID]);
+
+  it("is the one it names", () => {
+    expect(layerIdOf(layers, "a")).toBe("a");
   });
 
-  it("is hidden when that layer is", () => {
-    const hidden = [base, layer("a", { hidden: true })];
-    expect([isLayerHidden(hidden, "a"), isLayerHidden(hidden, undefined), isLayerHidden(hidden, "gone")]).toEqual([true, false, false]);
+  it("is the Base layer when the named layer is gone", () => {
+    expect(layerIdOf(layers, "gone")).toBe(BASE_LAYER_ID);
+  });
+
+  it("is the Base layer when it names none", () => {
+    expect(layerIdOf(layers, undefined)).toBe(BASE_LAYER_ID);
+  });
+
+  it("is the Base layer when the name is not text", () => {
+    expect(layerIdOf(layers, 4)).toBe(BASE_LAYER_ID);
+  });
+});
+
+describe("Checking whether a shape's layer is hidden", () => {
+  const hidden = [base, layer("a", { hidden: true })];
+
+  it("is hidden when its layer is", () => {
+    expect(isLayerHidden(hidden, "a")).toBe(true);
+  });
+
+  it("is shown when it is on the Base layer, which is shown", () => {
+    expect(isLayerHidden(hidden, undefined)).toBe(false);
+  });
+
+  it("is shown when its layer is gone and the Base layer is shown", () => {
+    expect(isLayerHidden(hidden, "gone")).toBe(false);
+  });
+
+  it("is hidden when its layer is gone and the Base layer is hidden", () => {
     expect(isLayerHidden([{ ...base, hidden: true }], "gone")).toBe(true);
   });
 });
 
-describe("editing the list", () => {
-  const layers = [base, layer("a"), layer("b")];
-
-  it("names a new layer after the next number no layer's name uses", () => {
+describe("Naming a new layer", () => {
+  it("is Layer 2 when only the Base layer exists", () => {
     expect(defaultLayerName([base])).toBe("Layer 2");
-    expect(defaultLayerName(layers)).toBe("Layer 4");
+  });
+
+  it("uses the next number after the layers there are", () => {
+    expect(defaultLayerName(stack())).toBe("Layer 4");
+  });
+
+  it("uses the next number no layer's name uses", () => {
     expect(defaultLayerName([base, layer("a", { name: "Layer 2" })])).toBe("Layer 3");
   });
+});
 
-  it("adds a layer just above another, or on top when that is unknown", () => {
-    expect(ids(addLayer(layers, "a", layer("n")))).toEqual(["base", "a", "n", "b"]);
-    expect(ids(addLayer(layers, "b", layer("n")))).toEqual(["base", "a", "b", "n"]);
-    expect(ids(addLayer(layers, "zz", layer("n")))).toEqual(["base", "a", "b", "n"]);
+describe("Adding a layer", () => {
+  it("puts it just above the layer given", () => {
+    expect(ids(addLayer(stack(), "a", layer("n")))).toEqual(["base", "a", "n", "b"]);
   });
 
-  it("renames with a trimmed name, allows a repeated name, and refuses a blank one or an unknown layer", () => {
-    expect(renameLayer(layers, "a", "  Walls ").find((l) => l.id === "a")?.name).toBe("Walls");
-    expect(renameLayer(layers, "a", "B").find((l) => l.id === "a")?.name).toBe("B");
+  it("puts it on top when it goes above the top layer", () => {
+    expect(ids(addLayer(stack(), "b", layer("n")))).toEqual(["base", "a", "b", "n"]);
+  });
+
+  it("puts it on top when the layer given is unknown", () => {
+    expect(ids(addLayer(stack(), "zz", layer("n")))).toEqual(["base", "a", "b", "n"]);
+  });
+});
+
+describe("Renaming a layer", () => {
+  const nameOf = (layers: SketchLayer[], id: string) => layers.find((l) => l.id === id)?.name;
+
+  it("trims the new name", () => {
+    expect(nameOf(renameLayer(stack(), "a", "  Walls "), "a")).toBe("Walls");
+  });
+
+  it("allows a name another layer has", () => {
+    expect(nameOf(renameLayer(stack(), "a", "B"), "a")).toBe("B");
+  });
+
+  it("renames the Base layer", () => {
+    expect(nameOf(renameLayer(stack(), BASE_LAYER_ID, "Floor"), BASE_LAYER_ID)).toBe("Floor");
+  });
+
+  it("refuses a blank name", () => {
+    const layers = stack();
     expect(renameLayer(layers, "a", "   ")).toBe(layers);
+  });
+
+  it("refuses an unknown layer", () => {
+    const layers = stack();
     expect(renameLayer(layers, "zz", "X")).toBe(layers);
-    expect(renameLayer(layers, BASE_LAYER_ID, "Floor").find((l) => l.id === BASE_LAYER_ID)?.name).toBe("Floor");
+  });
+});
+
+describe("Showing and hiding a layer", () => {
+  it("hides a shown layer", () => {
+    expect(toggleLayerHidden(stack(), "a").map((l) => l.hidden)).toEqual([false, true, false]);
   });
 
-  it("shows and hides", () => {
-    const hidden = toggleLayerHidden(layers, "a");
-    expect(hidden.map((l) => l.hidden)).toEqual([false, true, false]);
-    expect(toggleLayerHidden(hidden, "a").map((l) => l.hidden)).toEqual([false, false, false]);
-    expect(toggleLayerHidden(layers, BASE_LAYER_ID)[0].hidden).toBe(true);
+  it("shows a hidden layer", () => {
+    expect(toggleLayerHidden(toggleLayerHidden(stack(), "a"), "a").map((l) => l.hidden)).toEqual([false, false, false]);
   });
 
-  it("removes a layer, but never the Base layer, and ignores an unknown one", () => {
-    expect(ids(removeLayer(layers, "a"))).toEqual(["base", "b"]);
+  it("hides the Base layer too", () => {
+    expect(toggleLayerHidden(stack(), BASE_LAYER_ID)[0].hidden).toBe(true);
+  });
+});
+
+describe("Removing a layer", () => {
+  it("removes it", () => {
+    expect(ids(removeLayer(stack(), "a"))).toEqual(["base", "b"]);
+  });
+
+  it("never removes the Base layer", () => {
+    const layers = stack();
     expect(removeLayer(layers, BASE_LAYER_ID)).toBe(layers);
+  });
+
+  it("ignores an unknown layer", () => {
+    const layers = stack();
     expect(removeLayer(layers, "zz")).toBe(layers);
   });
+});
 
-  it("moves a layer a place up or down, and stays put at the ends", () => {
-    expect(ids(moveLayer(layers, "a", 1))).toEqual(["base", "b", "a"]);
-    expect(ids(moveLayer(layers, "b", -1))).toEqual(["base", "b", "a"]);
-    expect(moveLayer(layers, "b", 1)).toBe(layers);
-    expect(moveLayer(layers, BASE_LAYER_ID, -1)).toBe(layers);
-    expect(moveLayer(layers, "zz", 1)).toBe(layers);
-    expect(ids(moveLayer(layers, BASE_LAYER_ID, 1))).toEqual(["a", "base", "b"]);
+describe("Moving a layer", () => {
+  it("moves it up a place", () => {
+    expect(ids(moveLayer(stack(), "a", 1))).toEqual(["base", "b", "a"]);
   });
 
-  it("does not change the list it is given", () => {
+  it("moves it down a place", () => {
+    expect(ids(moveLayer(stack(), "b", -1))).toEqual(["base", "b", "a"]);
+  });
+
+  it("moves the Base layer up like any other", () => {
+    expect(ids(moveLayer(stack(), BASE_LAYER_ID, 1))).toEqual(["a", "base", "b"]);
+  });
+
+  it("stays put at the top", () => {
+    const layers = stack();
+    expect(moveLayer(layers, "b", 1)).toBe(layers);
+  });
+
+  it("stays put at the bottom", () => {
+    const layers = stack();
+    expect(moveLayer(layers, BASE_LAYER_ID, -1)).toBe(layers);
+  });
+
+  it("ignores an unknown layer", () => {
+    const layers = stack();
+    expect(moveLayer(layers, "zz", 1)).toBe(layers);
+  });
+});
+
+describe("Editing the list of layers", () => {
+  it.each([
+    ["adding", (layers: SketchLayer[]) => addLayer(layers, "a", layer("n"))],
+    ["renaming", (layers: SketchLayer[]) => renameLayer(layers, "a", "X")],
+    ["toggling", (layers: SketchLayer[]) => toggleLayerHidden(layers, "a")],
+    ["removing", (layers: SketchLayer[]) => removeLayer(layers, "a")],
+    ["moving", (layers: SketchLayer[]) => moveLayer(layers, "a", 1)],
+  ])("does not change the list when %s", (_edit, run) => {
+    const layers = stack();
     const before = JSON.stringify(layers);
-    addLayer(layers, "a", layer("n"));
-    renameLayer(layers, "a", "X");
-    toggleLayerHidden(layers, "a");
-    removeLayer(layers, "a");
-    moveLayer(layers, "a", 1);
+    run(layers);
     expect(JSON.stringify(layers)).toBe(before);
   });
 });
 
-describe("layerCounts", () => {
-  it("counts shapes on each layer, with unknown and missing ones on the Base layer, and zero for an empty layer", () => {
-    const layers = [base, layer("a"), layer("b")];
-    expect(layerCounts(layers, ["a", "a", undefined, "gone", BASE_LAYER_ID, "b"])).toEqual({ base: 3, a: 2, b: 1 });
-    expect(layerCounts(layers, [])).toEqual({ base: 0, a: 0, b: 0 });
+describe("Counting the shapes on each layer", () => {
+  it("counts the shapes on each, putting unknown and missing layers on the Base layer", () => {
+    expect(layerCounts(stack(), ["a", "a", undefined, "gone", BASE_LAYER_ID, "b"])).toEqual({ base: 3, a: 2, b: 1 });
+  });
+
+  it("counts zero for an empty layer", () => {
+    expect(layerCounts(stack(), [])).toEqual({ base: 0, a: 0, b: 0 });
   });
 });
 
-describe("stacking", () => {
-  const layers = [base, layer("a"), layer("b")];
+describe("Stacking shapes by layer", () => {
   const shape = (id: string, layerId?: string) => ({ id, layerId });
 
   it("puts higher layers above lower ones and keeps the order within a layer", () => {
     const shapes = [shape("s1", "b"), shape("s2"), shape("s3", "a"), shape("s4", "b"), shape("s5", "a"), shape("s6", "gone")];
-    expect(stackedOrder(shapes, layers)).toEqual(["s2", "s6", "s3", "s5", "s1", "s4"]);
-  });
-
-  it("is stacked when the order already follows the layers, and not when it does not", () => {
-    expect(isStacked([shape("s1"), shape("s2", "a"), shape("s3", "b")], layers)).toBe(true);
-    expect(isStacked([shape("s1", "a"), shape("s2")], layers)).toBe(false);
-    expect(isStacked([], layers)).toBe(true);
+    expect(stackedOrder(shapes, stack())).toEqual(["s2", "s6", "s3", "s5", "s1", "s4"]);
   });
 
   it("follows a layer that was moved", () => {
-    const moved = moveLayer(layers, "b", -1);
-    expect(stackedOrder([shape("x", "a"), shape("y", "b")], moved)).toEqual(["y", "x"]);
+    expect(stackedOrder([shape("x", "a"), shape("y", "b")], moveLayer(stack(), "b", -1))).toEqual(["y", "x"]);
+  });
+
+  describe("when checking whether shapes are stacked", () => {
+    it("is stacked when the order already follows the layers", () => {
+      expect(isStacked([shape("s1"), shape("s2", "a"), shape("s3", "b")], stack())).toBe(true);
+    });
+
+    it("is not stacked when the order does not follow the layers", () => {
+      expect(isStacked([shape("s1", "a"), shape("s2")], stack())).toBe(false);
+    });
+
+    it("is stacked when there are no shapes", () => {
+      expect(isStacked([], stack())).toBe(true);
+    });
   });
 });

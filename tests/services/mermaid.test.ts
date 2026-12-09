@@ -3,26 +3,45 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { App, Component, markdownRenders, resetObsidianStandIn } from "obsidian";
 import { mermaidMarkdown, mermaidSvg, renderMermaidPreview } from "../../src/services/mermaid";
 
-beforeEach(() => resetObsidianStandIn());
-
-describe("mermaid service", () => {
-  it("fences the source so it cannot close the block early", () => {
-    expect(mermaidMarkdown("graph TD\nA-->B")).toBe("```mermaid\ngraph TD\nA-->B\n```");
-    expect(mermaidMarkdown("%% ```` x")).toBe("`````mermaid\n%% ```` x\n`````");
+describe("Fencing Mermaid source as Markdown", () => {
+  describe("when the source has no backticks", () => {
+    it("fences it with three backticks", () => {
+      expect(mermaidMarkdown("graph TD\nA-->B")).toBe("```mermaid\ngraph TD\nA-->B\n```");
+    });
   });
 
-  it("renders through Obsidian's MarkdownRenderer into a cleared element", async () => {
-    const el = document.createElement("div");
+  describe("when the source has a run of backticks", () => {
+    it("uses a longer fence, so the source cannot close the block early", () => {
+      expect(mermaidMarkdown("%% ```` x")).toBe("`````mermaid\n%% ```` x\n`````");
+    });
+  });
+});
+
+describe("Rendering a Mermaid preview", () => {
+  let el: HTMLElement;
+
+  beforeEach(async () => {
+    resetObsidianStandIn();
+    el = document.createElement("div");
     el.textContent = "old";
     await renderMermaidPreview(new App() as never, "graph TD", el, new Component() as never);
-    expect(markdownRenders).toEqual([{ markdown: "```mermaid\ngraph TD\n```", sourcePath: "" }]);
-    expect(el.textContent).not.toContain("old");
   });
 
-  it("renders SVG with unique ids", async () => {
-    const a = await mermaidSvg("graph TD");
-    const b = await mermaidSvg("graph TD");
-    expect(a).toMatch(/^<svg/);
-    expect(a).not.toBe(b);
+  it("renders the fenced source through Obsidian's MarkdownRenderer", () => {
+    expect(markdownRenders).toEqual([{ markdown: "```mermaid\ngraph TD\n```", sourcePath: "" }]);
+  });
+
+  it("clears the element first", () => {
+    expect(el.textContent).not.toContain("old");
+  });
+});
+
+describe("Rendering Mermaid as SVG", () => {
+  it("renders an SVG", async () => {
+    expect(await mermaidSvg("graph TD")).toMatch(/^<svg/);
+  });
+
+  it("gives each render unique ids", async () => {
+    expect(await mermaidSvg("graph TD")).not.toBe(await mermaidSvg("graph TD"));
   });
 });

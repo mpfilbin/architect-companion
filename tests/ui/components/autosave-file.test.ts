@@ -6,9 +6,6 @@ import { AutosaveFile } from "../../../src/ui/components/autosave-file";
 import { ProjectState } from "../../../src/ui/state";
 import { makeApp, seedProject } from "../../support/vault";
 
-beforeEach(() => resetObsidianStandIn());
-afterEach(() => vi.useRealTimers());
-
 const FILE = "P/diagrams/a.d2";
 
 async function setup(beforeWrite?: () => Promise<boolean>) {
@@ -31,57 +28,93 @@ async function setup(beforeWrite?: () => Promise<boolean>) {
   return { env, project, file, apply, onclose, setDraft: (t: string) => (draft = t) };
 }
 
-describe("AutosaveFile", () => {
-  it("saves after the delay", async () => {
-    vi.useFakeTimers();
-    const { env, file, setDraft } = await setup();
-    setDraft("b\n");
-    file.changed();
-    await vi.advanceTimersByTimeAsync(100);
-    await vi.waitFor(() => expect(env.vault.text(FILE)).toBe("b\n"));
-    expect(get(file.loaded)).toBe("b\n");
+const gone = async ({ env, project }: Awaited<ReturnType<typeof setup>>) => {
+  await env.vault.delete(env.vault.getFileByPath(FILE)!);
+  await project.reload();
+};
+
+describe("Autosaving a file", () => {
+  beforeEach(() => resetObsidianStandIn());
+
+  describe("when the draft changes", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const edited = async (beforeWrite?: () => Promise<boolean>, disk?: string) => {
+      const loaded = await setup(beforeWrite);
+      if (disk) loaded.env.vault.poke(FILE, disk);
+      loaded.setDraft("b\n");
+      loaded.file.changed();
+      await vi.advanceTimersByTimeAsync(100);
+      return loaded;
+    };
+
+    describe("and the file is as it was loaded", () => {
+      it("saves it after the delay", async () => {
+        const { env } = await edited();
+        await vi.waitFor(() => expect(env.vault.text(FILE)).toBe("b\n"));
+      });
+
+      it("records it as loaded", async () => {
+        const { file } = await edited();
+        await vi.waitFor(() => expect(get(file.loaded)).toBe("b\n"));
+      });
+    });
+
+    describe("and beforeWrite declines", () => {
+      it("does not write", async () => {
+        const { env, file } = await edited(async () => false);
+        await vi.waitFor(() => expect(get(file.loaded)).toBe("a\n"));
+        expect(env.vault.text(FILE)).toBe("a\n");
+      });
+    });
+
+    describe("and the file changed on disk", () => {
+      it("raises a conflict", async () => {
+        const { file } = await edited(undefined, "theirs\n");
+        await vi.waitFor(() => expect(get(file.conflict)).toBe("theirs\n"));
+      });
+
+      it("does not overwrite the disk change", async () => {
+        const { env, file } = await edited(undefined, "theirs\n");
+        await vi.waitFor(() => expect(get(file.conflict)).toBe("theirs\n"));
+        expect(env.vault.text(FILE)).toBe("theirs\n");
+      });
+    });
   });
 
-  it("skips the write when beforeWrite declines", async () => {
-    vi.useFakeTimers();
-    const { env, file, setDraft } = await setup(async () => false);
-    setDraft("b\n");
-    file.changed();
-    await vi.advanceTimersByTimeAsync(100);
-    await vi.waitFor(() => expect(get(file.loaded)).toBe("a\n"));
-    expect(env.vault.text(FILE)).toBe("a\n");
+  describe("when the file changes on disk and the editor is clean", () => {
+    it("applies the change", async () => {
+      const { env, project, apply } = await setup();
+      await env.vault.seed(FILE, "z\n");
+      await project.reload();
+      await vi.waitFor(() => expect(apply).toHaveBeenCalledWith("z\n"));
+    });
   });
 
-  it("raises a conflict instead of overwriting a disk change", async () => {
-    vi.useFakeTimers();
-    const { env, file, setDraft } = await setup();
-    env.vault.poke(FILE, "theirs\n");
-    setDraft("mine\n");
-    file.changed();
-    await vi.advanceTimersByTimeAsync(100);
-    await vi.waitFor(() => expect(get(file.conflict)).toBe("theirs\n"));
-    expect(env.vault.text(FILE)).toBe("theirs\n");
-  });
+  describe("when the file is gone", () => {
+    it("closes the editor", async () => {
+      const loaded = await setup();
+      await gone(loaded);
+      await vi.waitFor(() => expect(loaded.onclose).toHaveBeenCalled());
+    });
 
-  it("applies a disk change to a clean editor, and closes with a notice when the file is gone", async () => {
-    const { env, project, file, apply, onclose } = await setup();
-    await env.vault.seed(FILE, "z\n");
-    await project.reload();
-    await vi.waitFor(() => expect(apply).toHaveBeenCalledWith("z\n"));
-    await env.vault.delete(env.vault.getFileByPath(FILE)!);
-    await project.reload();
-    await vi.waitFor(() => expect(onclose).toHaveBeenCalled());
-    expect(notices).toContain("Gone");
-    void file;
-  });
+    it("says so", async () => {
+      const loaded = await setup();
+      await gone(loaded);
+      await vi.waitFor(() => expect(loaded.onclose).toHaveBeenCalled());
+      expect(notices).toContain("Gone");
+    });
 
-  it("says unsaved edits were lost when the file is gone, as it may only have been renamed or moved", async () => {
-    const { env, project, file, onclose, setDraft } = await setup();
-    setDraft("typed\n");
-    file.changed();
-    await env.vault.delete(env.vault.getFileByPath(FILE)!);
-    await project.reload();
-    await vi.waitFor(() => expect(onclose).toHaveBeenCalled());
-    expect(notices).toContain("Gone. If it was renamed or moved, your latest edits were not saved.");
+    describe("with unsaved edits", () => {
+      it("says the edits were lost, as the file may only have been renamed or moved", async () => {
+        const loaded = await setup();
+        loaded.setDraft("typed\n");
+        loaded.file.changed();
+        await gone(loaded);
+        await vi.waitFor(() => expect(loaded.onclose).toHaveBeenCalled());
+        expect(notices).toContain("Gone. If it was renamed or moved, your latest edits were not saved.");
+      });
+    });
   });
 });

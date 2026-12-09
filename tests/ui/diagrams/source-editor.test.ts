@@ -3,246 +3,473 @@ import { insertBracket } from "@codemirror/autocomplete";
 import { undo } from "@codemirror/commands";
 import { foldable, foldCode } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createSourceEditor, type SourceEditor } from "../../../src/ui/diagrams/source-editor";
 
-let editor: SourceEditor | null = null;
-afterEach(() => {
-  editor?.destroy();
-  editor = null;
-  document.body.innerHTML = "";
-});
-
-function mount(text: string, type = "mermaid") {
+/** An editor on `text`, which is torn down after the test that made it. */
+function mount(text: string, type = "mermaid", options: { claimKeys?: Parameters<typeof createSourceEditor>[1]["claimKeys"] } = {}) {
   const parent = document.body.appendChild(document.createElement("div"));
   const onchange = vi.fn();
-  editor = createSourceEditor(parent, { text, type, onchange });
+  const editor: SourceEditor = createSourceEditor(parent, { text, type, onchange, ...options });
+  let destroyed = false;
+  const destroy = () => {
+    if (!destroyed) editor.destroy();
+    destroyed = true;
+  };
+  onTestFinished(() => {
+    destroy();
+    parent.remove();
+  });
   const content = parent.querySelector<HTMLElement>(".cm-content")!;
-  return { parent, content, onchange };
+  return { parent, content, onchange, editor, destroy, view: () => EditorView.findFromDOM(content)! };
 }
 
-const tab = (el: HTMLElement) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+const key = (el: HTMLElement, name: string, init: KeyboardEventInit = {}) =>
+  el.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
+const tab = (el: HTMLElement) => key(el, "Tab");
+const shiftTab = (el: HTMLElement) => key(el, "Tab", { keyCode: 9, shiftKey: true });
+const lineOf = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number;
 
-describe("createSourceEditor", () => {
-  it("indents selected lines with Tab instead of replacing them", () => {
-    const { content, onchange } = mount("A\n  B");
-    content.dispatchEvent(new KeyboardEvent("keydown", { key: "a", keyCode: 65, ctrlKey: true, bubbles: true, cancelable: true }));
-    tab(content);
-    expect(onchange).toHaveBeenLastCalledWith("  A\n    B");
+describe("The diagram source editor", () => {
+  describe("when it shows text", () => {
+    const shown = () => mount("flowchart LR\n  A --> B");
+
+    it("labels it for screen readers", () => {
+      expect(shown().content.getAttribute("aria-label")).toBe("Diagram source");
+    });
+
+    it("shows the text", () => {
+      expect(shown().content.textContent).toBe("flowchart LR  A --> B");
+    });
+
+    it("shows line numbers", () => {
+      expect(shown().parent.querySelector(".cm-lineNumbers")).not.toBeNull();
+    });
   });
 
-  it("unindents the cursor's line with Shift-Tab, reporting the edit", () => {
-    const { content, onchange } = mount("    A --> B\n  C");
-    const shiftTab = () => content.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", keyCode: 9, shiftKey: true, bubbles: true, cancelable: true }));
-    shiftTab();
-    expect(onchange).toHaveBeenLastCalledWith("  A --> B\n  C");
-    shiftTab();
-    shiftTab(); // nothing left to remove
-    expect(onchange).toHaveBeenLastCalledWith("A --> B\n  C");
-    expect(onchange).toHaveBeenCalledTimes(2);
+  describe("syntax colouring", () => {
+    const coloured = () => mount('flowchart LR\n  %% note\n  A["x"] --> B').parent;
+
+    it("colours keywords", () => {
+      expect(coloured().querySelector(".ac-tok-keyword")?.textContent).toBe("flowchart");
+    });
+
+    it("colours comments", () => {
+      expect(coloured().querySelector(".ac-tok-comment")?.textContent).toBe("%% note");
+    });
+
+    it("colours strings", () => {
+      expect(coloured().querySelector(".ac-tok-string")?.textContent).toBe('"x"');
+    });
+
+    it("colours operators", () => {
+      expect(coloured().querySelector(".ac-tok-operator")?.textContent).toBe("-->");
+    });
+
+    it("leaves ditaa as plain text", () => {
+      expect(mount("+--+\n|  |\n+--+", "ditaa").parent.querySelector("[class^=ac-tok]")).toBeNull();
+    });
   });
 
-  it("shows the text with line numbers, labelled for screen readers", () => {
-    const { parent, content } = mount("flowchart LR\n  A --> B");
-    expect(content.getAttribute("aria-label")).toBe("Diagram source");
-    expect(content.textContent).toBe("flowchart LR  A --> B");
-    expect(parent.querySelector(".cm-lineNumbers")).not.toBeNull();
+  describe("when Tab is pressed", () => {
+    it("indents selected lines instead of replacing them", () => {
+      const { content, onchange } = mount("A\n  B");
+      key(content, "a", { keyCode: 65, ctrlKey: true });
+      tab(content);
+      expect(onchange).toHaveBeenLastCalledWith("  A\n    B");
+    });
+
+    it("inserts two spaces and reports the edit", () => {
+      const { content, onchange } = mount("graph TD");
+      tab(content);
+      expect(onchange).toHaveBeenCalledWith("  graph TD");
+    });
+
+    it("measures on the next frame without an error", async () => {
+      const { content, onchange } = mount("graph TD");
+      tab(content);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(onchange).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it("colours tokens with ac-tok classes", () => {
-    const { parent } = mount('flowchart LR\n  %% note\n  A["x"] --> B');
-    expect(parent.querySelector(".ac-tok-keyword")?.textContent).toBe("flowchart");
-    expect(parent.querySelector(".ac-tok-comment")?.textContent).toBe("%% note");
-    expect(parent.querySelector(".ac-tok-string")?.textContent).toBe('"x"');
-    expect(parent.querySelector(".ac-tok-operator")?.textContent).toBe("-->");
+  describe("when Shift-Tab is pressed", () => {
+    it("unindents the cursor's line, reporting the edit", () => {
+      const { content, onchange } = mount("    A --> B\n  C");
+      shiftTab(content);
+      expect(onchange).toHaveBeenLastCalledWith("  A --> B\n  C");
+    });
+
+    it("unindents it fully on a second press", () => {
+      const { content, onchange } = mount("    A --> B\n  C");
+      shiftTab(content);
+      shiftTab(content);
+      expect(onchange).toHaveBeenLastCalledWith("A --> B\n  C");
+    });
+
+    it("reports nothing when there is nothing left to remove", () => {
+      const { content, onchange } = mount("    A --> B\n  C");
+      shiftTab(content);
+      shiftTab(content);
+      shiftTab(content);
+      expect(onchange).toHaveBeenCalledTimes(2);
+    });
   });
 
-  it("shows ditaa as plain text", () => {
-    const { parent } = mount("+--+\n|  |\n+--+", "ditaa");
-    expect(parent.querySelector("[class^=ac-tok]")).toBeNull();
+  describe("when the text is replaced from outside", () => {
+    it("shows the new text", () => {
+      const { content, editor } = mount("graph TD");
+      editor.setText("graph LR");
+      expect(content.textContent).toBe("graph LR");
+    });
+
+    it("does not report an edit", () => {
+      const { onchange, editor } = mount("graph TD");
+      editor.setText("graph LR");
+      editor.setText("graph LR");
+      expect(onchange).not.toHaveBeenCalled();
+    });
   });
 
-  it("reports edits, and Tab inserts two spaces", () => {
-    const { content, onchange } = mount("graph TD");
-    tab(content);
-    expect(onchange).toHaveBeenCalledWith("  graph TD");
+  describe("when the file has CRLF line breaks", () => {
+    const crlf = () => mount("graph TD\r\n  A-->B\r\n");
+
+    it("holds one line break per line", () => {
+      expect(crlf().content.querySelectorAll(".cm-line")).toHaveLength(3);
+    });
+
+    it("does nothing when the same text is set again", () => {
+      const { content, editor } = crlf();
+      editor.setText("graph TD\r\n  A-->B\r\n");
+      editor.setText("graph TD\n  A-->B\n");
+      expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
+    });
+
+    it("shows changed text without reporting an edit", () => {
+      const { content, onchange, editor } = crlf();
+      editor.setText("graph TD\r\n  A-->C\r\n");
+      expect([content.textContent, onchange.mock.calls.length]).toEqual(["graph TD  A-->C", 0]);
+    });
   });
 
-  it("measures on the frame after an edit scrolls to the cursor, without an error", async () => {
-    const { content, onchange } = mount("graph TD");
-    tab(content);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(onchange).toHaveBeenCalledTimes(1);
+  describe("when a replacement is undone", () => {
+    it("restores the old text, as Format allows", () => {
+      const { editor, view } = mount("graph TD");
+      editor.setText("graph LR");
+      undo(view());
+      expect(view().state.doc.toString()).toBe("graph TD");
+    });
+
+    it("is reported as an edit", () => {
+      const { editor, view, onchange } = mount("graph TD");
+      editor.setText("graph LR");
+      undo(view());
+      expect(onchange).toHaveBeenCalledTimes(1);
+    });
+
+    describe("and the replacement was fresh, as a reload from disk is", () => {
+      const reloaded = () => {
+        const world = mount("graph TD");
+        tab(world.content);
+        world.onchange.mockClear();
+        world.editor.setText("graph FROM DISK", { fresh: true });
+        return world;
+      };
+
+      it("shows the disk text", () => {
+        expect(reloaded().view().state.doc.toString()).toBe("graph FROM DISK");
+      });
+
+      it("cannot be undone", () => {
+        expect(undo(reloaded().view())).toBe(false);
+      });
+
+      it("is not reported", () => {
+        expect(reloaded().onchange).not.toHaveBeenCalled();
+      });
+    });
   });
 
-  it("replaces the text from outside without reporting an edit", () => {
-    const { content, onchange } = mount("graph TD");
-    editor!.setText("graph LR");
-    editor!.setText("graph LR");
-    expect(content.textContent).toBe("graph LR");
-    expect(onchange).not.toHaveBeenCalled();
+  describe("when Ctrl+/ is pressed", () => {
+    it("comments a Mermaid line with %%", () => {
+      const { content, onchange } = mount("graph TD\n  A --> B");
+      key(content, "/", { ctrlKey: true });
+      expect(onchange).toHaveBeenLastCalledWith("%% graph TD\n  A --> B");
+    });
+
+    it("uncomments it when pressed again", () => {
+      const { content, onchange } = mount("graph TD\n  A --> B");
+      key(content, "/", { ctrlKey: true });
+      key(content, "/", { ctrlKey: true });
+      expect(onchange).toHaveBeenLastCalledWith("graph TD\n  A --> B");
+    });
+
+    it("comments a PlantUML line with '", () => {
+      const { content, onchange } = mount("@startuml\nA -> B\n@enduml", "plantuml");
+      key(content, "/", { ctrlKey: true });
+      expect(onchange).toHaveBeenLastCalledWith("' @startuml\nA -> B\n@enduml");
+    });
+
+    it("does nothing in a type without comments", () => {
+      const { content, onchange } = mount("+--+", "ditaa");
+      key(content, "/", { ctrlKey: true });
+      expect(onchange).not.toHaveBeenCalled();
+    });
   });
 
-  it("holds a CRLF file with one line break per line, and setting the same text does nothing", () => {
-    const { content, onchange } = mount("graph TD\r\n  A-->B\r\n");
-    expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
-    editor!.setText("graph TD\r\n  A-->B\r\n");
-    editor!.setText("graph TD\n  A-->B\n");
-    expect(content.querySelectorAll(".cm-line")).toHaveLength(3);
-    expect(onchange).not.toHaveBeenCalled();
-    editor!.setText("graph TD\r\n  A-->C\r\n");
-    expect(content.textContent).toBe("graph TD  A-->C");
-    expect(onchange).not.toHaveBeenCalled();
+  describe("when brackets and quotes are typed", () => {
+    const typed = () => {
+      const { view } = mount("", "plantuml");
+      for (const bracket of ["(", "[", "{", '"']) view().dispatch(insertBracket(view().state, bracket)!);
+      return view();
+    };
+
+    it("closes brackets and double quotes, each opening inside the one before", () => {
+      expect(typed().state.doc.toString()).toBe('([{""}])');
+    });
+
+    it("leaves the cursor between the innermost pair", () => {
+      expect(typed().state.selection.main.head).toBe(4);
+    });
+
+    it("does not close single quotes, which start a PlantUML comment", () => {
+      expect(insertBracket(typed().state, "'")).toBeNull();
+    });
   });
 
-  it("lets a replacement be undone, as Format is, but not a fresh one, as a reload from disk is", () => {
-    const { content, onchange } = mount("graph TD");
-    const view = EditorView.findFromDOM(content)!;
-    editor!.setText("graph LR");
-    expect(undo(view)).toBe(true);
-    expect(view.state.doc.toString()).toBe("graph TD");
-    expect(onchange).toHaveBeenCalledTimes(1); // the undo is an edit, and is reported
+  describe("when Ctrl+F is pressed", () => {
+    it("shows no search panel before", () => {
+      expect(mount("graph TD\n  A --> B").parent.querySelector(".cm-search")).toBeNull();
+    });
 
-    onchange.mockClear();
-    tab(content);
-    expect(onchange).toHaveBeenCalledTimes(1);
-    editor!.setText("graph FROM DISK", { fresh: true });
-    expect(view.state.doc.toString()).toBe("graph FROM DISK");
-    expect(undo(view)).toBe(false);
-    expect(view.state.doc.toString()).toBe("graph FROM DISK");
-    expect(onchange).toHaveBeenCalledTimes(1); // the reload itself is not reported
+    it("opens a search panel", () => {
+      const { parent, content } = mount("graph TD\n  A --> B");
+      key(content, "f", { ctrlKey: true });
+      expect(parent.querySelector(".cm-search")).not.toBeNull();
+    });
+
+    it("can replace too", () => {
+      const { parent, content } = mount("graph TD\n  A --> B");
+      key(content, "f", { ctrlKey: true });
+      expect(parent.querySelector(".cm-search [name=replace]")).not.toBeNull();
+    });
   });
 
-  const key = (el: HTMLElement, name: string, init: KeyboardEventInit = {}) =>
-    el.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
-  const lineOf = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number;
+  describe("marking the line an error is about", () => {
+    const text = "graph TD\n  A -->\n  B";
+    const marked = (parent: HTMLElement) => [...parent.querySelectorAll(".cm-line")].findIndex((line) => line.classList.contains("ac-source-error-line")) + 1;
 
-  it("comments lines in and out with Ctrl or Cmd+/, with the diagram type's own marker", () => {
-    const mermaid = mount("graph TD\n  A --> B");
-    key(mermaid.content, "/", { ctrlKey: true });
-    expect(mermaid.onchange).toHaveBeenLastCalledWith("%% graph TD\n  A --> B");
-    key(mermaid.content, "/", { ctrlKey: true });
-    expect(mermaid.onchange).toHaveBeenLastCalledWith("graph TD\n  A --> B");
-    editor!.destroy();
-    const plantuml = mount("@startuml\nA -> B\n@enduml", "plantuml");
-    key(plantuml.content, "/", { ctrlKey: true });
-    expect(plantuml.onchange).toHaveBeenLastCalledWith("' @startuml\nA -> B\n@enduml");
+    it("marks that line", () => {
+      const { parent, editor } = mount(text);
+      editor.markErrorLine(2);
+      expect(marked(parent)).toBe(2);
+    });
+
+    it("marks it in the gutter", () => {
+      const { parent, editor } = mount(text);
+      editor.markErrorLine(2);
+      expect(parent.querySelectorAll(".cm-lineNumbers .ac-source-error-gutter")).toHaveLength(1);
+    });
+
+    it("keeps the mark on that line as text is added above", () => {
+      const { parent, editor, view } = mount(text);
+      editor.markErrorLine(2);
+      view().dispatch({ changes: { from: 0, insert: "%% new\n" } });
+      expect(marked(parent)).toBe(3);
+    });
+
+    it("clears the mark", () => {
+      const { parent, editor } = mount(text);
+      editor.markErrorLine(2);
+      editor.markErrorLine(null);
+      expect(marked(parent)).toBe(0);
+    });
+
+    it("clears the gutter mark", () => {
+      const { parent, editor } = mount(text);
+      editor.markErrorLine(2);
+      editor.markErrorLine(null);
+      expect(parent.querySelector(".ac-source-error-gutter")).toBeNull();
+    });
+
+    it("marks nothing for a line the text does not have", () => {
+      const { parent, editor } = mount(text);
+      editor.markErrorLine(9);
+      expect(marked(parent)).toBe(0);
+    });
   });
 
-  it("does nothing for Ctrl+/ in a type without comments", () => {
-    const { content, onchange } = mount("+--+", "ditaa");
-    key(content, "/", { ctrlKey: true });
-    expect(onchange).not.toHaveBeenCalled();
+  describe("going to a line", () => {
+    const text = "graph TD\n  A -->\n  B";
+
+    it("puts the cursor on it", () => {
+      const { editor, view } = mount(text);
+      editor.goToLine(3);
+      expect(lineOf(view())).toBe(3);
+    });
+
+    it("puts the cursor at its start", () => {
+      const { editor, view } = mount(text);
+      editor.goToLine(3);
+      expect(view().state.selection.main.head).toBe(view().state.doc.line(3).from);
+    });
+
+    it("ignores a line the text does not have", () => {
+      const { editor, view } = mount(text);
+      editor.goToLine(3);
+      editor.goToLine(7);
+      expect(lineOf(view())).toBe(3);
+    });
   });
 
-  it("closes brackets and double quotes as they are typed, but not single quotes, which start a PlantUML comment", () => {
-    const { content } = mount("", "plantuml");
-    const view = EditorView.findFromDOM(content)!;
-    for (const bracket of ["(", "[", "{", '"']) view.dispatch(insertBracket(view.state, bracket)!);
-    // Each opens inside the one before, with the cursor between the pair.
-    expect(view.state.doc.toString()).toBe('([{""}])');
-    expect(view.state.selection.main.head).toBe(4);
-    expect(insertBracket(view.state, "'")).toBeNull();
+  describe("claiming Obsidian's hotkeys", () => {
+    const claimed = () => {
+      const release = vi.fn();
+      const claimKeys = vi.fn((_keys: { modifiers: string[]; key: string; run(): void }[]) => release);
+      const world = mount("graph TD", "mermaid", { claimKeys });
+      const outside = document.body.appendChild(document.createElement("button"));
+      onTestFinished(() => outside.remove());
+      const focus = (el: HTMLElement, from: Element | null = null) => el.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: from }));
+      const blur = (el: HTMLElement, to: Element | null) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
+      return { ...world, release, claimKeys, outside, focus, blur };
+    };
+
+    it("claims nothing until focus enters", () => {
+      expect(claimed().claimKeys).not.toHaveBeenCalled();
+    });
+
+    it("claims once when focus enters, however often it is reported", () => {
+      const { content, focus, claimKeys } = claimed();
+      focus(content);
+      focus(content);
+      expect(claimKeys).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes Find and Comment", () => {
+      const { content, focus, claimKeys } = claimed();
+      focus(content);
+      expect(claimKeys.mock.calls[0][0].map((k) => [k.modifiers, k.key])).toEqual([[["Mod"], "f"], [["Mod"], "/"]]);
+    });
+
+    it("comments the line when Comment runs", () => {
+      const { content, focus, claimKeys, onchange } = claimed();
+      focus(content);
+      claimKeys.mock.calls[0][0].find((k) => k.key === "/")!.run();
+      expect(onchange).toHaveBeenLastCalledWith("%% graph TD");
+    });
+
+    describe("and focus moves into the find bar", () => {
+      const inFindBar = () => {
+        const world = claimed();
+        world.focus(world.content);
+        world.claimKeys.mock.calls[0][0].find((k) => k.key === "f")!.run();
+        const field = world.parent.querySelector<HTMLElement>(".cm-search [name=search]")!;
+        return { ...world, field };
+      };
+
+      it("opens the find bar", () => {
+        expect(inFindBar().field).not.toBeNull();
+      });
+
+      it("keeps the keys", () => {
+        const { content, field, blur, release } = inFindBar();
+        blur(content, field);
+        expect(release).not.toHaveBeenCalled();
+      });
+
+      it("gives them back when focus leaves the editor", () => {
+        const { content, field, outside, blur, release } = inFindBar();
+        blur(content, field);
+        blur(field, outside);
+        expect(release).toHaveBeenCalledTimes(1);
+      });
+
+      it("claims them again when focus returns", () => {
+        const { content, field, outside, blur, focus, claimKeys } = inFindBar();
+        blur(content, field);
+        blur(field, outside);
+        focus(content, outside);
+        expect(claimKeys).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    describe("and the editor is destroyed while it holds them", () => {
+      it("gives them back", () => {
+        const { content, focus, destroy, release } = claimed();
+        focus(content);
+        destroy();
+        expect(release).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 
-  it("opens a search panel with Ctrl or Cmd+F, which can replace too", () => {
-    const { parent, content } = mount("graph TD\n  A --> B");
-    expect(parent.querySelector(".cm-search")).toBeNull();
-    key(content, "f", { ctrlKey: true });
-    const panel = parent.querySelector<HTMLElement>(".cm-search");
-    expect(panel).not.toBeNull();
-    expect(panel!.querySelector("[name=replace]")).not.toBeNull();
+  describe("folding", () => {
+    const foldOf = (view: EditorView, line: number) => {
+      const { from, to } = view.state.doc.line(line);
+      return foldable(view.state, from, to);
+    };
+
+    describe("a bracketed block", () => {
+      const block = () => mount("digraph {\n  a -> b\n  b -> c\n}", "graphviz").view();
+
+      it("folds from the opening bracket at a line's end to the closing one", () => {
+        const view = block();
+        expect(foldOf(view, 1)).toEqual({ from: "digraph {".length, to: view.state.doc.line(4).from });
+      });
+
+      it("does not fold a line that opens nothing", () => {
+        expect(foldOf(block(), 2)).toBeNull();
+      });
+    });
+
+    describe("an indented block", () => {
+      const text = "sequenceDiagram\n  loop Every minute\n    A->>B: ping\n\n    B->>A: pong\n  end\n\nnote";
+      const indented = () => mount(text, "mermaid");
+
+      it("folds the more indented lines under a line, those after not", () => {
+        const view = indented().view();
+        expect(foldOf(view, 1)).toEqual({ from: view.state.doc.line(1).to, to: view.state.doc.line(6).to });
+      });
+
+      it("folds a nested block, blank lines inside included", () => {
+        const view = indented().view();
+        expect(foldOf(view, 2)).toEqual({ from: view.state.doc.line(2).to, to: view.state.doc.line(5).to });
+      });
+
+      it("does not fold a line with nothing under it", () => {
+        expect(foldOf(indented().view(), 3)).toBeNull();
+      });
+
+      it("does not fold a blank line", () => {
+        expect(foldOf(indented().view(), 4)).toBeNull();
+      });
+
+      it("shows a fold gutter", () => {
+        expect(indented().parent.querySelector(".cm-foldGutter")).not.toBeNull();
+      });
+
+      it("folds at the cursor", () => {
+        const { parent, view } = indented();
+        view().dispatch({ selection: { anchor: view().state.doc.line(2).from } });
+        expect(foldCode(view())).toBe(true);
+        expect(parent.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+      });
+    });
   });
 
-  it("marks the line an error is about, keeps the mark on that line as text is added above, and clears it", () => {
-    const { parent, content } = mount("graph TD\n  A -->\n  B");
-    const view = EditorView.findFromDOM(content)!;
-    const marked = () => [...parent.querySelectorAll(".cm-line")].findIndex((line) => line.classList.contains("ac-source-error-line")) + 1;
-    editor!.markErrorLine(2);
-    expect(marked()).toBe(2);
-    expect(parent.querySelectorAll(".cm-lineNumbers .ac-source-error-gutter")).toHaveLength(1);
-    view.dispatch({ changes: { from: 0, insert: "%% new\n" } });
-    expect(marked()).toBe(3);
-    editor!.markErrorLine(null);
-    expect(marked()).toBe(0);
-    expect(parent.querySelector(".ac-source-error-gutter")).toBeNull();
-    editor!.markErrorLine(9);
-    expect(marked()).toBe(0);
-  });
+  describe("the active line", () => {
+    const active = () => {
+      const { parent, view } = mount("graph TD\n  A --> B");
+      view().dispatch({ selection: { anchor: view().state.doc.line(2).from } });
+      return parent;
+    };
 
-  it("goes to a line, putting the cursor at its start, and ignores a line the text does not have", () => {
-    const { content } = mount("graph TD\n  A -->\n  B");
-    const view = EditorView.findFromDOM(content)!;
-    editor!.goToLine(3);
-    expect(lineOf(view)).toBe(3);
-    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
-    editor!.goToLine(7);
-    expect(lineOf(view)).toBe(3);
-  });
+    it("is highlighted", () => {
+      expect(active().querySelector(".cm-activeLine")?.textContent).toBe("  A --> B");
+    });
 
-  it("takes Find and Comment from Obsidian's hotkeys while focus is in it, find bar included, and gives them back", () => {
-    const parent = document.body.appendChild(document.createElement("div"));
-    const outside = document.body.appendChild(document.createElement("button"));
-    const release = vi.fn();
-    const claimKeys = vi.fn((_keys: { modifiers: string[]; key: string; run(): void }[]) => release);
-    const onchange = vi.fn();
-    editor = createSourceEditor(parent, { text: "graph TD", type: "mermaid", onchange, claimKeys });
-    const content = parent.querySelector<HTMLElement>(".cm-content")!;
-    const focus = (el: HTMLElement, from: Element | null = null) => el.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: from }));
-    const blur = (el: HTMLElement, to: Element | null) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
-    expect(claimKeys).not.toHaveBeenCalled();
-    focus(content);
-    focus(content);
-    expect(claimKeys).toHaveBeenCalledTimes(1);
-    const keys = claimKeys.mock.calls[0][0];
-    expect(keys.map((key) => [key.modifiers, key.key])).toEqual([[["Mod"], "f"], [["Mod"], "/"]]);
-    keys.find((key) => key.key === "/")!.run();
-    expect(onchange).toHaveBeenLastCalledWith("%% graph TD");
-    keys.find((key) => key.key === "f")!.run();
-    const field = parent.querySelector<HTMLElement>(".cm-search [name=search]")!;
-    expect(field).not.toBeNull();
-    // Moving into the find bar keeps the keys; leaving the editor gives them back.
-    blur(content, field);
-    expect(release).not.toHaveBeenCalled();
-    blur(field, outside);
-    expect(release).toHaveBeenCalledTimes(1);
-    focus(content, outside);
-    expect(claimKeys).toHaveBeenCalledTimes(2);
-    editor.destroy();
-    editor = null;
-    expect(release).toHaveBeenCalledTimes(2);
-  });
-
-  const foldOf = (view: EditorView, line: number) => {
-    const { from, to } = view.state.doc.line(line);
-    return foldable(view.state, from, to);
-  };
-
-  it("folds a block from the bracket that opens it at a line's end to the one that closes it", () => {
-    const { content } = mount("digraph {\n  a -> b\n  b -> c\n}", "graphviz");
-    const view = EditorView.findFromDOM(content)!;
-    expect(foldOf(view, 1)).toEqual({ from: "digraph {".length, to: view.state.doc.line(4).from });
-    expect(foldOf(view, 2)).toBeNull();
-  });
-
-  it("folds the more indented lines under a line, blank lines inside included, those after not", () => {
-    const { parent, content } = mount("sequenceDiagram\n  loop Every minute\n    A->>B: ping\n\n    B->>A: pong\n  end\n\nnote", "mermaid");
-    const view = EditorView.findFromDOM(content)!;
-    expect(foldOf(view, 1)).toEqual({ from: view.state.doc.line(1).to, to: view.state.doc.line(6).to });
-    expect(foldOf(view, 2)).toEqual({ from: view.state.doc.line(2).to, to: view.state.doc.line(5).to });
-    expect(foldOf(view, 3)).toBeNull();
-    expect(foldOf(view, 4)).toBeNull();
-    expect(parent.querySelector(".cm-foldGutter")).not.toBeNull();
-    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
-    expect(foldCode(view)).toBe(true);
-    expect(parent.querySelector(".cm-foldPlaceholder")).not.toBeNull();
-  });
-
-  it("highlights the line the cursor is on", () => {
-    const { parent, content } = mount("graph TD\n  A --> B");
-    const view = EditorView.findFromDOM(content)!;
-    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
-    expect(parent.querySelector(".cm-activeLine")?.textContent).toBe("  A --> B");
-    expect(parent.querySelector(".cm-lineNumbers .cm-activeLineGutter")?.textContent).toBe("2");
+    it("is highlighted in the gutter", () => {
+      expect(active().querySelector(".cm-lineNumbers .cm-activeLineGutter")?.textContent).toBe("2");
+    });
   });
 });

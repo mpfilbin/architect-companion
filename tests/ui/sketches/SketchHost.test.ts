@@ -10,58 +10,103 @@ vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: (...
 
 const { default: SketchHost } = await import("../../../src/ui/sketches/SketchHost.svelte");
 
-beforeEach(() => {
-  resetObsidianStandIn();
-  vi.clearAllMocks();
-  document.body.classList.remove("theme-dark");
-});
+const props = (env: ReturnType<typeof makeApp>, extra: Record<string, unknown> = {}) => ({ app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), ...extra });
+const mountOptions = () => (mountSketch.mock.calls[0] as unknown[])[1];
 
-describe("SketchHost", () => {
-  it("mounts the island with the snapshot and theme, follows css-change, and unmounts", () => {
-    const env = makeApp();
-    const onready = vi.fn();
-    render(SketchHost, { app: env.app, snapshot: { document: {} }, onchange: vi.fn(), onloaderror: vi.fn(), onready });
-    expect(mountSketch).toHaveBeenCalledTimes(1);
-    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ snapshot: { document: {} }, colorScheme: "light" });
-    expect(onready).toHaveBeenCalledWith(island);
-    document.body.classList.add("theme-dark");
-    env.workspace.trigger("css-change");
-    expect(island.update).toHaveBeenCalledWith({ colorScheme: "dark" });
-    unmountAll();
-    expect(island.unmount).toHaveBeenCalledTimes(1);
-    env.workspace.trigger("css-change");
-    expect(island.update).toHaveBeenCalledTimes(1);
+describe("The sketch host", () => {
+  beforeEach(() => {
+    resetObsidianStandIn();
+    vi.clearAllMocks();
+    document.body.classList.remove("theme-dark");
   });
 
-  it("passes selection changes on", () => {
-    const env = makeApp();
-    const onselectionchange = vi.fn();
-    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), onselectionchange });
-    ((mountSketch.mock.calls[0] as unknown[])[1] as { onSelectionChange(has: boolean): void }).onSelectionChange(true);
-    expect(onselectionchange).toHaveBeenCalledWith(true);
-    unmountAll();
+  describe("when it mounts", () => {
+    const mounted = () => {
+      const env = makeApp();
+      const onready = vi.fn();
+      render(SketchHost, props(env, { snapshot: { document: {} }, onready }));
+      return { env, onready };
+    };
+
+    it("mounts the island once", () => {
+      mounted();
+      expect(mountSketch).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes the snapshot and the light theme", () => {
+      mounted();
+      expect(mountOptions()).toMatchObject({ snapshot: { document: {} }, colorScheme: "light" });
+    });
+
+    it("hands the island to onready", () => {
+      expect(mounted().onready).toHaveBeenCalledWith(island);
+    });
+
+    it("follows css-change to the dark theme", () => {
+      const { env } = mounted();
+      document.body.classList.add("theme-dark");
+      env.workspace.trigger("css-change");
+      expect(island.update).toHaveBeenCalledWith({ colorScheme: "dark" });
+    });
   });
 
-  it("offers the editor's stencil panel to whoever fills it", () => {
-    const env = makeApp();
-    const mountstencilpanel = vi.fn();
-    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), mountstencilpanel });
-    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ mountStencilPanel: mountstencilpanel });
-    unmountAll();
+  describe("when it unmounts", () => {
+    const unmounted = () => {
+      const env = makeApp();
+      render(SketchHost, props(env));
+      unmountAll();
+      return env;
+    };
+
+    it("unmounts the island", () => {
+      unmounted();
+      expect(island.unmount).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops following css-change", () => {
+      const env = unmounted();
+      env.workspace.trigger("css-change");
+      expect(island.update).not.toHaveBeenCalled();
+    });
   });
 
-  it("mounts the island with the tldraw license key", () => {
-    const env = makeApp();
-    render(SketchHost, { app: env.app, snapshot: null, licenseKey: "tldraw-key", onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn() });
-    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ licenseKey: "tldraw-key" });
-    unmountAll();
+  describe("when the selection changes", () => {
+    it("passes it on", () => {
+      const env = makeApp();
+      const onselectionchange = vi.fn();
+      render(SketchHost, props(env, { onselectionchange }));
+      (mountOptions() as { onSelectionChange(has: boolean): void }).onSelectionChange(true);
+      expect(onselectionchange).toHaveBeenCalledWith(true);
+      unmountAll();
+    });
   });
 
-  it("hands the editor's menu actions to the island", () => {
-    const env = makeApp();
-    const menu = { onExport: vi.fn(), onDelete: vi.fn() };
-    render(SketchHost, { app: env.app, snapshot: null, onchange: vi.fn(), onloaderror: vi.fn(), onready: vi.fn(), menu });
-    expect((mountSketch.mock.calls[0] as unknown[])[1]).toMatchObject({ menu });
-    unmountAll();
+  describe("when a stencil panel mounter is given", () => {
+    it("offers it to the island", () => {
+      const env = makeApp();
+      const mountstencilpanel = vi.fn();
+      render(SketchHost, props(env, { mountstencilpanel }));
+      expect(mountOptions()).toMatchObject({ mountStencilPanel: mountstencilpanel });
+      unmountAll();
+    });
+  });
+
+  describe("when a license key is given", () => {
+    it("mounts the island with it", () => {
+      const env = makeApp();
+      render(SketchHost, props(env, { licenseKey: "tldraw-key" }));
+      expect(mountOptions()).toMatchObject({ licenseKey: "tldraw-key" });
+      unmountAll();
+    });
+  });
+
+  describe("when menu actions are given", () => {
+    it("hands them to the island", () => {
+      const env = makeApp();
+      const menu = { onExport: vi.fn(), onDelete: vi.fn() };
+      render(SketchHost, props(env, { menu }));
+      expect(mountOptions()).toMatchObject({ menu });
+      unmountAll();
+    });
   });
 });

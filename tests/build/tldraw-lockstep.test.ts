@@ -8,16 +8,25 @@ const json = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, 
  * CDN defaults key by key, so a tldraw release with an asset @tldraw/assets lacks would fall back to the
  * CDN (C-15). Both packages must move together, at one exact version.
  */
-describe("tldraw and @tldraw/assets", () => {
-  it("are pinned to the same exact version", () => {
-    const { dependencies } = json("package.json");
-    expect(dependencies.tldraw).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(dependencies["@tldraw/assets"]).toBe(dependencies.tldraw);
+describe("Pinning tldraw and @tldraw/assets", () => {
+  it("pins tldraw to one exact version", () => {
+    expect(json("package.json").dependencies.tldraw).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("are installed at the same version", () => {
-    const tldraw = json("node_modules/tldraw/package.json").version;
-    expect(json("node_modules/@tldraw/assets/package.json").version).toBe(tldraw);
-    expect(json("node_modules/@tldraw/editor/package.json").version).toBe(tldraw);
+  it("pins @tldraw/assets to the same version", () => {
+    const { dependencies } = json("package.json");
+    expect(dependencies["@tldraw/assets"]).toBe(dependencies.tldraw);
+  });
+});
+
+describe("Installing tldraw and @tldraw/assets", () => {
+  const installed = (name: string) => json(`node_modules/${name}/package.json`).version;
+
+  it("installs @tldraw/assets at tldraw's version", () => {
+    expect(installed("@tldraw/assets")).toBe(installed("tldraw"));
+  });
+
+  it("installs @tldraw/editor at tldraw's version", () => {
+    expect(installed("@tldraw/editor")).toBe(installed("tldraw"));
   });
 });

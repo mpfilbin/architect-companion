@@ -154,11 +154,45 @@ TZ=Pacific/Auckland npm test
   - **Unsaved changes:** editors register with the view's `NavigationGuard` (`src/ui/navigation-guard.ts`), and every navigation path asks `host.confirmLeave()` before replacing the content. New editors built on `ItemEditor` get this by passing `guard: host.guard`, and the back button must call `editor.leave()`, not `close()`.
   - **Writes:** module JSON is written only through `ProjectStore.updateDoc`-based methods. These re-read the file inside `vault.process` and change one item, and all mutating store methods are serialized. A save keeps fields this version does not know (`domain/preserve.ts`): when you remove a stored field, add it to `RETIRED_FIELDS` in `ProjectStore.ts`, and when you change data in a way older versions would misread, raise `SCHEMA_VERSION` (projects in a newer format are read-only). Stamp a project with the new number only when it uses the new data, through `ProjectStore.requireFormat` before the write, so projects that never use it stay editable in older versions (the `business` block domain is stamped 2 this way; new projects are created at `BASE_SCHEMA_VERSION`).
   - **Shared stores:** they come from the plugin's `StoreRegistry` (`acquireStore`/`releaseStore`). Never call `ProjectStore.open` from UI code.
-- Tests live under `tests/`, mirroring `src/`. `obsidian` ships types only, so Vitest aliases it to the stand-in in `tests/support/obsidian.ts`; `tests/support/vault.ts` provides an in-memory vault (`makeApp`, `seedProject`). Use `tests/support/svelte.ts` (`render`, `click`) to mount components, and put `// @vitest-environment jsdom` at the top of tests that touch the DOM. Tests must use fake vault data.
+- Tests live under `tests/`, mirroring `src/`. `obsidian` ships types only, so Vitest aliases it to the stand-in in `tests/support/obsidian.ts`; `tests/support/vault.ts` provides an in-memory vault (`makeApp`, `seedProject`). Use `tests/support/svelte.ts` (`render`, `click`) to mount components, and put `// @vitest-environment jsdom` at the top of tests that touch the DOM. Tests must use fake vault data. Structure and write them as described in [Writing tests](#writing-tests).
 - Style with Obsidian's CSS variables, with every class prefixed `ac-`. Styles are SCSS in `src/styles/`, compiled to `styles.css` by `scripts/build-styles.mjs` (run by `npm run build` and `npm run dev`). `styles.css` is a build output and is not committed: never edit it.
   - `styles.scss` is the entry and only lists the partials, in load order: `base/` (root and helper classes), `layout/` (workspace and module frame), `components/` (parts several modules share) and `modules/` (one module's, or one part of a module's, rules). Put a new rule in the partial for what it styles, or add a partial and list it in `styles.scss`. Order matters between rules of equal specificity, so keep a partial in the layer it belongs to.
   - Every `.scss` file starts with a `/* ... */` comment: a title line, then `Scope: ...` saying what the file styles. `tests/build/styles.test.ts` fails without it, and when a partial is not listed in `styles.scss`.
   - When two rules repeat the same declarations, share them from `src/styles/abstracts/` (`tokens` for values, `mixins` for patterns, `tldraw` for the Stencils and Layers panels) and load them with `@use "../abstracts" as *;`. Prefer a mixin or a variable to `@extend`. Abstracts emit no CSS on their own.
+
+## Writing tests
+
+Tests are written in a behavior-driven style with Vitest's `describe` / `it`. Tests written from now on follow these rules, and an existing test file is brought into line when you change it. Existing files are being converted gradually, so a file that does not follow them yet is not a model to copy.
+
+1. **One scope per file.** Every test file covers one defined unit: a module, a class, a component or a function group. Name the file after it and mirror `src/` (see Project layout). Do not mix units in one file.
+2. **Behavior-driven.** Describe what the unit does, not how it is built. Use `describe` and `it` only (not `test`).
+3. **A behavior is a `describe` block**, named for what happens, such as `describe("Dividing two numbers", ...)`. The unit under test is the top-level `describe` (or the file name), and each behavior is a `describe` inside or beside it.
+4. **A conditional path is its own `describe`, nested under the behavior it changes**, and its name starts with `when`, such as `describe("when the denominator is zero", ...)`. Nest a further condition inside it only when it narrows the first.
+5. **One expectation per `it`.** Each `it` states one aspect of the behavior and makes a single assertion, such as `it("returns NaN, not a number", ...)`. Write the name as the outcome (`returns ...`, `rejects with ...`, `keeps ...`, `shows ...`), so that `describe` + `it` reads as a sentence.
+6. **One reason to fail.** If an `it` could fail for two unrelated reasons, split it. Do not loop over cases inside an `it`: use `it.each` (one case per run) instead. `expect.soft`, several `expect` calls, and assertions after an `await expect(...)` are signs the test should be split. A matcher that checks one object (`toEqual`, `toMatchObject`) is still one assertion.
+7. **Scope hooks to the block that needs them.** Put `beforeAll`, `beforeEach`, `afterEach` and `afterAll` inside the `describe` whose tests rely on them, not at the top of the file, so a reader sees a test's setup next to the test. Arrange the situation for a `when` block in that block's `beforeEach`, and perform the action under test once there or in the `it`, so every `it` in the block asserts on the same outcome.
+8. **No shared state.** Avoid module-level `let` variables and fixtures that tests mutate. Build what a test needs in the hook of its own `describe`, or in a small factory function that returns a fresh value (`makeApp()`, a `blank...()` builder). Prefer that to resetting: do not rely on `vi.clearAllMocks()`, `vi.resetAllMocks()` or `vi.restoreAllMocks()` to undo one test's effect on the next. Create the mock where it is used, and undo anything global (fake timers, `vi.stubGlobal`, spies on shared objects) in an `afterEach` in the same block that set it up.
+
+```ts
+import { describe, expect, it } from "vitest";
+import { divide } from "../../src/domain/math";
+
+describe("Dividing two numbers", () => {
+  describe("when the denominator is not zero", () => {
+    it("returns the quotient", () => {
+      expect(divide(6, 3)).toBe(2);
+    });
+  });
+
+  describe("when the denominator is zero", () => {
+    it("returns NaN, not a number", () => {
+      expect(divide(0, 0)).toBeNaN();
+    });
+  });
+});
+```
+
+When the setup is costly (a store over an in-memory vault) and the action must run once for several assertions, run it in the block's `beforeEach` or `beforeAll`, keep the result in a `const`/`let` declared inside that `describe`, and give each `it` one assertion on it.
 
 ## Documentation to keep in sync
 

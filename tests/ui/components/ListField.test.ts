@@ -31,45 +31,102 @@ function press(input: HTMLInputElement, key: string): void {
   flushSync();
 }
 
-describe("ListField", () => {
-  it("has a help icon, and shows only the [+] when empty", () => {
-    const { target, inputs } = mountList([]);
-    expectFieldsHelped(target, 1);
-    expect(inputs()).toHaveLength(0);
-    expect(target.querySelector('button[aria-label="Add goal"]')?.textContent).toBe("+");
+describe("A list field", () => {
+  it("has a help icon", () => {
+    expectFieldsHelped(mountList([]).target, 1);
   });
 
-  it("adds an empty entry at the end and puts the cursor in it", async () => {
-    const { inputs, add, current } = mountList(["Close in a day"]);
-    add();
-    expect(current()).toEqual(["Close in a day", ""]);
-    expect(inputs()).toHaveLength(2);
-    await vi.waitFor(() => expect(document.activeElement).toBe(inputs()[1]));
+  describe("when it is empty", () => {
+    it("shows no entries", () => {
+      expect(mountList([]).inputs()).toHaveLength(0);
+    });
+
+    it("shows only the [+] button", () => {
+      expect(mountList([]).target.querySelector('button[aria-label="Add goal"]')?.textContent).toBe("+");
+    });
   });
 
-  it("edits an existing entry in place", () => {
-    const { inputs, current } = mountList(["Close in a day", "Retire two systems"]);
-    expect(inputs().map((input) => input.value)).toEqual(["Close in a day", "Retire two systems"]);
-    expect(inputs()[0].getAttribute("aria-label")).toBe("Goals, entry 1");
-    type(inputs()[1], "Retire three systems");
-    expect(current()).toEqual(["Close in a day", "Retire three systems"]);
+  describe("when it has entries", () => {
+    it("shows each in an input", () => {
+      expect(mountList(["Close in a day", "Retire two systems"]).inputs().map((input) => input.value)).toEqual(["Close in a day", "Retire two systems"]);
+    });
+
+    it("labels each input by its position", () => {
+      expect(mountList(["Close in a day"]).inputs()[0].getAttribute("aria-label")).toBe("Goals, entry 1");
+    });
   });
 
-  it("removes an entry", () => {
-    const { target, inputs, current } = mountList(["A", "B", "C"]);
-    click(target.querySelector<HTMLButtonElement>('button[aria-label="Remove goal 2"]')!);
-    expect(current()).toEqual(["A", "C"]);
-    expect(inputs().map((input) => input.value)).toEqual(["A", "C"]);
+  describe("when an entry is edited", () => {
+    it("changes it in place", () => {
+      const { inputs, current } = mountList(["Close in a day", "Retire two systems"]);
+      type(inputs()[1], "Retire three systems");
+      expect(current()).toEqual(["Close in a day", "Retire three systems"]);
+    });
   });
 
-  it("adds the next entry below on Enter, but not after a blank one", async () => {
-    const { inputs, current } = mountList(["A", "C"]);
-    press(inputs()[0], "Enter");
-    expect(current()).toEqual(["A", "", "C"]);
-    await vi.waitFor(() => expect(document.activeElement).toBe(inputs()[1]));
-    press(inputs()[1], "Enter");
-    expect(current()).toEqual(["A", "", "C"]);
-    press(inputs()[0], "a");
-    expect(current()).toEqual(["A", "", "C"]);
+  describe("when [+] is clicked", () => {
+    it("adds an empty entry at the end", () => {
+      const { add, current } = mountList(["Close in a day"]);
+      add();
+      expect(current()).toEqual(["Close in a day", ""]);
+    });
+
+    it("shows the new input", () => {
+      const { add, inputs } = mountList(["Close in a day"]);
+      add();
+      expect(inputs()).toHaveLength(2);
+    });
+
+    it("puts the cursor in it", async () => {
+      const { add, inputs } = mountList(["Close in a day"]);
+      add();
+      await vi.waitFor(() => expect(document.activeElement).toBe(inputs()[1]));
+    });
+  });
+
+  describe("when an entry is removed", () => {
+    const removed = () => {
+      const loaded = mountList(["A", "B", "C"]);
+      click(loaded.target.querySelector<HTMLButtonElement>('button[aria-label="Remove goal 2"]')!);
+      return loaded;
+    };
+
+    it("drops it from the value", () => {
+      expect(removed().current()).toEqual(["A", "C"]);
+    });
+
+    it("drops its input", () => {
+      expect(removed().inputs().map((input) => input.value)).toEqual(["A", "C"]);
+    });
+  });
+
+  describe("when Enter is pressed in an entry", () => {
+    it("adds an entry below it", () => {
+      const { inputs, current } = mountList(["A", "C"]);
+      press(inputs()[0], "Enter");
+      expect(current()).toEqual(["A", "", "C"]);
+    });
+
+    it("moves the cursor to it", async () => {
+      const { inputs } = mountList(["A", "C"]);
+      press(inputs()[0], "Enter");
+      await vi.waitFor(() => expect(document.activeElement).toBe(inputs()[1]));
+    });
+
+    describe("and the entry is blank", () => {
+      it("adds nothing", () => {
+        const { inputs, current } = mountList(["A", "", "C"]);
+        press(inputs()[1], "Enter");
+        expect(current()).toEqual(["A", "", "C"]);
+      });
+    });
+  });
+
+  describe("when another key is pressed", () => {
+    it("adds nothing", () => {
+      const { inputs, current } = mountList(["A"]);
+      press(inputs()[0], "a");
+      expect(current()).toEqual(["A"]);
+    });
   });
 });

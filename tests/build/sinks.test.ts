@@ -25,27 +25,38 @@ function filesWith(pattern: RegExp): string[] {
     .sort();
 }
 
-describe("where the plugin reaches outside itself", () => {
-  it("makes network requests only through requestUrl in the Kroki client (C-12)", () => {
+describe("Reaching the network (C-12)", () => {
+  it("uses requestUrl only in the Kroki client", () => {
     expect(filesWith(/\brequestUrl\b/)).toEqual(["services/kroki.ts"]);
-    for (const pattern of [/\bfetch\(/, /\bXMLHttpRequest\b/, /\bWebSocket\b/, /\bEventSource\b/, /\bsendBeacon\b/, /\bwindow\.open\(/]) {
-      expect(filesWith(pattern), String(pattern)).toEqual([]);
-    }
   });
 
-  it("reaches Electron and Node only for the PDF export and the Save dialog (C-13, C-19)", () => {
+  it.each([/\bfetch\(/, /\bXMLHttpRequest\b/, /\bWebSocket\b/, /\bEventSource\b/, /\bsendBeacon\b/, /\bwindow\.open\(/])("never uses %s", (pattern) => {
+    expect(filesWith(pattern)).toEqual([]);
+  });
+});
+
+describe("Reaching Electron and Node (C-13, C-19)", () => {
+  it("requires modules only for the PDF export and the Save dialog", () => {
     expect(filesWith(/\.require\b/)).toEqual(["services/pdf.ts", "services/save-outside.ts"]);
+  });
+
+  it("imports none of them directly", () => {
     expect(filesWith(/\bfrom ["']electron["']|\bchild_process\b|\bfrom ["']node:/)).toEqual([]);
   });
+});
 
-  it("never turns text into markup or code (C-7)", () => {
-    for (const pattern of [/\binnerHTML\b/, /\bouterHTML\b/, /\{@html\b/, /\binsertAdjacentHTML\b/, /\bsrcdoc\b/, /\bcreateContextualFragment\b/, /\beval\(/, /\bnew Function\(/]) {
-      expect(filesWith(pattern), String(pattern)).toEqual([]);
-    }
+describe("Turning text into markup or code (C-7)", () => {
+  it.each([/\binnerHTML\b/, /\bouterHTML\b/, /\{@html\b/, /\binsertAdjacentHTML\b/, /\bsrcdoc\b/, /\bcreateContextualFragment\b/, /\beval\(/, /\bnew Function\(/])("never uses %s", (pattern) => {
+    expect(filesWith(pattern)).toEqual([]);
+  });
+});
+
+describe("Deleting files (C-8)", () => {
+  it("never calls the vault's delete", () => {
+    expect(filesWith(/\bvault\.delete\(/)).toEqual([]);
   });
 
-  it("deletes through Obsidian's trash, not the vault's delete (C-8)", () => {
-    expect(filesWith(/\bvault\.delete\(/)).toEqual([]);
+  it("never calls the vault's trash", () => {
     expect(filesWith(/\bvault\.trash\(/)).toEqual([]);
   });
 });

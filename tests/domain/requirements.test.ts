@@ -8,33 +8,86 @@ const req = (id: string, overrides: Partial<Requirement> = {}): Requirement => (
   adrIds: [], notes: "", ...overrides,
 });
 
-describe("blankRequirement", () => {
-  it("uses REQ/CON/ASM prefixes with one counter shared across prefixes (app parity)", () => {
-    expect(blankRequirement("functional", []).id).toBe("REQ-001");
-    expect(blankRequirement("business-constraint", [req("REQ-001")]).id).toBe("CON-002");
-    expect(blankRequirement("technical-constraint", [req("REQ-001"), req("CON-007")]).id).toBe("CON-008");
-    expect(blankRequirement("assumption", [req("ASM-003")]).id).toBe("ASM-004");
-    expect(blankRequirement("non-functional", [req("weird")]).id).toBe("REQ-001");
+describe("Starting a blank requirement", () => {
+  describe("when there are no requirements yet", () => {
+    it("numbers a functional one REQ-001", () => {
+      expect(blankRequirement("functional", []).id).toBe("REQ-001");
+    });
   });
 
-  it("defaults priority by type, status captured, and carries notes", () => {
-    expect(blankRequirement("functional", [])).toMatchObject({ priority: "must", status: "captured", statement: "", notes: "" });
-    expect(blankRequirement("assumption", [], "Who pays?")).toMatchObject({ priority: "should", notes: "Who pays?" });
+  describe("when the type is a business constraint", () => {
+    it("uses the CON prefix with the next number from the shared counter", () => {
+      expect(blankRequirement("business-constraint", [req("REQ-001")]).id).toBe("CON-002");
+    });
   });
 
-  it("has the app's type labels", () => {
+  describe("when the type is a technical constraint", () => {
+    it("continues from the highest number across prefixes", () => {
+      expect(blankRequirement("technical-constraint", [req("REQ-001"), req("CON-007")]).id).toBe("CON-008");
+    });
+  });
+
+  describe("when the type is an assumption", () => {
+    it("uses the ASM prefix", () => {
+      expect(blankRequirement("assumption", [req("ASM-003")]).id).toBe("ASM-004");
+    });
+  });
+
+  describe("when an existing id does not follow the pattern", () => {
+    it("ignores it when numbering", () => {
+      expect(blankRequirement("non-functional", [req("weird")]).id).toBe("REQ-001");
+    });
+  });
+
+  describe("when the type is functional", () => {
+    it("defaults the priority to must", () => {
+      expect(blankRequirement("functional", []).priority).toBe("must");
+    });
+
+    it("starts captured", () => {
+      expect(blankRequirement("functional", []).status).toBe("captured");
+    });
+
+    it("starts with an empty statement", () => {
+      expect(blankRequirement("functional", []).statement).toBe("");
+    });
+  });
+
+  describe("when the type is an assumption and notes are given", () => {
+    it("defaults the priority to should", () => {
+      expect(blankRequirement("assumption", [], "Who pays?").priority).toBe("should");
+    });
+
+    it("carries the notes", () => {
+      expect(blankRequirement("assumption", [], "Who pays?").notes).toBe("Who pays?");
+    });
+  });
+});
+
+describe("The requirement types", () => {
+  it("have the app's labels", () => {
     expect(REQUIREMENT_TYPES.map((t) => t.label)).toEqual([
       "Functional", "Non-functional", "Business constraint", "Technical constraint", "Assumption",
     ]);
   });
 });
 
-describe("promoteIfQualified", () => {
-  it("promotes a clean captured requirement to qualified", () => {
-    expect(promoteIfQualified(req("REQ-001")).status).toBe("qualified");
+describe("Promoting a requirement", () => {
+  describe("when it is captured and has no flags", () => {
+    it("becomes qualified", () => {
+      expect(promoteIfQualified(req("REQ-001")).status).toBe("qualified");
+    });
   });
-  it("leaves flagged or non-captured requirements alone", () => {
-    expect(promoteIfQualified(req("REQ-001", { source: "" })).status).toBe("captured");
-    expect(promoteIfQualified(req("REQ-001", { status: "accepted" })).status).toBe("accepted");
+
+  describe("when it is captured but flagged for a missing source", () => {
+    it("stays captured", () => {
+      expect(promoteIfQualified(req("REQ-001", { source: "" })).status).toBe("captured");
+    });
+  });
+
+  describe("when it is not captured", () => {
+    it("keeps its status", () => {
+      expect(promoteIfQualified(req("REQ-001", { status: "accepted" })).status).toBe("accepted");
+    });
   });
 });

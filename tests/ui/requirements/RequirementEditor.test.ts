@@ -16,6 +16,7 @@ beforeEach(() => resetObsidianStandIn());
 
 const existing = { id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured",
   acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" };
+const QUALIFIABLE = { statement: "Export invoices as CSV within 2 seconds", source: "Finance", acceptanceCriteria: "Given an invoice…" };
 
 async function setup(id: string, seed: { type: string; notes: string } | null = null, over: object = {}) {
   const env = makeApp();
@@ -33,133 +34,211 @@ function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   flushSync();
 }
+function choose(el: HTMLSelectElement, value: string): void {
+  el.value = value;
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+}
 
 const fileItems = (env: ReturnType<typeof makeApp>) => JSON.parse(env.vault.text("P/requirements/requirements.json")!).items;
+const field = {
+  statement: (t: HTMLElement) => t.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!,
+  source: (t: HTMLElement) => t.querySelector<HTMLInputElement>("input[name=source]")!,
+  criteria: (t: HTMLElement) => t.querySelector<HTMLTextAreaElement>("textarea[name=acceptanceCriteria]")!,
+  status: (t: HTMLElement) => t.querySelector<HTMLSelectElement>("select[name=status]")!,
+  save: (t: HTMLElement) => t.querySelector<HTMLButtonElement>(".ac-save")!,
+};
+function fillQualifiable(target: HTMLElement) {
+  type(field.statement(target), QUALIFIABLE.statement);
+  type(field.source(target), QUALIFIABLE.source);
+  type(field.criteria(target), QUALIFIABLE.acceptanceCriteria);
+}
 
-describe("RequirementEditor", () => {
-  it("creates a requirement, qualifying it when nothing is flagged", async () => {
-    const { env, props, target } = await setup("");
-    expect(target.querySelector("h2")?.textContent).toBe("New requirement");
-    const save = target.querySelector<HTMLButtonElement>(".ac-save")!;
-    expect(save.disabled).toBe(true);
-    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export invoices as CSV within 2 seconds");
-    type(target.querySelector<HTMLInputElement>("input[name=source]")!, "Finance");
-    type(target.querySelector<HTMLTextAreaElement>("textarea[name=acceptanceCriteria]")!, "Given an invoice…");
-    click(save);
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
-    expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002")).toMatchObject({ status: "qualified", source: "Finance" });
-    expect(notices).toContain("Requirement saved");
+describe("The requirement editor", () => {
+  describe("when creating a requirement", () => {
+    it("is titled New requirement", async () => {
+      expect((await setup("")).target.querySelector("h2")?.textContent).toBe("New requirement");
+    });
+
+    it("keeps Save disabled without a statement", async () => {
+      expect(field.save((await setup("")).target).disabled).toBe(true);
+    });
+
+    it("labels every field in bold with a help icon", async () => {
+      expectFieldsHelped((await setup("")).target, 9);
+    });
+
+    describe("and nothing is flagged when it is saved", () => {
+      const saved = async () => {
+        const loaded = await setup("");
+        fillQualifiable(loaded.target);
+        click(field.save(loaded.target));
+        await vi.waitFor(() => expect(loaded.props.onsaved).toHaveBeenCalled());
+        return loaded;
+      };
+
+      it("numbers it after the existing one", async () => {
+        expect((await saved()).props.onsaved).toHaveBeenCalledWith("REQ-002");
+      });
+
+      it("qualifies it", async () => {
+        expect(fileItems((await saved()).env).find((i: { id: string }) => i.id === "REQ-002")).toMatchObject({ status: "qualified", source: "Finance" });
+      });
+
+      it("says it was saved", async () => {
+        await saved();
+        expect(notices).toContain("Requirement saved");
+      });
+    });
+
+    describe("and the user chose a status", () => {
+      it("keeps it, instead of qualifying on save", async () => {
+        const { env, props, target } = await setup("");
+        fillQualifiable(target);
+        choose(field.status(target), "accepted");
+        click(field.save(target));
+        await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalled());
+        expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002").status).toBe("accepted");
+      });
+    });
+
+    describe("and the statement is blank", () => {
+      it("marks it red", async () => {
+        expect(field.statement((await setup("")).target).classList.contains("ac-invalid")).toBe(true);
+      });
+
+      it("shows no message under it", async () => {
+        expect((await setup("")).target.textContent).not.toContain("Requirement statement is required");
+      });
+
+      it("clears the red mark once it is filled", async () => {
+        const { target } = await setup("");
+        type(field.statement(target), "Export CSV");
+        expect(field.statement(target).classList.contains("ac-invalid")).toBe(false);
+      });
+    });
+
+    describe("from an elicitation capture", () => {
+      const captured = () => setup("", { type: "assumption", notes: "Who pays?" });
+
+      it("pre-fills the type", async () => {
+        expect((await captured()).target.querySelector<HTMLSelectElement>("select[name=type]")!.value).toBe("assumption");
+      });
+
+      it("defaults the priority to should", async () => {
+        expect((await captured()).target.querySelector<HTMLSelectElement>("select[name=priority]")!.value).toBe("should");
+      });
+
+      it("pre-fills the notes", async () => {
+        expect((await captured()).target.querySelector<HTMLTextAreaElement>("textarea[name=notes]")!.value).toBe("Who pays?");
+      });
+    });
+
+    describe("when two are opened from the same snapshot and both saved", () => {
+      it("gives them different ids", async () => {
+        const { env, props, target: first } = await setup("");
+        const second = render(RequirementEditor, { ...props, onsaved: vi.fn() });
+        type(field.statement(first), "First");
+        type(field.statement(second), "Second");
+        click(field.save(first));
+        await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
+        click(field.save(second));
+        await vi.waitFor(() => expect(fileItems(env)).toHaveLength(3));
+        expect(fileItems(env).map((i: { id: string; statement: string }) => [i.id, i.statement])).toEqual([
+          ["REQ-001", "Export CSV"], ["REQ-002", "First"], ["REQ-003", "Second"],
+        ]);
+      });
+    });
   });
 
-  it("keeps the status the user chose, instead of qualifying it on save", async () => {
-    const { env, props, target } = await setup("");
-    type(target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Export invoices as CSV within 2 seconds");
-    type(target.querySelector<HTMLInputElement>("input[name=source]")!, "Finance");
-    type(target.querySelector<HTMLTextAreaElement>("textarea[name=acceptanceCriteria]")!, "Given an invoice…");
-    const status = target.querySelector<HTMLSelectElement>("select[name=status]")!;
-    status.value = "accepted";
-    status.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalled());
-    expect(fileItems(env).find((i: { id: string }) => i.id === "REQ-002").status).toBe("accepted");
+  describe("when a qualifiable requirement is rejected", () => {
+    it("keeps Rejected", async () => {
+      const { env, target } = await setup("REQ-001", null, QUALIFIABLE);
+      choose(field.status(target), "rejected");
+      click(field.save(target));
+      await vi.waitFor(() => expect(fileItems(env)[0].status).toBe("rejected"));
+    });
   });
 
-  it("keeps Rejected when the user rejects a requirement that would otherwise qualify", async () => {
-    const { env, target } = await setup("REQ-001", null, { statement: "Export invoices as CSV within 2 seconds", source: "Finance", acceptanceCriteria: "Given an invoice…" });
-    const status = target.querySelector<HTMLSelectElement>("select[name=status]")!;
-    status.value = "rejected";
-    status.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(fileItems(env)[0].status).toBe("rejected"));
+  describe("when a requirement links several characteristics", () => {
+    const linked = () => setup("REQ-001", null, { linkedCharacteristics: ["performance", "security", "cost"] });
+
+    it("says the others are there", async () => {
+      expect((await linked()).target.querySelector(".ac-also-linked")?.textContent).toBe("Also linked: security, cost");
+    });
+
+    it("keeps them when the first is changed", async () => {
+      const { env, target } = await linked();
+      choose(target.querySelector<HTMLSelectElement>("select[name=linkedCharacteristic]")!, "");
+      click(field.save(target));
+      await vi.waitFor(() => expect(fileItems(env)[0].linkedCharacteristics).toEqual(["security", "cost"]));
+    });
   });
 
-  it("keeps characteristics beyond the first when the first is changed, and says they are there", async () => {
-    const { env, target } = await setup("REQ-001", null, { linkedCharacteristics: ["performance", "security", "cost"] });
-    expect(target.querySelector(".ac-also-linked")?.textContent).toBe("Also linked: security, cost");
-    const select = target.querySelector<HTMLSelectElement>("select[name=linkedCharacteristic]")!;
-    select.value = "";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(fileItems(env)[0].linkedCharacteristics).toEqual(["security", "cost"]));
+  describe("when a requirement has qualify issues", () => {
+    it("shows the first", async () => {
+      expect((await setup("REQ-001")).target.querySelector(".ac-callout-orange")?.textContent).toContain("Source is missing.");
+    });
   });
 
-  it("pre-fills type and notes from an elicitation capture", async () => {
-    const { target } = await setup("", { type: "assumption", notes: "Who pays?" });
-    expect(target.querySelector<HTMLSelectElement>("select[name=type]")!.value).toBe("assumption");
-    expect(target.querySelector<HTMLSelectElement>("select[name=priority]")!.value).toBe("should");
-    expect(target.querySelector<HTMLTextAreaElement>("textarea[name=notes]")!.value).toBe("Who pays?");
+  describe("when a decision is linked", () => {
+    it("saves the link", async () => {
+      const { env, target } = await setup("REQ-001");
+      choose(target.querySelector<HTMLSelectElement>('select[aria-label="Link a decision"]')!, "0001");
+      click(field.save(target));
+      await vi.waitFor(() => expect(fileItems(env)[0].adrIds).toEqual(["0001"]));
+    });
   });
 
-  it("shows the first qualify issue and links decisions", async () => {
-    const { env, target } = await setup("REQ-001");
-    expect(target.querySelector(".ac-callout-orange")?.textContent).toContain("Source is missing.");
-    const link = target.querySelector<HTMLSelectElement>('select[aria-label="Link a decision"]')!;
-    link.value = "0001";
-    link.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    click(target.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(fileItems(env)[0].adrIds).toEqual(["0001"]));
+  describe("when it is deleted and confirmed", () => {
+    const deleted = async () => {
+      const loaded = await setup("REQ-001");
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      const asked = modals.length;
+      await settingNamed("Delete").buttons[1].click();
+      await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
+      return { ...loaded, asked };
+    };
+
+    it("asks first", async () => {
+      expect((await deleted()).asked).toBe(1);
+    });
+
+    it("closes the editor", async () => {
+      expect((await deleted()).props.onclose).toHaveBeenCalled();
+    });
+
+    it("removes the requirement", async () => {
+      expect(fileItems((await deleted()).env)).toEqual([]);
+    });
   });
 
-  it("deletes after confirmation", async () => {
-    const { env, props, target } = await setup("REQ-001");
-    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
-    expect(modals).toHaveLength(1);
-    await settingNamed("Delete").buttons[1].click();
-    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
-    expect(fileItems(env)).toEqual([]);
+  describe("when opened on a missing requirement", () => {
+    it("closes", async () => {
+      const { props } = await setup("REQ-404");
+      await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+    });
+
+    it("says it no longer exists", async () => {
+      const { props } = await setup("REQ-404");
+      await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+      expect(notices).toContain("That requirement no longer exists");
+    });
   });
 
-  it("closes when opened on a missing requirement", async () => {
-    const { props } = await setup("REQ-404");
-    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
-    expect(notices).toContain("That requirement no longer exists");
-  });
-
-  it("marks the statement red while it is blank, with no message under it", async () => {
-    const { target } = await setup("");
-    const statement = target.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!;
-    expect(statement.classList.contains("ac-invalid")).toBe(true);
-    expect(target.textContent).not.toContain("Requirement statement is required");
-    type(statement, "Export CSV");
-    expect(statement.classList.contains("ac-invalid")).toBe(false);
-  });
-
-  it("gives two new requirements opened from the same snapshot different ids", async () => {
-    const { env, props, target: first } = await setup("");
-    const second = render(RequirementEditor, { ...props, onsaved: vi.fn() });
-    type(first.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "First");
-    type(second.querySelector<HTMLTextAreaElement>("textarea[name=statement]")!, "Second");
-    click(first.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("REQ-002"));
-    click(second.querySelector<HTMLButtonElement>(".ac-save")!);
-    await vi.waitFor(() => expect(fileItems(env)).toHaveLength(3));
-    expect(fileItems(env).map((i: { id: string; statement: string }) => [i.id, i.statement])).toEqual([
-      ["REQ-001", "Export CSV"],
-      ["REQ-002", "First"],
-      ["REQ-003", "Second"],
-    ]);
-  });
-
-  it("labels every field in bold with a help icon", async () => {
-    const { target } = await setup("");
-    expectFieldsHelped(target, 9);
-  });
-
-  it("links the linked characteristic to its quality record", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P");
-    await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, linkedCharacteristics: ["q1"] }] }, null, 2)}\n`);
-    await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
-    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
-    await project.reload();
-    const navigate = vi.fn();
-    const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "REQ-001", seed: null, onclose: vi.fn(), onsaved: vi.fn() };
-    const target = render(RequirementEditor, props, navigationContext(navigate));
-    click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
-    expect(navigate).toHaveBeenCalledWith("quality", "q1");
+  describe("when it links a characteristic", () => {
+    it("opens the characteristic's quality record from its link", async () => {
+      const env = makeApp();
+      await seedProject(env.vault, "P");
+      await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, linkedCharacteristics: ["q1"] }] }, null, 2)}\n`);
+      await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
+      const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+      await project.reload();
+      const navigate = vi.fn();
+      const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "REQ-001", seed: null, onclose: vi.fn(), onsaved: vi.fn() };
+      const target = render(RequirementEditor, props, navigationContext(navigate));
+      click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
+      expect(navigate).toHaveBeenCalledWith("quality", "q1");
+    });
   });
 });

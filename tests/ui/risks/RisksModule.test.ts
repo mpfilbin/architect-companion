@@ -27,53 +27,82 @@ async function setup(items: ArchitectureRisk[], tab: string | null = null) {
   return { target: render(RisksModule, { host, project, item: null, tab, onroute }), onroute };
 }
 
-describe("RisksModule", () => {
-  it("shows the register with the app's columns", async () => {
-    const { target, onroute } = await setup([risk("RSK-001")]);
-    expect(target.textContent).toContain("1 open");
-    expect([...target.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
-      "ID", "Risk", "Phase", "Initial", "Residual", "Class", "Status",
-    ]);
-    click(target.querySelector<HTMLTableRowElement>("tbody tr")!);
-    expect(onroute).toHaveBeenCalledWith("RSK-001", "register");
+describe("The Risks module", () => {
+  describe("when the register has a risk", () => {
+    it("counts the open risks", async () => {
+      expect((await setup([risk("RSK-001")])).target.textContent).toContain("1 open");
+    });
+
+    it("shows the app's columns", async () => {
+      const { target } = await setup([risk("RSK-001")]);
+      expect([...target.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["ID", "Risk", "Phase", "Initial", "Residual", "Class", "Status"]);
+    });
+
+    it("opens the risk when its row is clicked", async () => {
+      const { target, onroute } = await setup([risk("RSK-001")]);
+      click(target.querySelector<HTMLTableRowElement>("tbody tr")!);
+      expect(onroute).toHaveBeenCalledWith("RSK-001", "register");
+    });
+
+    it("has a button in the row to open it from the keyboard", async () => {
+      expect((await setup([risk("RSK-001")])).target.querySelector("tbody tr button.ac-link")?.textContent).toBe("Risk RSK-001");
+    });
+
+    it("opens it once when that button is clicked", async () => {
+      const { target, onroute } = await setup([risk("RSK-001")]);
+      click(target.querySelector<HTMLButtonElement>("tbody tr button.ac-link")!);
+      expect(onroute.mock.calls).toEqual([["RSK-001", "register"]]);
+    });
   });
 
-  it("opens a risk from the keyboard, through a button in its row", async () => {
-    const { target, onroute } = await setup([risk("RSK-001")]);
-    const button = target.querySelector<HTMLButtonElement>("tbody tr button.ac-link")!;
-    expect(button.textContent).toBe("Risk RSK-001");
-    click(button);
-    expect(onroute).toHaveBeenCalledTimes(1);
-    expect(onroute).toHaveBeenCalledWith("RSK-001", "register");
+  describe("when a risk has no name", () => {
+    it("shows Untitled", async () => {
+      const { target } = await setup([risk("RSK-001", { name: "" })]);
+      expect(target.querySelector("tbody tr td:nth-child(2)")?.textContent).toBe("Untitled");
+    });
   });
 
-  it("warns about unacceptable residual risk", async () => {
-    const { target } = await setup([risk("RSK-001", { residualEffect: "catastrophic", residualFrequency: "frequent" })]);
-    expect(target.textContent).toContain("1 unacceptable");
-    expect(target.querySelector(".ac-callout-red")?.textContent).toContain(
-      "1 open risk still has an unacceptable residual impact. Each needs a further mitigation, or an explicit decision to proceed.",
-    );
+  describe("when residual risk is unacceptable", () => {
+    const shown = async () => (await setup([risk("RSK-001", { residualEffect: "catastrophic", residualFrequency: "frequent" })])).target;
+
+    it("counts it", async () => {
+      expect((await shown()).textContent).toContain("1 unacceptable");
+    });
+
+    it("warns that it needs further mitigation or an explicit decision", async () => {
+      expect((await shown()).querySelector(".ac-callout-red")?.textContent).toContain(
+        "1 open risk still has an unacceptable residual impact. Each needs a further mitigation, or an explicit decision to proceed.",
+      );
+    });
   });
 
-  it("filters the register from a heat-map cell and clears the filter", async () => {
-    const { target, onroute } = await setup([risk("RSK-001"), risk("RSK-002", { initialEffect: "negligible" })], "heatmap");
-    const cell = target.querySelector<HTMLButtonElement>('[aria-label="Initial: Critical effect, Likely frequency, High impact, 1 risk"]')!;
-    click(cell);
-    expect(onroute).toHaveBeenCalledWith(null, "register");
+  describe("when a heat-map cell is clicked", () => {
+    it("filters the register", async () => {
+      const { target, onroute } = await setup([risk("RSK-001"), risk("RSK-002", { initialEffect: "negligible" })], "heatmap");
+      click(target.querySelector<HTMLButtonElement>('[aria-label="Initial: Critical effect, Likely frequency, High impact, 1 risk"]')!);
+      expect(onroute).toHaveBeenCalledWith(null, "register");
+    });
   });
 
-  it("shows the empty state and the process tab", async () => {
-    const { target } = await setup([]);
-    expect(target.textContent).toContain("No architecture risks yet");
-    const process = await setup([], "process");
-    expect(process.target.textContent).toContain("TOGAF is a registered trademark of The Open Group.");
-    const classes = process.target.querySelector(".ac-class-list")!;
-    expect([...classes.querySelectorAll(".ac-badge")].map((b) => b.textContent)).toEqual(["Unacceptable", "Tolerable", "Acceptable"]);
-    expect(process.target.querySelector(".ac-section .ac-adr-link")).toBeNull();
+  describe("when there are no risks", () => {
+    it("says so", async () => {
+      expect((await setup([])).target.textContent).toContain("No architecture risks yet");
+    });
   });
 
-  it("shows Untitled for a nameless risk", async () => {
-    const { target } = await setup([risk("RSK-001", { name: "" })]);
-    expect(target.querySelector("tbody tr td:nth-child(2)")?.textContent).toBe("Untitled");
+  describe("on the process tab", () => {
+    const shown = async () => (await setup([], "process")).target;
+
+    it("carries the TOGAF trademark notice", async () => {
+      expect((await shown()).textContent).toContain("TOGAF is a registered trademark of The Open Group.");
+    });
+
+    it("lists the three risk classes", async () => {
+      expect([...(await shown()).querySelectorAll(".ac-class-list .ac-badge")].map((b) => b.textContent)).toEqual(["Unacceptable", "Tolerable", "Acceptable"]);
+    });
+
+    it("links no decisions", async () => {
+      expect((await shown()).querySelector(".ac-section .ac-adr-link")).toBeNull();
+    });
   });
 });

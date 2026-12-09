@@ -11,48 +11,84 @@ function complete(type: string, text: string, explicit = false): CompletionResul
 }
 const labels = (result: CompletionResult | null, kind?: string) => (result?.options ?? []).filter((option) => !kind || option.type === kind).map((option) => option.label);
 
-describe("diagramCompletions", () => {
-  it("offers the names the source already uses, first, then the type's keywords, from the start of the word", () => {
+describe("Completing diagram source", () => {
+  describe("when the source already uses some names", () => {
     const text = "flowchart LR\n  api --> db\n  apiGateway --> api\n  ap";
-    const result = complete("mermaid", text);
-    expect(result?.from).toBe(text.length - 2);
-    expect(labels(result, "variable").sort()).toEqual(["api", "apiGateway", "db"]);
-    expect(labels(result, "keyword")).toEqual(expect.arrayContaining(["flowchart", "subgraph", "classDef", "LR"]));
-    expect(result?.options.find((option) => option.label === "api")?.boost).toBe(1);
+    const result = () => complete("mermaid", text);
+
+    it("completes from the start of the word", () => {
+      expect(result()?.from).toBe(text.length - 2);
+    });
+
+    it("offers the names the source already uses", () => {
+      expect(labels(result(), "variable").sort()).toEqual(["api", "apiGateway", "db"]);
+    });
+
+    it("offers the type's keywords", () => {
+      expect(labels(result(), "keyword")).toEqual(expect.arrayContaining(["flowchart", "subgraph", "classDef", "LR"]));
+    });
+
+    it("ranks the names first", () => {
+      expect(result()?.options.find((option) => option.label === "api")?.boost).toBe(1);
+    });
   });
 
-  it("does not offer the word being typed, one-letter names, or keywords as names", () => {
-    const result = complete("mermaid", "graph TD\n  A --> Bx\n  newNode");
-    // TD and graph are Mermaid keywords: offered as keywords, not as names.
-    expect(labels(result, "variable")).toEqual(["Bx"]);
+  describe("when a name would complete to itself or a keyword", () => {
+    it("does not offer the word being typed, one-letter names, or keywords as names", () => {
+      // TD and graph are Mermaid keywords: offered as keywords, not as names.
+      expect(labels(complete("mermaid", "graph TD\n  A --> Bx\n  newNode"), "variable")).toEqual(["Bx"]);
+    });
   });
 
-  it("leaves out words in comments and quoted labels", () => {
-    const result = complete("mermaid", 'graph TD\n  %% secretword\n  node1["labelword here"] --> node2\n  no');
-    expect(labels(result, "variable").sort()).toEqual(["node1", "node2"]);
+  describe("when comments and quoted labels hold words", () => {
+    it("leaves them out", () => {
+      expect(labels(complete("mermaid", 'graph TD\n  %% secretword\n  node1["labelword here"] --> node2\n  no'), "variable").sort()).toEqual(["node1", "node2"]);
+    });
   });
 
-  it("offers nothing while typing in a comment or a string", () => {
-    expect(complete("mermaid", "graph TD\n  %% ap")).toBeNull();
-    expect(complete("mermaid", 'graph TD\n  A["ap')).toBeNull();
-    expect(complete("plantuml", "@startuml\n' parti")).toBeNull();
+  describe("when typing in a comment or a string", () => {
+    it.each([
+      ["mermaid", "graph TD\n  %% ap", "a Mermaid comment"],
+      ["mermaid", 'graph TD\n  A["ap', "a Mermaid label"],
+      ["plantuml", "@startuml\n' parti", "a PlantUML comment"],
+    ])("offers nothing in %s (%j): %s", (type, text) => {
+      expect(complete(type, text)).toBeNull();
+    });
   });
 
-  it("waits for two characters, unless completion is asked for", () => {
-    expect(complete("mermaid", "graph TD\n  a")).toBeNull();
-    expect(complete("mermaid", "graph TD\n  ")).toBeNull();
-    const asked = complete("mermaid", "graph TD\n  ", true);
-    expect(asked?.from).toBe("graph TD\n  ".length);
-    expect(labels(asked, "keyword")).toContain("subgraph");
+  describe("when little has been typed", () => {
+    it("waits for two characters", () => {
+      expect(complete("mermaid", "graph TD\n  a")).toBeNull();
+    });
+
+    it("offers nothing on an empty word", () => {
+      expect(complete("mermaid", "graph TD\n  ")).toBeNull();
+    });
+
+    describe("and completion is asked for", () => {
+      it("completes from the cursor", () => {
+        expect(complete("mermaid", "graph TD\n  ", true)?.from).toBe("graph TD\n  ".length);
+      });
+
+      it("offers keywords", () => {
+        expect(labels(complete("mermaid", "graph TD\n  ", true), "keyword")).toContain("subgraph");
+      });
+    });
   });
 
-  it("uses each type's own keywords", () => {
-    expect(labels(complete("plantuml", "@startuml\npart"), "keyword")).toContain("participant");
-    expect(labels(complete("c4plantuml", "@startuml\nCont"), "keyword")).toEqual(expect.arrayContaining(["Container", "Rel_D"]));
-    expect(labels(complete("graphviz", "digraph {\n  sub"), "keyword")).toContain("subgraph");
+  describe("when the type has keywords of its own", () => {
+    it.each([
+      ["plantuml", "@startuml\npart", ["participant"]],
+      ["c4plantuml", "@startuml\nCont", ["Container", "Rel_D"]],
+      ["graphviz", "digraph {\n  sub", ["subgraph"]],
+    ])("offers %s's own", (type, text, expected) => {
+      expect(labels(complete(type, text), "keyword")).toEqual(expect.arrayContaining(expected));
+    });
   });
 
-  it("has nothing for types without keywords of their own", () => {
-    for (const type of ["ditaa", "bpmn", "excalidraw", "unknown"]) expect(diagramCompletions(type), type).toBeNull();
+  describe("when the type has no keywords of its own", () => {
+    it.each(["ditaa", "bpmn", "excalidraw", "unknown"])("has nothing for %s", (type) => {
+      expect(diagramCompletions(type)).toBeNull();
+    });
   });
 });
