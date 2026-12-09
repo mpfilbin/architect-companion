@@ -53,7 +53,7 @@ function choose(target: HTMLElement, selector: string, value: string): void {
   flushSync();
 }
 
-describe("RoadmapModule", () => {
+describe("The roadmap module", () => {
   const mountModule = async (files: Files = {}, tab: string | null = null, item: string | null = null) => {
     const env = await project(files);
     const onroute = vi.fn();
@@ -61,47 +61,106 @@ describe("RoadmapModule", () => {
     return { ...env, onroute, target };
   };
 
-  it("has Roadmap and Work packages tabs, and starts on the roadmap", async () => {
-    const { target, onroute } = await mountModule();
-    expect([...target.querySelectorAll(".ac-tab")].map((t) => t.textContent?.trim())).toEqual(["Roadmap", "Work packages"]);
-    expect(target.querySelector(".ac-tab.is-active")?.textContent?.trim()).toBe("Roadmap");
-    click([...target.querySelectorAll<HTMLButtonElement>(".ac-tab")][1]);
-    expect(onroute).toHaveBeenCalledWith(null, "packages");
+  describe("its tabs", () => {
+    it("are Roadmap and Work packages", async () => {
+      const { target } = await mountModule();
+      expect([...target.querySelectorAll(".ac-tab")].map((t) => t.textContent?.trim())).toEqual(["Roadmap", "Work packages"]);
+    });
+
+    it("start on the roadmap", async () => {
+      expect((await mountModule()).target.querySelector(".ac-tab.is-active")?.textContent?.trim()).toBe("Roadmap");
+    });
+
+    it("switch to the work packages", async () => {
+      const { target, onroute } = await mountModule();
+      click([...target.querySelectorAll<HTMLButtonElement>(".ac-tab")][1]);
+      expect(onroute).toHaveBeenCalledWith(null, "packages");
+    });
   });
 
-  it("explains an empty roadmap, and adds a work package", async () => {
-    const { target, onroute } = await mountModule();
-    expect(target.querySelector(".ac-module-header")?.textContent).toContain("Nothing planned yet");
-    expect(target.textContent).toContain("A work package is a piece of work that closes a gap");
-    click(target.querySelector<HTMLButtonElement>(".ac-add")!);
-    expect(onroute).toHaveBeenCalledWith("", "roadmap");
+  describe("when the roadmap is empty", () => {
+    it("says nothing is planned", async () => {
+      expect((await mountModule()).target.querySelector(".ac-module-header")?.textContent).toContain("Nothing planned yet");
+    });
+
+    it("explains what a work package is", async () => {
+      expect((await mountModule()).target.textContent).toContain("A work package is a piece of work that closes a gap");
+    });
+
+    it("adds a work package", async () => {
+      const { target, onroute } = await mountModule();
+      click(target.querySelector<HTMLButtonElement>(".ac-add")!);
+      expect(onroute).toHaveBeenCalledWith("", "roadmap");
+    });
   });
 
-  it("shows baseline, the transitions in order, target and the unscheduled work", async () => {
-    const { target } = await mountModule({
+  describe("when there are transitions and work packages", () => {
+    const planned = () => mountModule({
       blocks: [block("b1", "Order store", "new")],
       transitions: [stage({ id: "TR-001", name: "Orders split out", timing: "Q2 2027", description: "Own store" }), stage({ id: "TR-002", name: "Data moved" })],
       workPackages: [pack({ id: "WP-001", name: "Split orders", transitionId: "TR-001", blockIds: ["b1", "gone"], status: "planned" }), pack({ id: "WP-002", name: "Spare idea" })],
     });
-    const stages = [...target.querySelectorAll("ol.ac-roadmap > li")];
-    expect(stages.map((li) => li.querySelector(".ac-roadmap-kicker")?.textContent)).toEqual(["Baseline", "Transition 1", "Transition 2", "Target"]);
-    expect(stages.map((li) => li.querySelector("h3")?.textContent)).toEqual(["Layered / N-tier", "Orders split out", "Data moved", "Microservices"]);
-    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("0 building blocks today");
-    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("Nothing changes");
-    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 building block");
-    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
-    const first = target.querySelector(".ac-roadmap-column")!;
-    expect(first.textContent).toContain("Q2 2027");
-    expect(first.textContent).toContain("Own store");
-    expect(first.querySelector(".ac-wp-card")?.textContent).toContain("Split orders");
-    expect(first.querySelector(".ac-wp-status")?.textContent).toBe("Planned");
-    expect(first.querySelector(".ac-wp-blocks")?.textContent).toBe("Order store, (missing block)");
-    expect(target.querySelectorAll(".ac-roadmap-column")[1].textContent).toContain("No work packages.");
-    expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Spare idea");
+    const stages = (target: HTMLElement) => [...target.querySelectorAll("ol.ac-roadmap > li")];
+
+    it("shows the baseline, the transitions in order, then the target", async () => {
+      expect(stages((await planned()).target).map((li) => li.querySelector(".ac-roadmap-kicker")?.textContent)).toEqual(["Baseline", "Transition 1", "Transition 2", "Target"]);
+    });
+
+    it("names each stage", async () => {
+      expect(stages((await planned()).target).map((li) => li.querySelector("h3")?.textContent)).toEqual(["Layered / N-tier", "Orders split out", "Data moved", "Microservices"]);
+    });
+
+    it("counts the blocks in the baseline", async () => {
+      expect((await planned()).target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("0 building blocks today");
+    });
+
+    it("says nothing changes in the baseline", async () => {
+      expect((await planned()).target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("Nothing changes");
+    });
+
+    it("counts the blocks in the target", async () => {
+      expect((await planned()).target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 building block");
+    });
+
+    it("counts what the target adds", async () => {
+      expect((await planned()).target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
+    });
+
+    describe("in a transition's column", () => {
+      const first = async () => (await planned()).target.querySelector(".ac-roadmap-column")!;
+
+      it("shows its timing", async () => {
+        expect((await first()).textContent).toContain("Q2 2027");
+      });
+
+      it("shows its description", async () => {
+        expect((await first()).textContent).toContain("Own store");
+      });
+
+      it("shows its work package", async () => {
+        expect((await first()).querySelector(".ac-wp-card")?.textContent).toContain("Split orders");
+      });
+
+      it("shows the package's status", async () => {
+        expect((await first()).querySelector(".ac-wp-status")?.textContent).toBe("Planned");
+      });
+
+      it("names its blocks, marking a missing one", async () => {
+        expect((await first()).querySelector(".ac-wp-blocks")?.textContent).toBe("Order store, (missing block)");
+      });
+
+      it("says when a transition has no work packages", async () => {
+        expect((await planned()).target.querySelectorAll(".ac-roadmap-column")[1].textContent).toContain("No work packages.");
+      });
+    });
+
+    it("lists the unscheduled work", async () => {
+      expect((await planned()).target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Spare idea");
+    });
   });
 
-  it("shows how far the work has got, overall and in each transition", async () => {
-    const { target } = await mountModule({
+  describe("how far the work has got", () => {
+    const progressed = () => mountModule({
       transitions: [stage({ id: "TR-001", name: "Pilot" }), stage({ id: "TR-002", name: "Rollout" }), stage({ id: "TR-003", name: "Later" }), stage({ id: "TR-004", name: "Begun" })],
       workPackages: [
         pack({ id: "WP-001", transitionId: "TR-001", status: "done" }),
@@ -112,139 +171,344 @@ describe("RoadmapModule", () => {
         pack({ id: "WP-006", transitionId: "TR-004", status: "in-progress" }),
       ],
     });
-    const overall = target.querySelector<HTMLProgressElement>(".ac-roadmap-progress progress")!;
-    expect([overall.value, overall.max]).toEqual([3, 5]);
-    expect(target.querySelector(".ac-roadmap-progress")?.textContent).toContain("3 of 5 work packages done");
-    const [pilot, rollout, later, begun] = target.querySelectorAll(".ac-roadmap-column");
-    expect([begun.classList.contains("is-done"), begun.classList.contains("is-started")]).toEqual([false, true]);
-    expect(pilot.textContent).toContain("2 of 2 done");
-    expect([pilot.classList.contains("is-done"), pilot.classList.contains("is-started")]).toEqual([true, false]);
-    expect(rollout.textContent).toContain("1 of 2 done");
-    expect([rollout.classList.contains("is-done"), rollout.classList.contains("is-started")]).toEqual([false, true]);
-    expect(later.querySelector("progress")).toBeNull();
-    expect([later.classList.contains("is-done"), later.classList.contains("is-started")]).toEqual([false, false]);
+    const columns = async () => {
+      const [pilot, rollout, later, begun] = (await progressed()).target.querySelectorAll(".ac-roadmap-column");
+      return { pilot, rollout, later, begun };
+    };
+    const flags = (el: Element) => [el.classList.contains("is-done"), el.classList.contains("is-started")];
+
+    it("shows overall progress as a bar, not counting dropped work", async () => {
+      const overall = (await progressed()).target.querySelector<HTMLProgressElement>(".ac-roadmap-progress progress")!;
+      expect([overall.value, overall.max]).toEqual([3, 5]);
+    });
+
+    it("says it in words", async () => {
+      expect((await progressed()).target.querySelector(".ac-roadmap-progress")?.textContent).toContain("3 of 5 work packages done");
+    });
+
+    it("counts a finished transition's packages", async () => {
+      expect((await columns()).pilot.textContent).toContain("2 of 2 done");
+    });
+
+    it("marks a finished transition done", async () => {
+      expect(flags((await columns()).pilot)).toEqual([true, false]);
+    });
+
+    it("counts a partly done transition's packages", async () => {
+      expect((await columns()).rollout.textContent).toContain("1 of 2 done");
+    });
+
+    it("marks a partly done transition started", async () => {
+      expect(flags((await columns()).rollout)).toEqual([false, true]);
+    });
+
+    it("marks a transition with work under way started", async () => {
+      expect(flags((await columns()).begun)).toEqual([false, true]);
+    });
+
+    it("shows no bar for a transition without packages", async () => {
+      expect((await columns()).later.querySelector("progress")).toBeNull();
+    });
+
+    it("marks it neither done nor started", async () => {
+      expect(flags((await columns()).later)).toEqual([false, false]);
+    });
   });
 
-  it("counts what the baseline has today, what changes and retires, and what the target adds", async () => {
-    const { target } = await mountModule({
+  describe("the baseline and target counts", () => {
+    const counted = () => mountModule({
       blocks: [block("a", "Kept", "retained"), block("b", "Reworked", "changed"), block("c", "Old ERP", "retired"), block("d", "Payments", "new")],
       transitions: [stage()],
     });
-    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("3 building blocks today");
-    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("1 changing · 1 retiring");
-    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("3 building blocks");
-    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
-  });
 
-  it("shows each changing block's state at every stage, grouped by domain, and the retained ones on request", async () => {
-    const domained = (id: string, name: string, state: string, domain: string) => ({ ...block(id, name, state), domain });
-    const { target } = await mountModule({
-      blocks: [
-        domained("erp", "Old ERP", "retired", "application"),
-        domained("pay", "Payments", "new", "application"),
-        domained("db", "Orders DB", "changed", "data"),
-        domained("keep", "Customer DB", "retained", "data"),
-        block("loose", "Loose end", "new"),
-      ],
-      transitions: [stage({ id: "TR-001", name: "Pilot", timing: "Q2 2027" }), stage({ id: "TR-002", name: "Rollout" })],
-      workPackages: [
-        pack({ id: "WP-001", name: "Build payments", transitionId: "TR-001", blockIds: ["pay"], status: "done" }),
-        pack({ id: "WP-002", name: "Switch off ERP", transitionId: "TR-002", blockIds: ["erp", "db"], status: "in-progress" }),
-      ],
+    it("counts what the baseline has today", async () => {
+      expect((await counted()).target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("3 building blocks today");
     });
-    const table = target.querySelector(".ac-transformation-table")!;
-    expect([...table.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Building block", "Baseline", "PilotQ2 2027", "Rollout", "Target"]);
-    expect([...table.querySelectorAll(".ac-transformation-domain th")].map((th) => th.textContent)).toEqual(["Application", "Data", "No domain"]);
-    const row = (name: string) => [...table.querySelectorAll("tbody tr")].find((tr) => tr.querySelector("th")?.textContent === name)!;
-    const kinds = (name: string) => [...row(name).querySelectorAll("td")].map((td) => td.className.match(/ac-stage-(\w+)/)![1]);
-    expect(kinds("Old ERP")).toEqual(["present", "present", "retiring", "absent"]);
-    expect(kinds("Payments")).toEqual(["absent", "arriving", "present", "present"]);
-    expect(kinds("Orders DB")).toEqual(["present", "present", "changing", "present"]);
-    expect(kinds("Loose end")).toEqual(["absent", "absent", "absent", "unscheduled"]);
-    expect(row("Payments").querySelectorAll("td")[1].classList.contains("is-done")).toBe(true);
-    expect(row("Old ERP").querySelectorAll("td")[2].classList.contains("is-done")).toBe(false);
-    expect(row("Old ERP").querySelectorAll("td")[2].getAttribute("title")).toBe("Retired in Rollout, planned: Switch off ERP (in progress)");
-    expect(row("Loose end").querySelector("td:last-child")?.textContent?.trim()).toBe("Not scheduled");
-    expect(row("Customer DB")).toBeUndefined();
-    const retained = target.querySelector<HTMLInputElement>(".ac-transformation-retained input")!;
-    expect(target.querySelector(".ac-transformation-retained")?.textContent).toContain("Show retained blocks (1)");
-    click(retained);
-    expect(kinds("Customer DB")).toEqual(["present", "present", "present", "present"]);
-    expect(row("Customer DB").classList.contains("is-retained")).toBe(true);
+
+    it("counts what changes and retires", async () => {
+      expect((await counted()).target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("1 changing · 1 retiring");
+    });
+
+    it("counts what the target holds", async () => {
+      expect((await counted()).target.querySelector(".ac-roadmap-target")?.textContent).toContain("3 building blocks");
+    });
+
+    it("counts what it adds", async () => {
+      expect((await counted()).target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
+    });
   });
 
-  it("explains the matrix when no block changes", async () => {
-    const { target } = await mountModule({ blocks: [block("a", "Kept", "retained")], transitions: [stage()] });
-    expect(target.querySelector(".ac-transformation-table")).toBeNull();
-    expect(target.querySelector(".ac-transformation")?.textContent).toContain("No building block changes.");
+  describe("the transformation matrix", () => {
+    const domained = (id: string, name: string, state: string, domain: string) => ({ ...block(id, name, state), domain });
+    const matrix = async () => {
+      const world = await mountModule({
+        blocks: [
+          domained("erp", "Old ERP", "retired", "application"),
+          domained("pay", "Payments", "new", "application"),
+          domained("db", "Orders DB", "changed", "data"),
+          domained("keep", "Customer DB", "retained", "data"),
+          block("loose", "Loose end", "new"),
+        ],
+        transitions: [stage({ id: "TR-001", name: "Pilot", timing: "Q2 2027" }), stage({ id: "TR-002", name: "Rollout" })],
+        workPackages: [
+          pack({ id: "WP-001", name: "Build payments", transitionId: "TR-001", blockIds: ["pay"], status: "done" }),
+          pack({ id: "WP-002", name: "Switch off ERP", transitionId: "TR-002", blockIds: ["erp", "db"], status: "in-progress" }),
+        ],
+      });
+      const table = world.target.querySelector(".ac-transformation-table")!;
+      const row = (name: string) => [...table.querySelectorAll("tbody tr")].find((tr) => tr.querySelector("th")?.textContent === name)!;
+      const kinds = (name: string) => [...row(name).querySelectorAll("td")].map((td) => td.className.match(/ac-stage-(\w+)/)![1]);
+      return { ...world, table, row, kinds };
+    };
+
+    it("has a column for each stage", async () => {
+      const { table } = await matrix();
+      expect([...table.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Building block", "Baseline", "PilotQ2 2027", "Rollout", "Target"]);
+    });
+
+    it("groups the blocks by domain", async () => {
+      const { table } = await matrix();
+      expect([...table.querySelectorAll(".ac-transformation-domain th")].map((th) => th.textContent)).toEqual(["Application", "Data", "No domain"]);
+    });
+
+    it("shows a retired block present until it retires", async () => {
+      expect((await matrix()).kinds("Old ERP")).toEqual(["present", "present", "retiring", "absent"]);
+    });
+
+    it("shows a new block arriving", async () => {
+      expect((await matrix()).kinds("Payments")).toEqual(["absent", "arriving", "present", "present"]);
+    });
+
+    it("shows a changed block changing", async () => {
+      expect((await matrix()).kinds("Orders DB")).toEqual(["present", "present", "changing", "present"]);
+    });
+
+    it("shows an unplanned block as unscheduled", async () => {
+      expect((await matrix()).kinds("Loose end")).toEqual(["absent", "absent", "absent", "unscheduled"]);
+    });
+
+    it("marks a finished step done", async () => {
+      expect((await matrix()).row("Payments").querySelectorAll("td")[1].classList.contains("is-done")).toBe(true);
+    });
+
+    it("does not mark an unfinished step done", async () => {
+      expect((await matrix()).row("Old ERP").querySelectorAll("td")[2].classList.contains("is-done")).toBe(false);
+    });
+
+    it("describes a step in its tooltip", async () => {
+      expect((await matrix()).row("Old ERP").querySelectorAll("td")[2].getAttribute("title")).toBe("Retired in Rollout, planned: Switch off ERP (in progress)");
+    });
+
+    it("says an unplanned block is not scheduled", async () => {
+      expect((await matrix()).row("Loose end").querySelector("td:last-child")?.textContent?.trim()).toBe("Not scheduled");
+    });
+
+    describe("retained blocks", () => {
+      it("are left out", async () => {
+        expect((await matrix()).row("Customer DB")).toBeUndefined();
+      });
+
+      it("are counted in the toggle", async () => {
+        expect((await matrix()).target.querySelector(".ac-transformation-retained")?.textContent).toContain("Show retained blocks (1)");
+      });
+
+      describe("when shown", () => {
+        const shown = async () => {
+          const world = await matrix();
+          click(world.target.querySelector<HTMLInputElement>(".ac-transformation-retained input")!);
+          return world;
+        };
+
+        it("are present at every stage", async () => {
+          expect((await shown()).kinds("Customer DB")).toEqual(["present", "present", "present", "present"]);
+        });
+
+        it("are marked retained", async () => {
+          expect((await shown()).row("Customer DB").classList.contains("is-retained")).toBe(true);
+        });
+      });
+    });
   });
 
-  it("opens a work package from its card", async () => {
-    const { target, onroute } = await mountModule({ workPackages: [pack()] });
-    click(target.querySelector<HTMLButtonElement>(".ac-wp-card")!);
-    expect(onroute).toHaveBeenCalledWith("WP-001", "roadmap");
-    expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Split orders");
+  describe("when no block changes", () => {
+    const unchanged = () => mountModule({ blocks: [block("a", "Kept", "retained")], transitions: [stage()] });
+
+    it("shows no matrix", async () => {
+      expect((await unchanged()).target.querySelector(".ac-transformation-table")).toBeNull();
+    });
+
+    it("explains it", async () => {
+      expect((await unchanged()).target.querySelector(".ac-transformation")?.textContent).toContain("No building block changes.");
+    });
   });
 
-  it("says when every work package belongs to a transition", async () => {
-    const { target } = await mountModule({ transitions: [stage()], workPackages: [pack({ transitionId: "TR-001" })] });
-    expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Every work package belongs to a transition.");
+  describe("when a work package's card is clicked", () => {
+    it("opens it", async () => {
+      const { target, onroute } = await mountModule({ workPackages: [pack()] });
+      click(target.querySelector<HTMLButtonElement>(".ac-wp-card")!);
+      expect(onroute).toHaveBeenCalledWith("WP-001", "roadmap");
+    });
+
+    it("lists it as unscheduled when it has no transition", async () => {
+      const { target } = await mountModule({ workPackages: [pack()] });
+      expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Split orders");
+    });
   });
 
-  it("adds a transition from a dialog, at the end", async () => {
-    const { target, read } = await mountModule({ transitions: [stage()] });
-    click(target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Add transition");
-    settingNamed("Name").texts[0].change("Data moved");
-    settingNamed("Timing").texts[0].change("Q3 2027");
-    settingNamed("Description").textAreas[0].change("The data is in the new store");
-    await settingNamed("Add").buttons[0].click();
-    await vi.waitFor(() => expect(read().transitions.map((t: { name: string }) => t.name)).toEqual(["Orders split out", "Data moved"]));
-    expect(read().transitions[1]).toMatchObject({ id: "TR-002", timing: "Q3 2027", description: "The data is in the new store" });
-    expect(modals.at(-1)!.isOpen).toBe(false);
-    await vi.waitFor(() => expect(target.querySelectorAll(".ac-roadmap-column")).toHaveLength(2));
+  describe("when every work package belongs to a transition", () => {
+    it("says so", async () => {
+      const { target } = await mountModule({ transitions: [stage()], workPackages: [pack({ transitionId: "TR-001" })] });
+      expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Every work package belongs to a transition.");
+    });
   });
 
-  it("keeps the dialog open and says why when a transition has no name", async () => {
-    const { target } = await mountModule();
-    click(target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
-    await settingNamed("Add").buttons[0].click();
-    expect(notices).toContain("Transition name is required");
-    expect(modals.at(-1)!.isOpen).toBe(true);
+  describe("when a transition is added from the dialog", () => {
+    const added = async () => {
+      const world = await mountModule({ transitions: [stage()] });
+      click(world.target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
+      const title = modals.at(-1)!.titleEl.textContent;
+      settingNamed("Name").texts[0].change("Data moved");
+      settingNamed("Timing").texts[0].change("Q3 2027");
+      settingNamed("Description").textAreas[0].change("The data is in the new store");
+      await settingNamed("Add").buttons[0].click();
+      await vi.waitFor(() => expect(world.read().transitions).toHaveLength(2));
+      return { ...world, title };
+    };
+
+    it("is titled Add transition", async () => {
+      expect((await added()).title).toBe("Add transition");
+    });
+
+    it("is added at the end", async () => {
+      expect((await added()).read().transitions.map((t: { name: string }) => t.name)).toEqual(["Orders split out", "Data moved"]);
+    });
+
+    it("keeps what was entered", async () => {
+      expect((await added()).read().transitions[1]).toMatchObject({ id: "TR-002", timing: "Q3 2027", description: "The data is in the new store" });
+    });
+
+    it("closes the dialog", async () => {
+      await added();
+      expect(modals.at(-1)!.isOpen).toBe(false);
+    });
+
+    it("shows its column", async () => {
+      const { target } = await added();
+      await vi.waitFor(() => expect(target.querySelectorAll(".ac-roadmap-column")).toHaveLength(2));
+    });
   });
 
-  it("edits a transition", async () => {
-    const { target, read } = await mountModule({ transitions: [stage()] });
-    click(target.querySelector<HTMLButtonElement>(".ac-edit-transition")!);
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Edit transition");
-    expect(settingNamed("Name").texts[0].getValue()).toBe("Orders split out");
-    settingNamed("Name").texts[0].change("Orders apart");
-    await settingNamed("Save").buttons[0].click();
-    await vi.waitFor(() => expect(read().transitions[0].name).toBe("Orders apart"));
+  describe("when a transition is added without a name", () => {
+    const unnamed = async () => {
+      const { target } = await mountModule();
+      click(target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
+      await settingNamed("Add").buttons[0].click();
+    };
+
+    it("says why", async () => {
+      await unnamed();
+      expect(notices).toContain("Transition name is required");
+    });
+
+    it("keeps the dialog open", async () => {
+      await unnamed();
+      expect(modals.at(-1)!.isOpen).toBe(true);
+    });
   });
 
-  it("moves a transition earlier or later, with the ends disabled", async () => {
-    const { target, read } = await mountModule({ transitions: [stage({ id: "TR-001", name: "One" }), stage({ id: "TR-002", name: "Two" })] });
-    const columns = () => [...target.querySelectorAll(".ac-roadmap-column")];
-    expect(columns()[0].querySelector<HTMLButtonElement>(".ac-move-earlier")!.disabled).toBe(true);
-    expect(columns()[1].querySelector<HTMLButtonElement>(".ac-move-later")!.disabled).toBe(true);
-    click(columns()[0].querySelector<HTMLButtonElement>(".ac-move-later")!);
-    await vi.waitFor(() => expect(read().transitions.map((t: { name: string }) => t.name)).toEqual(["Two", "One"]));
-    await vi.waitFor(() => expect(columns()[0].querySelector("h3")?.textContent).toBe("Two"));
+  describe("when a transition is edited", () => {
+    const opened = async () => {
+      const world = await mountModule({ transitions: [stage()] });
+      click(world.target.querySelector<HTMLButtonElement>(".ac-edit-transition")!);
+      return world;
+    };
+
+    it("is titled Edit transition", async () => {
+      await opened();
+      expect(modals.at(-1)!.titleEl.textContent).toBe("Edit transition");
+    });
+
+    it("starts from its name", async () => {
+      await opened();
+      expect(settingNamed("Name").texts[0].getValue()).toBe("Orders split out");
+    });
+
+    it("saves the new name", async () => {
+      const { read } = await opened();
+      settingNamed("Name").texts[0].change("Orders apart");
+      await settingNamed("Save").buttons[0].click();
+      await vi.waitFor(() => expect(read().transitions[0].name).toBe("Orders apart"));
+    });
   });
 
-  it("removes a transition after confirmation, leaving its work packages unscheduled", async () => {
-    const { target, read } = await mountModule({ transitions: [stage()], workPackages: [pack({ transitionId: "TR-001" })] });
-    click(target.querySelector<HTMLButtonElement>(".ac-remove-transition")!);
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Remove this transition?");
-    await settingNamed("Remove").buttons[1].click();
-    await vi.waitFor(() => expect(read().transitions).toEqual([]));
-    expect(read().workPackages[0].transitionId).toBe("");
-    await vi.waitFor(() => expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Split orders"));
+  describe("when a transition is moved", () => {
+    const two = () => mountModule({ transitions: [stage({ id: "TR-001", name: "One" }), stage({ id: "TR-002", name: "Two" })] });
+    const columns = (target: HTMLElement) => [...target.querySelectorAll(".ac-roadmap-column")];
+
+    it("cannot be moved earlier from the start", async () => {
+      expect(columns((await two()).target)[0].querySelector<HTMLButtonElement>(".ac-move-earlier")!.disabled).toBe(true);
+    });
+
+    it("cannot be moved later from the end", async () => {
+      expect(columns((await two()).target)[1].querySelector<HTMLButtonElement>(".ac-move-later")!.disabled).toBe(true);
+    });
+
+    describe("later", () => {
+      const moved = async () => {
+        const world = await two();
+        click(columns(world.target)[0].querySelector<HTMLButtonElement>(".ac-move-later")!);
+        await vi.waitFor(() => expect(world.read().transitions.map((t: { name: string }) => t.name)).toEqual(["Two", "One"]));
+        return world;
+      };
+
+      it("reorders them on disk", async () => {
+        expect((await moved()).read().transitions.map((t: { name: string }) => t.name)).toEqual(["Two", "One"]);
+      });
+
+      it("reorders the columns", async () => {
+        const { target } = await moved();
+        await vi.waitFor(() => expect(columns(target)[0].querySelector("h3")?.textContent).toBe("Two"));
+      });
+    });
+  });
+
+  describe("when a transition is removed", () => {
+    const asked = async () => {
+      const world = await mountModule({ transitions: [stage()], workPackages: [pack({ transitionId: "TR-001" })] });
+      click(world.target.querySelector<HTMLButtonElement>(".ac-remove-transition")!);
+      return world;
+    };
+
+    it("asks first", async () => {
+      await asked();
+      expect(modals.at(-1)!.titleEl.textContent).toBe("Remove this transition?");
+    });
+
+    describe("and confirmed", () => {
+      const removed = async () => {
+        const world = await asked();
+        await settingNamed("Remove").buttons[1].click();
+        await vi.waitFor(() => expect(world.read().transitions).toEqual([]));
+        return world;
+      };
+
+      it("removes it", async () => {
+        expect((await removed()).read().transitions).toEqual([]);
+      });
+
+      it("leaves its work packages unscheduled", async () => {
+        expect((await removed()).read().workPackages[0].transitionId).toBe("");
+      });
+
+      it("lists them as unscheduled", async () => {
+        const { target } = await removed();
+        await vi.waitFor(() => expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Split orders"));
+      });
+    });
   });
 });
 
-describe("the work packages tab", () => {
+describe("The work packages tab", () => {
   const mountTab = async (files: Files = {}) => {
     const env = await project(files);
     const onroute = vi.fn();
@@ -254,14 +518,18 @@ describe("the work packages tab", () => {
   const rows = (target: HTMLElement) => [...target.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()));
   const gaps = [block("b1", "Order store", "new"), block("b2", "Old DB", "retired"), block("b3", "API")];
 
-  it("explains an empty register, and the gaps that have no work package", async () => {
-    const { target } = await mountTab({ blocks: gaps });
-    expect(target.textContent).toContain("No work packages yet");
-    expect(target.querySelector(".ac-coverage")?.textContent).toBe("2 of 2 gaps have no work package.");
+  describe("when the register is empty", () => {
+    it("explains it", async () => {
+      expect((await mountTab({ blocks: gaps })).target.textContent).toContain("No work packages yet");
+    });
+
+    it("counts the gaps with no work package", async () => {
+      expect((await mountTab({ blocks: gaps })).target.querySelector(".ac-coverage")?.textContent).toBe("2 of 2 gaps have no work package.");
+    });
   });
 
-  it("lists each work package with its stage, blocks and ratings, and opens one", async () => {
-    const { target, onroute } = await mountTab({
+  describe("when work packages are listed", () => {
+    const listed = () => mountTab({
       blocks: gaps,
       transitions: [stage()],
       workPackages: [
@@ -269,37 +537,64 @@ describe("the work packages tab", () => {
         pack({ id: "WP-002", name: "Retire the old database", transitionId: "TR-009", blockIds: ["b2", "x"] }),
       ],
     });
-    expect(rows(target)).toEqual([
-      ["WP-001", "Split ordersOps", "In progress", "Orders split out", "Order store", "High", "Low", "Not set"],
-      ["WP-002", "Retire the old database", "Proposed", "(missing transition)", "Old DB, (missing block)", "Not set", "Not set", "Not set"],
-    ]);
-    expect(target.querySelector(".ac-coverage")?.textContent).toBe("Every gap has a work package.");
-    click(target.querySelectorAll<HTMLElement>("tbody tr")[1]);
-    expect(onroute).toHaveBeenCalledWith("WP-002", "packages");
+
+    it("shows each with its stage, blocks and ratings", async () => {
+      expect(rows((await listed()).target)).toEqual([
+        ["WP-001", "Split ordersOps", "In progress", "Orders split out", "Order store", "High", "Low", "Not set"],
+        ["WP-002", "Retire the old database", "Proposed", "(missing transition)", "Old DB, (missing block)", "Not set", "Not set", "Not set"],
+      ]);
+    });
+
+    it("says every gap has a work package", async () => {
+      expect((await listed()).target.querySelector(".ac-coverage")?.textContent).toBe("Every gap has a work package.");
+    });
+
+    it("opens one from its row", async () => {
+      const { target, onroute } = await listed();
+      click(target.querySelectorAll<HTMLElement>("tbody tr")[1]);
+      expect(onroute).toHaveBeenCalledWith("WP-002", "packages");
+    });
   });
 
-  it("counts the gaps that still have no work package, and does not count dropped work", async () => {
-    const { target } = await mountTab({ blocks: gaps, workPackages: [pack({ blockIds: ["b1"] }), pack({ id: "WP-002", name: "Never", blockIds: ["b2"], status: "dropped" })] });
-    expect(target.querySelector(".ac-coverage")?.textContent).toBe("1 of 2 gaps have no work package.");
+  describe("when a work package is dropped", () => {
+    it("does not count its gaps as covered", async () => {
+      const { target } = await mountTab({ blocks: gaps, workPackages: [pack({ blockIds: ["b1"] }), pack({ id: "WP-002", name: "Never", blockIds: ["b2"], status: "dropped" })] });
+      expect(target.querySelector(".ac-coverage")?.textContent).toBe("1 of 2 gaps have no work package.");
+    });
   });
 
-  it("says nothing about gaps when there are none", async () => {
-    const { target } = await mountTab({ blocks: [block("b3", "API")], workPackages: [pack()] });
-    expect(target.querySelector(".ac-coverage")).toBeNull();
+  describe("when there are no gaps", () => {
+    it("says nothing about them", async () => {
+      const { target } = await mountTab({ blocks: [block("b3", "API")], workPackages: [pack()] });
+      expect(target.querySelector(".ac-coverage")).toBeNull();
+    });
   });
 
-  it("filters by status", async () => {
-    const { target } = await mountTab({ workPackages: [pack({ id: "WP-001", name: "A", status: "done" }), pack({ id: "WP-002", name: "B" })] });
-    choose(target, "select[name=statusFilter]", "done");
-    expect(rows(target).map((r) => r[0])).toEqual(["WP-001"]);
-    choose(target, "select[name=statusFilter]", "dropped");
-    expect(target.textContent).toContain("No work packages here");
-    choose(target, "select[name=statusFilter]", "all");
-    expect(rows(target)).toHaveLength(2);
+  describe("when filtering by status", () => {
+    const filterable = () => mountTab({ workPackages: [pack({ id: "WP-001", name: "A", status: "done" }), pack({ id: "WP-002", name: "B" })] });
+
+    it("shows only the matching packages", async () => {
+      const { target } = await filterable();
+      choose(target, "select[name=statusFilter]", "done");
+      expect(rows(target).map((r) => r[0])).toEqual(["WP-001"]);
+    });
+
+    it("says when none match", async () => {
+      const { target } = await filterable();
+      choose(target, "select[name=statusFilter]", "dropped");
+      expect(target.textContent).toContain("No work packages here");
+    });
+
+    it("shows everything again for all", async () => {
+      const { target } = await filterable();
+      choose(target, "select[name=statusFilter]", "done");
+      choose(target, "select[name=statusFilter]", "all");
+      expect(rows(target)).toHaveLength(2);
+    });
   });
 });
 
-describe("WorkPackageEditor", () => {
+describe("The work package editor", () => {
   const blocks = [block("b1", "Order store", "new"), block("b2", "Old DB", "retired"), block("b3", "API")];
 
   async function editor(id: string, files: Files = {}, navigate = vi.fn()) {
@@ -308,85 +603,153 @@ describe("WorkPackageEditor", () => {
     const target = render(WorkPackageEditor, props, navigationContext(navigate));
     return { ...env, props, target, navigate, save: () => target.querySelector<HTMLButtonElement>(".ac-save")! };
   }
+  const toggleList = (target: HTMLElement, index: number) => [...target.querySelectorAll(".ac-toggle-list")][index];
+  const labelsIn = (list: Element) => [...list.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
 
-  it("creates a work package once it has a name", async () => {
-    const { target, save, props, read } = await editor("");
-    expect(target.querySelector("h2")?.textContent).toBe("New work package");
-    expect(save().disabled).toBe(true);
-    typeInto(target, "input[name=name]", "Migrate data");
-    choose(target, "select[name=status]", "planned");
-    choose(target, "select[name=transitionId]", "TR-002");
-    choose(target, "select[name=value]", "high");
-    click(save());
-    await vi.waitFor(() => expect(props.onsaved).toHaveBeenCalledWith("WP-002"));
-    expect(read().workPackages[1]).toMatchObject({ id: "WP-002", name: "Migrate data", status: "planned", transitionId: "TR-002", value: "high", effort: "", risk: "" });
-    expect(notices).toContain("Work package saved");
+  describe("when creating a work package", () => {
+    it("is titled New work package", async () => {
+      expect((await editor("")).target.querySelector("h2")?.textContent).toBe("New work package");
+    });
+
+    it("cannot be saved without a name", async () => {
+      expect((await editor("")).save().disabled).toBe(true);
+    });
+
+    describe("once it has a name", () => {
+      const saved = async () => {
+        const world = await editor("");
+        typeInto(world.target, "input[name=name]", "Migrate data");
+        choose(world.target, "select[name=status]", "planned");
+        choose(world.target, "select[name=transitionId]", "TR-002");
+        choose(world.target, "select[name=value]", "high");
+        click(world.save());
+        await vi.waitFor(() => expect(world.props.onsaved).toHaveBeenCalled());
+        return world;
+      };
+
+      it("reports the new id", async () => {
+        expect((await saved()).props.onsaved).toHaveBeenCalledWith("WP-002");
+      });
+
+      it("writes what was entered", async () => {
+        expect((await saved()).read().workPackages[1]).toMatchObject({ id: "WP-002", name: "Migrate data", status: "planned", transitionId: "TR-002", value: "high", effort: "", risk: "" });
+      });
+
+      it("says it was saved", async () => {
+        await saved();
+        expect(notices).toContain("Work package saved");
+      });
+    });
   });
 
-  it("gives every field help", async () => {
-    const { target } = await editor("WP-001", { workPackages: [pack(), pack({ id: "WP-002", name: "Other" })] });
-    expectFieldsHelped(target, 12);
+  describe("when editing one", () => {
+    it("gives every field help", async () => {
+      const { target } = await editor("WP-001", { workPackages: [pack(), pack({ id: "WP-002", name: "Other" })] });
+      expectFieldsHelped(target, 12);
+    });
+
+    it("shows a transition that has gone, instead of a blank choice", async () => {
+      const { target } = await editor("WP-001", { workPackages: [pack({ transitionId: "TR-009" })] });
+      expect(target.querySelector<HTMLSelectElement>("select[name=transitionId]")!.selectedOptions[0].textContent).toBe("TR-009 (missing transition)");
+    });
   });
 
-  it("offers the gaps to cover, not retained blocks, and saves the choice", async () => {
-    const { target, save, read } = await editor("WP-001");
-    const options = () => [...target.querySelectorAll(".ac-toggle-list")][0].querySelectorAll("li");
-    expect([...options()].map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Order store New", "Old DB Retired"]);
-    const first = options()[0].querySelector<HTMLInputElement>("input")!;
-    first.checked = true;
-    first.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    click(save());
-    await vi.waitFor(() => expect(read().workPackages[0].blockIds).toEqual(["b1"]));
+  describe("the blocks it covers", () => {
+    it("offers the gaps, not retained blocks", async () => {
+      const { target } = await editor("WP-001");
+      expect(labelsIn(toggleList(target, 0))).toEqual(["Order store New", "Old DB Retired"]);
+    });
+
+    it("saves the choice", async () => {
+      const { target, save, read } = await editor("WP-001");
+      const first = toggleList(target, 0).querySelectorAll("li")[0].querySelector<HTMLInputElement>("input")!;
+      first.checked = true;
+      first.dispatchEvent(new Event("change", { bubbles: true }));
+      flushSync();
+      click(save());
+      await vi.waitFor(() => expect(read().workPackages[0].blockIds).toEqual(["b1"]));
+    });
+
+    describe("when a covered block is no longer a gap, or has gone", () => {
+      const covered = async () => toggleList((await editor("WP-001", { workPackages: [pack({ blockIds: ["b3", "b9"] })] })).target, 0).textContent!;
+
+      it("keeps the block that is no longer a gap", async () => {
+        expect(await covered()).toContain("API");
+      });
+
+      it("shows the one that has gone", async () => {
+        expect(await covered()).toContain("b9 (missing block)");
+      });
+    });
+
+    it("says when there are no gaps", async () => {
+      expect((await editor("WP-001", { blocks: [block("b3", "API")] })).target.textContent).toContain("No gaps yet.");
+    });
   });
 
-  it("keeps a covered block that is no longer a gap, and shows one that has gone", async () => {
-    const { target } = await editor("WP-001", { workPackages: [pack({ blockIds: ["b3", "b9"] })] });
-    const labels = [...target.querySelectorAll(".ac-toggle-list")][0].textContent!;
-    expect(labels).toContain("API");
-    expect(labels).toContain("b9 (missing block)");
+  describe("the packages it depends on", () => {
+    it("offers the other work packages, and shows a missing one", async () => {
+      const { target } = await editor("WP-001", { workPackages: [pack({ dependsOn: ["WP-009"] }), pack({ id: "WP-002", name: "Other" })] });
+      expect(labelsIn(toggleList(target, 1))).toEqual(["WP-002 Other", "WP-009 (missing work package)"]);
+    });
+
+    it("says when there are no others", async () => {
+      expect((await editor("WP-001", { blocks: [block("b3", "API")] })).target.textContent).toContain("There are no other work packages.");
+    });
   });
 
-  it("offers the other work packages to depend on, and shows a missing one", async () => {
-    const { target } = await editor("WP-001", { workPackages: [pack({ dependsOn: ["WP-009"] }), pack({ id: "WP-002", name: "Other" })] });
-    const lists = [...target.querySelectorAll(".ac-toggle-list")];
-    const labels = [...lists[1].querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
-    expect(labels).toEqual(["WP-002 Other", "WP-009 (missing work package)"]);
-  });
-
-  it("says when there are no gaps or no other work packages to choose from", async () => {
-    const { target } = await editor("WP-001", { blocks: [block("b3", "API")] });
-    expect(target.textContent).toContain("No gaps yet.");
-    expect(target.textContent).toContain("There are no other work packages.");
-  });
-
-  it("warns when it is planned before a package it depends on", async () => {
-    const { target } = await editor("WP-001", {
+  describe("when it is planned before a package it depends on", () => {
+    const early = () => editor("WP-001", {
       workPackages: [pack({ transitionId: "TR-001", dependsOn: ["WP-002"] }), pack({ id: "WP-002", name: "Foundations", transitionId: "TR-002" })],
     });
-    expect(target.querySelector(".ac-callout-orange")?.textContent).toContain("planned before Foundations");
-    choose(target, "select[name=transitionId]", "TR-002");
-    expect(target.querySelector(".ac-callout-orange")).toBeNull();
+
+    it("warns", async () => {
+      expect((await early()).target.querySelector(".ac-callout-orange")?.textContent).toContain("planned before Foundations");
+    });
+
+    it("stops warning once it moves to the same transition", async () => {
+      const { target } = await early();
+      choose(target, "select[name=transitionId]", "TR-002");
+      expect(target.querySelector(".ac-callout-orange")).toBeNull();
+    });
   });
 
-  it("shows a transition that has gone, instead of a blank choice", async () => {
-    const { target } = await editor("WP-001", { workPackages: [pack({ transitionId: "TR-009" })] });
-    expect(target.querySelector<HTMLSelectElement>("select[name=transitionId]")!.selectedOptions[0].textContent).toBe("TR-009 (missing transition)");
+  describe("when a requirement is linked", () => {
+    it("saves the link", async () => {
+      const { target, save, read } = await editor("WP-001");
+      choose(target, 'select[aria-label="Link an item"]', "requirement:REQ-001");
+      click(save());
+      await vi.waitFor(() => expect(read().workPackages[0].links).toEqual([{ kind: "requirement", id: "REQ-001" }]));
+    });
   });
 
-  it("links decisions and requirements", async () => {
-    const { target, save, read } = await editor("WP-001");
-    choose(target, 'select[aria-label="Link an item"]', "requirement:REQ-001");
-    click(save());
-    await vi.waitFor(() => expect(read().workPackages[0].links).toEqual([{ kind: "requirement", id: "REQ-001" }]));
-  });
+  describe("when it is deleted", () => {
+    const asked = async () => {
+      const world = await editor("WP-001");
+      click(world.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      return world;
+    };
 
-  it("deletes after confirmation", async () => {
-    const { target, props, read } = await editor("WP-001");
-    click(target.querySelector<HTMLButtonElement>(".ac-delete")!);
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this work package?");
-    await settingNamed("Delete").buttons[1].click();
-    await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
-    expect(read().workPackages).toEqual([]);
+    it("asks first", async () => {
+      await asked();
+      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this work package?");
+    });
+
+    describe("and confirmed", () => {
+      const deleted = async () => {
+        const world = await asked();
+        await settingNamed("Delete").buttons[1].click();
+        await vi.waitFor(() => expect(world.props.onclose).toHaveBeenCalled());
+        return world;
+      };
+
+      it("closes", async () => {
+        expect((await deleted()).props.onclose).toHaveBeenCalled();
+      });
+
+      it("removes it", async () => {
+        expect((await deleted()).read().workPackages).toEqual([]);
+      });
+    });
   });
 });
