@@ -153,7 +153,7 @@
     active={item}
     onopen={(key) => onroute(key, null)}
     onnew={openNew}
-    onnewfolder={() => openNewFolder(host, project, "notes")}
+    onnewfolder={(parent) => openNewFolder(host, project, "notes", parent)}
     onlink={() => void openLink()}
     onrenamefolder={renameFolder}
     onrenameitem={renameNote}

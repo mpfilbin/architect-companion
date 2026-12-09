@@ -91,7 +91,7 @@
     empty="No sketches"
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
-    onnewfolder={() => openNewFolder(host, project, "sketches")}
+    onnewfolder={(parent) => openNewFolder(host, project, "sketches", parent)}
     onrenamefolder={renameFolder}
     onrenameitem={renameItem}
     ondeleteitem={deleteOne}

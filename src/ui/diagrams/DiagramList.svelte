@@ -26,7 +26,7 @@
     active: string | null;
     onopen: (fileName: string) => void;
     onnew: (folder: string) => void;
-    onnewfolder: () => void;
+    onnewfolder: (parent: string) => void;
     onrenamefolder: (folder: string) => void;
     onrenameitem: (fileName: string) => void;
     ondeleteitem: (fileName: string) => void;

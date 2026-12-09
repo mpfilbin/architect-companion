@@ -47,7 +47,8 @@
     onopen: (fileName: string) => void;
     /** New item in `folder` ("" for the top level). */
     onnew: (folder: string) => void;
-    onnewfolder?: () => void;
+    /** A new folder, inside `parent` ("" for the top level): from the header button, or a folder's menu. */
+    onnewfolder?: (parent: string) => void;
     /** Renaming a folder, given its path; folders can't be renamed without it. */
     onrenamefolder?: (folder: string) => void;
     /** Renaming or deleting an item, given its path; right-click an item for these. */
@@ -125,6 +126,7 @@
 
   function folderMenu(event: MouseEvent, folder: string): void {
     showMenu(event, [
+      { label: "New folder…", icon: "folder-plus", run: onnewfolder && (() => onnewfolder(folder)) },
       { label: "Rename…", icon: "pencil", run: onrenamefolder && (() => onrenamefolder(folder)) },
       { label: "Delete folder…", icon: "trash-2", warning: true, run: ondeletefolder && (() => ondeletefolder(folder)) },
     ]);
@@ -248,7 +250,7 @@
       <span class="ac-spacer"></span>
       <button class="clickable-icon ac-new-{kind}" aria-label="New {noun}" title="New {noun}" onclick={() => onnew("")}><Icon name="file-plus" /></button>
       {#if onnewfolder}
-        <button class="clickable-icon ac-new-folder" aria-label="New folder" title="New folder" onclick={() => onnewfolder()}><Icon name="folder-plus" /></button>
+        <button class="clickable-icon ac-new-folder" aria-label="New folder" title="New folder" onclick={() => onnewfolder("")}><Icon name="folder-plus" /></button>
       {/if}
       {@render actions?.()}
       <button class="clickable-icon" aria-label="Collapse {noun} list" title="Collapse {noun} list" onclick={() => (collapsed = true)}><Icon name="chevrons-left" /></button>

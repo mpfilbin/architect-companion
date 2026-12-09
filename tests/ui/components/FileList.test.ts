@@ -338,6 +338,20 @@ describe("FileList context menus", () => {
     expect(menus).toHaveLength(0);
   });
 
+  it("makes a folder inside the one right-clicked, and from the header at the top level", () => {
+    resetObsidianStandIn();
+    const onnewfolder = vi.fn();
+    const target = render(FileList, { ...props, folders: ["A", "A/inner"], items: [], onnewfolder, onrenamefolder: vi.fn(), ondeletefolder: vi.fn() });
+    contextmenu(target.querySelector(".ac-folder[aria-label='A / inner'] .ac-folder-toggle")!);
+    const menu = menus.at(-1)!;
+    expect(menu.titles).toEqual(["New folder…", "Rename…", "Delete folder…"]);
+    expect(menu.items[0].icon).toBe("folder-plus");
+    menu.choose("New folder…");
+    expect(onnewfolder).toHaveBeenCalledWith("A/inner");
+    click(target.querySelector<HTMLButtonElement>(".ac-new-folder")!);
+    expect(onnewfolder).toHaveBeenLastCalledWith("");
+  });
+
   it("a nested folder's menu is its own, not its parent's", () => {
     resetObsidianStandIn();
     const ondeletefolder = vi.fn();
