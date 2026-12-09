@@ -14,95 +14,197 @@ async function setup() {
   await env.vault.seed("P/sketches/board.tldr", "{}\n");
   await env.vault.seed("P/sketches/Pay/map.tldr", "{}\n");
   const store = await ProjectStore.open(env.app, "P");
-  const names = async () => ({
-    diagrams: (await store.reportDiagrams()).map((d) => d.fileName).sort(),
-    sketches: (await store.reportSketches()).map((s) => s.fileName).sort(),
-  });
+  const diagrams = async () => (await store.reportDiagrams()).map((d) => d.fileName).sort();
+  const sketches = async () => (await store.reportSketches()).map((s) => s.fileName).sort();
   const saved = () => JSON.parse(env.vault.text("P/architect.json")!);
-  return { ...env, store, names, saved };
+  return { ...env, store, diagrams, sketches, saved };
 }
 
-describe("ProjectStore: diagrams and sketches in the report", () => {
-  it("has every diagram and sketch in the report until a choice is made", async () => {
-    const { names, saved } = await setup();
-    expect(await names()).toEqual({ diagrams: ["Pay/Deep/model.mmd", "Pay/context.puml", "flow.mmd"], sketches: ["Pay/map.tldr", "board.tldr"] });
-    expect(saved().report).toBeUndefined();
+describe("Choosing diagrams and sketches for the report", () => {
+  describe("when no choice has been made", () => {
+    it("includes every diagram", async () => {
+      expect(await (await setup()).diagrams()).toEqual(["Pay/Deep/model.mmd", "Pay/context.puml", "flow.mmd"]);
+    });
+
+    it("includes every sketch", async () => {
+      expect(await (await setup()).sketches()).toEqual(["Pay/map.tldr", "board.tldr"]);
+    });
+
+    it("saves no list in architect.json", async () => {
+      expect((await setup()).saved().report).toBeUndefined();
+    });
   });
 
-  it("takes one out and leaves the rest in, saving the list in architect.json", async () => {
-    const { store, names, saved } = await setup();
-    await store.setReportIncluded("diagram", "flow.mmd", false);
-    expect((await names()).diagrams).toEqual(["Pay/Deep/model.mmd", "Pay/context.puml"]);
-    expect((await names()).sketches).toEqual(["Pay/map.tldr", "board.tldr"]);
-    expect([...saved().report.diagrams].sort()).toEqual(["Pay/Deep/model.mmd", "Pay/context.puml"]);
-    expect(saved().report.sketches).toBeUndefined();
+  describe("when a diagram is taken out", () => {
+    const takenOut = async () => {
+      const loaded = await setup();
+      await loaded.store.setReportIncluded("diagram", "flow.mmd", false);
+      return loaded;
+    };
+
+    it("leaves the other diagrams in", async () => {
+      expect(await (await takenOut()).diagrams()).toEqual(["Pay/Deep/model.mmd", "Pay/context.puml"]);
+    });
+
+    it("leaves the sketches in", async () => {
+      expect(await (await takenOut()).sketches()).toEqual(["Pay/map.tldr", "board.tldr"]);
+    });
+
+    it("saves the list of diagrams in architect.json", async () => {
+      expect([...(await takenOut()).saved().report.diagrams].sort()).toEqual(["Pay/Deep/model.mmd", "Pay/context.puml"]);
+    });
+
+    it("saves no list of sketches", async () => {
+      expect((await takenOut()).saved().report.sketches).toBeUndefined();
+    });
   });
 
-  it("puts one back, and a new item is not in the report once a choice has been made", async () => {
-    const { store, vault, names } = await setup();
-    await store.setReportIncluded("sketch", "board.tldr", false);
-    expect((await names()).sketches).toEqual(["Pay/map.tldr"]);
-    await store.setReportIncluded("sketch", "board.tldr", true);
-    expect((await names()).sketches).toEqual(["Pay/map.tldr", "board.tldr"]);
-    await vault.seed("P/sketches/fresh.tldr", "{}\n");
-    expect((await names()).sketches).toEqual(["Pay/map.tldr", "board.tldr"]);
-    await store.setReportIncluded("sketch", "fresh.tldr", true);
-    expect((await names()).sketches).toEqual(["Pay/map.tldr", "board.tldr", "fresh.tldr"]);
+  describe("when a sketch is taken out and put back", () => {
+    const putBack = async () => {
+      const loaded = await setup();
+      await loaded.store.setReportIncluded("sketch", "board.tldr", false);
+      return loaded;
+    };
+
+    it("is out of the report", async () => {
+      expect(await (await putBack()).sketches()).toEqual(["Pay/map.tldr"]);
+    });
+
+    it("is in the report again after being put back", async () => {
+      const loaded = await putBack();
+      await loaded.store.setReportIncluded("sketch", "board.tldr", true);
+      expect(await loaded.sketches()).toEqual(["Pay/map.tldr", "board.tldr"]);
+    });
   });
 
-  it("refuses an item that is not there", async () => {
-    const { store } = await setup();
-    await expect(store.setReportIncluded("diagram", "nope.mmd", true)).rejects.toThrow();
-    await expect(store.setReportIncluded("sketch", "../x.tldr", true)).rejects.toThrow();
+  describe("when a new sketch is added after a choice was made", () => {
+    const added = async () => {
+      const loaded = await setup();
+      await loaded.store.setReportIncluded("sketch", "board.tldr", false);
+      await loaded.vault.seed("P/sketches/fresh.tldr", "{}\n");
+      return loaded;
+    };
+
+    it("is not in the report", async () => {
+      expect(await (await added()).sketches()).toEqual(["Pay/map.tldr"]);
+    });
+
+    it("is in the report once included", async () => {
+      const loaded = await added();
+      await loaded.store.setReportIncluded("sketch", "fresh.tldr", true);
+      expect(await loaded.sketches()).toEqual(["Pay/map.tldr", "fresh.tldr"]);
+    });
   });
 
-  it("reports a choice that could not be saved, instead of ignoring it", async () => {
-    const { store, vault } = await setup();
-    await vault.modify(vault.getFileByPath("P/architect.json")!, "{ not json");
-    await expect(store.setReportIncluded("diagram", "flow.mmd", false)).rejects.toThrow(/architect\.json/);
+  describe("when the item is not there", () => {
+    it("refuses a diagram that does not exist", async () => {
+      const { store } = await setup();
+      await expect(store.setReportIncluded("diagram", "nope.mmd", true)).rejects.toThrow();
+    });
+
+    it("refuses a sketch with an invalid name", async () => {
+      const { store } = await setup();
+      await expect(store.setReportIncluded("sketch", "../x.tldr", true)).rejects.toThrow();
+    });
   });
 
-  it("keeps fields architect.json has that this version does not know", async () => {
-    const { store, vault, saved } = await setup();
-    const meta = saved();
-    await vault.modify(vault.getFileByPath("P/architect.json")!, JSON.stringify({ ...meta, future: { kept: true } }));
-    await store.setReportIncluded("diagram", "flow.mmd", false);
-    expect(saved().future).toEqual({ kept: true });
+  describe("when architect.json cannot be saved", () => {
+    it("reports it instead of ignoring the choice", async () => {
+      const { store, vault } = await setup();
+      await vault.modify(vault.getFileByPath("P/architect.json")!, "{ not json");
+      await expect(store.setReportIncluded("diagram", "flow.mmd", false)).rejects.toThrow(/architect\.json/);
+    });
   });
 
-  it("follows a diagram or sketch that is renamed or moved", async () => {
-    const { store, names } = await setup();
-    await store.setReportIncluded("diagram", "flow.mmd", true);
-    await store.setReportIncluded("diagram", "Pay/context.puml", false);
-    await store.setReportIncluded("sketch", "board.tldr", false);
-    const renamed = await store.renameDiagram("flow.mmd", "Checkout flow");
-    const moved = await store.moveDiagram(renamed, "Pay");
-    expect(moved).toBe("Pay/checkout-flow.mmd");
-    expect((await names()).diagrams).toEqual(["Pay/Deep/model.mmd", "Pay/checkout-flow.mmd"]);
-    await store.moveSketch("Pay/map.tldr", "");
-    expect((await names()).sketches).toEqual(["map.tldr"]);
+  describe("when architect.json has fields this version does not know", () => {
+    it("keeps them", async () => {
+      const { store, vault, saved } = await setup();
+      await vault.modify(vault.getFileByPath("P/architect.json")!, JSON.stringify({ ...saved(), future: { kept: true } }));
+      await store.setReportIncluded("diagram", "flow.mmd", false);
+      expect(saved().future).toEqual({ kept: true });
+    });
+  });
+});
+
+describe("Keeping the report's choices when items change", () => {
+  describe("when a diagram is renamed and moved", () => {
+    const moved = async () => {
+      const loaded = await setup();
+      await loaded.store.setReportIncluded("diagram", "flow.mmd", true);
+      await loaded.store.setReportIncluded("diagram", "Pay/context.puml", false);
+      const renamed = await loaded.store.renameDiagram("flow.mmd", "Checkout flow");
+      return { ...loaded, path: await loaded.store.moveDiagram(renamed, "Pay") };
+    };
+
+    it("gives it the new path", async () => {
+      expect((await moved()).path).toBe("Pay/checkout-flow.mmd");
+    });
+
+    it("follows it, keeping the other choices", async () => {
+      expect(await (await moved()).diagrams()).toEqual(["Pay/Deep/model.mmd", "Pay/checkout-flow.mmd"]);
+    });
   });
 
-  it("follows a folder that is renamed, and drops what is in a folder that is deleted or an item that is deleted", async () => {
-    const { store, names, saved } = await setup();
-    await store.setReportIncluded("diagram", "Pay/context.puml", false);
-    await store.renameFolder("diagrams", "Pay", "Cards");
-    expect((await names()).diagrams).toEqual(["Cards/Deep/model.mmd", "flow.mmd"]);
-    expect(saved().report.diagrams.sort()).toEqual(["Cards/Deep/model.mmd", "flow.mmd"]);
-    await store.deleteFolder("diagrams", "Cards/Deep");
-    expect(saved().report.diagrams).toEqual(["flow.mmd"]);
-    await store.deleteDiagram("flow.mmd");
-    expect(saved().report.diagrams).toEqual([]);
-    await store.setReportIncluded("sketch", "board.tldr", false);
-    await store.deleteSketch("Pay/map.tldr");
-    expect(saved().report.sketches).toEqual([]);
+  describe("when a sketch is moved", () => {
+    it("follows it", async () => {
+      const { store, sketches } = await setup();
+      await store.setReportIncluded("sketch", "board.tldr", false);
+      await store.moveSketch("Pay/map.tldr", "");
+      expect(await sketches()).toEqual(["map.tldr"]);
+    });
   });
 
-  it("leaves architect.json without a list when nothing was ever chosen and items are renamed, moved or deleted", async () => {
-    const { store, saved } = await setup();
-    await store.renameDiagram("flow.mmd", "Renamed");
-    await store.moveSketch("board.tldr", "Pay");
-    await store.deleteDiagram("Pay/context.puml");
-    expect(saved().report).toBeUndefined();
+  describe("when a folder is renamed", () => {
+    const renamed = async () => {
+      const loaded = await setup();
+      await loaded.store.setReportIncluded("diagram", "Pay/context.puml", false);
+      await loaded.store.renameFolder("diagrams", "Pay", "Cards");
+      return loaded;
+    };
+
+    it("follows the folder", async () => {
+      expect(await (await renamed()).diagrams()).toEqual(["Cards/Deep/model.mmd", "flow.mmd"]);
+    });
+
+    it("saves the new paths", async () => {
+      expect((await renamed()).saved().report.diagrams.sort()).toEqual(["Cards/Deep/model.mmd", "flow.mmd"]);
+    });
+  });
+
+  describe("when a folder is deleted", () => {
+    it("drops what was in it", async () => {
+      const { store, saved } = await setup();
+      await store.setReportIncluded("diagram", "Pay/context.puml", false);
+      await store.deleteFolder("diagrams", "Pay/Deep");
+      expect(saved().report.diagrams).toEqual(["flow.mmd"]);
+    });
+  });
+
+  describe("when a diagram is deleted", () => {
+    it("drops it", async () => {
+      const { store, saved } = await setup();
+      await store.setReportIncluded("diagram", "flow.mmd", false);
+      await store.deleteDiagram("Pay/context.puml");
+      expect(saved().report.diagrams).toEqual(["Pay/Deep/model.mmd"]);
+    });
+  });
+
+  describe("when a sketch is deleted", () => {
+    it("drops it", async () => {
+      const { store, saved } = await setup();
+      await store.setReportIncluded("sketch", "board.tldr", false);
+      await store.deleteSketch("Pay/map.tldr");
+      expect(saved().report.sketches).toEqual([]);
+    });
+  });
+
+  describe("when nothing was ever chosen", () => {
+    it("leaves architect.json without a list as items are renamed, moved and deleted", async () => {
+      const { store, saved } = await setup();
+      await store.renameDiagram("flow.mmd", "Renamed");
+      await store.moveSketch("board.tldr", "Pay");
+      await store.deleteDiagram("Pay/context.puml");
+      expect(saved().report).toBeUndefined();
+    });
   });
 });
