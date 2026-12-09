@@ -489,6 +489,16 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-layer-confirm { flex: 1; min-width: 0; padding-left: var(--tl-space-2); }
 .ac-layers-panel button.ac-layer-confirm-delete { color: var(--tl-color-danger); }
 .ac-layers-panel button.ac-layer-add { align-self: flex-start; }
+/* A layer's shapes, listed under its row when it is expanded: indented past the eye and the toggle. */
+.ac-layer-shapes-item { list-style: none; }
+.ac-layer-shapes { list-style: none; margin: 0 0 var(--tl-space-2); padding: 0 0 0 52px; display: flex; flex-direction: column; gap: 1px; }
+.ac-layers-panel button.ac-layer-shape { display: flex; align-items: baseline; gap: 6px; width: 100%; min-width: 0; height: auto; padding: 3px 6px; background-color: transparent; box-shadow: none; border: none; border-radius: var(--tl-radius-2); color: var(--tl-color-text); text-align: left; cursor: pointer; }
+.ac-layers-panel button.ac-layer-shape:hover:not(:disabled) { background-color: var(--tl-color-muted-2); }
+.ac-layers-panel button.ac-layer-shape.is-selected { background-color: var(--tl-color-selected); color: var(--tl-color-selected-contrast); }
+.ac-layers-panel button.ac-layer-shape:disabled { opacity: 0.5; cursor: default; }
+.ac-layer-shape-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-layer-shape-kind { flex-shrink: 0; color: var(--tl-color-text-3); font-size: var(--font-ui-smaller); }
+.ac-layer-shape.is-selected .ac-layer-shape-kind { color: inherit; opacity: 0.8; }
 .ac-sketch-blocked { display: flex; align-items: center; gap: var(--size-4-2); }
 /* The hidden tldraw editor that renders sketches for the PDF report (spec §5.4). */
 .ac-offscreen-sketch { position: fixed; left: -10000px; top: 0; width: 800px; height: 600px; pointer-events: none; }

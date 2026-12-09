@@ -1,7 +1,19 @@
-import { createContext, useContext, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { TldrawUiToolbarButton, useEditor, useValue, type Editor } from "tldraw";
+import { Fragment, createContext, useContext, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import {
+  DefaultContextMenu,
+  DefaultContextMenuContent,
+  TldrawUiMenuGroup,
+  TldrawUiMenuItem,
+  TldrawUiMenuSubmenu,
+  TldrawUiToolbarButton,
+  useEditor,
+  useReadonly,
+  useValue,
+  type Editor,
+  type TLUiContextMenuProps,
+} from "tldraw";
 import { BASE_LAYER_ID, type SketchLayer } from "../../../domain/sketch-layers";
-import { controllerFor } from "./layer-controller";
+import { controllerFor, type LayerShape } from "./layer-controller";
 
 interface Layers {
   open: boolean;
@@ -45,6 +57,11 @@ const EYE_OFF = (
     <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
     <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
     <path d="m2 2 20 20" />
+  </Icon>
+);
+const RIGHT = (
+  <Icon>
+    <path d="m9 18 6-6-6-6" />
   </Icon>
 );
 const UP = (
@@ -107,6 +124,56 @@ export function LayersPanel() {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** A layer's name as a menu shows it: shortened as tldraw shortens page names, and saying when it is hidden. */
+function menuLabel(layer: SketchLayer): string {
+  const name = layer.name.length > 30 ? `${layer.name.slice(0, 30)}…` : layer.name;
+  return layer.hidden ? `${name} (hidden)` : name;
+}
+
+/**
+ * "Move to layer", a submenu of the layers, top first as in the panel. Shown when the sketch has more than one layer
+ * and shapes that can change layer are selected (top-level and unlocked, as tldraw's "Move to page"). The layer that
+ * everything selected is already on is greyed out. A label tldraw does not know is shown as written.
+ */
+export function MoveToLayerMenu() {
+  const enabled = useContext(LayersContext) !== null;
+  const editor = useEditor();
+  const readonly = useReadonly();
+  const controller = controllerFor(editor);
+  const layers = useValue("ac-menu-layers", controller.layers, [controller]);
+  const on = useValue("ac-menu-selection-layers", controller.selectionLayers, [controller]);
+  if (!enabled || readonly || layers.length < 2 || on.length === 0) return null;
+  return (
+    <TldrawUiMenuGroup id="ac-layers">
+      <TldrawUiMenuSubmenu id="ac-move-to-layer" label="Move to layer" size="small">
+        <TldrawUiMenuGroup id="ac-layer-targets">
+          {[...layers].reverse().map((layer) => (
+            <TldrawUiMenuItem
+              key={layer.id}
+              id={`ac-layer-${layer.id}`}
+              label={menuLabel(layer)}
+              disabled={on.length === 1 && on[0] === layer.id}
+              onSelect={() => {
+                controller.moveSelectionTo(layer.id);
+              }}
+            />
+          ))}
+        </TldrawUiMenuGroup>
+      </TldrawUiMenuSubmenu>
+    </TldrawUiMenuGroup>
+  );
+}
+
+/** tldraw's context menu with "Move to layer" first, so tldraw's own entries stay as tldraw makes them. */
+export function SketchContextMenu(props: TLUiContextMenuProps) {
+  return (
+    <DefaultContextMenu {...props}>
+      <MoveToLayerMenu />
+      <DefaultContextMenuContent />
+    </DefaultContextMenu>
+  );
+}
+
 /** tldraw takes Escape to cancel on the canvas, which would pull focus out of the panel. */
 function keepEscape(event: KeyboardEvent): void {
   if (event.key === "Escape") event.stopPropagation();
@@ -116,10 +183,20 @@ function LayerList({ editor }: { editor: Editor }) {
   const controller = controllerFor(editor);
   const layers = useValue("ac-layers", controller.layers, [controller]);
   const counts = useValue("ac-layer-counts", controller.counts, [controller]);
-  const selected = useValue("ac-layers-selection", () => editor.getSelectedShapeIds().length, [editor]);
+  const contents = useValue("ac-layer-contents", controller.contents, [controller]);
+  const selectedIds = useValue("ac-layers-selection", () => editor.getSelectedShapeIds(), [editor]);
+  const selected = new Set<string>(selectedIds);
   const active = useSyncExternalStore(controller.subscribe, controller.activeId);
   const [editing, setEditing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // Layers whose shapes are listed. Not saved: every sketch opens with them all closed.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((was) => {
+      const next = new Set(was);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   // Listed as they draw: the top layer first.
   const rows = [...layers].reverse();
@@ -139,7 +216,12 @@ function LayerList({ editor }: { editor: Editor }) {
             isActive={layer.id === active}
             isTop={row === 0}
             isBottom={row === rows.length - 1}
-            hasSelection={selected > 0}
+            hasSelection={selected.size > 0}
+            shapes={contents[layer.id] ?? []}
+            expanded={expanded.has(layer.id) && (contents[layer.id]?.length ?? 0) > 0}
+            selected={selected}
+            onToggleExpanded={() => toggleExpanded(layer.id)}
+            onReveal={(id) => controller.reveal(id)}
             editing={editing === layer.id}
             confirming={confirming === layer.id}
             onActivate={() => controller.setActive(layer.id)}
@@ -176,6 +258,12 @@ interface RowProps {
   isTop: boolean;
   isBottom: boolean;
   hasSelection: boolean;
+  /** The layer's top-level shapes, top first. */
+  shapes: LayerShape[];
+  expanded: boolean;
+  selected: ReadonlySet<string>;
+  onToggleExpanded(): void;
+  onReveal(id: string): void;
   editing: boolean;
   confirming: boolean;
   onActivate(): void;
@@ -192,6 +280,7 @@ interface RowProps {
 
 function LayerRow(props: RowProps) {
   const { layer, count } = props;
+  const listId = useId();
   const [draft, setDraft] = useState(layer.name);
   // Escape cancels; the box losing focus as it goes away must not then save what was typed.
   const cancelled = useRef(false);
@@ -211,76 +300,109 @@ function LayerRow(props: RowProps) {
   }
 
   return (
-    <li className={`ac-layer-row${props.isActive ? " is-active" : ""}${layer.hidden ? " is-hidden" : ""}`} data-layer={layer.id}>
-      <button className="ac-layer-eye" aria-label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`} aria-pressed={layer.hidden} onClick={props.onToggle}>
-        {layer.hidden ? EYE_OFF : EYE}
-      </button>
-      {props.editing ? (
-        <input
-          className={`ac-layer-name-input${draft.trim() === "" ? " ac-invalid" : ""}`}
-          aria-label={`Name of ${layer.name}`}
-          aria-invalid={draft.trim() === ""}
-          autoFocus
-          value={draft}
-          onFocus={(event) => {
-            cancelled.current = false;
-            event.currentTarget.select();
-          }}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onBlur={() => {
-            if (!cancelled.current) props.onRename(draft);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") props.onRename(draft);
-            if (event.key === "Escape") {
-              cancelled.current = true;
-              props.onCancelEdit();
-            }
-          }}
-        />
-      ) : (
+    <Fragment>
+      <li className={`ac-layer-row${props.isActive ? " is-active" : ""}${layer.hidden ? " is-hidden" : ""}`} data-layer={layer.id}>
+        <button className="ac-layer-eye" aria-label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`} aria-pressed={layer.hidden} onClick={props.onToggle}>
+          {layer.hidden ? EYE_OFF : EYE}
+        </button>
         <button
-          className="ac-layer-name"
-          aria-current={props.isActive}
-          title={props.isActive ? "The layer new shapes go to" : "Draw on this layer"}
-          onClick={props.onActivate}
-          onDoubleClick={() => {
+          className={`ac-layer-expand${props.expanded ? " is-expanded" : ""}`}
+          aria-label={`Shapes on ${layer.name}`}
+          aria-expanded={props.expanded}
+          aria-controls={props.expanded ? listId : undefined}
+          disabled={count === 0}
+          onClick={props.onToggleExpanded}
+        >
+          {props.expanded ? DOWN : RIGHT}
+        </button>
+        {props.editing ? (
+          <input
+            className={`ac-layer-name-input${draft.trim() === "" ? " ac-invalid" : ""}`}
+            aria-label={`Name of ${layer.name}`}
+            aria-invalid={draft.trim() === ""}
+            autoFocus
+            value={draft}
+            onFocus={(event) => {
+              cancelled.current = false;
+              event.currentTarget.select();
+            }}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            onBlur={() => {
+              if (!cancelled.current) props.onRename(draft);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") props.onRename(draft);
+              if (event.key === "Escape") {
+                cancelled.current = true;
+                props.onCancelEdit();
+              }
+            }}
+          />
+        ) : (
+          <button
+            className="ac-layer-name"
+            aria-current={props.isActive}
+            title={props.isActive ? "The layer new shapes go to" : "Draw on this layer"}
+            onClick={props.onActivate}
+            onDoubleClick={() => {
+              setDraft(layer.name);
+              props.onEdit();
+            }}
+          >
+            {layer.name}
+          </button>
+        )}
+        <span className="ac-layer-count" aria-label={plural(count, "shape", "shapes")}>
+          {count}
+        </span>
+        <button
+          className="ac-layer-rename"
+          aria-label={`Rename ${layer.name}`}
+          onClick={() => {
             setDraft(layer.name);
             props.onEdit();
           }}
         >
-          {layer.name}
+          {PENCIL}
         </button>
-      )}
-      <span className="ac-layer-count" aria-label={plural(count, "shape", "shapes")}>
-        {count}
-      </span>
-      <button
-        className="ac-layer-rename"
-        aria-label={`Rename ${layer.name}`}
-        onClick={() => {
-          setDraft(layer.name);
-          props.onEdit();
-        }}
-      >
-        {PENCIL}
-      </button>
-      <button className="ac-layer-here" aria-label={`Move selection to ${layer.name}`} title="Move the selected shapes here" disabled={!props.hasSelection} onClick={props.onMoveSelection}>
-        {MOVE_HERE}
-      </button>
-      <button className="ac-layer-up" aria-label={`Move ${layer.name} up`} disabled={props.isTop} onClick={() => props.onMove(1)}>
-        {UP}
-      </button>
-      <button className="ac-layer-down" aria-label={`Move ${layer.name} down`} disabled={props.isBottom} onClick={() => props.onMove(-1)}>
-        {DOWN}
-      </button>
-      {layer.id === BASE_LAYER_ID ? (
-        <span className="ac-layer-delete-spacer" />
-      ) : (
-        <button className="ac-layer-delete" aria-label={`Delete ${layer.name}`} onClick={props.onAskDelete}>
-          {TRASH}
+        <button className="ac-layer-here" aria-label={`Move selection to ${layer.name}`} title="Move the selected shapes here" disabled={!props.hasSelection} onClick={props.onMoveSelection}>
+          {MOVE_HERE}
         </button>
-      )}
-    </li>
+        <button className="ac-layer-up" aria-label={`Move ${layer.name} up`} disabled={props.isTop} onClick={() => props.onMove(1)}>
+          {UP}
+        </button>
+        <button className="ac-layer-down" aria-label={`Move ${layer.name} down`} disabled={props.isBottom} onClick={() => props.onMove(-1)}>
+          {DOWN}
+        </button>
+        {layer.id === BASE_LAYER_ID ? (
+          <span className="ac-layer-delete-spacer" />
+        ) : (
+          <button className="ac-layer-delete" aria-label={`Delete ${layer.name}`} onClick={props.onAskDelete}>
+            {TRASH}
+          </button>
+        )}
+      </li>
+      {props.expanded ? (
+        <li className="ac-layer-shapes-item" data-layer-shapes={layer.id}>
+          <ul className={`ac-layer-shapes${layer.hidden ? " is-hidden" : ""}`} id={listId} aria-label={`Shapes on ${layer.name}`}>
+            {props.shapes.map((shape) => (
+              <li key={shape.id}>
+                <button
+                  className={`ac-layer-shape${props.selected.has(shape.id) ? " is-selected" : ""}`}
+                  aria-current={props.selected.has(shape.id) ? "true" : undefined}
+                  // tldraw does not select what a hidden layer holds.
+                  disabled={layer.hidden}
+                  title={layer.hidden ? "Show the layer to select it" : "Select it"}
+                  onClick={() => props.onReveal(shape.id)}
+                >
+                  <span className="ac-layer-shape-title">{shape.title}</span>
+                  {shape.title !== shape.kind ? <span className="ac-layer-shape-kind">{shape.kind}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ) : null}
+    </Fragment>
   );
 }
