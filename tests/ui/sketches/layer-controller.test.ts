@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("tldraw", () => ({ getIndices: (n: number) => Array.from({ length: n }, (_, i) => `a${i + 1}`) }));
 
@@ -77,349 +77,783 @@ class FakeEditor {
   };
 }
 
-let editor: FakeEditor;
-let controller: LayerController;
-let counter = 0;
-const make = () => {
-  editor = new FakeEditor();
-  controller = new LayerController(editor as never, () => `new-${++counter}`);
-};
-const ids = () => controller.layers().map((l) => l.id);
-const order = () => editor.getSortedChildIdsForParent("page:p");
+/** A fresh editor and controller, with ids counted from 1. */
+function setup() {
+  let counter = 0;
+  const editor = new FakeEditor();
+  const controller = new LayerController(editor as never, () => `new-${++counter}`);
+  return {
+    editor,
+    controller,
+    ids: () => controller.layers().map((l) => l.id),
+    order: () => editor.getSortedChildIdsForParent("page:p"),
+  };
+}
 
-beforeEach(() => {
-  counter = 0;
-  make();
+describe("The layer controller's layers", () => {
+  describe("when new", () => {
+    it("has only the Base layer", () => {
+      expect(setup().controller.layers()).toEqual([{ id: BASE_LAYER_ID, name: "Base layer", hidden: false }]);
+    });
+
+    it("has it active", () => {
+      expect(setup().controller.activeId()).toBe(BASE_LAYER_ID);
+    });
+
+    it("writes nothing to the page", () => {
+      expect(setup().editor.page.meta).toEqual({});
+    });
+  });
+
+  describe("when a layer is added", () => {
+    const added = () => {
+      const world = setup();
+      return { ...world, id: world.controller.add() };
+    };
+
+    it("returns its id", () => {
+      expect(added().id).toBe("new-1");
+    });
+
+    it("names it after its place", () => {
+      expect(added().controller.layers().map((l) => l.name)).toEqual(["Base layer", "Layer 2"]);
+    });
+
+    it("makes it active", () => {
+      expect(added().controller.activeId()).toBe("new-1");
+    });
+
+    it("takes one history step", () => {
+      expect(added().editor.marks).toEqual(["add layer"]);
+    });
+
+    it("writes the Base layer to the page too", () => {
+      expect((added().editor.page.meta.layers as unknown[]).length).toBe(2);
+    });
+
+    describe("while another layer is active", () => {
+      const second = () => {
+        const world = added();
+        world.controller.setActive(BASE_LAYER_ID);
+        world.controller.add();
+        return world;
+      };
+
+      it("goes above the active one", () => {
+        expect(second().ids()).toEqual(["base", "new-2", "new-1"]);
+      });
+
+      it("is named after its place", () => {
+        expect(second().controller.layers()[1].name).toBe("Layer 3");
+      });
+    });
+  });
+
+  describe("when the active layer changes", () => {
+    it("tells the listeners", () => {
+      const { controller } = setup();
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      controller.setActive("x");
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops telling one that stopped listening", () => {
+      const { controller } = setup();
+      const listener = vi.fn();
+      const stop = controller.subscribe(listener);
+      controller.setActive("x");
+      stop();
+      controller.setActive(BASE_LAYER_ID);
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("when the active layer is gone", () => {
+    it("reads as the Base layer", () => {
+      const { controller } = setup();
+      controller.setActive("gone");
+      expect(controller.activeId()).toBe(BASE_LAYER_ID);
+    });
+  });
+
+  describe("when a layer is renamed", () => {
+    const named = () => {
+      const world = setup();
+      world.editor.page.meta = { other: 1 };
+      const id = world.controller.add();
+      world.editor.marks.length = 0;
+      return { ...world, id };
+    };
+
+    it("trims the name", () => {
+      const { controller, id } = named();
+      controller.rename(id, "  Walls ");
+      expect(controller.layers()[1].name).toBe("Walls");
+    });
+
+    it("says it worked", () => {
+      const { controller, id } = named();
+      expect(controller.rename(id, "  Walls ")).toBe(true);
+    });
+
+    it("takes one history step", () => {
+      const { controller, editor, id } = named();
+      controller.rename(id, "  Walls ");
+      expect(editor.marks).toEqual(["rename layer"]);
+    });
+
+    it("keeps the page's other meta", () => {
+      const { controller, editor, id } = named();
+      controller.rename(id, "  Walls ");
+      expect(editor.page.meta.other).toBe(1);
+    });
+
+    describe("to a blank name", () => {
+      it("refuses", () => {
+        const { controller, id } = named();
+        expect(controller.rename(id, "  ")).toBe(false);
+      });
+
+      it("keeps the old name", () => {
+        const { controller, id } = named();
+        controller.rename(id, "Walls");
+        controller.rename(id, "  ");
+        expect(controller.layers()[1].name).toBe("Walls");
+      });
+
+      it("takes no history step", () => {
+        const { controller, editor, id } = named();
+        controller.rename(id, "  ");
+        expect(editor.marks).toEqual([]);
+      });
+    });
+  });
+
+  describe("when a layer is hidden or moved", () => {
+    const layered = () => {
+      const world = setup();
+      const id = world.controller.add();
+      world.editor.marks.length = 0;
+      return { ...world, id };
+    };
+
+    it("toggles hidden", () => {
+      const { controller, id } = layered();
+      controller.toggleHidden(id);
+      expect(controller.layers()[1].hidden).toBe(true);
+    });
+
+    it("takes a history step for showing or hiding", () => {
+      const { controller, editor, id } = layered();
+      controller.toggleHidden(id);
+      expect(editor.marks).toEqual(["show or hide layer"]);
+    });
+
+    it("moves down", () => {
+      const { controller, ids, id } = layered();
+      controller.move(id, -1);
+      expect(ids()).toEqual(["new-1", "base"]);
+    });
+
+    it("takes a history step for moving", () => {
+      const { controller, editor, id } = layered();
+      controller.move(id, -1);
+      expect(editor.marks).toEqual(["move layer"]);
+    });
+
+    it("does nothing past the top", () => {
+      const { controller, editor, id } = layered();
+      controller.move(id, 1);
+      expect(editor.marks).toEqual([]);
+    });
+
+    it("does nothing past the bottom", () => {
+      const { controller, editor, id } = layered();
+      controller.move(id, -1);
+      controller.move(id, -1);
+      expect(editor.marks).toHaveLength(1);
+    });
+  });
+
+  describe("for each editor", () => {
+    it("is one controller", () => {
+      const { editor } = setup();
+      expect(controllerFor(editor as never)).toBe(controllerFor(editor as never));
+    });
+
+    it("is a different one for another editor", () => {
+      const { editor } = setup();
+      expect(controllerFor(new FakeEditor() as never)).not.toBe(controllerFor(editor as never));
+    });
+  });
 });
 
-describe("LayerController: the layers", () => {
-  it("starts with the Base layer, active, and nothing written to the page", () => {
-    expect(controller.layers()).toEqual([{ id: BASE_LAYER_ID, name: "Base layer", hidden: false }]);
-    expect(controller.activeId()).toBe(BASE_LAYER_ID);
-    expect(editor.page.meta).toEqual({});
+describe("The layer controller's shapes", () => {
+  describe("when counting", () => {
+    it("counts the shapes on each layer, leaving out what is inside a group", () => {
+      const { controller, editor } = setup();
+      const id = controller.add();
+      editor.add("s1", id);
+      editor.add("s2");
+      editor.add("s3", "gone");
+      editor.add("inner", id, "shape:group");
+      expect(controller.counts()).toEqual({ base: 2, [id]: 1 });
+    });
   });
 
-  it("adds a layer above the active one, names it, makes it active, and writes the Base layer too", () => {
-    const first = controller.add();
-    expect(first).toBe("new-1");
-    expect(controller.layers().map((l) => l.name)).toEqual(["Base layer", "Layer 2"]);
-    expect(controller.activeId()).toBe("new-1");
-    expect(editor.marks).toEqual(["add layer"]);
-    expect((editor.page.meta.layers as unknown[]).length).toBe(2);
-    controller.setActive(BASE_LAYER_ID);
-    controller.add();
-    expect(ids()).toEqual(["base", "new-2", "new-1"]);
-    expect(controller.layers()[1].name).toBe("Layer 3");
+  describe("when a layer with shapes is removed", () => {
+    const removed = () => {
+      const world = setup();
+      const id = world.controller.add();
+      world.editor.add("s1", id);
+      world.editor.add("s2", id);
+      world.editor.add("s3");
+      world.editor.marks.length = 0;
+      return { ...world, id, count: world.controller.remove(id) };
+    };
+
+    it("counts what it deleted", () => {
+      expect(removed().count).toBe(2);
+    });
+
+    it("deletes the layer's shapes in one go", () => {
+      expect(removed().editor.deleted).toEqual([["s1", "s2"]]);
+    });
+
+    it("removes the layer", () => {
+      expect(removed().ids()).toEqual(["base"]);
+    });
+
+    it("takes one history step", () => {
+      expect(removed().editor.marks).toEqual(["delete layer"]);
+    });
+
+    it("ignores locks", () => {
+      expect(removed().editor.runs.at(-1)).toEqual({ ignoreShapeLock: true });
+    });
+
+    it("falls back to the Base layer", () => {
+      expect(removed().controller.activeId()).toBe(BASE_LAYER_ID);
+    });
   });
 
-  it("tells listeners when the active layer changes, until they stop listening", () => {
-    const listener = vi.fn();
-    const stop = controller.subscribe(listener);
-    controller.setActive("x");
-    expect(listener).toHaveBeenCalledTimes(1);
-    stop();
-    controller.setActive(BASE_LAYER_ID);
-    expect(listener).toHaveBeenCalledTimes(1);
+  describe("when an empty layer is removed while another is active", () => {
+    const removed = () => {
+      const world = setup();
+      const keep = world.controller.add();
+      world.controller.setActive(BASE_LAYER_ID);
+      const empty = world.controller.add();
+      world.controller.setActive(keep);
+      return { ...world, keep, count: world.controller.remove(empty) };
+    };
+
+    it("deletes nothing", () => {
+      expect(removed().count).toBe(0);
+    });
+
+    it("deletes no shapes", () => {
+      expect(removed().editor.deleted).toEqual([]);
+    });
+
+    it("keeps the other layer", () => {
+      const { ids, keep } = removed();
+      expect(ids()).toEqual(["base", keep]);
+    });
+
+    it("keeps the active layer", () => {
+      const { controller, keep } = removed();
+      expect(controller.activeId()).toBe(keep);
+    });
   });
 
-  it("reads an active layer that is gone as the Base layer", () => {
-    controller.setActive("gone");
-    expect(controller.activeId()).toBe(BASE_LAYER_ID);
+  describe("when the Base layer or an unknown layer is removed", () => {
+    const attempted = () => {
+      const world = setup();
+      world.editor.add("s1");
+      world.editor.marks.length = 0;
+      return world;
+    };
+
+    it("never removes the Base layer", () => {
+      expect(attempted().controller.remove(BASE_LAYER_ID)).toBe(0);
+    });
+
+    it("never removes an unknown layer", () => {
+      expect(attempted().controller.remove("gone")).toBe(0);
+    });
+
+    it("keeps the shapes", () => {
+      const { controller, editor } = attempted();
+      controller.remove(BASE_LAYER_ID);
+      expect(editor.shapes).toHaveLength(1);
+    });
+
+    it("takes no history step", () => {
+      const { controller, editor } = attempted();
+      controller.remove(BASE_LAYER_ID);
+      controller.remove("gone");
+      expect(editor.marks).toEqual([]);
+    });
   });
 
-  it("renames, refusing a blank name without a history step, and keeps other page meta", () => {
-    editor.page.meta = { other: 1 };
-    const id = controller.add();
-    editor.marks.length = 0;
-    expect(controller.rename(id, "  Walls ")).toBe(true);
-    expect(controller.layers()[1].name).toBe("Walls");
-    expect(controller.rename(id, "  ")).toBe(false);
-    expect(controller.layers()[1].name).toBe("Walls");
-    expect(editor.marks).toEqual(["rename layer"]);
-    expect(editor.page.meta.other).toBe(1);
+  describe("when the selection moves to a layer", () => {
+    const moved = () => {
+      const world = setup();
+      const id = world.controller.add();
+      world.editor.add("s1").meta.colour = "red";
+      world.editor.add("s2");
+      world.editor.add("inner", undefined, "shape:group");
+      world.editor.selected = ["s1", "inner"];
+      world.editor.marks.length = 0;
+      return { ...world, id, count: world.controller.moveSelectionTo(id) };
+    };
+
+    it("counts the top-level shapes it moved", () => {
+      expect(moved().count).toBe(1);
+    });
+
+    it("moves only the selected top-level shapes", () => {
+      const { editor, id } = moved();
+      expect(editor.shapes.map((s) => s.meta.layerId)).toEqual([id, undefined, undefined]);
+    });
+
+    it("keeps their other meta", () => {
+      expect(moved().editor.shapes[0].meta.colour).toBe("red");
+    });
+
+    it("takes one history step", () => {
+      expect(moved().editor.marks).toEqual(["move to layer"]);
+    });
   });
 
-  it("shows, hides and moves layers, one history step each, and does nothing at the ends", () => {
-    const id = controller.add();
-    editor.marks.length = 0;
-    controller.toggleHidden(id);
-    expect(controller.layers()[1].hidden).toBe(true);
-    controller.move(id, 1);
-    expect(editor.marks).toEqual(["show or hide layer"]);
-    controller.move(id, -1);
-    expect(ids()).toEqual(["new-1", "base"]);
-    expect(editor.marks).toEqual(["show or hide layer", "move layer"]);
-    controller.move(id, -1);
-    expect(editor.marks).toHaveLength(2);
+  describe("when there is nothing to move", () => {
+    const world = () => {
+      const w = setup();
+      const id = w.controller.add();
+      w.editor.add("s1");
+      w.editor.add("inner", undefined, "shape:group");
+      w.editor.marks.length = 0;
+      return { ...w, id };
+    };
+
+    it("moves nothing when nothing is selected", () => {
+      const { controller, id } = world();
+      expect(controller.moveSelectionTo(id)).toBe(0);
+    });
+
+    it("moves nothing when only nested shapes are selected", () => {
+      const { controller, editor, id } = world();
+      editor.selected = ["inner"];
+      expect(controller.moveSelectionTo(id)).toBe(0);
+    });
+
+    it("moves nothing to an unknown layer", () => {
+      const { controller, editor } = world();
+      editor.selected = ["s1"];
+      expect(controller.moveSelectionTo("gone")).toBe(0);
+    });
+
+    it("takes no history step", () => {
+      const { controller, editor, id } = world();
+      controller.moveSelectionTo(id);
+      expect(editor.marks).toEqual([]);
+    });
   });
 
-  it("is one controller for each editor", () => {
-    expect(controllerFor(editor as never)).toBe(controllerFor(editor as never));
-    expect(controllerFor(new FakeEditor() as never)).not.toBe(controllerFor(editor as never));
+  describe("when a selected shape is locked", () => {
+    const locked = () => {
+      const world = setup();
+      const id = world.controller.add();
+      world.editor.add("free");
+      (world.editor.add("locked") as FakeShape & { isLocked?: boolean }).isLocked = true;
+      world.editor.selected = ["free", "locked"];
+      return { ...world, id };
+    };
+
+    it("moves only the free one, as tldraw would", () => {
+      const { controller, id } = locked();
+      expect(controller.moveSelectionTo(id)).toBe(1);
+    });
+
+    it("leaves the locked one where it is", () => {
+      const { controller, editor, id } = locked();
+      controller.moveSelectionTo(id);
+      expect(editor.shapes.map((s) => s.meta.layerId)).toEqual([id, undefined]);
+    });
+
+    it("moves nothing when only it is selected", () => {
+      const { controller, editor, id } = locked();
+      editor.selected = ["locked"];
+      expect(controller.moveSelectionTo(id)).toBe(0);
+    });
+  });
+
+  describe("when asked which layers the selection is on", () => {
+    const placed = () => {
+      const world = setup();
+      const up = world.controller.add();
+      world.editor.add("low");
+      world.editor.add("high", up);
+      world.editor.add("lost", "gone");
+      world.editor.add("inner", up, "shape:group");
+      return { ...world, up };
+    };
+
+    it("says none when nothing is selected", () => {
+      expect(placed().controller.selectionLayers()).toEqual([]);
+    });
+
+    it("lists them bottom to top", () => {
+      const { controller, editor, up } = placed();
+      editor.selected = ["high", "low"];
+      expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID, up]);
+    });
+
+    it("reads a gone layer as the Base layer", () => {
+      const { controller, editor } = placed();
+      editor.selected = ["lost"];
+      expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID]);
+    });
+
+    it("leaves out nested shapes", () => {
+      const { controller, editor } = placed();
+      editor.selected = ["inner"];
+      expect(controller.selectionLayers()).toEqual([]);
+    });
   });
 });
 
-describe("LayerController: shapes", () => {
-  it("counts shapes on each layer, leaving out what is inside a group", () => {
-    const id = controller.add();
-    editor.add("s1", id);
-    editor.add("s2");
-    editor.add("s3", "gone");
-    editor.add("inner", id, "shape:group");
-    expect(controller.counts()).toEqual({ base: 2, [id]: 1 });
+describe("The layer controller's order", () => {
+  describe("when the shapes are re-indexed", () => {
+    const stacked = () => {
+      const world = setup();
+      const up = world.controller.add();
+      world.editor.add("top1", up);
+      world.editor.add("low1");
+      world.editor.add("top2", up);
+      world.editor.add("low2");
+      world.controller.restack();
+      return world;
+    };
+
+    it("draws higher layers above, keeping the order within a layer", () => {
+      expect(stacked().order()).toEqual(["low1", "low2", "top1", "top2"]);
+    });
+
+    it("takes no history step", () => {
+      expect(stacked().editor.runs.at(-1)).toEqual({ history: "ignore" });
+    });
   });
 
-  it("removes a layer and its shapes in one step, ignoring locks, and falls back to the Base layer", () => {
-    const id = controller.add();
-    editor.add("s1", id);
-    editor.add("s2", id);
-    editor.add("s3");
-    editor.marks.length = 0;
-    expect(controller.remove(id)).toBe(2);
-    expect(editor.deleted).toEqual([["s1", "s2"]]);
-    expect(ids()).toEqual(["base"]);
-    expect(editor.marks).toEqual(["delete layer"]);
-    expect(editor.runs.at(-1)).toEqual({ ignoreShapeLock: true });
-    expect(controller.activeId()).toBe(BASE_LAYER_ID);
+  describe("when the order is already right", () => {
+    const right = () => {
+      const world = setup();
+      const up = world.controller.add();
+      world.editor.add("low");
+      world.editor.add("top", up);
+      const before = world.editor.shapes.map((s) => s.index);
+      const runs = world.editor.runs.length;
+      world.controller.restack();
+      return { ...world, before, runs };
+    };
+
+    it("changes no index", () => {
+      const { editor, before } = right();
+      expect(editor.shapes.map((s) => s.index)).toEqual(before);
+    });
+
+    it("runs nothing", () => {
+      const { editor, runs } = right();
+      expect(editor.runs).toHaveLength(runs);
+    });
   });
 
-  it("removes an empty layer without deleting anything, and keeps the active layer when another goes", () => {
-    const keep = controller.add();
-    controller.setActive(BASE_LAYER_ID);
-    const empty = controller.add();
-    controller.setActive(keep);
-    expect(controller.remove(empty)).toBe(0);
-    expect(editor.deleted).toEqual([]);
-    expect(ids()).toEqual(["base", keep]);
-    expect(controller.activeId()).toBe(keep);
-  });
-
-  it("never removes the Base layer or its shapes, nor an unknown layer", () => {
-    editor.add("s1");
-    editor.marks.length = 0;
-    expect(controller.remove(BASE_LAYER_ID)).toBe(0);
-    expect(controller.remove("gone")).toBe(0);
-    expect(editor.shapes).toHaveLength(1);
-    expect(editor.marks).toEqual([]);
-  });
-
-  it("moves the selected top-level shapes to a layer, keeping their other meta", () => {
-    const id = controller.add();
-    editor.add("s1").meta.colour = "red";
-    editor.add("s2");
-    editor.add("inner", undefined, "shape:group");
-    editor.selected = ["s1", "inner"];
-    editor.marks.length = 0;
-    expect(controller.moveSelectionTo(id)).toBe(1);
-    expect(editor.shapes.map((s) => s.meta.layerId)).toEqual([id, undefined, undefined]);
-    expect(editor.shapes[0].meta.colour).toBe("red");
-    expect(editor.marks).toEqual(["move to layer"]);
-  });
-
-  it("moves nothing when nothing is selected, only nested shapes are, or the layer is unknown", () => {
-    const id = controller.add();
-    editor.add("s1");
-    editor.add("inner", undefined, "shape:group");
-    editor.marks.length = 0;
-    expect(controller.moveSelectionTo(id)).toBe(0);
-    editor.selected = ["inner"];
-    expect(controller.moveSelectionTo(id)).toBe(0);
-    editor.selected = ["s1"];
-    expect(controller.moveSelectionTo("gone")).toBe(0);
-    expect(editor.marks).toEqual([]);
-  });
-
-  it("leaves locked shapes where they are, as tldraw would", () => {
-    const id = controller.add();
-    editor.add("free");
-    (editor.add("locked") as FakeShape & { isLocked?: boolean }).isLocked = true;
-    editor.selected = ["free", "locked"];
-    expect(controller.moveSelectionTo(id)).toBe(1);
-    expect(editor.shapes.map((s) => s.meta.layerId)).toEqual([id, undefined]);
-    editor.selected = ["locked"];
-    expect(controller.moveSelectionTo(id)).toBe(0);
-  });
-
-  it("says which layers the selected top-level shapes are on, bottom to top, and none for a gone layer", () => {
-    const up = controller.add();
-    editor.add("low");
-    editor.add("high", up);
-    editor.add("lost", "gone");
-    editor.add("inner", up, "shape:group");
-    expect(controller.selectionLayers()).toEqual([]);
-    editor.selected = ["high", "low"];
-    expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID, up]);
-    editor.selected = ["lost"];
-    expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID]);
-    editor.selected = ["inner"];
-    expect(controller.selectionLayers()).toEqual([]);
+  describe("when a layer moves", () => {
+    it("follows it", () => {
+      const { controller, editor, order } = setup();
+      const up = controller.add();
+      editor.add("low");
+      editor.add("top", up);
+      controller.restack();
+      controller.move(up, -1);
+      controller.restack();
+      expect(order()).toEqual(["top", "low"]);
+    });
   });
 });
 
-describe("LayerController: order", () => {
-  it("re-indexes the shapes so higher layers draw above, keeping the order within a layer, without a history step", () => {
-    const up = controller.add();
-    editor.add("top1", up);
-    editor.add("low1");
-    editor.add("top2", up);
-    editor.add("low2");
-    controller.restack();
-    expect(order()).toEqual(["low1", "low2", "top1", "top2"]);
-    expect(editor.runs.at(-1)).toEqual({ history: "ignore" });
+describe("The layer controller's side effects", () => {
+  /** A controller with its side effects installed. */
+  function installed() {
+    const world = setup();
+    world.controller.install();
+    return world;
+  }
+  const shapeOf = (parentId: string, meta: Record<string, unknown> = {}) => ({ id: "s", type: "geo", parentId, index: "a1", meta });
+
+  describe("when a new top-level shape is created", () => {
+    it("puts it on the active layer", () => {
+      const { controller, editor } = installed();
+      const id = controller.add();
+      const shape = editor.handlers.beforeCreate!(shapeOf("page:p", { colour: "red" }), "user");
+      expect(shape.meta).toEqual({ colour: "red", layerId: id });
+    });
+
+    describe("naming a layer", () => {
+      const named = () => {
+        const world = installed();
+        const id = world.controller.add();
+        world.controller.setActive(BASE_LAYER_ID);
+        return { ...world, id };
+      };
+
+      // Which is how undo brings back a deleted layer's shapes.
+      it("keeps a layer the sketch has", () => {
+        const { editor, id } = named();
+        const shape = shapeOf("page:p", { layerId: id });
+        expect(editor.handlers.beforeCreate!(shape, "user")).toBe(shape);
+      });
+
+      it("keeps a layer the sketch lacks", () => {
+        const { editor } = named();
+        const shape = shapeOf("page:p", { layerId: "not-yet-restored" });
+        expect(editor.handlers.beforeCreate!(shape, "user")).toBe(shape);
+      });
+    });
+
+    describe.each([
+      ["no layer", undefined],
+      ["a blank layer", ""],
+      ["a layer that is not text", 4],
+      ["a null layer", null],
+    ])("with %s", (_name, layerId) => {
+      it("gives it the active layer", () => {
+        const { controller, editor } = installed();
+        const id = controller.add();
+        const shape = editor.handlers.beforeCreate!(shapeOf("page:p", layerId === undefined ? {} : { layerId }), "user");
+        expect(shape.meta.layerId).toBe(id);
+      });
+    });
   });
 
-  it("changes nothing when the order is already right", () => {
-    const up = controller.add();
-    editor.add("low");
-    editor.add("top", up);
-    const before = editor.shapes.map((s) => s.index);
-    const runs = editor.runs.length;
-    controller.restack();
-    expect(editor.shapes.map((s) => s.index)).toEqual(before);
-    expect(editor.runs).toHaveLength(runs);
+  describe("when a shape is created that is not a new top-level one", () => {
+    it("leaves one inside a group as it is", () => {
+      const { controller, editor } = installed();
+      controller.add();
+      const nested = shapeOf("shape:g");
+      expect(editor.handlers.beforeCreate!(nested, "user")).toBe(nested);
+    });
+
+    it("leaves one loaded from a file as it is", () => {
+      const { controller, editor } = installed();
+      controller.add();
+      const loaded = shapeOf("page:p");
+      expect(editor.handlers.beforeCreate!(loaded, "remote")).toBe(loaded);
+    });
   });
 
-  it("follows a layer that moves", () => {
-    const up = controller.add();
-    editor.add("low");
-    editor.add("top", up);
-    controller.restack();
-    controller.move(up, -1);
-    controller.restack();
-    expect(order()).toEqual(["top", "low"]);
-  });
-});
+  describe("when an operation broke the order", () => {
+    const broken = () => {
+      const world = installed();
+      const up = world.controller.add();
+      world.editor.add("low");
+      world.editor.add("top", up);
+      world.controller.restack();
+      const created = world.editor.add("newLow", BASE_LAYER_ID);
+      world.editor.handlers.afterCreate!(created, "user");
+      const restack = vi.spyOn(world.controller, "restack");
+      world.editor.handlers.complete!();
+      return { ...world, restack };
+    };
 
-describe("LayerController: side effects", () => {
-  beforeEach(() => void controller.install());
+    it("restores the order once the operation completes", () => {
+      expect(broken().restack).toHaveBeenCalledTimes(1);
+    });
 
-  it("puts a new top-level shape on the active layer", () => {
-    const id = controller.add();
-    const shape = editor.handlers.beforeCreate!({ id: "s", type: "geo", parentId: "page:p", index: "a1", meta: { colour: "red" } }, "user");
-    expect(shape.meta).toEqual({ colour: "red", layerId: id });
-  });
+    it("puts the new shape with its layer", () => {
+      expect(broken().order()).toEqual(["low", "newLow", "top"]);
+    });
 
-  it("keeps a layer the shape already names, even one the sketch lacks, which is how undo brings back a deleted layer's shapes", () => {
-    const id = controller.add();
-    controller.setActive(BASE_LAYER_ID);
-    const named = { id: "s", type: "geo", parentId: "page:p", index: "a1", meta: { layerId: id } };
-    expect(editor.handlers.beforeCreate!(named, "user")).toBe(named);
-    const absent = { ...named, meta: { layerId: "not-yet-restored" } };
-    expect(editor.handlers.beforeCreate!(absent, "user")).toBe(absent);
-  });
-
-  it("gives a shape with no layer, or a blank or non-text one, the active layer", () => {
-    const id = controller.add();
-    for (const layerId of [undefined, "", 4, null]) {
-      const shape = editor.handlers.beforeCreate!({ id: "s", type: "geo", parentId: "page:p", index: "a1", meta: layerId === undefined ? {} : { layerId } }, "user");
-      expect(shape.meta.layerId, String(layerId)).toBe(id);
-    }
-  });
-
-  it("leaves shapes inside a group, and everything loaded from a file, as they are", () => {
-    controller.add();
-    const nested = { id: "s", type: "geo", parentId: "shape:g", index: "a1", meta: {} };
-    expect(editor.handlers.beforeCreate!(nested, "user")).toBe(nested);
-    const loaded = { id: "s", type: "geo", parentId: "page:p", index: "a1", meta: {} };
-    expect(editor.handlers.beforeCreate!(loaded, "remote")).toBe(loaded);
-  });
-
-  it("restores the order once, after the operation that broke it", () => {
-    const up = controller.add();
-    editor.add("low");
-    editor.add("top", up);
-    controller.restack();
-    const created = editor.add("newLow", BASE_LAYER_ID);
-    editor.handlers.afterCreate!(created, "user");
-    const restack = vi.spyOn(controller, "restack");
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(1);
-    expect(order()).toEqual(["low", "newLow", "top"]);
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(1);
-  });
-
-  it("restores the order after a shape changes layer or index, after a layer moves, and not after other changes", () => {
-    const up = controller.add();
-    const low = editor.add("low");
-    editor.add("top", up);
-    controller.restack();
-    const restack = vi.spyOn(controller, "restack");
-
-    editor.updateShapes([{ id: "low", meta: { layerId: up } }]);
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(1);
-
-    editor.updateShapes([{ id: "low", index: "a9" }]);
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(2);
-
-    controller.move(up, -1);
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(3);
-
-    editor.handlers.afterChangeShape!(low, { ...low, meta: { ...low.meta, colour: "red" } }, "user");
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(3);
-  });
-
-  it("ignores changes that do not come from the user, so opening a file rewrites nothing", () => {
-    const created = editor.add("s");
-    editor.handlers.afterCreate!(created, "remote");
-    editor.handlers.afterChangeShape!(created, { ...created, index: "a5" }, "remote");
-    editor.handlers.afterChangePage!({ meta: {} }, { meta: { layers: [] } }, "remote");
-    const restack = vi.spyOn(controller, "restack");
-    editor.handlers.complete!();
-    expect(restack).not.toHaveBeenCalled();
-  });
-
-  it("gives up restoring the order when the editor keeps undoing it, rather than loop, and tries again later", async () => {
-    const up = controller.add();
-    editor.add("top", up);
-    editor.add("low");
-    const restack = vi.spyOn(controller, "restack");
-    // Something else (as tldraw does with a bound arrow) changes a shape again after every restack.
-    for (let i = 0; i < 30; i++) {
-      editor.handlers.afterChangeShape!(editor.shapes[0], { ...editor.shapes[0], index: `z${i}` }, "user");
+    it("does not restore it again at the next completion", () => {
+      const { editor, restack } = broken();
       editor.handlers.complete!();
-    }
-    expect(restack).toHaveBeenCalledTimes(10);
-    await Promise.resolve();
-    editor.handlers.afterChangeShape!(editor.shapes[0], { ...editor.shapes[0], index: "z" }, "user");
-    editor.handlers.complete!();
-    expect(restack).toHaveBeenCalledTimes(11);
+      expect(restack).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it("does not restack again for its own changes, and stops when torn down", () => {
-    const up = controller.add();
-    editor.add("top", up);
-    const created = editor.add("low");
-    editor.handlers.afterCreate!(created, "user");
-    editor.handlers.complete!();
-    expect(order()).toEqual(["low", "top"]);
-    const restack = vi.spyOn(controller, "restack");
-    editor.handlers.complete!();
-    expect(restack).not.toHaveBeenCalled();
+  describe("when a shape or layer changes", () => {
+    const stacked = () => {
+      const world = installed();
+      const up = world.controller.add();
+      const low = world.editor.add("low");
+      world.editor.add("top", up);
+      world.controller.restack();
+      world.editor.handlers.complete!(); // settle the change the setup's own restack made
+      const restack = vi.spyOn(world.controller, "restack");
+      return { ...world, up, low, restack };
+    };
 
-    const stop = new LayerController(editor as never).install();
-    stop();
-    expect(editor.stopped).toBe(5);
+    it("restores the order after a shape changes layer", () => {
+      const { editor, up, restack } = stacked();
+      editor.updateShapes([{ id: "low", meta: { layerId: up } }]);
+      editor.handlers.complete!();
+      expect(restack).toHaveBeenCalledTimes(1);
+    });
+
+    it("restores the order after a shape changes index", () => {
+      const { editor, restack } = stacked();
+      editor.updateShapes([{ id: "low", index: "a9" }]);
+      editor.handlers.complete!();
+      expect(restack).toHaveBeenCalledTimes(1);
+    });
+
+    it("restores the order after a layer moves", () => {
+      const { controller, editor, up, restack } = stacked();
+      controller.move(up, -1);
+      editor.handlers.complete!();
+      expect(restack).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves the order alone after other changes", () => {
+      const { editor, low, restack } = stacked();
+      editor.handlers.afterChangeShape!(low, { ...low, meta: { ...low.meta, colour: "red" } }, "user");
+      editor.handlers.complete!();
+      expect(restack).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when a change does not come from the user", () => {
+    it("rewrites nothing, so opening a file leaves it as it was", () => {
+      const { controller, editor } = installed();
+      const created = editor.add("s");
+      editor.handlers.afterCreate!(created, "remote");
+      editor.handlers.afterChangeShape!(created, { ...created, index: "a5" }, "remote");
+      editor.handlers.afterChangePage!({ meta: {} }, { meta: { layers: [] } }, "remote");
+      const restack = vi.spyOn(controller, "restack");
+      editor.handlers.complete!();
+      expect(restack).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the editor keeps undoing the order", () => {
+    // Something else (as tldraw does with a bound arrow) changes a shape again after every restack.
+    const looping = () => {
+      const world = installed();
+      const up = world.controller.add();
+      world.editor.add("top", up);
+      world.editor.add("low");
+      const restack = vi.spyOn(world.controller, "restack");
+      for (let i = 0; i < 30; i++) {
+        world.editor.handlers.afterChangeShape!(world.editor.shapes[0], { ...world.editor.shapes[0], index: `z${i}` }, "user");
+        world.editor.handlers.complete!();
+      }
+      return { ...world, restack };
+    };
+
+    it("gives up, rather than loop", () => {
+      expect(looping().restack).toHaveBeenCalledTimes(10);
+    });
+
+    it("tries again later", async () => {
+      const { editor, restack } = looping();
+      await Promise.resolve();
+      editor.handlers.afterChangeShape!(editor.shapes[0], { ...editor.shapes[0], index: "z" }, "user");
+      editor.handlers.complete!();
+      expect(restack).toHaveBeenCalledTimes(11);
+    });
+  });
+
+  describe("when it restacks for its own changes", () => {
+    const restacked = () => {
+      const world = installed();
+      const up = world.controller.add();
+      world.editor.add("top", up);
+      const created = world.editor.add("low");
+      world.editor.handlers.afterCreate!(created, "user");
+      world.editor.handlers.complete!();
+      return world;
+    };
+
+    it("puts the order right", () => {
+      expect(restacked().order()).toEqual(["low", "top"]);
+    });
+
+    it("does not restack again for them", () => {
+      const { controller, editor } = restacked();
+      const restack = vi.spyOn(controller, "restack");
+      editor.handlers.complete!();
+      expect(restack).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when torn down", () => {
+    it("stops every handler it registered", () => {
+      const { editor } = setup();
+      new LayerController(editor as never).install()();
+      expect(editor.stopped).toBe(5);
+    });
   });
 });
 
-describe("layerVisibility", () => {
-  it("hides a top-level shape on a hidden layer, and nothing else", () => {
-    const id = controller.add();
-    editor.add("s1", id);
-    editor.add("s2");
-    editor.add("inner", id, "s1");
-    const of = (shapeId: string) => layerVisibility(editor.getShape(shapeId) as never, editor as never);
-    expect([of("s1"), of("s2"), of("inner")]).toEqual(["inherit", "inherit", "inherit"]);
-    controller.toggleHidden(id);
-    expect([of("s1"), of("s2"), of("inner")]).toEqual(["hidden", "inherit", "inherit"]);
-    editor.add("s4", "gone");
-    expect(of("s4")).toBe("inherit");
-    controller.toggleHidden(BASE_LAYER_ID);
-    expect([of("s2"), of("s4")]).toEqual(["hidden", "hidden"]);
+describe("The layer visibility of a shape", () => {
+  const shown = () => {
+    const world = setup();
+    const id = world.controller.add();
+    world.editor.add("s1", id);
+    world.editor.add("s2");
+    world.editor.add("inner", id, "s1");
+    return { ...world, id, of: (shapeId: string) => layerVisibility(world.editor.getShape(shapeId) as never, world.editor as never) };
+  };
+
+  describe("while its layer is shown", () => {
+    it.each(["s1", "s2", "inner"])("inherits for %s", (shape) => {
+      expect(shown().of(shape)).toBe("inherit");
+    });
+  });
+
+  describe("when a layer is hidden", () => {
+    const hidden = () => {
+      const world = shown();
+      world.controller.toggleHidden(world.id);
+      return world;
+    };
+
+    it("hides a top-level shape on it", () => {
+      expect(hidden().of("s1")).toBe("hidden");
+    });
+
+    it("leaves a shape on another layer", () => {
+      expect(hidden().of("s2")).toBe("inherit");
+    });
+
+    it("leaves a shape inside a group", () => {
+      expect(hidden().of("inner")).toBe("inherit");
+    });
+  });
+
+  describe("when a shape's layer is gone", () => {
+    it("inherits", () => {
+      const world = shown();
+      world.editor.add("s4", "gone");
+      expect(world.of("s4")).toBe("inherit");
+    });
+  });
+
+  describe("when the Base layer is hidden", () => {
+    const hiddenBase = () => {
+      const world = shown();
+      world.editor.add("s4", "gone");
+      world.controller.toggleHidden(BASE_LAYER_ID);
+      return world;
+    };
+
+    it("hides a shape on it", () => {
+      expect(hiddenBase().of("s2")).toBe("hidden");
+    });
+
+    it("hides a shape whose layer is gone, which counts as Base", () => {
+      expect(hiddenBase().of("s4")).toBe("hidden");
+    });
   });
 });
