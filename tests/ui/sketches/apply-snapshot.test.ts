@@ -21,48 +21,83 @@ function fakeStore(records: { id: string; typeName: string }[]) {
   return { store, log, isMerging: () => merging };
 }
 
-describe("applySnapshot", () => {
-  it("loads the sanitised snapshot as a remote change", () => {
-    const { store, isMerging } = fakeStore([]);
-    const load = vi.fn(() => expect(isMerging()).toBe(true));
-    const snapshot = {
+describe("Applying a snapshot to a sketch", () => {
+  describe("when the snapshot is readable", () => {
+    const snapshot = () => ({
       store: { "asset:a": { id: "asset:a", typeName: "asset", type: "image", props: { src: "https://example.invalid/a.png" } } },
       schema: {},
+    });
+    const applied = () => {
+      const { store, isMerging } = fakeStore([]);
+      const merging: boolean[] = [];
+      const load = vi.fn(() => void merging.push(isMerging()));
+      return { result: applySnapshot(store, snapshot(), load), load, merging };
     };
-    expect(applySnapshot(store, snapshot, load)).toBe(true);
-    expect(load).toHaveBeenCalledWith({
-      store: { "asset:a": { id: "asset:a", typeName: "asset", type: "image", props: { src: null } } },
-      schema: {},
+
+    it("succeeds", () => {
+      expect(applied().result).toBe(true);
+    });
+
+    it("loads it as a remote change", () => {
+      expect(applied().merging).toEqual([true]);
+    });
+
+    it("loads the sanitised snapshot", () => {
+      expect(applied().load).toHaveBeenCalledWith({
+        store: { "asset:a": { id: "asset:a", typeName: "asset", type: "image", props: { src: null } } },
+        schema: {},
+      });
     });
   });
 
-  it("clears shapes, bindings and assets for an empty or unreadable file, as a remote change", () => {
-    const { store, log } = fakeStore([
-      { id: "document:document", typeName: "document" },
-      { id: "page:p", typeName: "page" },
-      { id: "shape:s", typeName: "shape" },
-      { id: "binding:b", typeName: "binding" },
-      { id: "asset:a", typeName: "asset" },
-      { id: "instance", typeName: "instance" },
-    ]);
-    const load = vi.fn();
-    expect(applySnapshot(store, null, load)).toBe(true);
-    expect(load).not.toHaveBeenCalled();
-    expect(log).toEqual(["remove shape:s,binding:b,asset:a merging=true"]);
+  describe("when the file is empty or unreadable", () => {
+    const cleared = () => {
+      const { store, log } = fakeStore([
+        { id: "document:document", typeName: "document" },
+        { id: "page:p", typeName: "page" },
+        { id: "shape:s", typeName: "shape" },
+        { id: "binding:b", typeName: "binding" },
+        { id: "asset:a", typeName: "asset" },
+        { id: "instance", typeName: "instance" },
+      ]);
+      const load = vi.fn();
+      return { result: applySnapshot(store, null, load), load, log };
+    };
+
+    it("succeeds", () => {
+      expect(cleared().result).toBe(true);
+    });
+
+    it("loads nothing", () => {
+      expect(cleared().load).not.toHaveBeenCalled();
+    });
+
+    it("clears shapes, bindings and assets as a remote change", () => {
+      expect(cleared().log).toEqual(["remove shape:s,binding:b,asset:a merging=true"]);
+    });
   });
 
-  it("reports a snapshot tldraw rejects", () => {
-    const { store } = fakeStore([]);
-    expect(applySnapshot(store, { store: {}, schema: {} }, () => { throw new Error("migration failed"); })).toBe(false);
+  describe("when tldraw rejects the snapshot", () => {
+    it("reports failure", () => {
+      const { store } = fakeStore([]);
+      expect(applySnapshot(store, { store: {}, schema: {} }, () => { throw new Error("migration failed"); })).toBe(false);
+    });
   });
 });
 
-describe("resolveInlineAsset", () => {
-  it("shows only data: URLs", () => {
+describe("Resolving an inline asset", () => {
+  it("shows a data: URL", () => {
     expect(resolveInlineAsset({ props: { src: "data:image/png;base64,AA==" } })).toBe("data:image/png;base64,AA==");
-    expect(resolveInlineAsset({ props: { src: "https://example.invalid/a.png" } })).toBeNull();
-    expect(resolveInlineAsset({ props: { src: "asset:abc" } })).toBeNull();
-    expect(resolveInlineAsset({ props: { src: null } })).toBeNull();
-    expect(resolveInlineAsset({ props: {} })).toBeNull();
+  });
+
+  describe("when the source is not a data: URL", () => {
+    it.each([
+      ["a web URL", { src: "https://example.invalid/a.png" }],
+      ["an asset reference", { src: "asset:abc" }],
+      ["null", { src: null }],
+      ["missing", {}],
+    ])("shows nothing for %s", (_what, props) => {
+      expect(resolveInlineAsset({ props })).toBeNull();
+    });
   });
 });
