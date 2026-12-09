@@ -22,6 +22,15 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+  # svelte-check, kept apart because it needs TypeScript 5 or 6 (see tools/svelte-check/package.json).
+  - package-ecosystem: "npm"
+    directory: "/tools/svelte-check"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # TypeScript 7 has no JavaScript API for svelte-check; move up once svelte-check supports it.
+      - dependency-name: "typescript"
+        versions: [">=7"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

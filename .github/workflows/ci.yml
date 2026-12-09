@@ -20,6 +20,23 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
 
+  svelte-check:
+    name: Svelte check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/svelte-check/package-lock.json
+      - run: npm ci
+      # Type errors and warnings in .svelte files, which tsc does not read. Runs svelte-check from tools/svelte-check
+      # (it needs TypeScript 6; the plugin builds with 7), against the plugin's own Svelte.
+      - run: npm run check:svelte
+
   test:
     name: Test
     runs-on: ubuntu-latest

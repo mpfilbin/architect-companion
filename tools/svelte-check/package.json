@@ -1,0 +1,9 @@
+{
+  "name": "architect-companion-svelte-check",
+  "private": true,
+  "description": "svelte-check, kept apart from the plugin: it needs TypeScript 5 or 6 (the plugin builds with TypeScript 7, which has no JavaScript API for it). Svelte is not installed here (see .npmrc): it comes from the plugin's own node_modules, so the check uses the plugin's Svelte.",
+  "devDependencies": {
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3"
+  }
+}

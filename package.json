@@ -13,6 +13,7 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && node scripts/check-bundle.mjs",
     "test": "vitest run",
     "typecheck": "tsc -noEmit -skipLibCheck",
+    "check:svelte": "npm ci --prefix tools/svelte-check --no-audit --no-fund --loglevel=error && tools/svelte-check/node_modules/.bin/svelte-check --workspace . --fail-on-warnings",
     "release": "bash scripts/release.sh",
     "test:coverage": "vitest run --coverage"
   },
