@@ -11,118 +11,241 @@ import { makeApp } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-describe("NewProjectModal", () => {
-  it("creates a project in the chosen folder", async () => {
-    const env = makeApp();
-    await env.vault.createFolder("Work");
-    const onCreated = vi.fn();
-    new NewProjectModal(env.app, onCreated).open();
-    settingNamed("Name").texts[0].change("Ledger");
-    await settingNamed("Location").buttons[0].click();
-    (modals.at(-1) as FolderSuggestModal).choose("Work");
-    expect(settingNamed("Location").desc).toBe("Work");
-    await settingNamed("Create").buttons[0].click();
-    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Work/ledger" }));
-    expect(modals[0].isOpen).toBe(false);
+describe("The New project dialog", () => {
+  describe("when a name and a location are chosen", () => {
+    const created = async () => {
+      const env = makeApp();
+      await env.vault.createFolder("Work");
+      const onCreated = vi.fn();
+      new NewProjectModal(env.app, onCreated).open();
+      settingNamed("Name").texts[0].change("Ledger");
+      await settingNamed("Location").buttons[0].click();
+      (modals.at(-1) as FolderSuggestModal).choose("Work");
+      return { onCreated, create: () => settingNamed("Create").buttons[0].click() };
+    };
+
+    it("shows the chosen location", async () => {
+      await created();
+      expect(settingNamed("Location").desc).toBe("Work");
+    });
+
+    it("creates the project in that folder", async () => {
+      const { onCreated, create } = await created();
+      await create();
+      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Work/ledger" }));
+    });
+
+    it("closes", async () => {
+      const { create } = await created();
+      await create();
+      expect(modals[0].isOpen).toBe(false);
+    });
   });
 
-  it("shows the error and stays open", async () => {
-    const env = makeApp();
-    const modal = new NewProjectModal(env.app, vi.fn());
-    modal.open();
-    await settingNamed("Create").buttons[0].click();
-    expect(notices).toEqual(["Project name is required"]);
-    expect(modal.isOpen).toBe(true);
+  describe("when the name is missing", () => {
+    const attempted = async () => {
+      const modal = new NewProjectModal(makeApp().app, vi.fn());
+      modal.open();
+      await settingNamed("Create").buttons[0].click();
+      return modal;
+    };
+
+    it("shows the error", async () => {
+      await attempted();
+      expect(notices).toEqual(["Project name is required"]);
+    });
+
+    it("stays open", async () => {
+      expect((await attempted()).isOpen).toBe(true);
+    });
   });
 });
 
-describe("InitProjectModal", () => {
-  it("defaults the name to the folder name", async () => {
-    const env = makeApp();
-    await env.vault.createFolder("Systems/Billing");
-    const onCreated = vi.fn();
-    new InitProjectModal(env.app, "Systems/Billing", onCreated).open();
-    expect(settingNamed("Name").texts[0].getValue()).toBe("Billing");
-    await settingNamed("Initialize").buttons[0].click();
-    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Systems/Billing" }));
+describe("The Initialize project dialog", () => {
+  describe("when it opens on a folder", () => {
+    const opened = async () => {
+      const env = makeApp();
+      await env.vault.createFolder("Systems/Billing");
+      const onCreated = vi.fn();
+      new InitProjectModal(env.app, "Systems/Billing", onCreated).open();
+      return onCreated;
+    };
+
+    it("defaults the name to the folder's name", async () => {
+      await opened();
+      expect(settingNamed("Name").texts[0].getValue()).toBe("Billing");
+    });
+
+    it("initializes the project in that folder", async () => {
+      const onCreated = await opened();
+      await settingNamed("Initialize").buttons[0].click();
+      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Systems/Billing" }));
+    });
   });
 });
 
-describe("EditDetailsModal", () => {
-  it("submits and closes only on success", async () => {
-    const env = makeApp();
-    const onSubmit = vi.fn(async () => false);
-    const modal = new EditDetailsModal(env.app, { name: "A", description: "B" }, onSubmit);
+describe("The Edit details dialog", () => {
+  const opened = (result: boolean) => {
+    const onSubmit = vi.fn(async () => result);
+    const modal = new EditDetailsModal(makeApp().app, { name: "A", description: "B" }, onSubmit);
     modal.open();
     settingNamed("Name").texts[0].change("A2");
-    await settingNamed("Save").buttons[0].click();
-    expect(onSubmit).toHaveBeenCalledWith("A2", "B");
-    expect(modal.isOpen).toBe(true);
-    onSubmit.mockResolvedValueOnce(true);
-    await settingNamed("Save").buttons[0].click();
-    expect(modal.isOpen).toBe(false);
+    return { onSubmit, modal, save: () => settingNamed("Save").buttons[0].click() };
+  };
+
+  describe("when saved", () => {
+    it("submits the name and description", async () => {
+      const { onSubmit, save } = opened(false);
+      await save();
+      expect(onSubmit).toHaveBeenCalledWith("A2", "B");
+    });
+  });
+
+  describe("when the submit fails", () => {
+    it("stays open", async () => {
+      const { modal, save } = opened(false);
+      await save();
+      expect(modal.isOpen).toBe(true);
+    });
+  });
+
+  describe("when the submit succeeds", () => {
+    it("closes", async () => {
+      const { modal, save } = opened(true);
+      await save();
+      expect(modal.isOpen).toBe(false);
+    });
   });
 });
 
-describe("ConfirmModal", () => {
-  it("confirms", async () => {
-    const env = makeApp();
+describe("The confirmation dialog", () => {
+  const opened = () => {
     const onConfirm = vi.fn();
-    const modal = new ConfirmModal(env.app, { title: "Delete?", message: "Gone.", confirmText: "Delete" }, onConfirm);
+    const modal = new ConfirmModal(makeApp().app, { title: "Delete?", message: "Gone.", confirmText: "Delete" }, onConfirm);
     modal.open();
-    expect(modal.contentEl.textContent).toContain("Gone.");
-    await settingNamed("Delete").buttons[1].click();
-    expect(onConfirm).toHaveBeenCalled();
-    expect(modal.isOpen).toBe(false);
+    return { onConfirm, modal, confirm: () => settingNamed("Delete").buttons[1].click() };
+  };
+
+  describe("when it opens", () => {
+    it("shows the message", () => {
+      expect(opened().modal.contentEl.textContent).toContain("Gone.");
+    });
+  });
+
+  describe("when the action is confirmed", () => {
+    it("runs the action", async () => {
+      const { onConfirm, confirm } = opened();
+      await confirm();
+      expect(onConfirm).toHaveBeenCalled();
+    });
+
+    it("closes", async () => {
+      const { modal, confirm } = opened();
+      await confirm();
+      expect(modal.isOpen).toBe(false);
+    });
   });
 });
 
-describe("confirmDiscard", () => {
-  it("resolves true on Discard and false on Cancel", async () => {
-    const env = makeApp();
-    const yes = confirmDiscard(env.app);
+describe("Confirming a discard", () => {
+  const asked = () => confirmDiscard(makeApp().app);
+
+  it("is titled Discard unsaved changes?", () => {
+    asked();
     expect(modals.at(-1)!.titleEl.textContent).toBe("Discard unsaved changes?");
+  });
+
+  it("says the edits have not been saved", () => {
+    asked();
     expect(modals.at(-1)!.contentEl.textContent).toContain("Your edits to this item have not been saved.");
+  });
+
+  it("resolves true on Discard", async () => {
+    const answer = asked();
     await settingNamed("Discard").buttons[1].click();
-    expect(await yes).toBe(true);
+    expect(await answer).toBe(true);
+  });
 
-    resetObsidianStandIn();
-    const no = confirmDiscard(env.app);
-    await settingNamed("Discard").buttons[0].click(); // Cancel
-    expect(await no).toBe(false);
+  it("resolves false on Cancel", async () => {
+    const answer = asked();
+    await settingNamed("Discard").buttons[0].click();
+    expect(await answer).toBe(false);
   });
 });
 
-describe("confirmAction", () => {
-  it("resolves with the user's choice", async () => {
-    const env = makeApp();
-    const yes = confirmAction(env.app, { title: "Replace?", message: "It exists.", confirmText: "Replace" });
+describe("Confirming an action", () => {
+  it("resolves true when the user confirms", async () => {
+    const answer = confirmAction(makeApp().app, { title: "Replace?", message: "It exists.", confirmText: "Replace" });
     await settingNamed("Replace").buttons[1].click();
-    expect(await yes).toBe(true);
+    expect(await answer).toBe(true);
   });
 });
 
-describe("ExportFormatModal", () => {
-  it("offers the formats and submits the chosen one", async () => {
-    const onsubmit = vi.fn(async () => true);
-    const modal = new ExportFormatModal(makeApp().app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG (vector)" }, { id: "png", label: "PNG (white background)" }], onsubmit });
-    modal.open();
-    expect(modal.titleEl.textContent).toBe("Export sketch");
-    expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (white background)"]);
-    settingNamed("Format").dropdowns[0].change("png");
-    await settingNamed("Export").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("png", "project");
-    expect(modal.isOpen).toBe(false);
-    expect(() => settingNamed("Save to")).toThrow();
+describe("The Export format dialog", () => {
+  const formats = [{ id: "svg", label: "SVG (vector)" }, { id: "png", label: "PNG (white background)" }];
+
+  describe("when saving outside the vault is not possible", () => {
+    const opened = () => {
+      const onsubmit = vi.fn(async () => true);
+      const modal = new ExportFormatModal(makeApp().app, { title: "Export sketch", formats, onsubmit });
+      modal.open();
+      return { onsubmit, modal };
+    };
+
+    it("is titled for what it exports", () => {
+      expect(opened().modal.titleEl.textContent).toBe("Export sketch");
+    });
+
+    it("offers the formats", () => {
+      opened();
+      expect([...settingNamed("Format").dropdowns[0].options.values()]).toEqual(["SVG (vector)", "PNG (white background)"]);
+    });
+
+    it("offers no choice of where to save", () => {
+      opened();
+      expect(() => settingNamed("Save to")).toThrow();
+    });
+
+    describe("and a format is exported", () => {
+      const exported = async () => {
+        const world = opened();
+        settingNamed("Format").dropdowns[0].change("png");
+        await settingNamed("Export").buttons[0].click();
+        return world;
+      };
+
+      it("submits it, saving to the project", async () => {
+        expect((await exported()).onsubmit).toHaveBeenCalledWith("png", "project");
+      });
+
+      it("closes", async () => {
+        expect((await exported()).modal.isOpen).toBe(false);
+      });
+    });
   });
 
-  it("offers where to save only when saving outside the vault is possible, and passes the choice on", async () => {
-    const onsubmit = vi.fn(async () => true);
-    new ExportFormatModal(makeApp().app, { title: "Export sketch", formats: [{ id: "svg", label: "SVG (vector)" }], saveOutside: true, help: "sketch.format", onsubmit }).open();
-    expect([...settingNamed("Save to").dropdowns[0].options.entries()]).toEqual([["project", "Project folder"], ["outside", "Choose a location…"]]);
-    expect(settingNamed("Save to").dropdowns[0].getValue()).toBe("project");
-    settingNamed("Save to").dropdowns[0].change("outside");
-    await settingNamed("Export").buttons[0].click();
-    expect(onsubmit).toHaveBeenCalledWith("svg", "outside");
+  describe("when saving outside the vault is possible", () => {
+    const opened = () => {
+      const onsubmit = vi.fn(async () => true);
+      new ExportFormatModal(makeApp().app, { title: "Export sketch", formats: formats.slice(0, 1), saveOutside: true, help: "sketch.format", onsubmit }).open();
+      return onsubmit;
+    };
+
+    it("offers the project folder or a chosen location", () => {
+      opened();
+      expect([...settingNamed("Save to").dropdowns[0].options.entries()]).toEqual([["project", "Project folder"], ["outside", "Choose a location…"]]);
+    });
+
+    it("preselects the project folder", () => {
+      opened();
+      expect(settingNamed("Save to").dropdowns[0].getValue()).toBe("project");
+    });
+
+    it("passes the choice on", async () => {
+      const onsubmit = opened();
+      settingNamed("Save to").dropdowns[0].change("outside");
+      await settingNamed("Export").buttons[0].click();
+      expect(onsubmit).toHaveBeenCalledWith("svg", "outside");
+    });
   });
 });
