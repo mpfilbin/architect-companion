@@ -19,6 +19,7 @@ import type {
   QualityDoc,
   QualityItem,
   Requirement,
+  ReportSelection,
   RequirementsDoc,
   RisksDoc,
   TradeoffNote,
@@ -69,6 +70,15 @@ export function normalizeMeta(value: unknown, folderPath: string): ProjectMeta {
     created: asString(value.created, new Date().toISOString()),
     updated: asString(value.updated, new Date().toISOString()),
     retiredIds: asStringList(value.retiredIds),
+    ...(isRecord(value.report) ? { report: normalizeReport(value.report) } : {}),
+  };
+}
+
+/** A kind with no list stays without one: that means "everything", which an empty list does not. */
+function normalizeReport(value: Record<string, unknown>): ReportSelection {
+  return {
+    ...(Array.isArray(value.diagrams) ? { diagrams: asStringList(value.diagrams) } : {}),
+    ...(Array.isArray(value.sketches) ? { sketches: asStringList(value.sketches) } : {}),
   };
 }
 

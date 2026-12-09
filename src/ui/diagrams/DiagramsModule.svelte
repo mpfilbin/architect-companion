@@ -3,6 +3,7 @@
   import { startersFor } from "../../domain/catalog";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import { isUnder } from "../../domain/folders";
+  import { isInReport } from "../../domain/report-inclusion";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
@@ -14,7 +15,9 @@
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
-  let diagrams = $derived($current ? project.store.listDiagrams() : []);
+  let diagrams = $derived(
+    $current ? project.store.listDiagrams().map((diagram) => ({ ...diagram, included: isInReport($current.snapshot.meta.report, "diagram", diagram.fileName) })) : [],
+  );
   let folders = $derived($current ? project.store.listFolders("diagrams") : []);
 
   /** The open item while its file moves to another folder; its editor is closed until the route follows. */
@@ -111,6 +114,7 @@
     ondeleteitem={deleteOne}
     ondeletefolder={deleteFolderWithItems}
     onmove={move}
+    onreport={(fileName, include) => void project.run((store) => store.setReportIncluded("diagram", fileName, include))}
     app={host.app}
   />
   <div class="ac-diagram-main">

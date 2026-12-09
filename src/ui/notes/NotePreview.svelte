@@ -27,13 +27,6 @@
 
   let body: HTMLElement;
   let owner: Component | null = null;
-  /** What the user just chose, until the list reports the same; the checkbox follows the note's own state otherwise. */
-  let chosen = $state<boolean | null>(null);
-  let inReport = $derived(chosen ?? note.inReport);
-  $effect(() => {
-    if (chosen !== null && note.inReport === chosen) chosen = null;
-  });
-
   /** Bumped by every render and by unmount; a render whose number is stale discards its output. */
   let generation = 0;
 
@@ -87,19 +80,6 @@
     if (target && !revealInExplorer(host.app, target)) new Notice("The file explorer is not available");
   }
 
-  async function toggleReport(event: Event): Promise<void> {
-    // currentTarget is cleared once the event has been dispatched, so keep the element for after the save.
-    const input = event.currentTarget as HTMLInputElement;
-    const include = input.checked;
-    chosen = include;
-    const result = await project.run((store) => store.setInReport(note.path, include));
-    // A failed save leaves the box as it was, so set the DOM back by hand.
-    if (!result.ok) {
-      chosen = null;
-      input.checked = note.inReport;
-    }
-  }
-
   async function unlink(): Promise<void> {
     const result = await project.run((store) => store.unlinkNote(note.path));
     if (result.ok) onclosed();
@@ -132,7 +112,6 @@
       <h3>{note.title}</h3>
       <span class="ac-muted">{note.path}</span>
     </div>
-    <label class="ac-note-in-report"><input type="checkbox" checked={inReport} onchange={toggleReport} /> Include in report</label>
   </div>
   <div class="ac-actions">
     <button class="ac-note-open" onclick={() => void open(false)}>Open</button>

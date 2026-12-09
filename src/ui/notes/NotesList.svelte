@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { App } from "obsidian";
+  import { Menu, type App } from "obsidian";
   import type { SvelteSet } from "svelte/reactivity";
   import { folderOf } from "../../domain/folders";
   import { filterNotes, type MissingNote, type NoteInfo } from "../../domain/notes";
@@ -22,6 +22,7 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    onreport,
     app,
   }: {
     notes: NoteInfo[];
@@ -44,6 +45,8 @@
     ondeleteitem: (fileName: string) => void;
     ondeletefolder: (folder: string) => void;
     onmove: (fileName: string, folder: string) => void;
+    /** Putting a note in the report or taking it out, given its vault path. */
+    onreport: (path: string, include: boolean) => void;
     app?: App;
   } = $props();
   let query = $state("");
@@ -52,8 +55,21 @@
   let linked = $derived(filterNotes(notes.filter((n) => n.source === "linked"), query));
   let gone = $derived(missing.filter((m) => m.linkpath.toLowerCase().includes(query.trim().toLowerCase())));
   let items = $derived(
-    project.map((note) => ({ fileName: note.path.slice(prefix.length), title: note.title, badge: note.inReport ? "In report" : undefined })),
+    project.map((note) => ({ fileName: note.path.slice(prefix.length), title: note.title, included: note.inReport })),
   );
+
+  function linkedMenu(event: MouseEvent, note: NoteInfo): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const menu = new Menu();
+    menu.addItem((entry) =>
+      entry
+        .setTitle(note.inReport ? "Remove from report" : "Include in report")
+        .setIcon(note.inReport ? "file-minus" : "file-check")
+        .onClick(() => onreport(note.path, !note.inReport)),
+    );
+    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+  }
   /** While searching, only the folders that hold a match. */
   let shown = $derived.by(() => {
     if (!searching) return folders;
@@ -77,9 +93,13 @@
     <h4>Linked from the vault</h4>
     {#if linked.length === 0 && gone.length === 0}<p class="ac-muted">No linked notes.</p>{/if}
     {#each linked as note (note.path)}
-      <button class="ac-style-row ac-note-row" class:is-active={note.path === active} title={note.path} onclick={() => onopen(note.path)}>
+      <button class="ac-style-row ac-note-row" class:is-active={note.path === active} title={note.path} onclick={() => onopen(note.path)} oncontextmenu={(event) => linkedMenu(event, note)}>
+        <span class="ac-item-icon" class:is-included={note.inReport}>
+          <Icon name="file-text" />
+          {#if note.inReport}<span class="ac-included-mark" aria-hidden="true"><Icon name="check" /></span><span class="ac-visually-hidden">In report: </span>{/if}
+        </span>
         <span class="ac-style-text">
-          <span class="ac-file-title"><strong>{note.title}</strong>{#if note.inReport}<span class="ac-badge ac-badge-blue ac-file-badge">In report</span>{/if}</span>
+          <span class="ac-file-title"><strong>{note.title}</strong></span>
           <span class="ac-muted">{note.folder || "Vault root"}</span>
         </span>
       </button>
@@ -113,6 +133,7 @@
   {ondeleteitem}
   {ondeletefolder}
   {onmove}
+  onreport={(fileName, include) => onreport(prefix + fileName, include)}
   {app}
   actions={linkButton}
   toolbar={search}

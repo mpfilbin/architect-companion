@@ -6,7 +6,7 @@
   import { MoveItemModal } from "../modals/MoveItemModal";
   import Icon from "./Icon.svelte";
 
-  type Item = { fileName: string; title: string; detail?: string; badge?: string };
+  type Item = { fileName: string; title: string; detail?: string; badge?: string; /** In the report: the icon wears a green check. */ included?: boolean };
 
   let {
     heading,
@@ -26,6 +26,7 @@
     ondeleteitem,
     ondeletefolder,
     onmove,
+    onreport,
     app,
     forceOpen = false,
     actions,
@@ -58,6 +59,8 @@
     ondeletefolder?: (folder: string) => void;
     /** Moving an item by dragging it; items can't be dragged without it. */
     onmove?: (fileName: string, folder: string) => void;
+    /** Putting an item in the report, or taking it out; right-click an item for this. The list shows which are in. */
+    onreport?: (fileName: string, include: boolean) => void;
     /** With `onmove`, gives each item a "Move to…" entry in its menu: moving without dragging, for the keyboard. */
     app?: App;
     /** Shows every folder open, whatever was closed: for a list narrowed by a search. */
@@ -88,8 +91,8 @@
   }
 
   /** Shows Obsidian's menu where the mouse is, or where the context-menu key was pressed. */
-  function showMenu(event: MouseEvent, entries: { label: string; icon: string; warning?: boolean; run?: () => void }[]): void {
-    const available = entries.filter((entry) => entry.run);
+  function showMenu(event: MouseEvent, entries: (false | undefined | { label: string; icon: string; warning?: boolean; run?: () => void })[]): void {
+    const available = entries.filter((entry): entry is { label: string; icon: string; warning?: boolean; run: () => void } => !!entry && !!entry.run);
     if (available.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
@@ -104,8 +107,13 @@
     menu.showAtPosition({ x: event.clientX, y: event.clientY });
   }
 
-  function itemMenu(event: MouseEvent, fileName: string): void {
+  function itemMenu(event: MouseEvent, fileName: string, included: boolean): void {
     showMenu(event, [
+      onreport && {
+        label: included ? "Remove from report" : "Include in report",
+        icon: included ? "file-minus" : "file-check",
+        run: () => onreport(fileName, !included),
+      },
       { label: "Rename…", icon: "pencil", run: onrenameitem && (() => onrenameitem(fileName)) },
       { label: "Move to…", icon: "folder-input", run: app && onmove && folders.length > 0 ? () => moveTo(app, fileName) : undefined },
       { label: `Delete ${noun}…`, icon: "trash-2", warning: true, run: ondeleteitem && (() => ondeleteitem(fileName)) },
@@ -223,9 +231,14 @@
       ondragstart={onmove ? (event) => dragStart(event, item.fileName) : undefined}
       ondragend={dragEnd}
       onclick={() => onopen(item.fileName)}
-      oncontextmenu={(event) => itemMenu(event, item.fileName)}
+      oncontextmenu={(event) => itemMenu(event, item.fileName, item.included === true)}
     >
-      {#if itemIcon}<span class="ac-item-icon"><Icon name={itemIcon} /></span>{/if}
+      {#if itemIcon}
+        <span class="ac-item-icon" class:is-included={item.included}>
+          <Icon name={itemIcon} />
+          {#if item.included}<span class="ac-included-mark" aria-hidden="true"><Icon name="check" /></span><span class="ac-visually-hidden">In report: </span>{/if}
+        </span>
+      {/if}
       <span class="ac-style-text">
         <span class="ac-file-title"><strong>{item.title}</strong>{#if item.badge}<span class="ac-badge ac-badge-blue ac-file-badge">{item.badge}</span>{/if}</span>
         {#if item.detail}<span class="ac-muted">{item.detail}</span>{/if}

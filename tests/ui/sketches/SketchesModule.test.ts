@@ -38,7 +38,7 @@ describe("SketchesModule", () => {
   it("lists sketches newest first with the app's empty state", async () => {
     const { target, onroute } = await setup(null);
     const rows = [...target.querySelectorAll<HTMLButtonElement>(".ac-sketch-row")];
-    expect(rows.map((r) => r.textContent?.trim())).toEqual(["New Board", "Old"]);
+    expect(rows.map((r) => r.querySelector("strong")?.textContent)).toEqual(["New Board", "Old"]);
     expect(target.textContent).toContain("No sketch open");
     expect(target.textContent).toContain("Freeform diagrams are saved as .tldr files in the project folder.");
     click(rows[1]);
@@ -247,5 +247,30 @@ describe("SketchesModule renaming and deleting from the list", () => {
     await vi.waitFor(() => expect(folder(target, "Plans")).toBeNull());
     expect(onroute).not.toHaveBeenCalled();
     expect(canvasShown(target)).toBe(true);
+  });
+});
+
+describe("SketchesModule: choosing sketches for the report", () => {
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-sketch-row")].find((r) => r.textContent?.includes(title))!;
+  const marked = (target: HTMLElement, title: string) => row(target, title).querySelector(".ac-included-mark [data-icon='check']") !== null;
+  function choose(el: Element, entry: string): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+    expect(menus.at(-1)!.items[0].title).toBe(entry);
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+
+  it("marks every sketch as in the report until a choice is made, then takes one out and puts it back from its menu", async () => {
+    const { env, target } = await setup(null);
+    expect([marked(target, "Old"), marked(target, "New Board")]).toEqual([true, true]);
+    choose(row(target, "Old"), "Remove from report");
+    await vi.waitFor(() => expect(marked(target, "Old")).toBe(false));
+    expect(marked(target, "New Board")).toBe(true);
+    expect(JSON.parse(env.vault.text("P/architect.json")!).report).toEqual({ sketches: ["new-board.tldr"] });
+    choose(row(target, "Old"), "Include in report");
+    await vi.waitFor(() => expect(marked(target, "Old")).toBe(true));
+    expect(JSON.parse(env.vault.text("P/architect.json")!).report.sketches.sort()).toEqual(["new-board.tldr", "old.tldr"]);
   });
 });
