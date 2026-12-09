@@ -4,12 +4,10 @@ import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import { diagramCompletions } from "../../../src/ui/diagrams/completions";
 
-/** Asks for completions at the end of `text`, or at the `|` in it. */
+/** Asks for completions at the end of `text`, where the cursor is as it is typed. */
 function complete(type: string, text: string, explicit = false): CompletionResult | null {
-  const pos = text.includes("|") ? text.indexOf("|") : text.length;
-  const doc = text.replace("|", "");
   const source = diagramCompletions(type)!;
-  return source(new CompletionContext(EditorState.create({ doc }), pos, explicit)) as CompletionResult | null;
+  return source(new CompletionContext(EditorState.create({ doc: text }), text.length, explicit)) as CompletionResult | null;
 }
 const labels = (result: CompletionResult | null, kind?: string) => (result?.options ?? []).filter((option) => !kind || option.type === kind).map((option) => option.label);
 
