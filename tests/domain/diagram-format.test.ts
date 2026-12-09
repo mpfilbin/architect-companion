@@ -104,6 +104,16 @@ describe("formatDiagram", () => {
   it("pretty-prints JSON and leaves broken JSON alone", () => {
     expect(formatDiagram("excalidraw", '{"a":[1]}')).toBe('{\n  "a": [\n    1\n  ]\n}\n');
     expect(formatDiagram("excalidraw", "{")).toBe("{");
+    // A string's own spaces and escapes are not layout.
+    expect(formatDiagram("excalidraw", '{"a":"x  \\" y"}')).toBe('{\n  "a": "x  \\" y"\n}\n');
+  });
+
+  it("leaves JSON alone when writing it again would change more than layout", () => {
+    const bigInteger = '{"id":12345678901234567890}';
+    expect(formatDiagram("excalidraw", bigInteger)).toBe(bigInteger);
+    const integerKeys = '{"a":1,"10":2,"2":3}';
+    expect(formatDiagram("excalidraw", integerKeys)).toBe(integerKeys);
+    expect(formatDiagram("excalidraw", '{"x":1.0}')).toBe('{"x":1.0}');
   });
 
   it("copies Structurizr text blocks as they are", () => {

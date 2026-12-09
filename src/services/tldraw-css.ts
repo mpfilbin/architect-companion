@@ -1,9 +1,10 @@
 export const TLDRAW_STYLE_ID = "ac-tldraw-css";
-let holders = 0;
+/** How many sketches use the style in each document. A tab moved to its own window has a document of its own. */
+const holders = new Map<Document, number>();
 
-/** tldraw's CSS is global; keep it in the document only while at least one sketch is mounted (spec §5.4). */
+/** tldraw's CSS is global to a document; keep it there only while at least one sketch in it is mounted (spec §5.4). */
 export function acquireTldrawCss(css: string, doc: Document = document): void {
-  holders += 1;
+  holders.set(doc, (holders.get(doc) ?? 0) + 1);
   if (doc.getElementById(TLDRAW_STYLE_ID)) return;
   const style = doc.createElement("style");
   style.id = TLDRAW_STYLE_ID;
@@ -12,11 +13,19 @@ export function acquireTldrawCss(css: string, doc: Document = document): void {
 }
 
 export function releaseTldrawCss(doc: Document = document): void {
-  holders = Math.max(0, holders - 1);
-  if (holders === 0) doc.getElementById(TLDRAW_STYLE_ID)?.remove();
+  const left = Math.max(0, (holders.get(doc) ?? 0) - 1);
+  if (left > 0) {
+    holders.set(doc, left);
+    return;
+  }
+  holders.delete(doc);
+  doc.getElementById(TLDRAW_STYLE_ID)?.remove();
 }
 
-export function removeTldrawCss(doc: Document = document): void {
-  holders = 0;
-  doc.getElementById(TLDRAW_STYLE_ID)?.remove();
+/** Removes the style regardless of the count: from one document, or from every document that has it. */
+export function removeTldrawCss(doc?: Document): void {
+  for (const each of doc ? [doc] : [...holders.keys(), document]) {
+    holders.delete(each);
+    each.getElementById(TLDRAW_STYLE_ID)?.remove();
+  }
 }

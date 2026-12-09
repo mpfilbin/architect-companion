@@ -95,9 +95,11 @@ const mounted = new Set<() => void>();
 
 /** The only bridge from Svelte to React/tldraw (spec §4). */
 export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIsland {
-  acquireTldrawCss(TLDRAW_CSS);
   el.classList.add("ac-sketch");
   const root: Root = createRoot(el);
+  // After createRoot: if that throws, nothing was acquired. In a popped-out window the style goes in that window's document.
+  const doc = el.ownerDocument;
+  acquireTldrawCss(TLDRAW_CSS, doc);
   let editor: Editor | null = null;
   // An update that arrives before the editor mounts (a reload from disk in the first moments) waits for it.
   let waiting: Partial<Pick<SketchIslandProps, "snapshot" | "colorScheme">> | null = null;
@@ -138,7 +140,7 @@ export function mountSketch(el: HTMLElement, props: SketchIslandProps): SketchIs
     if (!mounted.delete(teardown)) return;
     clearInterval(gateWatch);
     root.unmount();
-    releaseTldrawCss();
+    releaseTldrawCss(doc);
   };
   mounted.add(teardown);
 

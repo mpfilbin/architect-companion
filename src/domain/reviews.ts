@@ -46,9 +46,9 @@ export function blankReview(items: ComplianceReview[]): ComplianceReview {
   };
 }
 
-/** Reviews that found the work does not conform. */
+/** Reviews that found the work does not conform: done ones, as the report and the unrecorded findings count them. */
 export function nonCompliant(items: ComplianceReview[]): ComplianceReview[] {
-  return items.filter((item) => item.outcome === "non-compliant");
+  return items.filter((item) => item.status === "done" && item.outcome === "non-compliant");
 }
 
 /** A review that is done but never judged: it says nothing yet. */

@@ -223,7 +223,17 @@ export function fitPicture(width: number, height: number): { width: number; heig
 /** A vault-relative folder path with no empty, `.`, `..` or hidden parts. */
 export function isValidStencilFolder(value: string): boolean {
   if (typeof value !== "string" || value.trim() === "" || value.includes("\\") || value.startsWith("/")) return false;
-  return value.split("/").every((part) => part !== "" && !part.startsWith("."));
+  return value.split("/").every(isCreatableSegment);
+}
+
+/** Characters no file system the plugin runs on lets a name hold, and the device names Windows reserves. */
+const SEGMENT_FORBIDDEN = /[:*?"<>|\u0000-\u001f]/;
+const WINDOWS_DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i;
+
+/** A folder name the vault can create on every system: not hidden, no trailing space or dot, none of the above. */
+function isCreatableSegment(part: string): boolean {
+  if (part === "" || part.startsWith(".") || part.endsWith(".") || part !== part.trim()) return false;
+  return !SEGMENT_FORBIDDEN.test(part) && !WINDOWS_DEVICE.test(part);
 }
 
 /** The folder as the setting stores it (trimmed, no trailing slash), or null when it is not valid. */

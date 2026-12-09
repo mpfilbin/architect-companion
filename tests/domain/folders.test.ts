@@ -16,6 +16,8 @@ describe("folder paths", () => {
     expect(newFolderName("", "  Payments  ")).toBe("Payments");
     expect(newFolderName("Payments", "exports")).toBe("exports");
     expect(() => newFolderName("", "  ")).toThrow("Folder name is required");
+    for (const reserved of ["CON", "nul", "Com1", "lpt9", "aux.old"]) expect(() => newFolderName("", reserved), reserved).toThrow("reserved name on Windows");
+    expect(newFolderName("", "Console")).toBe("Console");
     for (const bad of ["a/b", "a\\b", "a:b", "a#b", "[a]", "a|b"]) expect(() => newFolderName("", bad), bad).toThrow("can't contain");
     for (const bad of [".a", "a.", ".."]) expect(() => newFolderName("", bad), bad).toThrow("start or end with a dot");
     expect(() => newFolderName("", "Exports")).toThrow("reserved");

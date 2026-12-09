@@ -27,13 +27,6 @@ export interface ProjectSummary {
   visionState: VisionState;
 }
 
-export interface RecentProject {
-  folderPath: string;
-  name: string;
-  openedAt: string;
-  missing: boolean;
-}
-
 /** What happens to a block between today (the baseline) and the target. */
 export type BlockState = "retained" | "changed" | "retired" | "new";
 /** The part of the architecture a block belongs to; empty when not set. */
@@ -335,31 +328,6 @@ export interface ArchitectureRisk {
 
 export interface RisksDoc {
   items: ArchitectureRisk[];
-}
-
-export interface DiagramInfo {
-  fileName: string;
-  title: string;
-  type: string;
-  updatedAt: string;
-}
-
-export interface DiagramDoc extends DiagramInfo {
-  source: string;
-}
-
-export interface SketchInfo {
-  fileName: string;
-  title: string;
-  updatedAt: string;
-}
-
-export interface SketchDoc extends SketchInfo {
-  snapshot: unknown;
-}
-
-export interface AppSettings {
-  krokiUrl: string;
 }
 
 /** The newest project format this version reads and writes. A project with a higher number opens read-only. */

@@ -19,6 +19,27 @@ describe("tldraw CSS injection", () => {
     expect(style()).toBeNull();
   });
 
+  it("keeps a count and a style tag for each document, as a popped-out window has its own", () => {
+    const popout = document.implementation.createHTMLDocument("popout");
+    acquireTldrawCss(".tl-x{}");
+    acquireTldrawCss(".tl-x{}", popout);
+    expect(popout.getElementById(TLDRAW_STYLE_ID)?.textContent).toBe(".tl-x{}");
+    releaseTldrawCss();
+    expect(style()).toBeNull();
+    expect(popout.getElementById(TLDRAW_STYLE_ID)).not.toBeNull();
+    releaseTldrawCss(popout);
+    expect(popout.getElementById(TLDRAW_STYLE_ID)).toBeNull();
+  });
+
+  it("removeTldrawCss with no document clears every document that has it", () => {
+    const popout = document.implementation.createHTMLDocument("popout");
+    acquireTldrawCss(".tl-x{}");
+    acquireTldrawCss(".tl-x{}", popout);
+    removeTldrawCss();
+    expect(style()).toBeNull();
+    expect(popout.getElementById(TLDRAW_STYLE_ID)).toBeNull();
+  });
+
   it("removeTldrawCss clears it regardless of the count", () => {
     acquireTldrawCss(".tl-x{}");
     acquireTldrawCss(".tl-x{}");

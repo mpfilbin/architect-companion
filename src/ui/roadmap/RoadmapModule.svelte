@@ -45,10 +45,11 @@
     {#if active === "roadmap"}<button class="ac-add-transition" onclick={() => addTransition(host, project, roadmap.transitions)}>Add transition</button>{/if}
     <button class="mod-cta ac-add" onclick={() => onroute("", active)}>Add work package</button>
   </div>
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "packages"}
     <WorkPackagesTab {project} onopen={(id) => onroute(id, "packages")} />
   {:else}
     <RoadmapTab {host} {project} onopen={(id) => onroute(id, "roadmap")} />
   {/if}
+  </Tabs>
 {/if}

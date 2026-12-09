@@ -14,6 +14,9 @@ export function warningsFor(risk: ArchitectureRisk): string[] {
   if (impactRank(residualImpact(risk)) < impactRank(initialImpact(risk)) && !risk.mitigation.trim()) {
     warnings.push("Residual impact is lower than the initial rating, but no mitigation is recorded.");
   }
+  if (impactRank(residualImpact(risk)) > impactRank(initialImpact(risk))) {
+    warnings.push("Residual impact is higher than the initial rating. Check the ratings: mitigation should not make a risk worse.");
+  }
   if (isOpen(risk) && residualClass(risk) === "unacceptable") {
     warnings.push(
       "Residual impact is Unacceptable. Record a further mitigation, or keep it open for a decision to proceed.",

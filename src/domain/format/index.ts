@@ -4,9 +4,34 @@ import { formatMermaid } from "./mermaid";
 import { formatPlantuml } from "./plantuml";
 import { formatXml } from "./xml";
 
+/** The JSON text without the whitespace between tokens (a string's own spaces stay), to compare two layouts of it. */
+function withoutLayout(text: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      out += char;
+      if (char === "\\") out += text[++i] ?? "";
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+      out += char;
+    } else if (char !== " " && char !== "\n" && char !== "\r" && char !== "\t") {
+      out += char;
+    }
+  }
+  return out;
+}
+
+/**
+ * Re-indents JSON. Parsing and writing it again can change more than layout (an integer past 2^53 loses digits, keys
+ * that look like integers move ahead of the others), so the result is used only when it has the same tokens.
+ */
 function formatJson(source: string): string {
   try {
-    return `${JSON.stringify(JSON.parse(source), null, 2)}\n`;
+    const formatted = `${JSON.stringify(JSON.parse(source), null, 2)}\n`;
+    return withoutLayout(formatted) === withoutLayout(source) ? formatted : source;
   } catch {
     return source;
   }

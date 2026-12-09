@@ -72,22 +72,6 @@ describe("RisksModule", () => {
     expect(process.target.querySelector(".ac-section .ac-adr-link")).toBeNull();
   });
 
-  it("renders a filtered register with a Clear bar", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P");
-    await env.vault.seed("P/risks/risks.json", `${JSON.stringify({ items: [risk("RSK-001"), risk("RSK-002", { initialEffect: "negligible" })] }, null, 2)}\n`);
-    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
-    await project.reload();
-    const target = render(RisksModule, {
-      host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, item: null, tab: "register", onroute: vi.fn(),
-      initialFilter: { stage: "initial", effect: "critical", frequency: "likely" },
-    });
-    expect(target.textContent).toContain("Showing initial risks rated Critical × Likely.");
-    expect(target.querySelectorAll("tbody tr")).toHaveLength(1);
-    click(target.querySelector<HTMLButtonElement>(".ac-clear-filter")!);
-    expect(target.querySelectorAll("tbody tr")).toHaveLength(2);
-  });
-
   it("shows Untitled for a nameless risk", async () => {
     const { target } = await setup([risk("RSK-001", { name: "" })]);
     expect(target.querySelector("tbody tr td:nth-child(2)")?.textContent).toBe("Untitled");

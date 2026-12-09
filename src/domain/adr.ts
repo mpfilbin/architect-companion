@@ -231,6 +231,18 @@ export function applySupersede(saved: Adr, all: Adr[]): Adr | null {
   return { ...target, status: "superseded", supersededBy: saved.id };
 }
 
+/**
+ * The decision to rewrite as no longer superseded, when `before` (a decision as it was saved) superseded one and `after`
+ * (what it is now, or null when it was deleted) no longer does. Only a decision that `before` itself superseded is put
+ * back, as accepted: the status it most likely had when it was superseded.
+ */
+export function releaseSupersede(before: Adr | undefined, after: Adr | null, all: Adr[]): Adr | null {
+  if (!before || !before.supersedes || (after && after.supersedes === before.supersedes)) return null;
+  const target = all.find((item) => item.id === before.supersedes && item.fileName !== before.fileName);
+  if (!target || target.status !== "superseded" || target.supersededBy !== before.id) return null;
+  return { ...target, status: "accepted", supersededBy: "" };
+}
+
 export function adrStatusColor(status: AdrStatus): "yellow" | "green" | "orange" | "secondary" {
   if (status === "accepted") return "green";
   if (status === "proposed") return "yellow";

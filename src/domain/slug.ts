@@ -23,5 +23,7 @@ export function slugify(input: string): string {
     .slice(0, 60)
     // The cut can land just after a dash.
     .replace(/-+$/, "");
+  // A Windows device name (`con`, `nul`, `com1`…) cannot be a file or folder name there, with or without an extension.
+  if (/^(con|prn|aux|nul|com\d|lpt\d)$/.test(slug)) return `${slug}-1`;
   return slug || "untitled";
 }

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { WorkspaceLeaf, notices, resetObsidianStandIn } from "obsidian";
+import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
 import { StoreRegistry } from "../../src/storage/StoreRegistry";
 import { makeApp, seedProject } from "../support/vault";
@@ -59,10 +59,130 @@ describe("WorkspaceView", () => {
     const env = makeApp();
     const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
     await view.onOpen();
+    await vi.waitFor(() => expect(view.contentEl.textContent).toContain("New project…"));
     flushSync();
-    expect(view.contentEl.textContent).toContain("New project…");
     expect(view.getDisplayText()).toBe("Architect Companion");
     await view.onClose();
+  });
+
+  it("does not draw the empty state over a project that setState already drew", async () => {
+    const env = makeApp();
+    await seedProject(env.vault, "P", "Payments");
+    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+    await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
+    await view.onOpen();
+    flushSync();
+    expect(view.contentEl.textContent).toContain("Decisions");
+    expect(view.contentEl.textContent).not.toContain("New project…");
+    await view.onClose();
+  });
+
+  describe("the view lifecycle of Obsidian: onOpen, then setState", () => {
+    it("draws the project once, and never the welcome screen first", async () => {
+      const env = makeApp();
+      await seedProject(env.vault, "P", "Payments");
+      const p = plugin(env.app);
+      const leaf = new WorkspaceLeaf(env.app);
+      leaf.viewFactory = (made) => new WorkspaceView(made as never, p as any);
+      await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "risks", item: null, tab: null } });
+      const view = leaf.view as WorkspaceView;
+      flushSync();
+      expect(view.contentEl.textContent).toContain("Risks");
+      expect(view.contentEl.querySelector(".ac-welcome")).toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 10)); // the fallback draw does not run over it
+      expect(view.contentEl.textContent).toContain("Risks");
+      expect(p.rememberProject).toHaveBeenCalledTimes(1);
+      await view.onClose();
+    });
+
+    it("draws the welcome screen after all when no state ever arrives", async () => {
+      const env = makeApp();
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      await view.onOpen();
+      await vi.waitFor(() => expect(view.contentEl.textContent).toContain("New project…"));
+      await view.onClose();
+    });
+
+    it("does not draw once closed", async () => {
+      const env = makeApp();
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      await view.onOpen();
+      await view.onClose();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(view.contentEl.textContent).toBe("");
+    });
+  });
+
+  describe("moving to another state while an editor has unsaved changes", () => {
+    async function dirtyView() {
+      const env = makeApp();
+      await seedProject(env.vault, "P", "Payments");
+      const p = plugin(env.app);
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
+      await view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
+      flushSync();
+      view.guard.register(() => true);
+      return { view, p };
+    }
+
+    it("asks first, as it must for history back and forward, and stays put on Cancel", async () => {
+      const { view } = await dirtyView();
+      const moving = view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
+      await vi.waitFor(() => expect(modals).toHaveLength(1));
+      await settingNamed("Discard").buttons[0].click();
+      await moving;
+      flushSync();
+      expect(view.getState()).toEqual({ projectPath: "P", module: "risks", item: null, tab: null });
+      await view.onClose();
+    });
+
+    it("moves on after Discard", async () => {
+      const { view } = await dirtyView();
+      const moving = view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
+      await vi.waitFor(() => expect(modals).toHaveLength(1));
+      await settingNamed("Discard").buttons[1].click();
+      await moving;
+      expect(view.getState().module).toBe("decisions");
+      await view.onClose();
+    });
+
+    it("does not ask a second time when the user already agreed through confirmLeave", async () => {
+      const { view } = await dirtyView();
+      const agreed = view.confirmLeave();
+      await vi.waitFor(() => expect(modals).toHaveLength(1));
+      await settingNamed("Discard").buttons[1].click();
+      expect(await agreed).toBe(true);
+      await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
+      expect(modals).toHaveLength(1);
+      expect(view.getState().module).toBe("decisions");
+      await view.onClose();
+    });
+
+    it("asks again for the next move; the agreement covers one", async () => {
+      const { view } = await dirtyView();
+      const agreed = view.confirmLeave();
+      await vi.waitFor(() => expect(modals).toHaveLength(1));
+      await settingNamed("Discard").buttons[1].click();
+      await agreed;
+      await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
+      resetObsidianStandIn();
+      const next = view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
+      await vi.waitFor(() => expect(modals).toHaveLength(1));
+      await settingNamed("Discard").buttons[0].click();
+      await next;
+      expect(view.getState().module).toBe("decisions");
+      await view.onClose();
+    });
+
+    it("does not ask for the same state again, or when nothing is unsaved", async () => {
+      const { view } = await dirtyView();
+      await view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
+      expect(modals).toHaveLength(0);
+      const clean = new WorkspaceView(new WorkspaceLeaf(makeApp().app), plugin(makeApp().app) as any);
+      await clean.setState({ projectPath: null }, {} as any);
+      expect(modals).toHaveLength(0);
+      await view.onClose();
+    });
   });
 
   it("opens a project, remembers it, and round-trips its state", async () => {

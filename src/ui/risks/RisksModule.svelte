@@ -16,14 +16,12 @@
     item,
     tab,
     onroute,
-    initialFilter = null,
   }: {
     host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
     onroute: (item: string | null, tab: string | null) => void;
-    initialFilter?: CellFilter | null;
   } = $props();
 
   const TABS = [
@@ -34,8 +32,7 @@
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
-  // svelte-ignore state_referenced_locally -- seed for the session-only filter
-  let filter = $state<CellFilter | null>(initialFilter);
+  let filter = $state<CellFilter | null>(null);
   let active = $derived(tab && TABS.some((t) => t.id === tab) ? tab : "register");
   let items = $derived($current?.snapshot.risks.items ?? []);
   let open = $derived(items.filter(isOpen));
@@ -66,7 +63,7 @@
         : `${unacceptable.length} open risks still have an unacceptable residual impact.`}{" "}Each needs a further mitigation, or an explicit decision to proceed.
     </div>
   {/if}
-  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)} />
+  <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
 
   {#if active === "register"}
     {#if filter}
@@ -110,4 +107,5 @@
   {:else}
     <ProcessTab />
   {/if}
+  </Tabs>
 {/if}

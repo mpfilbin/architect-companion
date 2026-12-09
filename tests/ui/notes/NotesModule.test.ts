@@ -168,6 +168,22 @@ describe("NotesModule folders, renaming and deleting", () => {
     expect(vault.text("P/notes/Kickoff.md")).toBe("# Kickoff\n");
   });
 
+  it("renames and moves the open note from its preview, without the right-click menu", async () => {
+    const { target, vault, onroute } = await setup("P/notes/Kickoff.md");
+    await vi.waitFor(() => expect(target.querySelector(".ac-note-preview")).not.toBeNull());
+    click(target.querySelector<HTMLButtonElement>(".ac-note-rename")!);
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Rename note");
+    expect(settingNamed("Name").texts[0].getValue()).toBe("Kickoff");
+    modals.at(-1)!.close();
+    resetObsidianStandIn();
+    click(target.querySelector<HTMLButtonElement>(".ac-note-move")!);
+    expect(modals.at(-1)!.titleEl.textContent).toBe("Move note");
+    settingNamed("Move to").dropdowns[0].setValue("meetings");
+    await settingNamed("Move").buttons[0].click();
+    await vi.waitFor(() => expect(vault.text("P/notes/meetings/Kickoff.md")).toBe("# Kickoff\n"));
+    await vi.waitFor(() => expect(onroute).toHaveBeenCalledWith("P/notes/meetings/Kickoff.md", null));
+  });
+
   it("follows the open note to its new path when it is renamed", async () => {
     const { target, onroute } = await setup("P/notes/Kickoff.md");
     await vi.waitFor(() => expect(target.querySelector(".ac-note-preview")).not.toBeNull());

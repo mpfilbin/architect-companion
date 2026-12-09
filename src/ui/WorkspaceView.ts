@@ -36,12 +36,21 @@ export function parseViewState(value: unknown): WorkspaceViewState {
   };
 }
 
+function sameTarget(a: WorkspaceViewState, b: WorkspaceViewState): boolean {
+  return a.projectPath === b.projectPath && a.module === b.module && a.item === b.item && a.tab === b.tab;
+}
+
 export class WorkspaceView extends ItemView {
   private viewState: WorkspaceViewState = parseViewState(null);
   private component: ReturnType<typeof mount> | null = null;
   private project: ProjectState | null = null;
   private stopWatching: (() => void) | null = null;
   private renderToken = 0;
+  /** Set when the user agreed to leave (see confirmLeave); the navigation that follows must not ask again. */
+  private leaveApproved = false;
+  private closed = false;
+  /** Whether a state has been drawn, so `onOpen` does not draw the empty one over (or ahead of) it. */
+  private drawn = false;
   /** The title the tab header was last drawn with, so it is redrawn when the project is renamed. */
   private shownTitle = "";
   readonly guard = new NavigationGuard();
@@ -76,16 +85,33 @@ export class WorkspaceView extends ItemView {
   }
 
   async setState(state: unknown, result: ViewStateResult): Promise<void> {
-    this.viewState = parseViewState(state);
+    const next = parseViewState(state);
+    const approved = this.leaveApproved;
+    this.leaveApproved = false;
+    // Obsidian's history (back and forward) and other plugins reach here without the plugin's own question.
+    if (!approved && this.project && !sameTarget(next, this.viewState) && !(await this.confirmLeave())) {
+      this.leaveApproved = false;
+      return;
+    }
+    this.leaveApproved = false;
+    this.viewState = next;
     await this.render();
     await super.setState(state, result);
   }
 
+  /**
+   * Obsidian calls this, and waits for it, before it gives the view its state, so drawing here would draw the welcome
+   * screen (and scan the vault for projects) just before the real state replaces it. The draw waits a moment instead,
+   * and does not happen at all if the state arrives first, as it does.
+   */
   async onOpen(): Promise<void> {
-    await this.render();
+    setTimeout(() => {
+      if (!this.drawn && !this.closed) void this.render();
+    }, 0);
   }
 
   async onClose(): Promise<void> {
+    this.closed = true;
     this.renderToken++;
     // Obsidian offers no veto here (closing the tab, quitting), so at least say what was lost.
     if (this.guard.hasUnsavedChanges()) new Notice(`Unsaved edits in ${this.getDisplayText()} were discarded.`);
@@ -102,8 +128,10 @@ export class WorkspaceView extends ItemView {
   }
 
   /** Asks before anything replaces this view's content while an editor has unsaved changes. */
-  confirmLeave(): Promise<boolean> {
-    return this.guard.confirm(() => confirmDiscard(this.app));
+  async confirmLeave(): Promise<boolean> {
+    const proceed = await this.guard.confirm(() => confirmDiscard(this.app));
+    this.leaveApproved = proceed;
+    return proceed;
   }
 
   private teardown(): void {
@@ -118,6 +146,7 @@ export class WorkspaceView extends ItemView {
   }
 
   private async render(): Promise<void> {
+    this.drawn = true;
     const token = ++this.renderToken;
     let project: ProjectState | null = null;
     let stopWatching: (() => void) | null = null;
@@ -189,6 +218,7 @@ export class WorkspaceView extends ItemView {
         });
       },
       persist: (route) => {
+        this.leaveApproved = false;
         this.viewState = { ...this.viewState, ...route };
         this.app.workspace.requestSaveLayout();
       },

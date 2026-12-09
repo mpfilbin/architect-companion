@@ -80,8 +80,13 @@
     ).open();
   }
 
+  let root: HTMLElement;
+  // The window this module is in, which is not the main one when its tab has been moved to its own window.
+  let ownWindow: Window | null = null;
+
   onMount(() => {
-    window.addEventListener("focus", onFocus);
+    ownWindow = root.ownerDocument.defaultView;
+    ownWindow?.addEventListener("focus", onFocus);
     // svelte-ignore state_referenced_locally -- the "" route (from the New diagram command) is handled once
     if (item === "") {
       onroute(null);
@@ -89,10 +94,10 @@
     }
   });
 
-  onDestroy(() => window.removeEventListener("focus", onFocus));
+  onDestroy(() => ownWindow?.removeEventListener("focus", onFocus));
 </script>
 
-<div class="ac-split ac-diagrams">
+<div class="ac-split ac-diagrams" bind:this={root}>
   <DiagramList
     {diagrams}
     {folders}

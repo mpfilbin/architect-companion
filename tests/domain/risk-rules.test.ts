@@ -16,6 +16,11 @@ describe("warningsFor", () => {
       "Residual impact is lower than the initial rating, but no mitigation is recorded.",
     ]);
   });
+  it("flags a residual rating that is worse than the initial one, which can only be a mistake", () => {
+    const worse = risk({ initialEffect: "negligible", initialFrequency: "unlikely", residualEffect: "critical", residualFrequency: "likely", mitigation: "Cache" });
+    expect(warningsFor(worse)[0]).toBe("Residual impact is higher than the initial rating. Check the ratings: mitigation should not make a risk worse.");
+    expect(warningsFor(risk({ residualEffect: "critical", residualFrequency: "likely" })).some((text) => text.includes("higher than the initial"))).toBe(false);
+  });
   it("flags an open unacceptable residual", () => {
     expect(warningsFor(risk())).toEqual([
       "Residual impact is Unacceptable. Record a further mitigation, or keep it open for a decision to proceed.",

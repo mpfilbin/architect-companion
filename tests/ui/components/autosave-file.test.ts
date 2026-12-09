@@ -74,4 +74,14 @@ describe("AutosaveFile", () => {
     expect(notices).toContain("Gone");
     void file;
   });
+
+  it("says unsaved edits were lost when the file is gone, as it may only have been renamed or moved", async () => {
+    const { env, project, file, onclose, setDraft } = await setup();
+    setDraft("typed\n");
+    file.changed();
+    await env.vault.delete(env.vault.getFileByPath(FILE)!);
+    await project.reload();
+    await vi.waitFor(() => expect(onclose).toHaveBeenCalled());
+    expect(notices).toContain("Gone. If it was renamed or moved, your latest edits were not saved.");
+  });
 });

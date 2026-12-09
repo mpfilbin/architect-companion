@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount } from "svelte";
-import { App, MarkdownRenderer, markdownRenders, resetObsidianStandIn } from "obsidian";
+import { App, Component, MarkdownRenderer, markdownRenders, resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
 import PreviewHarness from "./PreviewHarness.svelte";
@@ -126,6 +126,64 @@ describe("DiagramPreview", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps the last image, dimmed, while the next one renders, and shows no gap", async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    let calls = 0;
+    const request = vi.fn(async () => {
+      calls += 1;
+      if (calls === 2) await new Promise<void>((resolve) => (release = resolve));
+      return { status: 200, text: `<svg id="${calls}"/>`, arrayBuffer: enc(`<svg id="${calls}"/>`) };
+    });
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = document.body.appendChild(document.createElement("div"));
+    const api = mount(PreviewHarness, { target, props: { host, type: "d2", source: "a -> b" } } as never) as { set(t: string, s: string): void };
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
+    const first = target.querySelector("img")!.getAttribute("src");
+    api.set("d2", "a -> c");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(calls).toBe(2));
+    expect(target.querySelector("img")!.getAttribute("src")).toBe(first);
+    expect(target.querySelector(".ac-diagram-preview.is-rendering")).not.toBeNull();
+    release();
+    await vi.waitFor(() => expect(target.querySelector("img")!.getAttribute("src")).not.toBe(first));
+    expect(target.querySelector(".is-rendering")).toBeNull();
+  });
+
+  it("lets go of the Mermaid renderer's owner when the render fails", async () => {
+    vi.useFakeTimers();
+    const unload = vi.spyOn(Component.prototype, "unload");
+    vi.spyOn(MarkdownRenderer, "render").mockRejectedValue(new Error("Parse error"));
+    const { target } = setup("mermaid", "graph TD\nA-->", true);
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")?.textContent).toContain("Parse error"));
+    expect(unload).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it("follows the focus of the window it is in when its tab was moved to its own window", async () => {
+    vi.useFakeTimers();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const settings = { enabled: false, url: "https://kroki.io" };
+    const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => settings, request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = frame.contentDocument!.body;
+    mount(DiagramPreview, { target, props: { host, type: "plantuml", source: "@startuml\n@enduml" } } as never);
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(target.querySelector(".ac-kroki-off")).not.toBeNull();
+    settings.enabled = true;
+    window.dispatchEvent(new Event("focus")); // the main window: not this view's window
+    flushSync();
+    expect(target.querySelector(".ac-kroki-off")).not.toBeNull();
+    frame.contentWindow!.dispatchEvent(new Event("focus"));
+    flushSync();
+    expect(target.querySelector(".ac-kroki-off")).toBeNull();
+  });
+
   it("drops the previous image when a later render fails", async () => {
     vi.useFakeTimers();
     let ok = true;
@@ -144,9 +202,14 @@ describe("DiagramPreview", () => {
     expect(target.querySelector("img")).toBeNull();
   });
 
-  it("starts each new Kroki render fitted", async () => {
+  it("starts each new Kroki image fitted", async () => {
     vi.useFakeTimers();
-    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }))), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    let calls = 0;
+    const request = vi.fn(async () => {
+      calls += 1;
+      return { status: 200, text: `<svg id="${calls}"/>`, arrayBuffer: enc(`<svg id="${calls}"/>`) };
+    });
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
     const target = document.body.appendChild(document.createElement("div"));
     const api = mount(PreviewHarness, { target, props: { host, type: "d2", source: "a -> b" } } as never) as { set(t: string, s: string): void };
     flushSync();
@@ -160,8 +223,9 @@ describe("DiagramPreview", () => {
     api.set("d2", "a -> c");
     flushSync();
     await vi.advanceTimersByTimeAsync(700);
-    await vi.waitFor(() => expect(target.querySelector(".ac-zoom img")).not.toBeNull());
-    expect(target.querySelector(".is-zoomed")).toBeNull();
+    await vi.waitFor(() => expect(calls).toBe(2));
+    await vi.waitFor(() => expect(target.querySelector(".is-zoomed")).toBeNull());
+    expect(target.querySelector(".ac-zoom img")).not.toBeNull();
   });
 
   describe("fitting a Mermaid diagram to its room", () => {

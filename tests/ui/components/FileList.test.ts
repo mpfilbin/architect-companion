@@ -182,6 +182,16 @@ describe("FileList icons and renaming", () => {
     expect(onrenamefolder).toHaveBeenLastCalledWith("A");
   });
 
+  it("offers a delete button on each folder when it can be deleted, giving the folder's path", () => {
+    const ondeletefolder = vi.fn();
+    const target = render(FileList, { ...base, folders: ["A", "A/inner"], ondeletefolder });
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>(".ac-folder-delete")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Delete A", "Delete A / inner"]);
+    click(buttons[1]);
+    expect(ondeletefolder).toHaveBeenCalledWith("A/inner");
+    expect(render(FileList, base).querySelector(".ac-folder-delete")).toBeNull();
+  });
+
   it("has no rename button without a way to rename", () => {
     expect(render(FileList, base).querySelector(".ac-folder-rename")).toBeNull();
   });

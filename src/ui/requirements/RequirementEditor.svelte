@@ -72,7 +72,12 @@
 
   async function save(): Promise<void> {
     const wasNew = get(isNew);
-    const saved = await editor.save((store, value) => store.upsertRequirement(promoteIfQualified(value), { isNew: wasNew }), "Requirement saved");
+    // A captured requirement with nothing flagged becomes qualified, unless the user chose the status in this edit.
+    const started = get(editor.loaded)?.status ?? "captured";
+    const saved = await editor.save(
+      (store, value) => store.upsertRequirement(value.status === started ? promoteIfQualified(value) : value, { isNew: wasNew }),
+      "Requirement saved",
+    );
     if (saved && wasNew) onsaved(saved.id);
   }
 
@@ -88,11 +93,14 @@
 
   function setLinked(event: Event): void {
     const value = (event.currentTarget as HTMLSelectElement).value;
-    $draft.linkedCharacteristics = value ? [value] : [];
+    // Only the first is chosen here; others a hand-edited or imported file holds are kept, not replaced.
+    const others = $draft.linkedCharacteristics.slice(1);
+    $draft.linkedCharacteristics = value ? [value, ...others] : others;
   }
 
   const navigate = useNavigation();
   let linkedCharacteristic = $derived(characteristics.find((item) => item.id === $draft.linkedCharacteristics[0]));
+  let alsoLinked = $derived($draft.linkedCharacteristics.slice(1).map((linked) => characteristics.find((item) => item.id === linked)?.name ?? linked));
 </script>
 
 <div class="ac-module-header">
@@ -145,6 +153,9 @@
         <button class="ac-link ac-open-link" onclick={() => navigate("quality", linkedCharacteristic.id)}>Open</button>
       {/if}
     </div>
+    {#if alsoLinked.length > 0}
+      <span class="ac-muted ac-also-linked">Also linked: {alsoLinked.join(", ")}</span>
+    {/if}
   </label>
   <AdrLinksField
     {adrs}

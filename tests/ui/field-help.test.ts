@@ -19,8 +19,13 @@ import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
 import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
+import { chooseImportMode } from "../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
+import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";
+import { StencilNameModal } from "../../src/ui/sketches/StencilNameModal";
+import DateField from "../../src/ui/components/DateField.svelte";
 import { expectHelpIcon, expectSettingHelped } from "../support/field-help";
+import { render } from "../support/svelte";
 import { makeApp } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -56,6 +61,28 @@ describe("help icons", () => {
     icon.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(onclick).not.toHaveBeenCalled();
+  });
+
+  it("gives a form field its help as a description, so the field's name is its label alone", () => {
+    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
+    const input = target.querySelector<HTMLInputElement>("input")!;
+    const label = target.querySelector("label")!;
+    expect(input.getAttribute("aria-description")).toBe(FIELD_HELP["decision.date"]);
+    expect(label.textContent?.trim()).toBe("Date");
+    const icon = label.querySelector<HTMLElement>(".ac-help-icon")!;
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    expect(icon.getAttribute("tabindex")).toBeNull();
+  });
+
+  it("does not open the calendar when the help icon of a date field is clicked", () => {
+    const target = render(DateField, { label: "Date", help: "decision.date", name: "date" });
+    const input = target.querySelector<HTMLInputElement>("input")!;
+    const showPicker = vi.fn();
+    input.showPicker = showPicker;
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    target.querySelector(".ac-help-icon")!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(showPicker).not.toHaveBeenCalled();
   });
 
   it("marks a Setting row as a field, keeping its name", () => {
@@ -136,6 +163,18 @@ describe("dialogs", () => {
     new ExportReportModal(app, { pdfAvailable: true, onsubmit: vi.fn() }).open();
     expectDialog(["Format"], ["Export"]);
     expect(FIELD_HELP["export.destination"]).toMatch(/Save dialog/);
+  });
+
+  it("stencil dialogs: save, rename and import", () => {
+    const { app } = makeApp();
+    new StencilGroupModal(app, { title: "Save as stencil", groups: ["Mine"], defaultGroup: "Mine", askName: true, submitText: "Save", onsubmit: vi.fn() }).open();
+    expectDialog(["Name", "Group", "Existing group"], ["Save"]);
+    resetObsidianStandIn();
+    new StencilNameModal(app, { title: "Rename stencil", label: "Name", value: "A", submitText: "Rename", onsubmit: vi.fn() }).open();
+    expectDialog(["Name"], ["Rename"]);
+    resetObsidianStandIn();
+    void chooseImportMode(app, { shapesAvailable: true, suggestion: { mode: "pictures", reason: "Because." } });
+    expectDialog(["Import as"], ["Import"]);
   });
 
   it("offers a helped Save to field only where saving outside the vault can work", () => {

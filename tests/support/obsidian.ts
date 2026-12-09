@@ -152,12 +152,33 @@ export class TFolder extends TAbstractFile {
   }
 }
 
+type LifecycleView = { onOpen?(): Promise<void>; setState?(state: unknown, result: unknown): Promise<void> };
+
 export class WorkspaceLeaf {
   view: unknown = null;
   viewState: unknown = null;
+  /** Set by a test that wants the view lifecycle of the real thing: setViewState then makes the view as Obsidian does. */
+  viewFactory: ((leaf: WorkspaceLeaf) => unknown) | null = null;
+  headerUpdates = 0;
+  private opened = false;
   constructor(public app: App = new App()) {}
+  /**
+   * Records the state. With a `viewFactory` it also does what Obsidian's does: makes the view the first time, calls its
+   * `onOpen` once, then its `setState` with the state's own `state`.
+   */
   async setViewState(state: unknown): Promise<void> {
     this.viewState = state;
+    if (!this.viewFactory) return;
+    this.view ??= this.viewFactory(this);
+    const view = this.view as LifecycleView;
+    if (!this.opened) {
+      this.opened = true;
+      await view.onOpen?.();
+    }
+    await view.setState?.((state as { state?: unknown })?.state ?? {}, {});
+  }
+  updateHeader(): void {
+    this.headerUpdates += 1;
   }
   async openFile(file: TFile): Promise<void> {
     this.viewState = { type: "markdown", file: file.path };
@@ -247,7 +268,9 @@ export class Modal {
     modals.push(this);
     this.onOpen();
   }
+  /** Like Obsidian's: closing a modal that is already closed (Escape, then a button) does nothing. */
   close(): void {
+    if (!this.isOpen) return;
     this.isOpen = false;
     this.onClose();
   }

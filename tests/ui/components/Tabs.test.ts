@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createRawSnippet } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import ChoiceField from "../../../src/ui/components/ChoiceField.svelte";
 import Tabs from "../../../src/ui/components/Tabs.svelte";
@@ -36,6 +37,27 @@ describe("Tabs", () => {
     onselect.mockClear();
     expect(press("x").defaultPrevented).toBe(false);
     expect(onselect).not.toHaveBeenCalled();
+  });
+
+  it("ties each tab to a panel holding the content, which is named by the selected tab", () => {
+    const children = createRawSnippet(() => ({ render: () => "<p>Panel text</p>" }));
+    const tabs = [{ id: "a", label: "A" }, { id: "b", label: "B" }];
+    const target = render(Tabs, { tabs, active: "b", onselect: vi.fn(), children });
+    const buttons = [...target.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panel = target.querySelector<HTMLElement>('[role="tabpanel"]')!;
+    expect(panel.textContent).toContain("Panel text");
+    expect(buttons.map((button) => button.getAttribute("aria-controls"))).toEqual([panel.id, panel.id]);
+    expect(panel.getAttribute("aria-labelledby")).toBe(buttons[1].id);
+    expect(buttons[1].textContent?.trim()).toBe("B");
+    expect(new Set([buttons[0].id, buttons[1].id, panel.id]).size).toBe(3);
+  });
+
+  it("gives two tab groups on the page ids of their own", () => {
+    const children = createRawSnippet(() => ({ render: () => "<p>x</p>" }));
+    const tabs = [{ id: "a", label: "A" }];
+    const first = render(Tabs, { tabs, active: "a", onselect: vi.fn(), children });
+    const second = render(Tabs, { tabs, active: "a", onselect: vi.fn(), children });
+    expect(first.querySelector("[role=tabpanel]")!.id).not.toBe(second.querySelector("[role=tabpanel]")!.id);
   });
 
   it("wraps from the last tab to the first, and back", () => {

@@ -1,14 +1,19 @@
 <script lang="ts">
   import { FIELD_HELP, type FieldHelpKey } from "../field-help";
-  import { addHelpIcon } from "./help";
+  import { addHelpIcon, describeField } from "./help";
 
   /** A form field's label: bold text followed by a (?) icon whose tooltip says what the field collects. */
   let { label, help }: { label: string; help: FieldHelpKey } = $props();
   let icon: HTMLSpanElement;
 
   $effect(() => {
+    const text = FIELD_HELP[help];
     icon.replaceChildren();
-    addHelpIcon(icon, FIELD_HELP[help]);
+    addHelpIcon(icon, text, true);
+    // The help is the field's description, not part of its name.
+    const field = icon.closest<HTMLElement>("label, .ac-field");
+    const control = field ? describeField(field, text) : null;
+    return () => control?.removeAttribute("aria-description");
   });
 </script>
 

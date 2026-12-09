@@ -13,6 +13,7 @@ describe("notes index", () => {
   it("splits frontmatter from the body", () => {
     expect(splitFrontmatter("---\na: 1\n---\nBody\n")).toEqual({ yaml: "a: 1", body: "Body\n" });
     expect(splitFrontmatter("No frontmatter")).toEqual({ yaml: null, body: "No frontmatter" });
+    expect(splitFrontmatter("---\n---\nBody\n")).toEqual({ yaml: "", body: "Body\n" });
     expect(splitFrontmatter("---\r\na: 1\r\n---\r\n")).toEqual({ yaml: "a: 1", body: "" });
   });
 
@@ -40,6 +41,11 @@ describe("note file names", () => {
     expect(() => noteFileName("CON", () => false)).toThrow("reserved file name on Windows");
     expect(() => noteFileName("nul", () => false)).toThrow("reserved");
     expect(noteFileName("Console", () => false)).toBe("Console.md");
+    // One extension: a typed .md is that extension, and a .excalidraw name would be a drawing the list leaves out.
+    expect(noteFileName("Notes.md", () => false)).toBe("Notes.md");
+    expect(noteFileName("Notes.MD", () => false)).toBe("Notes.md");
+    expect(() => noteFileName("Design.excalidraw", () => false)).toThrow("drawing, not a note");
+    expect(() => noteFileName("Design.excalidraw.md", () => false)).toThrow("drawing, not a note");
     expect(noteFileName('a/b\\c*d?e"f<g>h|i#j^k[l]m', () => false)).toBe("abcdefghijklm.md");
     const taken = new Set(["Sync.md", "Sync 2.md"]);
     expect(noteFileName("Sync", (name) => taken.has(name))).toBe("Sync 3.md");

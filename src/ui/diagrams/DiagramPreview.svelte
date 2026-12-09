@@ -16,6 +16,8 @@
   let imageUrl = $state<string | null>(null);
   let error = $state<string | null>(null);
   let rendering = $state(false);
+  let root: HTMLElement;
+  let ownWindow: Window | null = null;
   let child: Component | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let ticket = 0;
@@ -54,28 +56,35 @@
       rendering = false;
       return;
     }
-    imageUrl = null;
+    // The last good image stays, dimmed, until the new one or an error arrives; blanking it made live editing jump.
     rendering = true;
+    let owner: Component | null = null;
     try {
       if (kind === "mermaid") {
-        const owner = new Component();
+        owner = new Component();
         owner.load();
-        const scratch = document.createElement("div");
+        const scratch = root.ownerDocument.createElement("div");
         await renderMermaidPreview(host.app, text, scratch, owner);
         if (mine !== ticket || !mermaidEl) {
           owner.unload();
+          owner = null;
           return;
         }
         dropChild();
         mermaidEl.replaceChildren(...Array.from(scratch.childNodes));
         child = owner;
+        owner = null;
         fitMermaid();
       } else {
         const svg = await host.plugin.kroki.svg(kind, text);
         if (mine === ticket) imageUrl = svgToDataUrl(svg);
       }
     } catch (failure) {
-      if (mine === ticket) error = errorText(failure);
+      owner?.unload();
+      if (mine === ticket) {
+        error = errorText(failure);
+        imageUrl = null;
+      }
     } finally {
       if (mine === ticket) rendering = false;
     }
@@ -130,17 +139,20 @@
     });
   });
 
-  onMount(() => window.addEventListener("focus", onFocus));
+  onMount(() => {
+    ownWindow = root.ownerDocument.defaultView;
+    ownWindow?.addEventListener("focus", onFocus);
+  });
 
   onDestroy(() => {
-    window.removeEventListener("focus", onFocus);
+    ownWindow?.removeEventListener("focus", onFocus);
     if (timer !== null) clearTimeout(timer);
     ticket += 1;
     dropChild();
   });
 </script>
 
-<div class="ac-diagram-preview">
+<div class="ac-diagram-preview" class:is-rendering={rendering} bind:this={root}>
   {#if krokiOff}
     <div class="ac-callout ac-callout-orange ac-kroki-off">
       <span>Rendering {diagramTypeLabel(type)} needs Kroki. Enable it in Settings → Architect Companion.</span>
@@ -152,7 +164,7 @@
     {#if isMermaid}
       <div class="ac-mermaid" bind:this={mermaidEl}></div>
     {:else if imageUrl}
-      <ZoomableImage src={imageUrl} alt="Rendered diagram" />
+      {#key imageUrl}<ZoomableImage src={imageUrl} alt="Rendered diagram" />{/key}
     {/if}
   {/if}
 </div>

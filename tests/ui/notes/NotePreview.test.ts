@@ -10,7 +10,7 @@ import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
 
-async function setup(path: string) {
+async function setup(path: string, extra: Record<string, unknown> = {}) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/notes/Kickoff.md", "# Kickoff\nHello\n");
@@ -22,7 +22,7 @@ async function setup(path: string) {
   const note = notes.find((n) => n.path === path)!;
   const onclosed = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), confirmLeave: async () => true };
-  const target = render(NotePreview, { host, project, note, onclosed });
+  const target = render(NotePreview, { host, project, note, onclosed, ...extra });
   await vi.waitFor(() => expect(markdownRenders.length).toBeGreaterThan(0));
   return { ...env, project, target, onclosed };
 }
@@ -80,6 +80,25 @@ describe("NotePreview", () => {
     await vi.waitFor(() => expect(project.store.setInReport).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(toggle.checked).toBe(false);
+  });
+
+  it("offers Rename and Move for a project note when it can be given them, and calls them", async () => {
+    const onrename = vi.fn();
+    const onmove = vi.fn();
+    const { target } = await setup("P/notes/Kickoff.md", { onrename, onmove });
+    click(target.querySelector<HTMLButtonElement>(".ac-note-rename")!);
+    click(target.querySelector<HTMLButtonElement>(".ac-note-move")!);
+    expect(onrename).toHaveBeenCalledTimes(1);
+    expect(onmove).toHaveBeenCalledTimes(1);
+    const plain = await setup("P/notes/Kickoff.md");
+    expect(plain.target.querySelector(".ac-note-rename")).toBeNull();
+    expect(plain.target.querySelector(".ac-note-move")).toBeNull();
+  });
+
+  it("has neither Rename nor Move for a linked note, which belongs elsewhere in the vault", async () => {
+    const { target } = await setup("Team/Weekly.md", { onrename: vi.fn(), onmove: vi.fn() });
+    expect(target.querySelector(".ac-note-rename")).toBeNull();
+    expect(target.querySelector(".ac-note-move")).toBeNull();
   });
 
   it("offers Unlink for a linked note, not Delete", async () => {

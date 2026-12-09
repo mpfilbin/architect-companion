@@ -1,5 +1,6 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { fieldHelp } from "../components/help";
 
 /** The mode a library import suggests: one or the other. */
 export type SuggestedMode = "pictures" | "shapes";
@@ -20,7 +21,7 @@ class ImportModeModal extends FormModal {
 
   onOpen(): void {
     this.titleEl.setText("Import library");
-    new Setting(this.contentEl).setName("Import as").addDropdown((dropdown) => {
+    fieldHelp(new Setting(this.contentEl).setName("Import as"), "stencil.importMode").addDropdown((dropdown) => {
       dropdown.addOption("pictures", "Pictures (exact look)");
       if (this.options.shapesAvailable) {
         dropdown.addOption("shapes", "Editable shapes");

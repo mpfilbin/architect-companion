@@ -1,6 +1,22 @@
 <script lang="ts">
-  let { tabs, active, onselect }: { tabs: { id: string; label: string }[]; active: string; onselect: (id: string) => void } =
-    $props();
+  import type { Snippet } from "svelte";
+
+  let {
+    tabs,
+    active,
+    onselect,
+    children,
+  }: {
+    tabs: { id: string; label: string }[];
+    active: string;
+    onselect: (id: string) => void;
+    /** The selected tab's panel: wrapped in a tabpanel that the tabs control and are named by. */
+    children?: Snippet;
+  } = $props();
+
+  // Unique per instance, so two workspaces open at once do not share ids.
+  const base = `ac-tabs-${Math.random().toString(36).slice(2, 8)}`;
+  const tabId = (id: string): string => `${base}-tab-${id}`;
 
   /** The tab pattern's keys: the arrows, Home and End move to a tab and select it; only the selected tab is a tab stop. */
   function onkeydown(event: KeyboardEvent): void {
@@ -21,9 +37,11 @@
   {#each tabs as tab (tab.id)}
     <button
       role="tab"
+      id={tabId(tab.id)}
       class="ac-tab"
       class:is-active={tab.id === active}
       aria-selected={tab.id === active}
+      aria-controls="{base}-panel"
       tabindex={tab.id === active ? 0 : -1}
       onclick={() => onselect(tab.id)}
     >
@@ -31,3 +49,8 @@
     </button>
   {/each}
 </div>
+{#if children}
+  <div class="ac-tabpanel" role="tabpanel" id="{base}-panel" aria-labelledby={tabId(active)}>
+    {@render children()}
+  </div>
+{/if}

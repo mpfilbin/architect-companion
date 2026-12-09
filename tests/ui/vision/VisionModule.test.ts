@@ -103,6 +103,19 @@ describe("VisionModule", () => {
     expect(target.querySelector(".ac-project-row")).toBeNull();
   });
 
+  it("says so when the filter matches nobody any more, instead of showing an empty table", async () => {
+    const { target, env, state } = await mountModule({ stakeholders: register }, "stakeholders");
+    click(target.querySelector<HTMLButtonElement>(".ac-heat-cell[data-influence=low][data-interest=high]")!);
+    expect(names(target)).toEqual(["Clerk"]);
+    await env.vault.seed(STAKEHOLDERS, JSON.stringify({ items: register.filter((item: { name: string }) => item.name !== "Clerk") }));
+    await state.reload();
+    flushSync();
+    expect(names(target)).toEqual([]);
+    expect(target.textContent).toContain("No stakeholders match");
+    click(target.querySelector<HTMLButtonElement>(".ac-clear-filter")!);
+    expect(target.textContent).not.toContain("No stakeholders match");
+  });
+
   it("opens the stakeholder editor for an item", async () => {
     const { target } = await mountModule({ stakeholders: register }, "stakeholders", "STK-002");
     expect(target.querySelector("h2")?.textContent).toBe("STK-002");

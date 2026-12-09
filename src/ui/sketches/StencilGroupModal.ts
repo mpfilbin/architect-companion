@@ -1,5 +1,6 @@
 import { Setting, type App, type TextComponent } from "obsidian";
 import { FormModal } from "../modals/FormModal";
+import { fieldHelp } from "../components/help";
 import { markRequired } from "../components/required";
 import { cleanName } from "../../domain/stencils";
 
@@ -29,19 +30,19 @@ export class StencilGroupModal extends FormModal {
   onOpen(): void {
     this.titleEl.setText(this.options.title);
     if (this.options.askName) {
-      new Setting(this.contentEl).setName("Name").addText((text) => {
+      fieldHelp(new Setting(this.contentEl).setName("Name"), "stencil.name").addText((text) => {
         text.setPlaceholder("Order service").onChange((value) => (this.name = value));
         markRequired(text.inputEl, (value) => cleanName(value) !== null);
       });
     }
     let groupField: TextComponent | null = null;
-    new Setting(this.contentEl).setName("Group").addText((text) => {
+    fieldHelp(new Setting(this.contentEl).setName("Group"), "stencil.group").addText((text) => {
       groupField = text;
       text.setValue(this.group).onChange((value) => (this.group = value));
       markRequired(text.inputEl, (value) => cleanName(value) !== null);
     });
     if (this.options.groups.length > 0) {
-      new Setting(this.contentEl).setName("Existing group").addDropdown((dropdown) => {
+      fieldHelp(new Setting(this.contentEl).setName("Existing group"), "stencil.existingGroup").addDropdown((dropdown) => {
         dropdown.addOption("", "Choose…");
         for (const group of this.options.groups) dropdown.addOption(group, group);
         dropdown.setValue("").onChange((value) => {

@@ -8,12 +8,31 @@
   import { openInNewTab, revealInExplorer } from "../obsidian-actions";
   import type { ProjectState } from "../state";
 
-  let { host, project, note, onclosed }: { host: WorkspaceHost; project: ProjectState; note: NoteInfo; onclosed: () => void } = $props();
+  let {
+    host,
+    project,
+    note,
+    onclosed,
+    onrename,
+    onmove,
+  }: {
+    host: WorkspaceHost;
+    project: ProjectState;
+    note: NoteInfo;
+    onclosed: () => void;
+    /** Renaming and moving a project note, for the actions row; each button is shown only when it is given. */
+    onrename?: () => void;
+    onmove?: () => void;
+  } = $props();
 
   let body: HTMLElement;
   let owner: Component | null = null;
-  // svelte-ignore state_referenced_locally -- the preview is keyed on the note, so these are fixed
-  let inReport = $state(note.inReport);
+  /** What the user just chose, until the list reports the same; the checkbox follows the note's own state otherwise. */
+  let chosen = $state<boolean | null>(null);
+  let inReport = $derived(chosen ?? note.inReport);
+  $effect(() => {
+    if (chosen !== null && note.inReport === chosen) chosen = null;
+  });
 
   /** Bumped by every render and by unmount; a render whose number is stale discards its output. */
   let generation = 0;
@@ -72,10 +91,13 @@
     // currentTarget is cleared once the event has been dispatched, so keep the element for after the save.
     const input = event.currentTarget as HTMLInputElement;
     const include = input.checked;
+    chosen = include;
     const result = await project.run((store) => store.setInReport(note.path, include));
-    if (result.ok) inReport = include;
-    // A failed save leaves the box as it was: `inReport` is unchanged, so set the DOM back by hand.
-    else input.checked = inReport;
+    // A failed save leaves the box as it was, so set the DOM back by hand.
+    if (!result.ok) {
+      chosen = null;
+      input.checked = note.inReport;
+    }
   }
 
   async function unlink(): Promise<void> {
@@ -119,6 +141,8 @@
     {#if note.source === "linked"}
       <button class="ac-note-unlink" onclick={() => void unlink()}>Unlink</button>
     {:else}
+      {#if onrename}<button class="ac-note-rename" onclick={onrename}>Rename</button>{/if}
+      {#if onmove}<button class="ac-note-move" onclick={onmove}>Move…</button>{/if}
       <button class="ac-note-delete mod-warning" onclick={() => void remove()}>Delete</button>
     {/if}
   </div>

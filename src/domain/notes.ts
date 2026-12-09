@@ -29,12 +29,13 @@ export interface MissingNote {
   inReport: boolean;
 }
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+// The properties block may be empty (`---` straight after `---`), as the decisions' reader also accepts.
+const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/;
 
 export function splitFrontmatter(text: string): { yaml: string | null; body: string } {
   const match = FRONTMATTER.exec(text);
   if (!match) return { yaml: null, body: text };
-  return { yaml: match[1], body: text.slice(match[0].length) };
+  return { yaml: match[1] ?? "", body: text.slice(match[0].length) };
 }
 
 const WIKILINK = /^\s*\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]\s*$/;
@@ -74,8 +75,11 @@ const MAX_NOTE_NAME = 100;
 
 /** A readable file name from a typed title; " 2", " 3", … on a clash. */
 export function noteFileName(title: string, taken: (name: string) => boolean): string {
-  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE_NAME).trim();
+  // A typed ".md" is the extension, not part of the name; the file gets one extension, as Obsidian's own do.
+  const base = title.replace(ILLEGAL, "").replace(/\s+/g, " ").trim().replace(/\.md$/i, "").trim().slice(0, MAX_NOTE_NAME).trim();
   if (!base) throw new Error("Note name is required");
+  // `Design.excalidraw.md` is an Excalidraw drawing to Obsidian, which the Notes list leaves out, so it would never appear.
+  if (/\.excalidraw$/i.test(base)) throw new Error("Note names can't end in .excalidraw: that is a drawing, not a note");
   if (base.startsWith(".")) throw new Error("Note name can't start with a dot");
   if (RESERVED_NAME.test(base)) throw new Error(`"${base}" is a reserved file name on Windows; choose another`);
   let name = `${base}.md`;
