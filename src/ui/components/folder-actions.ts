@@ -8,12 +8,19 @@ import { RenameFolderModal } from "../modals/RenameFolderModal";
 import { RenameItemModal } from "../modals/RenameItemModal";
 import type { ProjectState } from "../state";
 
-export function openNewFolder(host: WorkspaceHost, project: ProjectState, module: FolderModule): void {
-  new NewFolderModal(host.app, project.store.listFolders(module), async (parent, name) => {
-    const result = await project.run((store) => store.createFolder(module, parent, name));
-    if (result.ok) revealFolder(project.closedFolders[module], parent);
-    return result.ok;
-  }, module !== "notes").open();
+/** The New folder dialog, inside `parent` to begin with ("" for the top level). The folder it goes in is opened. */
+export function openNewFolder(host: WorkspaceHost, project: ProjectState, module: FolderModule, parent = ""): void {
+  new NewFolderModal(
+    host.app,
+    project.store.listFolders(module),
+    async (chosen, name) => {
+      const result = await project.run((store) => store.createFolder(module, chosen, name));
+      if (result.ok) revealFolder(project.closedFolders[module], chosen);
+      return result.ok;
+    },
+    module !== "notes",
+    parent,
+  ).open();
 }
 
 export interface MoveRequest {

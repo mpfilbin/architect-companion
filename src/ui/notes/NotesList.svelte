@@ -36,7 +36,7 @@
     /** A note's vault path, or a missing entry. */
     onopen: (key: string) => void;
     onnew: (folder: string) => void;
-    onnewfolder: () => void;
+    onnewfolder: (parent: string) => void;
     onlink: () => void;
     /** These take a path under the notes folder, as the folder actions do. */
     onrenamefolder: (folder: string) => void;

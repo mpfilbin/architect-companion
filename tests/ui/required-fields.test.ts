@@ -206,6 +206,21 @@ describe("fields that must hold a valid value, not just some value", () => {
     }
   });
 
+  it("a new folder starts inside the folder it was asked for, and at the top level when that folder is gone", () => {
+    const onsubmit = vi.fn(async () => true);
+    new NewFolderModal(app(), ["Payments", "Payments/Cards"], onsubmit, true, "Payments/Cards").open();
+    expect(settingNamed("Inside").dropdowns[0].value).toBe("Payments/Cards");
+    // "exports" is only reserved at the top level, and this starts inside a folder.
+    typeInto("Name", "exports");
+    expect(state(input("Name"))).toEqual(PLAIN);
+    typeInto("Name", "Refunds");
+    void settingNamed("Create").buttons[0].click();
+    expect(onsubmit).toHaveBeenCalledWith("Payments/Cards", "Refunds");
+    resetObsidianStandIn();
+    new NewFolderModal(app(), ["Payments"], vi.fn(), true, "Gone").open();
+    expect(settingNamed("Inside").dropdowns[0].value).toBe("");
+  });
+
   it("the reserved folder name is only red at the top level, and the field re-checks when the parent changes", () => {
     new NewFolderModal(app(), ["Payments"], vi.fn()).open();
     typeInto("Name", "exports");

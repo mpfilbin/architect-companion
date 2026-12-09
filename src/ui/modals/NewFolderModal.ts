@@ -7,16 +7,20 @@ import { fieldHelp } from "../components/help";
 
 export class NewFolderModal extends FormModal {
   private name = "";
-  private parent = "";
+  private parent: string;
   private submitting = false;
 
+  /** `parent` is the folder chosen for Inside to begin with ("" for the top level), such as a folder right-clicked. */
   constructor(
     app: App,
     private readonly folders: string[],
     private readonly onsubmit: (parent: string, name: string) => Promise<boolean>,
     private readonly exportsReserved = true,
+    parent = "",
   ) {
     super(app);
+    // A folder that is not in the list (gone meanwhile) starts at the top level, as the list would show it.
+    this.parent = folders.includes(parent) ? parent : "";
   }
 
   onOpen(): void {

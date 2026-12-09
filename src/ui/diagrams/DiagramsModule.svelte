@@ -105,7 +105,7 @@
     active={item}
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
-    onnewfolder={() => openNewFolder(host, project, "diagrams")}
+    onnewfolder={(parent) => openNewFolder(host, project, "diagrams", parent)}
     onrenamefolder={renameFolder}
     onrenameitem={renameItem}
     ondeleteitem={deleteOne}
