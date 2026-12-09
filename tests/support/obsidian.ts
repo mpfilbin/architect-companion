@@ -94,6 +94,18 @@ export class Notice {
 }
 
 export class App {
+  /** The app's own hotkeys, the parent of a scope a view pushes. */
+  scope = new Scope();
+  /** The scope stack: the last pushed is asked first. */
+  keymap = {
+    scopes: [] as Scope[],
+    pushScope(scope: Scope): void {
+      this.scopes.push(scope);
+    },
+    popScope(scope: Scope): void {
+      this.scopes = this.scopes.filter((pushed) => pushed !== scope);
+    },
+  };
   workspace: any = {};
   vault: any = {};
   fileManager: any = {};
@@ -253,6 +265,7 @@ export class PluginSettingTab {
 
 /** The keys a dialog listens for. As in Obsidian, a handler that returns false has dealt with the key press. */
 export class Scope {
+  constructor(public parent?: Scope) {}
   handlers: { modifiers: string[]; key: string | null; handler: (event: KeyboardEvent) => unknown }[] = [];
   register(modifiers: string[], key: string | null, handler: (event: KeyboardEvent) => unknown): unknown {
     const entry = { modifiers, key, handler };
@@ -260,8 +273,8 @@ export class Scope {
     return entry;
   }
   /** Test helper: presses a key with no modifiers. Returns what the handler returned, or undefined when none is listening. */
-  press(key: string, event: KeyboardEvent): unknown {
-    const entry = this.handlers.find((candidate) => candidate.key === key && candidate.modifiers.length === 0);
+  press(key: string, event: KeyboardEvent, modifiers: string[] = []): unknown {
+    const entry = this.handlers.find((candidate) => candidate.key === key && candidate.modifiers.join() === modifiers.join());
     return entry?.handler(event);
   }
 }

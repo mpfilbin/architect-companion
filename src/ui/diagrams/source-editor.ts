@@ -1,9 +1,22 @@
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
+import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from "@codemirror/commands";
 import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
-import { Annotation, EditorState, RangeSetBuilder, type Text } from "@codemirror/state";
-import { Decoration, EditorView, keymap, lineNumbers, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { Annotation, EditorSelection, EditorState, RangeSet, RangeSetBuilder, StateEffect, StateField, type Text } from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  GutterMarker,
+  gutterLineClass,
+  keymap,
+  lineNumbers,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { normalizeLineEndings } from "../../domain/diagrams";
-import { diagramSyntax } from "./syntax";
+import type { ClaimKeys } from "./claim-keys";
+import { diagramComments, diagramSyntax } from "./syntax";
 
 /**
  * The diagram source editor on Obsidian's own CodeMirror 6 (the @codemirror and @lezer packages are external in
@@ -84,6 +97,52 @@ function changesTo(doc: Text, text: string): { from: number; to: number; insert:
   });
 }
 
+/** Sets the line a diagram error is about (counted from 1), or clears it with null. */
+const setErrorLine = StateEffect.define<number | null>();
+const ERROR_LINE = Decoration.line({ class: "ac-source-error-line" });
+
+/**
+ * The line marked as the error's, as a decoration so it moves with the text: typing above it before the next render
+ * keeps the mark on the line the error is about. Cleared by setting null.
+ */
+const errorLineField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    let next = marks.map(tr.changes);
+    for (const effect of tr.effects) {
+      if (!effect.is(setErrorLine)) continue;
+      const line = effect.value;
+      next = line === null || line > tr.state.doc.lines ? Decoration.none : Decoration.set([ERROR_LINE.range(tr.state.doc.line(line).from)]);
+    }
+    return next;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+class ErrorGutterMarker extends GutterMarker {
+  elementClass = "ac-source-error-gutter";
+}
+const ERROR_GUTTER = new ErrorGutterMarker();
+
+/** The error's line number is marked in the gutter too, so it can be found while the line is scrolled sideways. */
+const errorGutter = gutterLineClass.compute([errorLineField], (state) => {
+  const marks = state.field(errorLineField);
+  const builder = new RangeSetBuilder<GutterMarker>();
+  for (let cursor = marks.iter(); cursor.value; cursor.next()) builder.add(cursor.from, cursor.from, ERROR_GUTTER);
+  return builder.finish() as RangeSet<GutterMarker>;
+});
+
+/**
+ * What the editor knows of the diagram's language. Cmd/Ctrl+/ comments lines out with the type's own marker
+ * (toggleComment, in the default keymap, reads commentTokens), and brackets and double quotes close themselves. A
+ * single quote does not: it starts a comment in PlantUML and is an apostrophe in labels everywhere.
+ */
+function languageData(type: string) {
+  const comments = diagramComments(type);
+  const data = { closeBrackets: { brackets: ["(", "[", "{", '"'] }, ...(comments ? { commentTokens: comments } : {}) };
+  return EditorState.languageData.of(() => [data]);
+}
+
 /** Marks a change that came from outside (a reload from disk), which must not be reported as an edit. */
 const external = Annotation.define<boolean>();
 
@@ -102,10 +161,23 @@ export interface SourceEditor {
    * and save it over the newer file.
    */
   setText(text: string, options?: { fresh?: boolean }): void;
+  /** Marks the line a diagram error is about (counted from 1); null clears it. A line the text does not have is not marked. */
+  markErrorLine(line: number | null): void;
+  /** Puts the cursor at the start of a line (counted from 1), scrolled into view, and focuses the editor. */
+  goToLine(line: number): void;
   destroy(): void;
 }
 
-export function createSourceEditor(parent: HTMLElement, options: { text: string; type: string; onchange: (text: string) => void }): SourceEditor {
+export function createSourceEditor(
+  parent: HTMLElement,
+  options: {
+    text: string;
+    type: string;
+    onchange: (text: string) => void;
+    /** Takes ⌘/Ctrl-F (find) and ⌘/Ctrl-/ (comment) from Obsidian's hotkeys while the editor has focus. */
+    claimKeys?: ClaimKeys;
+  },
+): SourceEditor {
   const syntax = diagramSyntax(options.type);
   const createState = (doc: string, anchor = 0) =>
     EditorState.create({
@@ -117,7 +189,12 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
         bracketMatching(),
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
-        keymap.of([{ key: "Tab", run: tab, shift: indentLess }, ...defaultKeymap, ...historyKeymap]),
+        closeBrackets(),
+        search({ top: true }),
+        languageData(options.type),
+        errorLineField,
+        errorGutter,
+        keymap.of([{ key: "Tab", run: tab, shift: indentLess }, ...closeBracketsKeymap, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
         ...(syntax ? [highlighting(syntax)] : []),
         EditorView.contentAttributes.of({ "aria-label": "Diagram source", spellcheck: "false" }),
         EditorView.updateListener.of((update) => {
@@ -128,6 +205,26 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
       ],
     });
   const view = new EditorView({ parent, state: createState(normalizeLineEndings(options.text)) });
+
+  // Claimed while focus is anywhere in the editor, its find bar included; given back when focus leaves it.
+  let release: (() => void) | null = null;
+  const giveBack = (): void => {
+    release?.();
+    release = null;
+  };
+  const claimKeys = options.claimKeys;
+  if (claimKeys) {
+    view.dom.addEventListener("focusin", () => {
+      release ??= claimKeys([
+        { modifiers: ["Mod"], key: "f", run: () => openSearchPanel(view) },
+        { modifiers: ["Mod"], key: "/", run: () => toggleComment(view) },
+      ]);
+    });
+    view.dom.addEventListener("focusout", (event) => {
+      if (!(event.relatedTarget instanceof Node && view.dom.contains(event.relatedTarget))) giveBack();
+    });
+  }
+
   return {
     setText(text, { fresh = false } = {}) {
       const next = normalizeLineEndings(text);
@@ -139,7 +236,17 @@ export function createSourceEditor(parent: HTMLElement, options: { text: string;
       }
       view.dispatch({ changes: changesTo(view.state.doc, next), annotations: external.of(true) });
     },
+    markErrorLine(line) {
+      view.dispatch({ effects: setErrorLine.of(line) });
+    },
+    goToLine(line) {
+      const { doc } = view.state;
+      if (line < 1 || line > doc.lines) return;
+      view.dispatch({ selection: EditorSelection.cursor(doc.line(line).from), scrollIntoView: true });
+      view.focus();
+    },
     destroy() {
+      giveBack();
       view.destroy();
     },
   };

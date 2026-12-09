@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { insertBracket } from "@codemirror/autocomplete";
 import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -109,5 +110,105 @@ describe("createSourceEditor", () => {
     expect(undo(view)).toBe(false);
     expect(view.state.doc.toString()).toBe("graph FROM DISK");
     expect(onchange).toHaveBeenCalledTimes(1); // the reload itself is not reported
+  });
+
+  const key = (el: HTMLElement, name: string, init: KeyboardEventInit = {}) =>
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }));
+  const lineOf = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number;
+
+  it("comments lines in and out with Ctrl or Cmd+/, with the diagram type's own marker", () => {
+    const mermaid = mount("graph TD\n  A --> B");
+    key(mermaid.content, "/", { ctrlKey: true });
+    expect(mermaid.onchange).toHaveBeenLastCalledWith("%% graph TD\n  A --> B");
+    key(mermaid.content, "/", { ctrlKey: true });
+    expect(mermaid.onchange).toHaveBeenLastCalledWith("graph TD\n  A --> B");
+    editor!.destroy();
+    const plantuml = mount("@startuml\nA -> B\n@enduml", "plantuml");
+    key(plantuml.content, "/", { ctrlKey: true });
+    expect(plantuml.onchange).toHaveBeenLastCalledWith("' @startuml\nA -> B\n@enduml");
+  });
+
+  it("does nothing for Ctrl+/ in a type without comments", () => {
+    const { content, onchange } = mount("+--+", "ditaa");
+    key(content, "/", { ctrlKey: true });
+    expect(onchange).not.toHaveBeenCalled();
+  });
+
+  it("closes brackets and double quotes as they are typed, but not single quotes, which start a PlantUML comment", () => {
+    const { content } = mount("", "plantuml");
+    const view = EditorView.findFromDOM(content)!;
+    for (const bracket of ["(", "[", "{", '"']) view.dispatch(insertBracket(view.state, bracket)!);
+    // Each opens inside the one before, with the cursor between the pair.
+    expect(view.state.doc.toString()).toBe('([{""}])');
+    expect(view.state.selection.main.head).toBe(4);
+    expect(insertBracket(view.state, "'")).toBeNull();
+  });
+
+  it("opens a search panel with Ctrl or Cmd+F, which can replace too", () => {
+    const { parent, content } = mount("graph TD\n  A --> B");
+    expect(parent.querySelector(".cm-search")).toBeNull();
+    key(content, "f", { ctrlKey: true });
+    const panel = parent.querySelector<HTMLElement>(".cm-search");
+    expect(panel).not.toBeNull();
+    expect(panel!.querySelector("[name=replace]")).not.toBeNull();
+  });
+
+  it("marks the line an error is about, keeps the mark on that line as text is added above, and clears it", () => {
+    const { parent, content } = mount("graph TD\n  A -->\n  B");
+    const view = EditorView.findFromDOM(content)!;
+    const marked = () => [...parent.querySelectorAll(".cm-line")].findIndex((line) => line.classList.contains("ac-source-error-line")) + 1;
+    editor!.markErrorLine(2);
+    expect(marked()).toBe(2);
+    expect(parent.querySelectorAll(".ac-source-error-gutter")).toHaveLength(1);
+    view.dispatch({ changes: { from: 0, insert: "%% new\n" } });
+    expect(marked()).toBe(3);
+    editor!.markErrorLine(null);
+    expect(marked()).toBe(0);
+    expect(parent.querySelector(".ac-source-error-gutter")).toBeNull();
+    editor!.markErrorLine(9);
+    expect(marked()).toBe(0);
+  });
+
+  it("goes to a line, putting the cursor at its start, and ignores a line the text does not have", () => {
+    const { content } = mount("graph TD\n  A -->\n  B");
+    const view = EditorView.findFromDOM(content)!;
+    editor!.goToLine(3);
+    expect(lineOf(view)).toBe(3);
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
+    editor!.goToLine(7);
+    expect(lineOf(view)).toBe(3);
+  });
+
+  it("takes Find and Comment from Obsidian's hotkeys while focus is in it, find bar included, and gives them back", () => {
+    const parent = document.body.appendChild(document.createElement("div"));
+    const outside = document.body.appendChild(document.createElement("button"));
+    const release = vi.fn();
+    const claimKeys = vi.fn((_keys: { modifiers: string[]; key: string; run(): void }[]) => release);
+    const onchange = vi.fn();
+    editor = createSourceEditor(parent, { text: "graph TD", type: "mermaid", onchange, claimKeys });
+    const content = parent.querySelector<HTMLElement>(".cm-content")!;
+    const focus = (el: HTMLElement, from: Element | null = null) => el.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: from }));
+    const blur = (el: HTMLElement, to: Element | null) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: to }));
+    expect(claimKeys).not.toHaveBeenCalled();
+    focus(content);
+    focus(content);
+    expect(claimKeys).toHaveBeenCalledTimes(1);
+    const keys = claimKeys.mock.calls[0][0];
+    expect(keys.map((key) => [key.modifiers, key.key])).toEqual([[["Mod"], "f"], [["Mod"], "/"]]);
+    keys.find((key) => key.key === "/")!.run();
+    expect(onchange).toHaveBeenLastCalledWith("%% graph TD");
+    keys.find((key) => key.key === "f")!.run();
+    const field = parent.querySelector<HTMLElement>(".cm-search [name=search]")!;
+    expect(field).not.toBeNull();
+    // Moving into the find bar keeps the keys; leaving the editor gives them back.
+    blur(content, field);
+    expect(release).not.toHaveBeenCalled();
+    blur(field, outside);
+    expect(release).toHaveBeenCalledTimes(1);
+    focus(content, outside);
+    expect(claimKeys).toHaveBeenCalledTimes(2);
+    editor.destroy();
+    editor = null;
+    expect(release).toHaveBeenCalledTimes(2);
   });
 });

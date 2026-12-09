@@ -27,3 +27,12 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
   - after zooming a Kroki diagram (buttons, double-click, ⌘/Ctrl-scroll), resizing resets it to fitted; zoom and pan still work from there, and the zoom buttons and the reset button behave as before;
   - Mermaid's own zoom and pan controls still work and are not cut off.
   Try a tall diagram and a wide one in both layouts.
+
+## Source editor and errors
+
+- [ ] **Find and replace.** Click in the source and press ⌘/Ctrl-F: a find bar opens at the top of the editor, in the theme's colours (check light and dark). Matches are highlighted; Enter goes to the next; the replace field and **replace**/**replace all** work and can be undone. Escape closes it and the cursor stays in the source. Obsidian's own search does not open instead.
+- [ ] **Comments.** In a Mermaid diagram, put the cursor on a line and press ⌘/Ctrl-/: `%% ` is added at its start; press it again: it is gone. Select several lines: they are commented together. In PlantUML the marker is `'`, in Graphviz and Structurizr `//`, in D2 `#`, in BPMN `<!-- … -->`. In ditaa nothing happens.
+- [ ] **Closing brackets.** Type `(`, `[`, `{` and `"`: each gets its closing partner after the cursor; typing the closing one steps over it; Backspace right after the opening one removes both. A single quote `'` is not doubled (it starts a PlantUML comment).
+- [ ] **Error line.** In a PlantUML diagram (Kroki on), break line 3 (for example `this is wrong ][`). After the preview updates: line 3 is underlined in red with its line number in red, the last good picture stays, faded, under the error, and the error has **Go to line 3**. Scroll the source away, click it: the cursor is at the start of line 3, in view, and you can type at once. Add a line above it: the mark moves down with it. Fix the line: the mark, the error and the fading go.
+- [ ] **Other tools.** Do the same with Graphviz (`a -> -> b`), D2 (`shape: nope`) and Mermaid (`A-->` on its own): each marks the right line. A Mermaid error keeps the last drawing instead of Obsidian's red error box, and Mermaid's own zoom and pan still work on the drawing. An error that names no line (an empty Structurizr workspace) shows no button and marks nothing.
+- [ ] **Validate.** With a broken line, **Tools → Validate**: the result above the editor has **Go to line N**, which works the same, and the line is marked. An error without a line leaves the preview's mark alone; **Valid.** clears it.

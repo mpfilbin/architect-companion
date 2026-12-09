@@ -116,6 +116,41 @@ describe("DiagramEditor", () => {
     expect(target.querySelector(".ac-check-result")).toBeNull();
   });
 
+  it("marks the line a failed render is about in the source, and goes there from the error", async () => {
+    const { target, request } = await setup("flow.puml", "@startuml\nA -> B\nthis is wrong ][\n@enduml\n");
+    request.mockResolvedValue({ status: 400, text: "Syntax Error? (Assumed diagram type: sequence) (line: 3)", arrayBuffer: enc("") });
+    const lines = () => [...target.querySelectorAll(".ac-source .cm-line")];
+    await vi.waitFor(() => expect(lines()[2]?.classList.contains("ac-source-error-line")).toBe(true), { timeout: 3000 });
+    expect(lines().filter((line) => line.classList.contains("ac-source-error-line"))).toHaveLength(1);
+    click(target.querySelector<HTMLButtonElement>(".ac-preview-error .ac-goto-line")!);
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-content")!)!;
+    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
+    expect(view.hasFocus).toBe(true);
+  });
+
+  it("takes Find from Obsidian's hotkeys while the source has focus", async () => {
+    const { env, target } = await setup("flow.dot", "digraph {\n a -> b\n}\n");
+    const content = target.querySelector<HTMLElement>(".ac-source .cm-content")!;
+    const keymap = (env.app as unknown as { keymap: { scopes: { press(key: string, event: KeyboardEvent, modifiers?: string[]): unknown }[] } }).keymap;
+    content.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(keymap.scopes).toHaveLength(1);
+    expect(keymap.scopes[0].press("f", new KeyboardEvent("keydown", { key: "f" }), ["Mod"])).toBe(false);
+    expect(target.querySelector(".ac-source .cm-search")).not.toBeNull();
+    content.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }));
+    expect(keymap.scopes).toHaveLength(0);
+  });
+
+  it("offers to go to the line Validate finds wrong, and marks it", async () => {
+    const { target, request } = await setup("flow.dot", "digraph {\n a -> b\n b -> -> c\n}\n");
+    request.mockResolvedValue({ status: 400, text: "Error: <stdin>: syntax error in line 3 near '->'", arrayBuffer: enc("") });
+    choose(target, "tools", "Validate");
+    await vi.waitFor(() => expect(target.querySelector(".ac-check-result .ac-goto-line")?.textContent).toBe("Go to line 3"));
+    expect(target.querySelectorAll(".ac-source .cm-line")[2].classList.contains("ac-source-error-line")).toBe(true);
+    click(target.querySelector<HTMLButtonElement>(".ac-check-result .ac-goto-line")!);
+    const view = EditorView.findFromDOM(target.querySelector<HTMLElement>(".ac-source .cm-content")!)!;
+    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3);
+  });
+
   it("removes a success message after a short delay, but keeps an error", async () => {
     const { target, request } = await setup("flow.dot", "digraph {\n}\n");
     const message = () => target.querySelector(".ac-check-result")?.textContent;

@@ -2,19 +2,36 @@
   import { Component } from "obsidian";
   import { onDestroy, onMount, untrack } from "svelte";
   import { diagramTypeLabel } from "../../domain/catalog";
+  import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import { svgToDataUrl } from "../../domain/report";
-  import { renderMermaidPreview } from "../../services/mermaid";
+  import { checkMermaid, renderMermaidPreview } from "../../services/mermaid";
   import type { WorkspaceHost } from "../host";
   import { containedSize } from "./pan-zoom";
   import ZoomableImage from "./ZoomableImage.svelte";
 
-  let { host, type, source }: { host: WorkspaceHost; type: string; source: string } = $props();
+  let {
+    host,
+    type,
+    source,
+    onerror,
+    ongoto,
+  }: {
+    host: WorkspaceHost;
+    type: string;
+    source: string;
+    /** After each render: the source line its error is about (counted from 1), or null (drawn, or no line given). */
+    onerror?: (line: number | null) => void;
+    /** Asked to show a line of the source: the error's, from its "Go to line" button. */
+    ongoto?: (line: number) => void;
+  } = $props();
 
   const PREVIEW_DELAY = 700;
   let mermaidEl = $state<HTMLDivElement | null>(null);
   let imageUrl = $state<string | null>(null);
   let error = $state<string | null>(null);
+  /** The line `error` is about, when it says. */
+  let errorAt = $state<number | null>(null);
   let rendering = $state(false);
   let root: HTMLElement;
   let ownWindow: Window | null = null;
@@ -42,9 +59,22 @@
     child = null;
   }
 
-  async function renderNow(text: string, kind: string, mine: number): Promise<void> {
+  /** Shows a render's error, keeping the last drawing (dimmed) so a slip while typing does not blank the preview. */
+  function fail(message: string, text: string): void {
+    error = message;
+    errorAt = errorLine(message, text.split("\n").length);
+    onerror?.(errorAt);
+  }
+
+  function clearError(): void {
     error = null;
+    errorAt = null;
+    onerror?.(null);
+  }
+
+  async function renderNow(text: string, kind: string, mine: number): Promise<void> {
     if (!text.trim()) {
+      clearError();
       dropChild();
       mermaidEl?.replaceChildren();
       imageUrl = null;
@@ -53,6 +83,7 @@
     }
     refreshKroki();
     if (kind !== "mermaid" && !krokiEnabled) {
+      clearError();
       rendering = false;
       return;
     }
@@ -61,6 +92,10 @@
     let owner: Component | null = null;
     try {
       if (kind === "mermaid") {
+        // Checked first: Obsidian draws its own error box in place of a diagram that does not parse, and that box would
+        // replace the last good drawing and say nothing of which line is wrong.
+        await checkMermaid(text);
+        if (mine !== ticket) return;
         owner = new Component();
         owner.load();
         const scratch = root.ownerDocument.createElement("div");
@@ -75,16 +110,17 @@
         child = owner;
         owner = null;
         fitMermaid();
+        clearError();
       } else {
         const svg = await host.plugin.kroki.svg(kind, text);
-        if (mine === ticket) imageUrl = svgToDataUrl(svg);
+        if (mine === ticket) {
+          imageUrl = svgToDataUrl(svg);
+          clearError();
+        }
       }
     } catch (failure) {
       owner?.unload();
-      if (mine === ticket) {
-        error = errorText(failure);
-        imageUrl = null;
-      }
+      if (mine === ticket) fail(errorText(failure), text);
     } finally {
       if (mine === ticket) rendering = false;
     }
@@ -152,7 +188,7 @@
   });
 </script>
 
-<div class="ac-diagram-preview" class:is-rendering={rendering} bind:this={root}>
+<div class="ac-diagram-preview" class:is-rendering={rendering} class:has-error={error !== null} bind:this={root}>
   {#if krokiOff}
     <div class="ac-callout ac-callout-orange ac-kroki-off">
       <span>Rendering {diagramTypeLabel(type)} needs Kroki. Enable it in Settings → Architect Companion.</span>
@@ -160,8 +196,15 @@
     </div>
   {:else}
     {#if rendering}<span class="ac-hint">Rendering…</span>{/if}
-    {#if error}<div class="ac-callout ac-callout-red ac-preview-error">{error}</div>{/if}
+    {#if error}
+      <!-- No whitespace between the parts: the message keeps its own line breaks (pre-wrap), and would show a stray space. -->
+      <div class="ac-callout ac-callout-red ac-preview-error"><span class="ac-error-text">{error}</span>{#if errorAt !== null && ongoto}{@const line = errorAt}<button
+            class="ac-goto-line"
+            onclick={() => ongoto(line)}>Go to line {line}</button
+          >{/if}</div>
+    {/if}
     {#if isMermaid}
+      <!-- Obsidian's own Mermaid zoom and pan stay the only ones (see the 2026-12-03 diagram preview design). -->
       <div class="ac-mermaid" bind:this={mermaidEl}></div>
     {:else if imageUrl}
       {#key imageUrl}<ZoomableImage src={imageUrl} alt="Rendered diagram" />{/key}
