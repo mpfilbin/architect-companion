@@ -25,34 +25,64 @@ async function setup(tab: string | null, primary = "") {
   return { env, target, onroute };
 }
 
-describe("ArchitectureModule", () => {
-  it("shows the subtitle and starts on the first style without a primary", async () => {
-    const { target } = await setup(null);
-    expect(target.querySelector(".ac-module-header .ac-muted")?.textContent).toBe("No primary style");
-    expect(target.querySelector(".ac-style-row.is-active")?.textContent).toContain("Layered / N-tier");
+const subtitle = (target: HTMLElement) => target.querySelector(".ac-module-header .ac-muted")?.textContent;
+const activeStyle = (target: HTMLElement) => target.querySelector(".ac-style-row.is-active")?.textContent;
+
+describe("The Architecture module", () => {
+  describe("when there is no primary style", () => {
+    it("says so in the subtitle", async () => {
+      expect(subtitle((await setup(null)).target)).toBe("No primary style");
+    });
+
+    it("starts on the first style", async () => {
+      expect(activeStyle((await setup(null)).target)).toContain("Layered / N-tier");
+    });
   });
 
-  it("starts on the primary style and names it in the subtitle", async () => {
-    const { target } = await setup(null, "microservices");
-    expect(target.querySelector(".ac-module-header .ac-muted")?.textContent).toBe("Microservices");
-    expect(target.querySelector(".ac-style-row.is-active")?.textContent).toContain("Microservices");
+  describe("when there is a primary style", () => {
+    it("names it in the subtitle", async () => {
+      expect(subtitle((await setup(null, "microservices")).target)).toBe("Microservices");
+    });
+
+    it("starts on it", async () => {
+      expect(activeStyle((await setup(null, "microservices")).target)).toContain("Microservices");
+    });
   });
 
-  it("selects another style and switches tabs through onroute", async () => {
-    const { target, onroute } = await setup(null);
-    const event = [...target.querySelectorAll<HTMLButtonElement>(".ac-style-row")].find((r) => r.textContent?.includes("Event-driven"))!;
-    click(event);
-    expect(target.querySelector(".ac-style-row.is-active strong")?.textContent).toBe("Event-driven");
-    expect(target.querySelector(".ac-style-detail")?.textContent).toContain(styleById("event-driven")!.summary);
-    const tabButton = [...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Compare")!;
-    click(tabButton);
-    expect(onroute).toHaveBeenCalledWith(null, "compare");
+  describe("when another style is selected", () => {
+    const selected = async () => {
+      const loaded = await setup(null);
+      const row = [...loaded.target.querySelectorAll<HTMLButtonElement>(".ac-style-row")].find((r) => r.textContent?.includes("Event-driven"))!;
+      click(row);
+      return loaded;
+    };
+
+    it("makes it the active style", async () => {
+      expect((await selected()).target.querySelector(".ac-style-row.is-active strong")?.textContent).toBe("Event-driven");
+    });
+
+    it("shows its details", async () => {
+      expect((await selected()).target.querySelector(".ac-style-detail")?.textContent).toContain(styleById("event-driven")!.summary);
+    });
   });
 
-  it("renders the Building blocks and Compare tabs", async () => {
-    const blocks = await setup("blocks");
-    expect(blocks.target.textContent).toContain("No building blocks yet");
-    const compare = await setup("compare");
-    expect(compare.target.querySelector(".ac-table")).not.toBeNull();
+  describe("when the Compare tab is clicked", () => {
+    it("switches tabs through onroute", async () => {
+      const { target, onroute } = await setup(null);
+      click([...target.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Compare")!);
+      expect(onroute).toHaveBeenCalledWith(null, "compare");
+    });
+  });
+
+  describe("when the Building blocks tab is shown", () => {
+    it("says there are no building blocks yet", async () => {
+      expect((await setup("blocks")).target.textContent).toContain("No building blocks yet");
+    });
+  });
+
+  describe("when the Compare tab is shown", () => {
+    it("renders the comparison table", async () => {
+      expect((await setup("compare")).target.querySelector(".ac-table")).not.toBeNull();
+    });
   });
 });

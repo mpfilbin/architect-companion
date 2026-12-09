@@ -17,32 +17,50 @@ function decode(url: string): string {
   return atob(url.slice(url.indexOf(",") + 1));
 }
 
-describe("splitSpriteIcons", () => {
-  it("turns each sprite fragment into a standalone base64 SVG safe in an unquoted CSS url()", () => {
-    const icons = splitSpriteIcons({ one: `${spriteUrl}#one`, two: `${spriteUrl}#two` });
-    const one = decode(icons.one);
-    expect(one).toContain('id="one"');
-    expect(one).not.toContain('id="two"');
-    expect(one).not.toContain("<style");
-    expect(one).toContain('viewBox="0 0 30 30"');
-    expect(one).toContain('id="c"');
-    const two = decode(icons.two);
-    expect(two).toContain('id="two"');
-    expect(two).not.toContain('id="one"');
+describe("Splitting a sprite into icons", () => {
+  describe("when the URLs point at fragments of a sprite", () => {
+    const split = () => {
+      const icons = splitSpriteIcons({ one: `${spriteUrl}#one`, two: `${spriteUrl}#two` });
+      return { one: decode(icons.one), two: decode(icons.two) };
+    };
+
+    it("makes each a standalone base64 SVG, safe in an unquoted CSS url()", () => {
+      expect(split().one).toContain('id="one"');
+    });
+
+    it("leaves out the other fragments", () => {
+      expect(split().one).not.toContain('id="two"');
+    });
+
+    it("drops the sprite's style", () => {
+      expect(split().one).not.toContain("<style");
+    });
+
+    it("sets a viewBox from the sprite's size", () => {
+      expect(split().one).toContain('viewBox="0 0 30 30"');
+    });
+
+    it("keeps shared definitions", () => {
+      expect(split().one).toContain('id="c"');
+    });
+
+    it("makes the second icon from its own fragment", () => {
+      expect(split().two).toContain('id="two"');
+    });
+
+    it("leaves the first fragment out of the second", () => {
+      expect(split().two).not.toContain('id="one"');
+    });
   });
 
-  it("leaves URLs it cannot split unchanged", () => {
-    const icons = splitSpriteIcons({
-      plain: "data:image/svg+xml;base64,AAAA",
-      path: "/icons/0_merged.svg#one",
-      missing: `${spriteUrl}#nope`,
-      broken: "data:image/svg+xml,%3Cnot-svg#one",
-    });
-    expect(icons).toEqual({
-      plain: "data:image/svg+xml;base64,AAAA",
-      path: "/icons/0_merged.svg#one",
-      missing: `${spriteUrl}#nope`,
-      broken: "data:image/svg+xml,%3Cnot-svg#one",
+  describe("when a URL cannot be split", () => {
+    it.each([
+      ["a plain data URL", "data:image/svg+xml;base64,AAAA"],
+      ["a path", "/icons/0_merged.svg#one"],
+      ["a fragment the sprite lacks", `${spriteUrl}#nope`],
+      ["a broken sprite", "data:image/svg+xml,%3Cnot-svg#one"],
+    ])("leaves %s unchanged", (_what, url) => {
+      expect(splitSpriteIcons({ icon: url }).icon).toBe(url);
     });
   });
 });

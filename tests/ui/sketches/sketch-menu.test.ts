@@ -15,42 +15,67 @@ vi.mock("tldraw", async () => {
 
 import { SketchMainMenu, SketchMenuProvider, type SketchMenuActions } from "../../../src/ui/sketches/react/SketchMenu";
 
-let el: HTMLDivElement;
-let root: Root;
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  el = document.body.appendChild(document.createElement("div"));
-  root = createRoot(el);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  el.remove();
-  vi.unstubAllGlobals();
-});
+describe("The sketch's menu", () => {
+  let el: HTMLDivElement;
+  let root: Root;
 
-const show = (actions?: SketchMenuActions) => act(() => root.render(createElement(SketchMenuProvider, { actions, children: createElement(Fragment, null, createElement(SketchMainMenu)) })));
-
-describe("the sketch's menu", () => {
-  it("puts Export and Delete before tldraw's own entries", () => {
-    show({ onExport: vi.fn(), onDelete: vi.fn() });
-    const items = [...el.querySelectorAll("[data-item]")].map((item) => [item.getAttribute("data-item"), item.textContent]);
-    expect(items).toEqual([["ac-export", "Export…"], ["ac-delete", "Delete sketch…"]]);
-    const children = [...el.querySelector("[data-menu=main]")!.children].map((child) => child.getAttribute("data-group") ?? child.getAttribute("data-menu"));
-    expect(children).toEqual(["ac-sketch", "default-content"]);
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    el = document.body.appendChild(document.createElement("div"));
+    root = createRoot(el);
   });
 
-  it("calls the actions it was given", () => {
-    const actions = { onExport: vi.fn(), onDelete: vi.fn() };
-    show(actions);
-    act(() => void el.querySelector<HTMLButtonElement>('[data-item="ac-export"]')!.click());
-    expect([actions.onExport.mock.calls.length, actions.onDelete.mock.calls.length]).toEqual([1, 0]);
-    act(() => void el.querySelector<HTMLButtonElement>('[data-item="ac-delete"]')!.click());
-    expect([actions.onExport.mock.calls.length, actions.onDelete.mock.calls.length]).toEqual([1, 1]);
+  afterEach(() => {
+    act(() => root.unmount());
+    el.remove();
+    vi.unstubAllGlobals();
   });
 
-  it("adds nothing without actions, leaving tldraw's menu as it is", () => {
-    show();
-    expect(el.querySelector("[data-item], [data-group]")).toBeNull();
-    expect(el.querySelector("[data-menu=default-content]")).not.toBeNull();
+  const show = (actions?: SketchMenuActions) => act(() => root.render(createElement(SketchMenuProvider, { actions, children: createElement(Fragment, null, createElement(SketchMainMenu)) })));
+  const press = (item: string) => act(() => void el.querySelector<HTMLButtonElement>(`[data-item="${item}"]`)!.click());
+
+  describe("when it has actions", () => {
+    it("has Export and Delete entries", () => {
+      show({ onExport: vi.fn(), onDelete: vi.fn() });
+      expect([...el.querySelectorAll("[data-item]")].map((item) => [item.getAttribute("data-item"), item.textContent])).toEqual([["ac-export", "Export…"], ["ac-delete", "Delete sketch…"]]);
+    });
+
+    it("puts them before tldraw's own entries", () => {
+      show({ onExport: vi.fn(), onDelete: vi.fn() });
+      expect([...el.querySelector("[data-menu=main]")!.children].map((child) => child.getAttribute("data-group") ?? child.getAttribute("data-menu"))).toEqual(["ac-sketch", "default-content"]);
+    });
+
+    it("calls the export action for Export", () => {
+      const actions = { onExport: vi.fn(), onDelete: vi.fn() };
+      show(actions);
+      press("ac-export");
+      expect(actions.onExport).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not call the delete action for Export", () => {
+      const actions = { onExport: vi.fn(), onDelete: vi.fn() };
+      show(actions);
+      press("ac-export");
+      expect(actions.onDelete).not.toHaveBeenCalled();
+    });
+
+    it("calls the delete action for Delete", () => {
+      const actions = { onExport: vi.fn(), onDelete: vi.fn() };
+      show(actions);
+      press("ac-delete");
+      expect(actions.onDelete).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("when it has no actions", () => {
+    it("adds nothing", () => {
+      show();
+      expect(el.querySelector("[data-item], [data-group]")).toBeNull();
+    });
+
+    it("leaves tldraw's menu as it is", () => {
+      show();
+      expect(el.querySelector("[data-menu=default-content]")).not.toBeNull();
+    });
   });
 });
