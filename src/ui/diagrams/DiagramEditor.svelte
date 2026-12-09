@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { diagramTypeLabel } from "../../domain/catalog";
+  import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
@@ -31,6 +32,9 @@
   const SUCCESS_MESSAGE_MS = 4000;
   let checking = $state(false);
   let outcome = $state<DiagramToolResult | null>(null);
+  /** The line Validate found wrong, when it says. */
+  let outcomeLine = $derived(outcome?.tone === "red" ? errorLine(outcome.message, outcome.text.split("\n").length) : null);
+  let sourceEditor = $state<ReturnType<typeof SourceEditor> | null>(null);
   let destroyed = false;
 
   $effect(() => {
@@ -54,6 +58,8 @@
       // The result describes the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
       outcome = result;
+      // Valid clears the mark; an error that names no line leaves the preview's mark alone.
+      if (result.tone === "green" || outcomeLine !== null) sourceEditor?.markErrorLine(outcomeLine);
     } catch (error) {
       new Notice(errorText(error));
     } finally {
@@ -231,7 +237,12 @@
 {/if}
 
 {#if outcome && outcome.text === $source}
-  <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}>{outcome.message}</div>
+  <!-- No whitespace between the parts: the message keeps its own line breaks (pre-wrap), and would show a stray space. -->
+  <div class="ac-callout ac-callout-{outcome.tone} ac-check-result" role={outcome.tone === "red" ? "alert" : "status"}><span class="ac-error-text"
+      >{outcome.message}</span
+    >{#if outcomeLine !== null}{@const line = outcomeLine}<button class="ac-goto-line" onclick={() => sourceEditor?.goToLine(line)}
+        >Go to line {line}</button
+      >{/if}</div>
 {/if}
 
 <div
@@ -241,7 +252,7 @@
   style="--ac-source-fr: {share}fr; --ac-preview-fr: {rest}fr"
   bind:this={area}
 >
-  <SourceEditor text={$source} type={doc.type} reloads={$reloads} onchange={(text) => model.edit(text)} />
+  <SourceEditor bind:this={sourceEditor} app={host.app} text={$source} type={doc.type} reloads={$reloads} onchange={(text) => model.edit(text)} />
   <!-- A window splitter: a focusable separator that the arrow keys move. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
@@ -260,5 +271,11 @@
     ondblclick={resetSplit}
     onkeydown={dividerKey}
   ></div>
-  <DiagramPreview {host} type={doc.type} source={$source} />
+  <DiagramPreview
+    {host}
+    type={doc.type}
+    source={$source}
+    onerror={(line) => sourceEditor?.markErrorLine(line)}
+    ongoto={(line) => sourceEditor?.goToLine(line)}
+  />
 </div>

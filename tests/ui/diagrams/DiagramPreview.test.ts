@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount } from "svelte";
-import { App, Component, MarkdownRenderer, markdownRenders, resetObsidianStandIn } from "obsidian";
+import { App, Component, MarkdownRenderer, markdownRenders, mermaidStub, resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
 import PreviewHarness from "./PreviewHarness.svelte";
 import { click, render } from "../../support/svelte";
 
 beforeEach(() => resetObsidianStandIn());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 
@@ -184,7 +187,7 @@ describe("DiagramPreview", () => {
     expect(target.querySelector(".ac-kroki-off")).toBeNull();
   });
 
-  it("drops the previous image when a later render fails", async () => {
+  it("keeps the previous image, faded, under the error when a later render fails, until a render works again", async () => {
     vi.useFakeTimers();
     let ok = true;
     const request = vi.fn(async () => (ok ? { status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") } : { status: 400, text: "bad", arrayBuffer: enc("bad") }));
@@ -199,7 +202,64 @@ describe("DiagramPreview", () => {
     flushSync();
     await vi.advanceTimersByTimeAsync(700);
     await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")?.textContent).toBe("bad"));
-    expect(target.querySelector("img")).toBeNull();
+    expect(target.querySelector("img.ac-diagram-image")).not.toBeNull();
+    expect(target.querySelector(".ac-diagram-preview.has-error")).not.toBeNull();
+    ok = true;
+    api.set("d2", "a -> d");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")).toBeNull());
+    expect(target.querySelector(".has-error")).toBeNull();
+  });
+
+  it("says which line an error is about, offers to go there, and says when there is none", async () => {
+    vi.useFakeTimers();
+    const onerror = vi.fn();
+    const ongoto = vi.fn();
+    const request = vi.fn(async () => ({ status: 400, text: "Syntax Error? (Assumed diagram type: sequence) (line: 2)", arrayBuffer: enc("") }));
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\nA -> \n@enduml", onerror, ongoto });
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(onerror).toHaveBeenLastCalledWith(2));
+    const go = target.querySelector<HTMLButtonElement>(".ac-preview-error .ac-goto-line")!;
+    expect(go.textContent).toBe("Go to line 2");
+    click(go);
+    expect(ongoto).toHaveBeenCalledWith(2);
+  });
+
+  it("offers no line to go to when the error names none, or one past the end of the source", async () => {
+    vi.useFakeTimers();
+    const onerror = vi.fn();
+    const request = vi.fn(async () => ({ status: 400, text: "Syntax Error? (line: 9)", arrayBuffer: enc("") }));
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\n@enduml", onerror, ongoto: vi.fn() });
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")).not.toBeNull());
+    expect(onerror).toHaveBeenLastCalledWith(null);
+    expect(target.querySelector(".ac-goto-line")).toBeNull();
+  });
+
+  it("checks a Mermaid source before drawing it: a broken one keeps the last drawing and says which line is wrong", async () => {
+    vi.useFakeTimers();
+    const onerror = vi.fn();
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), vi.fn()), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = document.body.appendChild(document.createElement("div"));
+    const api = mount(PreviewHarness, { target, props: { host, type: "mermaid", source: "graph TD\nA-->B", onerror, ongoto: vi.fn() } } as never) as { set(t: string, s: string): void };
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-mermaid pre")?.textContent).toContain("A-->B"));
+    expect(onerror).toHaveBeenLastCalledWith(null);
+    const parse = vi.spyOn(mermaidStub, "parse").mockRejectedValue(new Error("Parse error on line 2:\nA-->\n----^\nExpecting 'AMP', got 'EOF'"));
+    api.set("mermaid", "graph TD\nA-->");
+    flushSync();
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")).not.toBeNull());
+    expect(parse).toHaveBeenCalledWith("graph TD\nA-->");
+    expect(markdownRenders).toHaveLength(1); // nothing drawn for the broken source
+    expect(target.querySelector(".ac-mermaid pre")?.textContent).toContain("A-->B");
+    expect(onerror).toHaveBeenLastCalledWith(2);
+    expect(target.querySelector(".ac-goto-line")?.textContent).toBe("Go to line 2");
+    expect(target.querySelector(".ac-diagram-preview.has-error")).not.toBeNull();
   });
 
   it("starts each new Kroki image fitted", async () => {

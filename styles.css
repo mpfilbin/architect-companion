@@ -283,6 +283,23 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 /* The hint floats, so showing it does not move the diagram; the last image stays, dimmed, while the next renders. */
 .ac-diagram-preview > .ac-hint { position: absolute; top: var(--size-2-1); right: var(--size-4-2); z-index: 1; pointer-events: none; }
 .ac-diagram-preview.is-rendering .ac-zoom { opacity: 0.6; }
+/* The last good drawing stays under an error, faded, so a slip while typing does not blank the preview. */
+.ac-diagram-preview.has-error .ac-zoom, .ac-diagram-preview.has-error .ac-mermaid { opacity: 0.35; }
+.ac-preview-error, .ac-check-result { display: flex; align-items: flex-start; gap: var(--size-4-2); }
+.ac-error-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.ac-goto-line { flex-shrink: 0; }
+/* The source line an error is about, and its line number. */
+.ac-source .ac-source-error-line { background-color: rgba(var(--color-red-rgb), 0.12); text-decoration: underline wavy rgba(var(--color-red-rgb), 0.7); text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.ac-source .cm-gutterElement.ac-source-error-gutter { color: var(--text-error); font-weight: var(--font-semibold); }
+/* CodeMirror's find and replace panel, in Obsidian's colours. */
+.ac-source .cm-panels { background-color: var(--background-secondary); color: var(--text-normal); border-color: var(--background-modifier-border); }
+.ac-source .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-2); padding: var(--size-2-3) var(--size-4-2); font-size: var(--font-ui-small); }
+.ac-source .cm-search input.cm-textfield { font-size: var(--font-ui-small); padding: var(--size-2-1) var(--size-2-3); }
+.ac-source .cm-search button.cm-button { font-size: var(--font-ui-smaller); padding: var(--size-2-1) var(--size-4-2); height: auto; background-image: none; }
+.ac-source .cm-search label { display: inline-flex; align-items: center; gap: var(--size-2-1); }
+.ac-source .cm-search button[name=close] { margin-left: auto; }
+.ac-source .cm-searchMatch { background-color: rgba(var(--color-yellow-rgb), 0.35); }
+.ac-source .cm-searchMatch-selected { background-color: rgba(var(--color-orange-rgb), 0.5); }
 .ac-diagram-image { display: block; max-width: 100%; background: var(--background-primary); }
 /* Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved. */
 .ac-zoom { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }

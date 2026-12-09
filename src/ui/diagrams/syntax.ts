@@ -230,6 +230,24 @@ const jsonParser: StreamParser<null> = {
   },
 };
 
+/** How a diagram type comments out a line, or a stretch, in CodeMirror's terms: what Cmd/Ctrl+/ adds and removes. */
+export interface CommentTokens {
+  line?: string;
+  block?: { open: string; close: string };
+}
+
+/** A diagram type's comment markers (its first line marker, and its block markers), or null when it has none. */
+export function diagramComments(type: string): CommentTokens | null {
+  if (type === "bpmn") return { block: { open: "<!--", close: "-->" } };
+  const language = TEXT_LANGUAGES[type];
+  if (!language) return null;
+  const tokens: CommentTokens = {};
+  if (language.lineComments.length > 0) tokens.line = language.lineComments[0];
+  const [block] = language.blockComments;
+  if (block) tokens.block = { open: block[0], close: block[1] };
+  return tokens.line || tokens.block ? tokens : null;
+}
+
 /** The highlighting rules for a diagram type, or null for types shown as plain text (ditaa, unknown types). */
 export function diagramSyntax(type: string): StreamParser<unknown> | null {
   if (type === "bpmn") return xmlParser as StreamParser<unknown>;
