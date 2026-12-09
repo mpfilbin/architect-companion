@@ -1,0 +1,17 @@
+/*
+ * Shared values.
+ * Scope: SCSS variables used by more than one stylesheet. Nothing here emits CSS.
+ * The colours and sizes themselves are Obsidian's own CSS variables, so themes still apply.
+ */
+
+// The hairline Obsidian draws between regions.
+$border: var(--border-width) solid var(--background-modifier-border);
+
+// A light wash of the accent colour: the selected row, the highlighted shape.
+$accent-tint: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+
+// Letter spacing of the small uppercase labels.
+$label-spacing: 0.06em;
+
+// The colour names that badges, heat cells and callouts share. The partials loop over this.
+$tones: "green", "yellow", "orange", "red", "blue", "purple";

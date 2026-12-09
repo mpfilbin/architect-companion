@@ -3,7 +3,7 @@
 
   /**
    * The TOGAF ADM cycle: Preliminary above a ring of phases A to H, with Requirements Management at the centre
-   * linked to every phase. Drawn with the topology schematic's classes (see .ac-topology in styles.css).
+   * linked to every phase. Drawn with the topology schematic's classes (see .ac-topology in src/styles/modules/_style-topology.scss).
    * Given `onselect`, every phase is a button that reports its ADM_PHASES id; otherwise it is only a picture.
    */
   let { selected = null, onselect }: { selected?: string | null; onselect?: (id: string) => void } = $props();

@@ -1,0 +1,24 @@
+/*
+ * Architecture compare.
+ * Scope: The Compare tab: cost signs and fit scores coloured red (poor) to green (good), and the driver columns.
+ */
+
+.ac-cost {
+  color: var(--color-green);
+  font-weight: var(--font-bold);
+}
+
+.ac-fit {
+  font-weight: var(--font-bold);
+}
+
+@each $tone in "red", "orange", "yellow", "green" {
+  .ac-fit-#{$tone} {
+    color: var(--color-#{$tone});
+  }
+}
+
+// Driving-characteristic rating columns: centred under their headers.
+.ac-table .ac-driver-col {
+  text-align: center;
+}

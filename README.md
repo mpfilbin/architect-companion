@@ -180,14 +180,16 @@ Uses the Node version in `.nvmrc` (24).
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Rebuilds `main.js` on change |
-| `npm run build` | Type-checks and builds a minified production `main.js`, then runs the bundle guard (`scripts/check-bundle.mjs`) |
+| `npm run dev` | Rebuilds `main.js` on change, and `styles.css` when a file in `src/styles/` changes |
+| `npm run build` | Type-checks, compiles `styles.css` from the SCSS in `src/styles/`, builds a minified production `main.js`, then runs the bundle guard (`scripts/check-bundle.mjs`) |
 | `npm run typecheck` | Type-checks only |
 | `npm test` | Runs the Vitest suite |
 | `npm run test:coverage` | Runs tests with a coverage report |
 | `npm run release -- <major\|minor\|patch>` | Bumps the version everywhere and commits |
 
-Stack: TypeScript, Svelte 5, React 19 and tldraw (Sketches only), esbuild, Vitest (jsdom). See `AGENTS.md` for contribution, versioning and release rules.
+Stack: TypeScript, Svelte 5, React 19 and tldraw (Sketches only), Sass, esbuild, Vitest (jsdom).
+
+Styles are SCSS under `src/styles/`: `styles.scss` loads small partials grouped as `base`, `layout`, `components` and `modules`, and `abstracts` holds the shared variables and mixins. Every file starts with a comment that says what it styles. `styles.css` is compiled from them (it is not committed), so edit the partials, never `styles.css`. See `AGENTS.md` for contribution, versioning and release rules.
 
 ## License
 

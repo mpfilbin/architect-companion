@@ -1,0 +1,131 @@
+/*
+ * Heatmaps.
+ * Scope: Risk and stakeholder heat grids: axes, cells coloured by their worst risk, the legend, and the stakeholder
+ * grid's own sizing.
+ */
+
+@use "../abstracts" as *;
+
+.ac-heatmaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--size-4-6);
+}
+
+.ac-heatmap-grid {
+  display: grid;
+  grid-template-columns: 1.25rem 6rem repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.ac-heatmap-axis-x {
+  grid-column: 3 / -1;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  @include uppercase-label;
+  text-align: center;
+}
+
+.ac-heatmap-axis-y {
+  grid-column: 1;
+  grid-row: 3 / span 4;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  justify-self: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  @include uppercase-label;
+}
+
+.ac-heatmap-corner {
+  grid-column: 2;
+}
+
+.ac-heatmap-col {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  text-align: center;
+  padding-bottom: var(--size-2-1);
+}
+
+.ac-heatmap-row {
+  grid-column: 2;
+  @include hint;
+}
+
+.ac-heat-cell {
+  height: auto;
+  min-height: 2.25rem;
+  padding: 0;
+  border-radius: var(--radius-s);
+  border: none;
+  box-shadow: none;
+  background: rgba(var(--heat), 0.1);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  &.has-risks {
+    background: rgba(var(--heat), 0.38);
+    box-shadow: inset 0 0 0 1px rgba(var(--heat), 0.7);
+
+    &:hover {
+      background: rgba(var(--heat), 0.5);
+    }
+  }
+}
+
+// The colour a cell is washed with, from its worst risk.
+@each $tone in "red", "orange", "yellow", "green", "blue" {
+  .ac-heat-#{$tone} {
+    --heat: var(--color-#{$tone}-rgb);
+  }
+}
+
+.ac-heat-cell.is-selected {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.ac-stakeholder-grid {
+  max-width: 28rem;
+  margin-bottom: var(--size-4-4);
+
+  .ac-heatmap-grid {
+    grid-template-columns: 1.25rem 5rem repeat(3, minmax(0, 1fr));
+  }
+
+  .ac-heatmap-axis-y {
+    grid-row: 3 / span 3;
+  }
+}
+
+.ac-heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2) var(--size-4-4);
+  list-style: none;
+  margin: var(--size-4-3) 0 0;
+  padding: 0;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+
+  li {
+    @include inline-row(var(--size-2-2));
+  }
+}
+
+.ac-heat-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: rgba(var(--heat), 0.38);
+  box-shadow: inset 0 0 0 1px rgba(var(--heat), 0.7);
+}

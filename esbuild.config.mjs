@@ -2,6 +2,7 @@ import esbuild from "esbuild";
 import esbuildSvelte from "esbuild-svelte";
 import { readFile } from "node:fs/promises";
 import process from "process";
+import { buildStyles, watchStyles } from "./scripts/build-styles.mjs";
 
 const production = process.argv[2] === "production";
 
@@ -42,9 +43,19 @@ const context = await esbuild.context({
   ],
 });
 
+// styles.css is compiled from src/styles/ (SCSS); Obsidian reads it from the plugin folder next to main.js.
+try {
+  buildStyles({ production });
+} catch (error) {
+  // A typo in a partial must not end `npm run dev`: report it, and the watcher rebuilds when it is fixed.
+  if (production) throw error;
+  console.error(`[styles] ${error.message}`);
+}
+
 if (production) {
   await context.rebuild();
   process.exit(0);
 } else {
+  watchStyles();
   await context.watch();
 }

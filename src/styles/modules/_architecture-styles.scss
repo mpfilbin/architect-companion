@@ -1,0 +1,73 @@
+/*
+ * Architecture styles.
+ * Scope: The style library: the list of styles, the style detail, its rating rows and pitfalls, and the rating dots
+ * coloured by tone.
+ */
+
+@use "../abstracts" as *;
+
+.ac-style-list {
+  width: 300px;
+  flex-shrink: 0;
+  @include column(var(--size-2-2));
+
+  h4 {
+    margin: var(--size-4-2) 0 var(--size-2-2);
+    color: var(--text-muted);
+    font-size: var(--font-ui-small);
+  }
+}
+
+.ac-style-detail {
+  @include grow;
+  @include column(var(--size-4-3));
+}
+
+.ac-rating-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--size-4-3);
+  padding: var(--size-2-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+}
+
+.ac-fit-profile {
+  gap: 0;
+
+  > strong {
+    margin-bottom: var(--size-2-2);
+  }
+}
+
+.ac-rating-row:nth-of-type(even) {
+  background: var(--background-modifier-hover);
+}
+
+.ac-pitfalls {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  @include hint;
+
+  > li + li {
+    margin-top: var(--size-2-1);
+  }
+}
+
+.ac-dots {
+  display: inline-flex;
+  gap: var(--size-2-1);
+}
+
+.ac-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--background-modifier-border);
+}
+
+@each $tone in "green", "yellow", "red" {
+  .ac-tone-#{$tone} .ac-dot.is-on {
+    background: var(--color-#{$tone});
+  }
+}

@@ -1,0 +1,100 @@
+/*
+ * ADM phases.
+ * Scope: The TOGAF ADM overview: rows of phases and the detail panel for the chosen phase, beside the cycle diagram
+ * (see adm-cycle).
+ */
+
+@use "../abstracts" as *;
+
+.ac-adm-rows {
+  list-style: none;
+  margin: var(--size-4-3) 0 0;
+  padding: 0;
+}
+
+.ac-adm-row {
+  @include row;
+  justify-content: space-between;
+  gap: var(--size-4-3);
+  padding: var(--size-4-2) 0;
+  border-top: $border;
+}
+
+.ac-adm-row-text {
+  @include column(var(--size-2-1));
+  min-width: 0;
+}
+
+.ac-adm-row.is-uncovered .ac-adm-row-text {
+  opacity: 0.65;
+}
+
+.ac-adm-row-actions {
+  display: flex;
+  gap: var(--size-2-3);
+  flex-shrink: 0;
+}
+
+.ac-adm-note {
+  margin-top: var(--size-4-3);
+}
+
+// The diagram and the details of the chosen phase: side by side when there is room, stacked when there is not.
+
+.ac-adm-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--size-4-4);
+
+  > .ac-adm-cycle {
+    flex: 0 1 400px;
+    margin: 0;
+  }
+}
+
+.ac-adm-detail {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: var(--size-4-3) var(--size-4-4);
+  @include outlined;
+  background: var(--background-secondary);
+}
+
+.ac-adm-detail-head {
+  @include row;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.ac-adm-detail h3 {
+  margin: 0;
+}
+
+.ac-adm-detail h4 {
+  margin: var(--size-4-3) 0 var(--size-2-1);
+  @include hint;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ac-adm-detail p {
+  margin: 0;
+}
+
+.ac-adm-detail-summary {
+  margin-top: var(--size-2-1);
+}
+
+.ac-adm-activities {
+  margin: 0;
+  padding-left: var(--size-4-5);
+
+  li {
+    margin-bottom: var(--size-2-1);
+  }
+}
+
+.ac-adm-detail .ac-adm-row-actions {
+  margin-top: var(--size-4-2);
+}

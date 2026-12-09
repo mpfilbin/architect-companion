@@ -25,7 +25,7 @@ import { diagramComments, diagramSyntax } from "./syntax";
 /**
  * The diagram source editor on Obsidian's own CodeMirror 6 (the @codemirror and @lezer packages are external in
  * esbuild.config.mjs, so the copy Obsidian loads is used and nothing is bundled). Tokens get ac-tok-* classes,
- * which styles.css colours with Obsidian's --code-* variables, so the editor follows the theme.
+ * which src/styles/modules/_diagram-source.scss colours with Obsidian's --code-* variables, so the editor follows the theme.
  */
 
 /**

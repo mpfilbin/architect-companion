@@ -1,0 +1,163 @@
+/*
+ * Transformation matrix.
+ * Scope: "How the architecture changes": each building block's state at every stage of the roadmap, with the legend
+ * and the retained blocks.
+ */
+
+@use "../abstracts" as *;
+
+.ac-transformation {
+  margin-top: var(--size-4-6);
+  @include column(var(--size-4-2));
+}
+
+.ac-transformation-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-4);
+  flex-wrap: wrap;
+
+  h3 {
+    margin: 0;
+    font-size: var(--font-ui-medium);
+  }
+}
+
+.ac-transformation-retained {
+  @include inline-row(var(--size-2-2));
+  @include hint;
+}
+
+.ac-transformation-scroll {
+  overflow-x: auto;
+}
+
+.ac-transformation-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-ui-small);
+  min-width: 100%;
+
+  th,
+  td {
+    padding: var(--size-2-2) var(--size-4-2);
+    border-bottom: 1px solid var(--background-modifier-border);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  thead th {
+    font-weight: var(--font-semibold);
+    color: var(--text-muted);
+    vertical-align: bottom;
+
+    > .ac-muted {
+      display: block;
+      font-weight: normal;
+      font-size: var(--font-ui-smaller);
+    }
+  }
+
+  .ac-transformation-block {
+    text-align: left;
+    font-weight: normal;
+    color: var(--text-normal);
+    position: sticky;
+    left: 0;
+    background: var(--background-primary);
+  }
+
+  thead .ac-transformation-block {
+    color: var(--text-muted);
+    font-weight: var(--font-semibold);
+  }
+
+  .ac-stage-end {
+    background: var(--background-secondary);
+  }
+}
+
+.ac-transformation-domain th {
+  text-align: left;
+  padding-top: var(--size-4-3);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ac-transformation-table tr.is-retained th,
+.ac-transformation-table tr.is-retained td {
+  color: var(--text-muted);
+}
+
+// The first and last stage columns are tinted like the end cards.
+
+.ac-transformation-table td:nth-child(2),
+.ac-transformation-table td:last-child {
+  background: var(--background-secondary);
+}
+
+.ac-transformation-table td:last-child {
+  background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+}
+
+.ac-stage-dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--text-muted);
+  vertical-align: middle;
+}
+
+.ac-stage-none {
+  color: var(--text-faint);
+}
+
+// A change: outlined while planned, filled once its work packages are done.
+
+.ac-stage-mark {
+  --ac-stage-color: var(--text-muted);
+  display: inline-block;
+  padding: 0 var(--size-2-3);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--ac-stage-color);
+  color: var(--ac-stage-color);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  line-height: 1.6;
+}
+
+// What a block is going through, as the colour of its mark.
+$stage-colours: (changing: "yellow", retiring: "red", arriving: "green");
+
+@each $stage, $tone in $stage-colours {
+  .ac-stage-#{$stage} .ac-stage-mark {
+    --ac-stage-color: var(--color-#{$tone});
+  }
+}
+
+.ac-stage-unscheduled .ac-stage-mark {
+  --ac-stage-color: var(--color-orange);
+  border-style: dashed;
+}
+
+.ac-stage.is-done .ac-stage-mark {
+  background: var(--ac-stage-color);
+  color: var(--background-primary);
+}
+
+.ac-transformation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-3) var(--size-4-4);
+  font-size: var(--font-ui-smaller);
+  margin: 0;
+
+  > span {
+    @include inline-row(var(--size-2-2));
+  }
+}

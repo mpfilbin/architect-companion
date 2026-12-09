@@ -1,0 +1,29 @@
+/*
+ * Utilities.
+ * Scope: Single-purpose helper classes: a flexible spacer, visually hidden text for screen readers, a hidden
+ * element, and tabular numerals.
+ */
+
+.ac-spacer {
+  flex: 1;
+}
+
+.ac-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ac-hidden {
+  display: none;
+}
+
+.ac-num {
+  font-variant-numeric: tabular-nums;
+}

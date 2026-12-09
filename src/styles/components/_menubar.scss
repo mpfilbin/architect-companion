@@ -1,0 +1,43 @@
+/*
+ * Menu bar.
+ * Scope: A desktop-style menu bar under a header: buttons that open drop-down menus, and the status text beside
+ * them.
+ */
+
+@use "../abstracts" as *;
+
+// A menu bar under a header: buttons that open drop-down menus, as in a desktop app.
+
+.ac-menubar-row {
+  @include row(var(--size-2-1));
+  padding: var(--size-2-1) 0;
+  margin-bottom: var(--size-4-2);
+  border-bottom: $border;
+}
+
+.ac-menubar {
+  @include row(var(--size-2-1));
+}
+
+button.ac-menubar-item {
+  @include inline-row(var(--size-2-1));
+  height: auto;
+  padding: var(--size-2-1) var(--size-4-2);
+  font-size: var(--font-ui-small);
+  @include flat;
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ac-menubar-item .ac-icon svg {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.ac-menubar-status {
+  font-size: var(--font-ui-smaller);
+  padding-right: var(--size-4-2);
+}

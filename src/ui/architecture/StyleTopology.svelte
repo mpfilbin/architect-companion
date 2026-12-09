@@ -1,7 +1,7 @@
 <script lang="ts">
   import { TOPOLOGY_HEIGHT, TOPOLOGY_WIDTH, topologyFor, type TopologyShape } from "./topology";
 
-  /** A style's topology schematic as inline SVG, coloured by the theme (see .ac-topology in styles.css). */
+  /** A style's topology schematic as inline SVG, coloured by the theme (see .ac-topology in src/styles/modules/_style-topology.scss). */
   let { styleId, styleName, pattern = "" }: { styleId: string; styleName: string; pattern?: string } = $props();
   let topology = $derived(topologyFor(styleId, pattern));
   let marker = $derived(`ac-topology-arrow-${styleId}`);

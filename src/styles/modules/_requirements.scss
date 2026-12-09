@@ -1,0 +1,32 @@
+/*
+ * Requirements module.
+ * Scope: Elicit: one card per question group, the type Capture creates, and the capture progress mark.
+ */
+
+@use "../abstracts" as *;
+
+.ac-elicit-card {
+  @include outlined;
+  background: var(--background-secondary);
+  padding: var(--size-4-3) var(--size-4-4);
+  margin-top: var(--size-4-3);
+}
+
+.ac-elicit-header {
+  @include row(var(--size-4-2));
+  margin-bottom: var(--size-4-2);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.ac-elicit-question {
+  padding: var(--size-2-2) 0;
+  flex-wrap: wrap;
+}
+
+.ac-captured-mark {
+  color: var(--color-green);
+  font-weight: var(--font-bold);
+}

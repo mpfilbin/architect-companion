@@ -1,0 +1,42 @@
+/*
+ * List rows.
+ * Scope: Bordered rows in a list (the generic list, rows with a name and a badge, and project rows). Used by the
+ * Overview, Quality, Decisions and project lists.
+ */
+
+@use "../abstracts" as *;
+
+.ac-list {
+  @include list-reset;
+}
+
+.ac-list-row {
+  display: grid;
+  grid-template-columns: 4em 1fr auto 7em;
+  align-items: center;
+  gap: var(--size-4-3);
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-2);
+  @include flat;
+  text-align: left;
+  border-bottom: $border;
+  border-radius: 0;
+  white-space: normal;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+}
+
+.ac-project-row {
+  @include row(var(--size-4-2));
+
+  > button:first-child {
+    flex: 1;
+    justify-content: flex-start;
+    text-align: left;
+    height: auto;
+    padding: var(--size-4-2);
+  }
+}

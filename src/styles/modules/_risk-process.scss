@@ -1,0 +1,110 @@
+/*
+ * Risk process guide.
+ * Scope: The Process tab: the numbered steps, the overview and ADM guidance, questions, tips and the rating scale.
+ */
+
+@use "../abstracts" as *;
+
+.ac-process > li {
+  margin-bottom: var(--size-4-3);
+}
+
+.ac-process-overview p {
+  margin: 0 0 var(--size-4-2);
+}
+
+.ac-process-section {
+  border-top: $border;
+  padding: var(--size-4-2) 0;
+
+  &:last-of-type {
+    border-bottom: $border;
+    margin-bottom: var(--size-4-3);
+  }
+
+  > summary {
+    cursor: pointer;
+    font-weight: var(--font-semibold);
+    color: var(--text-normal);
+    padding: var(--size-2-2) 0;
+  }
+
+  &[open] > summary {
+    margin-bottom: var(--size-4-2);
+  }
+}
+
+.ac-process-questions {
+  margin: var(--size-2-2) 0;
+  padding-inline-start: 1.4em;
+  @include hint;
+
+  li + li {
+    margin-top: var(--size-2-1);
+  }
+}
+
+.ac-process-scale {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: var(--size-4-3);
+  font-size: var(--font-ui-small);
+
+  caption {
+    text-align: left;
+    font-weight: var(--font-semibold);
+    color: var(--text-normal);
+    padding-bottom: var(--size-2-2);
+  }
+
+  th,
+  td {
+    text-align: left;
+    vertical-align: top;
+    padding: var(--size-2-2) var(--size-4-2);
+    border-top: $border;
+  }
+
+  th {
+    width: 8em;
+    font-weight: var(--font-medium);
+    color: var(--text-normal);
+    padding-left: 0;
+  }
+
+  td {
+    color: var(--text-muted);
+  }
+}
+
+.ac-process-adm-intro p {
+  margin: 0 0 var(--size-4-2);
+}
+
+.ac-process-adm {
+  @include list-reset;
+  font-size: var(--font-ui-small);
+
+  > li {
+    padding: var(--size-4-2) 0;
+    border-top: $border;
+
+    > div {
+      margin-top: var(--size-2-1);
+    }
+  }
+}
+
+.ac-process-adm-risk {
+  color: var(--text-normal);
+}
+
+.ac-process-tips {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  @include hint;
+
+  li + li {
+    margin-top: var(--size-2-2);
+  }
+}

@@ -1,0 +1,26 @@
+/*
+ * Decisions module.
+ * Scope: The decision editor's "Referenced by" list: the kind as a small column, then the linked item.
+ */
+
+.ac-references .ac-list-row {
+  grid-template-columns: 9em 1fr;
+  align-items: baseline;
+  padding: var(--size-4-2) var(--size-4-1);
+
+  &:hover {
+    background: none;
+  }
+
+  > .ac-muted {
+    font-size: var(--font-ui-smaller);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+}
+
+.ac-adr-id {
+  font-family: var(--font-monospace);
+  color: var(--text-muted);
+  white-space: nowrap;
+}

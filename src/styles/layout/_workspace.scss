@@ -1,0 +1,63 @@
+/*
+ * Workspace layout.
+ * Scope: The plugin's view: the navigation sidebar (title, module links) beside the module panel that fills the
+ * rest.
+ */
+
+@use "../abstracts" as *;
+
+.ac-workspace {
+  display: flex;
+  height: 100%;
+}
+
+.ac-nav {
+  width: 200px;
+  flex-shrink: 0;
+  border-right: $border;
+  background: var(--background-secondary);
+  padding: var(--size-4-2);
+  @include column(var(--size-2-1));
+  overflow-y: auto;
+}
+
+.ac-nav-header {
+  @include row;
+  justify-content: space-between;
+  padding: var(--size-4-1) var(--size-4-2) var(--size-4-3);
+}
+
+.ac-nav-title {
+  font-weight: var(--font-semibold);
+  @include truncate;
+}
+
+.ac-nav-item {
+  @include row(var(--size-4-2));
+  width: 100%;
+  justify-content: flex-start;
+  @include flat;
+  color: var(--text-normal);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+
+  &:hover:not(:disabled) {
+    background: var(--background-modifier-hover);
+  }
+
+  &.is-active {
+    background: var(--background-modifier-active-hover);
+    color: var(--text-accent);
+  }
+
+  &:disabled {
+    color: var(--text-faint);
+    cursor: default;
+  }
+}
+
+.ac-module {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--size-4-6) var(--size-4-8);
+}

@@ -1,0 +1,33 @@
+/*
+ * Item rows.
+ * Scope: A selectable row with a title and secondary text, used by the style list and, through it, the file
+ * explorer.
+ */
+
+@use "../abstracts" as *;
+
+.ac-style-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  padding: var(--size-4-2);
+  text-align: left;
+  white-space: normal;
+  @include flat;
+
+  &:hover {
+    background: var(--background-modifier-hover);
+  }
+
+  &.is-active {
+    background: var(--background-modifier-active-hover);
+  }
+}
+
+.ac-style-text {
+  @include column;
+  flex: 1;
+  gap: var(--size-2-1);
+}

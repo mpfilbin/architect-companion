@@ -1,0 +1,125 @@
+/*
+ * Forms.
+ * Scope: Editor forms: rows of fields, stacked settings, invalid-field highlighting, hints, action bars, the
+ * add/remove list fields and the toggle list. Shared by every module's editor.
+ */
+
+@use "../abstracts" as *;
+
+// A dropdown with an Open link beside it (linked characteristic, supersedes, trade-off decision).
+
+.ac-select-row {
+  @include row(var(--size-4-3));
+
+  select {
+    @include grow;
+  }
+}
+
+.ac-open-link {
+  flex-shrink: 0;
+}
+
+.ac-form {
+  @include column(var(--size-4-3));
+  max-width: 900px;
+}
+
+.ac-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--size-4-3);
+}
+
+.ac-field {
+  @include column(var(--size-2-2));
+
+  > span {
+    @include hint;
+  }
+}
+
+// A setting row with its control below the label, full width (the building block's Responsibility).
+
+.ac-setting-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-2);
+
+  .setting-item-control {
+    width: 100%;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 8em;
+    resize: vertical;
+  }
+}
+
+.ac-field textarea {
+  min-height: 6em;
+  resize: vertical;
+}
+
+// A required field that is empty or otherwise not valid yet; the class goes as soon as it is.
+
+input.ac-invalid.ac-invalid,
+textarea.ac-invalid.ac-invalid,
+select.ac-invalid.ac-invalid {
+  border-color: var(--background-modifier-error);
+}
+
+input.ac-invalid.ac-invalid:focus,
+textarea.ac-invalid.ac-invalid:focus,
+select.ac-invalid.ac-invalid:focus {
+  border-color: var(--background-modifier-error);
+  box-shadow: 0 0 0 2px var(--background-modifier-error);
+}
+
+.ac-hint {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+}
+
+.ac-actions {
+  display: flex;
+  gap: var(--size-4-2);
+  flex-wrap: wrap;
+}
+
+.ac-entries {
+  @include list-reset;
+  @include column(var(--size-2-2));
+}
+
+.ac-entry {
+  @include row(var(--size-2-2));
+
+  input {
+    @include grow;
+  }
+}
+
+.ac-add-entry {
+  align-self: flex-start;
+}
+
+.ac-toggle-list {
+  @include list-reset;
+  @include column(var(--size-2-2));
+
+  label {
+    @include row(var(--size-2-3));
+    cursor: pointer;
+  }
+}
+
+.ac-adr-link {
+  @include row(var(--size-4-2));
+  padding: var(--size-2-2) 0;
+
+  > :first-child {
+    flex: 1;
+  }
+}

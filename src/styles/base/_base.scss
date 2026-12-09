@@ -1,0 +1,31 @@
+/*
+ * Base.
+ * Scope: The plugin's root container, inline icons, muted text and the empty-state message. Everything else builds
+ * on these.
+ */
+
+@use "../abstracts" as *;
+
+.ac-root {
+  padding: 0 !important;
+  height: 100%;
+}
+
+.ac-icon {
+  @include inline-row;
+
+  svg {
+    width: var(--icon-s);
+    height: var(--icon-s);
+  }
+}
+
+.ac-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ac-empty {
+  color: var(--text-muted);
+  padding: var(--size-4-4) 0;
+}

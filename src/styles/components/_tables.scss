@@ -1,0 +1,41 @@
+/*
+ * Tables.
+ * Scope: Data tables: the standard table and the static, striped variant.
+ */
+
+@use "../abstracts" as *;
+
+.ac-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    text-align: left;
+    color: var(--text-muted);
+    font-weight: var(--font-normal);
+    font-size: var(--font-ui-small);
+    padding: var(--size-2-2) var(--size-4-2);
+  }
+
+  td {
+    padding: var(--size-4-2);
+    border-top: $border;
+    vertical-align: top;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--background-modifier-hover);
+    }
+  }
+}
+
+.ac-table-static tbody tr {
+  cursor: default;
+
+  &:hover {
+    background: transparent;
+  }
+}
