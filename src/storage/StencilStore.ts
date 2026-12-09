@@ -20,6 +20,7 @@ import {
   type StencilView,
 } from "../domain/stencils";
 import { pathTaken } from "./path-taken";
+import { trashOrThrow } from "./trash";
 import { overBytes } from "../domain/encoding";
 
 /** `pair` links the picture and the shapes item that are two versions of one library item. */
@@ -154,7 +155,7 @@ export class StencilStore {
       }
       const next = change(existing.group);
       if (!next) {
-        await this.app.fileManager.trashFile(existing.file);
+        await trashOrThrow(this.app, existing.file);
         return;
       }
       await this.app.vault.process(existing.file, (text) => {
