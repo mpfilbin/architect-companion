@@ -1,7 +1,7 @@
 {
 	"id": "architect-companion",
 	"name": "Architect Companion",
-	"version": "0.45.9",
+	"version": "0.46.0",
 	"minAppVersion": "1.14.0",
 	"description": "Manage software architecture projects: weigh quality trade-offs, track risks, record architecture decisions and requirements, and export an architecture report.",
 	"author": "Michael Filbin",
