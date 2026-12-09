@@ -4,6 +4,7 @@ import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { parseJsonText } from "../domain/json-text";
 import { pathTaken } from "./path-taken";
+import { trashOrThrow } from "./trash";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
 import { blankChangeRequest } from "../domain/change-requests";
@@ -448,7 +449,7 @@ export class ProjectStore {
     if (!file) throw new Error(GONE);
     const deleted = parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr;
     const others = (await this.listAdrs()).filter((item) => item.fileName !== fileName);
-    await this.app.fileManager.trashFile(file);
+    await trashOrThrow(this.app, file);
     // What it superseded is no longer superseded by it.
     await this.rewriteDecision(releaseSupersede(deleted, null, others));
     if (deleted.id) await this.retire(deleted.id);
@@ -502,7 +503,7 @@ export class ProjectStore {
   deleteDiagram(fileName: string): Promise<void> {
     return this.serialize(async () => {
       const file = this.existingDiagram(fileName);
-      await this.app.fileManager.trashFile(file);
+      await trashOrThrow(this.app, file);
       await this.touchMeta();
     });
   }
@@ -590,7 +591,7 @@ export class ProjectStore {
       // Report entries of the notes inside go with them, as when one note is deleted.
       const inside = module === "notes" ? this.projectNoteFiles().filter((note) => isUnder(note.path, target.path)).map((note) => note.path) : [];
       const stale = [...(await this.reportEntriesOf(inside)).values()].flat();
-      await this.app.fileManager.trashFile(target);
+      await trashOrThrow(this.app, target);
       if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
       else await this.touchMeta();
     });
@@ -675,7 +676,7 @@ export class ProjectStore {
   deleteSketch(fileName: string): Promise<void> {
     return this.serialize(async () => {
       const file = this.existingSketch(fileName);
-      await this.app.fileManager.trashFile(file);
+      await trashOrThrow(this.app, file);
       await this.touchMeta();
     });
   }
@@ -941,7 +942,7 @@ export class ProjectStore {
       // Read the report entries before trashing: once the file is gone, its wikilink no longer resolves to `path`.
       const index = this.file(NOTES_INDEX) ? (await this.readNotesIndex()).index : null;
       const stale = index ? index.report.filter((entry) => this.entryMatches(entry, path)) : [];
-      await this.app.fileManager.trashFile(file);
+      await trashOrThrow(this.app, file);
       if (stale.length) {
         await this.updateNotesIndex((current) => ({ ...current, report: current.report.filter((entry) => !stale.includes(entry)) }));
       } else {

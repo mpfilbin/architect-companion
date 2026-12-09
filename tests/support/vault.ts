@@ -199,7 +199,11 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
   const app = new App() as App & { vault: FakeVault };
   app.vault = vault;
   app.fileManager = {
-    trashFile: async (file: TAbstractFile) => vault.delete(file),
+    // Like Obsidian 1.15.1 and later: true once the file is in the trash.
+    trashFile: async (file: TAbstractFile) => {
+      await vault.delete(file);
+      return true;
+    },
     renameFile: async (file: TFile, path: string) => vault.rename(file, path),
     /** Like Obsidian's: parse the frontmatter, let fn mutate it, write it back above the unchanged body. */
     processFrontMatter: async (file: TFile, fn: (frontmatter: Record<string, unknown>) => void) => {
