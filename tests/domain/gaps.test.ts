@@ -13,60 +13,89 @@ import { emptyData, emptySnapshot } from "../support/fixtures";
 
 const block = (id: string, overrides: Partial<BuildingBlock> = {}): BuildingBlock => ({ ...newBlock({ name: id.toUpperCase(), kind: "Service", responsibility: "" }, id), ...overrides });
 
-describe("baseline and target", () => {
-  it("puts a block in the baseline unless it is new, and in the target unless it is retired", () => {
-    const states = (["retained", "changed", "retired", "new"] as const).map((state) => block(state, { state }));
-    expect(states.map((b) => [b.state, inBaseline(b), inTarget(b), isGap(b)])).toEqual([
-      ["retained", true, true, false],
-      ["changed", true, true, true],
-      ["retired", true, false, true],
-      ["new", false, true, true],
-    ]);
+describe("Placing a block in the baseline and the target", () => {
+  it.each([
+    ["retained", true, true, false],
+    ["changed", true, true, true],
+    ["retired", true, false, true],
+    ["new", false, true, true],
+  ] as const)("puts a %s block in the baseline: %s, the target: %s, and calls it a gap: %s", (state, baseline, target, gap) => {
+    const item = block(state, { state });
+    expect([inBaseline(item), inTarget(item), isGap(item)]).toEqual([baseline, target, gap]);
+  });
+});
+
+describe("Showing blocks by view", () => {
+  const blocks = () => [block("a"), block("b", { state: "retired" }), block("c", { state: "new" })];
+
+  it("shows every block in the all view", () => {
+    expect(viewBlocks(blocks(), "all").map((b) => b.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("shows all, the baseline or the target", () => {
-    const blocks = [block("a"), block("b", { state: "retired" }), block("c", { state: "new" })];
-    expect(viewBlocks(blocks, "all").map((b) => b.id)).toEqual(["a", "b", "c"]);
-    expect(viewBlocks(blocks, "baseline").map((b) => b.id)).toEqual(["a", "b"]);
-    expect(viewBlocks(blocks, "target").map((b) => b.id)).toEqual(["a", "c"]);
+  it("shows all but the new blocks in the baseline view", () => {
+    expect(viewBlocks(blocks(), "baseline").map((b) => b.id)).toEqual(["a", "b"]);
   });
 
-  it("counts each state", () => {
+  it("shows all but the retired blocks in the target view", () => {
+    expect(viewBlocks(blocks(), "target").map((b) => b.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("Counting blocks by state", () => {
+  it("counts each state, with zero for those with none", () => {
     expect(gapCounts([block("a"), block("b", { state: "new" }), block("c", { state: "new" })])).toEqual({ retained: 1, changed: 0, retired: 0, new: 2 });
   });
+});
 
-  it("groups the gaps by domain, then those without one, leaving out retained blocks and empty groups", () => {
-    const blocks = [
-      block("a", { state: "new" }),
-      block("b", { state: "changed", domain: "technology" }),
-      block("c", { state: "retired", domain: "application" }),
-      block("d", { state: "changed", domain: "application" }),
-      block("e", { domain: "data" }),
-    ];
-    blocks.push(block("f", { state: "new", domain: "business" }));
-    expect(gapsByDomain(blocks).map((g) => [g.label, g.blocks.map((b) => b.id)])).toEqual([
+describe("Grouping gaps by domain", () => {
+  const blocks = () => [
+    block("a", { state: "new" }),
+    block("b", { state: "changed", domain: "technology" }),
+    block("c", { state: "retired", domain: "application" }),
+    block("d", { state: "changed", domain: "application" }),
+    block("e", { domain: "data" }),
+    block("f", { state: "new", domain: "business" }),
+  ];
+
+  it("lists the domains in order, then blocks with no domain, leaving out retained blocks and empty groups", () => {
+    expect(gapsByDomain(blocks()).map((g) => [g.label, g.blocks.map((b) => b.id)])).toEqual([
       ["Business", ["f"]],
       ["Application", ["c", "d"]],
       ["Technology", ["b"]],
       ["No domain", ["a"]],
     ]);
-    expect(gapsByDomain([block("x")])).toEqual([]);
   });
 
-  it("labels states, domains and tones", () => {
+  describe("when no block is a gap", () => {
+    it("lists no group", () => {
+      expect(gapsByDomain([block("x")])).toEqual([]);
+    });
+  });
+});
+
+describe("Labelling states and domains", () => {
+  it("labels a state", () => {
     expect(stateLabel("retired")).toBe("Retired");
-    expect(domainLabel("data")).toBe("Data");
-    expect(domainLabel("business")).toBe("Business");
-    expect(domainLabel("")).toBe("No domain");
-    expect(["retained", "changed", "retired", "new"].map((s) => stateTone(s as never))).toEqual(["plain", "yellow", "red", "green"]);
   });
 
-  it("finds changes that do not say how", () => {
+  it.each([["data", "Data"], ["business", "Business"], ["", "No domain"]] as const)("labels the domain %j as %s", (domain, label) => {
+    expect(domainLabel(domain)).toBe(label);
+  });
+
+  it.each([["retained", "plain"], ["changed", "yellow"], ["retired", "red"], ["new", "green"]] as const)("gives the state %s the tone %s", (state, tone) => {
+    expect(stateTone(state)).toBe(tone);
+  });
+});
+
+describe("Finding changes that do not say how", () => {
+  it("finds a changed or retired block with no change text, and no other", () => {
     const blocks = [block("a", { state: "changed" }), block("b", { state: "new", change: "Build it" }), block("c", { state: "retired", change: "  " }), block("d")];
     expect(unexplainedGaps(blocks).map((b) => b.id)).toEqual(["a", "c"]);
   });
+});
 
-  it("finds target blocks that depend on a retired block, and ignores a retired block's own dependencies", () => {
+describe("Finding target blocks that depend on a retired block", () => {
+  it("lists them with what they lose, and ignores a retired block's own dependencies", () => {
     const blocks = [
       block("db", { state: "retired" }),
       block("api", { dependsOn: ["db"] }),
@@ -78,60 +107,133 @@ describe("baseline and target", () => {
   });
 });
 
-describe("gaps elsewhere in the project", () => {
+describe("Showing gaps elsewhere in the project", () => {
   const withBlocks = (...blocks: BuildingBlock[]) => {
     const data = emptyData();
     data.architecture.blocks = blocks;
     return data;
   };
 
-  it("needs attention for a change without an explanation, and for a target block that loses a dependency", () => {
-    const issues = projectHealth(withBlocks(block("db", { state: "retired" }), block("api", { dependsOn: ["db"] })));
-    expect(issues.find((i) => i.id === "gaps-unexplained")).toMatchObject({ count: 1, to: "/architecture/gaps", detail: "DB" });
-    expect(issues.find((i) => i.id === "gaps-retired-dependency")).toMatchObject({ count: 1, to: "/architecture/gaps", detail: "API needs DB" });
-    const calm = projectHealth(withBlocks(block("a", { state: "new", change: "Build it" }), block("b"))).map((i) => i.id);
-    expect(calm).not.toContain("gaps-unexplained");
-    expect(calm).not.toContain("gaps-retired-dependency");
+  describe("when a block is retired and a target block depends on it, with no explanation", () => {
+    const issues = () => projectHealth(withBlocks(block("db", { state: "retired" }), block("api", { dependsOn: ["db"] })));
+
+    it("flags the change without an explanation", () => {
+      expect(issues().find((i) => i.id === "gaps-unexplained")).toMatchObject({ count: 1, to: "/architecture/gaps", detail: "DB" });
+    });
+
+    it("flags the target block that loses a dependency", () => {
+      expect(issues().find((i) => i.id === "gaps-retired-dependency")).toMatchObject({ count: 1, to: "/architecture/gaps", detail: "API needs DB" });
+    });
   });
 
-  it("opens the Gap analysis tab from a health issue", () => {
-    expect(healthRoute("/architecture/gaps")).toEqual({ module: "architecture", tab: "gaps" });
+  describe("when every change is explained and no dependency is lost", () => {
+    const ids = () => projectHealth(withBlocks(block("a", { state: "new", change: "Build it" }), block("b"))).map((i) => i.id);
+
+    it("does not flag an unexplained change", () => {
+      expect(ids()).not.toContain("gaps-unexplained");
+    });
+
+    it("does not flag a lost dependency", () => {
+      expect(ids()).not.toContain("gaps-retired-dependency");
+    });
   });
 
-  it("counts gaps, and the Architecture tile says how many", () => {
-    const snapshot = emptySnapshot();
-    snapshot.architecture.primaryStyleId = "layered";
-    expect(summarize("P", snapshot).counts.gaps).toBe(0);
-    expect(buildTiles(summarize("P", snapshot)).find((t) => t.module === "architecture")?.detail).toBe("Layered / N-tier");
-    snapshot.architecture.blocks = [block("a", { state: "new" }), block("b", { state: "retired" }), block("c")];
-    expect(summarize("P", snapshot).counts.gaps).toBe(2);
-    expect(buildTiles(summarize("P", snapshot)).find((t) => t.module === "architecture")?.detail).toBe("Layered / N-tier · 2 gaps");
-    snapshot.architecture.blocks = [block("a", { state: "new" })];
-    expect(buildTiles(summarize("P", snapshot)).find((t) => t.module === "architecture")?.detail).toBe("Layered / N-tier · 1 gap");
+  describe("when a health issue points at the gaps", () => {
+    it("opens the Gap analysis tab", () => {
+      expect(healthRoute("/architecture/gaps")).toEqual({ module: "architecture", tab: "gaps" });
+    });
   });
 
-  it("is reported after the building blocks only when some block is not retained", () => {
-    const snapshot = emptySnapshot();
-    snapshot.architecture.primaryStyleId = "microservices";
-    snapshot.architecture.blocks = [block("a")];
-    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("Gap analysis");
+  describe("when the Architecture tile shows the gaps", () => {
+    const detail = (blocks: BuildingBlock[]) => {
+      const snapshot = emptySnapshot();
+      snapshot.architecture.primaryStyleId = "layered";
+      snapshot.architecture.blocks = blocks;
+      return buildTiles(summarize("P", snapshot)).find((t) => t.module === "architecture")?.detail;
+    };
 
-    snapshot.architecture.baselineStyleId = "layered";
-    snapshot.architecture.blocks = [
-      block("a"),
-      block("db", { state: "retired", domain: "data", change: "Replaced by the managed service" }),
-      block("kafka", { state: "new", domain: "technology", change: "Needed for events" }),
-    ];
-    const markdown = buildReport("md", summarize("P", snapshot), snapshot, []);
-    expect(markdown).toContain("### Gap analysis");
-    expect(markdown).toContain("Style today: Layered / N-tier. Target style: Microservices.");
-    expect(markdown).toContain("1 retained, 0 changed, 1 retired, 1 new.");
-    expect(markdown).toContain("| DB | Data | Yes | No | Retired | Replaced by the managed service |");
-    expect(markdown).toContain("| KAFKA | Technology | No | Yes | New | Needed for events |");
-    snapshot.architecture.baselineStyleId = "";
-    snapshot.architecture.primaryStyleId = "";
-    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).toContain("Style today: not recorded. Target style: not chosen.");
-    expect(markdown.indexOf("### Building blocks")).toBeLessThan(markdown.indexOf("### Gap analysis"));
-    expect(markdown.indexOf("### Gap analysis")).toBeLessThan(markdown.indexOf("## Quality"));
+    it("counts no gaps in an empty project", () => {
+      const snapshot = emptySnapshot();
+      expect(summarize("P", snapshot).counts.gaps).toBe(0);
+    });
+
+    it("shows only the style when there are no gaps", () => {
+      expect(detail([])).toBe("Layered / N-tier");
+    });
+
+    it("counts the new and retired blocks as gaps", () => {
+      const snapshot = emptySnapshot();
+      snapshot.architecture.blocks = [block("a", { state: "new" }), block("b", { state: "retired" }), block("c")];
+      expect(summarize("P", snapshot).counts.gaps).toBe(2);
+    });
+
+    it("says how many gaps there are", () => {
+      expect(detail([block("a", { state: "new" }), block("b", { state: "retired" }), block("c")])).toBe("Layered / N-tier · 2 gaps");
+    });
+
+    it("uses the singular for one gap", () => {
+      expect(detail([block("a", { state: "new" })])).toBe("Layered / N-tier · 1 gap");
+    });
+  });
+
+  describe("when no block is anything but retained", () => {
+    it("leaves the gap analysis out of the report", () => {
+      const snapshot = emptySnapshot();
+      snapshot.architecture.primaryStyleId = "microservices";
+      snapshot.architecture.blocks = [block("a")];
+      expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("Gap analysis");
+    });
+  });
+
+  describe("when a block is retired and another is new", () => {
+    const snapshot = () => {
+      const data = emptySnapshot();
+      data.architecture.primaryStyleId = "microservices";
+      data.architecture.baselineStyleId = "layered";
+      data.architecture.blocks = [
+        block("a"),
+        block("db", { state: "retired", domain: "data", change: "Replaced by the managed service" }),
+        block("kafka", { state: "new", domain: "technology", change: "Needed for events" }),
+      ];
+      return data;
+    };
+    const markdown = () => buildReport("md", summarize("P", snapshot()), snapshot(), []);
+
+    it("has a Gap analysis section", () => {
+      expect(markdown()).toContain("### Gap analysis");
+    });
+
+    it("names the style today and the target style", () => {
+      expect(markdown()).toContain("Style today: Layered / N-tier. Target style: Microservices.");
+    });
+
+    it("counts the blocks in each state", () => {
+      expect(markdown()).toContain("1 retained, 0 changed, 1 retired, 1 new.");
+    });
+
+    it("lists the retired block's row", () => {
+      expect(markdown()).toContain("| DB | Data | Yes | No | Retired | Replaced by the managed service |");
+    });
+
+    it("lists the new block's row", () => {
+      expect(markdown()).toContain("| KAFKA | Technology | No | Yes | New | Needed for events |");
+    });
+
+    it("comes after the building blocks", () => {
+      const text = markdown();
+      expect(text.indexOf("### Building blocks")).toBeLessThan(text.indexOf("### Gap analysis"));
+    });
+
+    it("comes before the quality section", () => {
+      const text = markdown();
+      expect(text.indexOf("### Gap analysis")).toBeLessThan(text.indexOf("## Quality"));
+    });
+
+    it("says the styles are not recorded when neither is chosen", () => {
+      const data = snapshot();
+      data.architecture.baselineStyleId = "";
+      data.architecture.primaryStyleId = "";
+      expect(buildReport("md", summarize("P", data), data, [])).toContain("Style today: not recorded. Target style: not chosen.");
+    });
   });
 });
