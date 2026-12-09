@@ -16,37 +16,92 @@ import { emptyData, emptySnapshot, sampleAdr } from "../support/fixtures";
 const review = (overrides: Partial<ComplianceReview> = {}): ComplianceReview => ({ ...blankReview([]), name: "Payments split", ...overrides });
 const done = (outcome: ComplianceReview["outcome"], overrides: Partial<ComplianceReview> = {}) => review({ status: "done", outcome, ...overrides });
 
-describe("reviews", () => {
-  it("numbers a new review one past the highest, and starts planned and not assessed", () => {
-    expect(blankReview([]).id).toBe("REV-001");
-    expect(blankReview([review({ id: "REV-007" }), review({ id: "REV-002" })]).id).toBe("REV-008");
-    expect(blankReview([])).toMatchObject({ status: "planned", outcome: "not-assessed", workPackageIds: [], blockIds: [], links: [] });
+describe("Numbering and starting a review", () => {
+  describe("when there are no reviews", () => {
+    it("numbers the first REV-001", () => {
+      expect(blankReview([]).id).toBe("REV-001");
+    });
   });
 
-  it("labels statuses and outcomes, and gives each outcome a tone", () => {
+  describe("when there are reviews", () => {
+    it("numbers a new one past the highest", () => {
+      expect(blankReview([review({ id: "REV-007" }), review({ id: "REV-002" })]).id).toBe("REV-008");
+    });
+  });
+
+  describe("when a review is new", () => {
+    it("starts planned, not assessed, and linked to nothing", () => {
+      expect(blankReview([])).toMatchObject({ status: "planned", outcome: "not-assessed", workPackageIds: [], blockIds: [], links: [] });
+    });
+  });
+});
+
+describe("Offering the statuses and outcomes", () => {
+  it("offers the statuses in order", () => {
     expect(REVIEW_STATUSES.map((s) => s.value)).toEqual(["planned", "in-progress", "done"]);
-    expect(REVIEW_OUTCOMES.map((o) => o.value)).toEqual(["not-assessed", "compliant", "departure", "non-compliant"]);
-    expect(reviewStatusLabel("in-progress")).toBe("In progress");
-    expect(reviewOutcomeLabel("departure")).toBe("Compliant with a departure");
-    expect(["not-assessed", "compliant", "departure", "non-compliant"].map((o) => outcomeTone(o as never))).toEqual(["plain", "green", "yellow", "red"]);
   });
 
-  it("finds the non-compliant ones, and a done review that was never judged", () => {
-    // A review still being done has no finding yet, as in the report.
-    expect(nonCompliant([done("non-compliant"), done("compliant"), review({ outcome: "non-compliant" })]).length).toBe(1);
+  it("offers the outcomes in order", () => {
+    expect(REVIEW_OUTCOMES.map((o) => o.value)).toEqual(["not-assessed", "compliant", "departure", "non-compliant"]);
+  });
+
+  it("labels a status", () => {
+    expect(reviewStatusLabel("in-progress")).toBe("In progress");
+  });
+
+  it("labels an outcome", () => {
+    expect(reviewOutcomeLabel("departure")).toBe("Compliant with a departure");
+  });
+
+  it.each([["not-assessed", "plain"], ["compliant", "green"], ["departure", "yellow"], ["non-compliant", "red"]] as const)("gives the outcome %s the tone %s", (outcome, tone) => {
+    expect(outcomeTone(outcome)).toBe(tone);
+  });
+});
+
+describe("Finding non-compliant reviews", () => {
+  describe("when reviews are done, compliant, or still under way", () => {
+    it("finds only the done review that is non-compliant, since a review under way has no finding yet", () => {
+      expect(nonCompliant([done("non-compliant"), done("compliant"), review({ outcome: "non-compliant" })]).length).toBe(1);
+    });
+  });
+});
+
+describe("Checking whether a review is unjudged", () => {
+  it("is when it is done and was never assessed", () => {
     expect(isUnjudged(done("not-assessed"))).toBe(true);
+  });
+
+  it("is not when it is done and has an outcome", () => {
     expect(isUnjudged(done("compliant"))).toBe(false);
+  });
+
+  it("is not when it is not done", () => {
     expect(isUnjudged(review())).toBe(false);
   });
+});
 
-  it("finds done departures and failures with no decision linked", () => {
+describe("Finding departures and failures with no decision", () => {
+  const unrecorded = () => {
     const linked = done("departure", { id: "REV-002", links: [{ kind: "decision", id: "0001" }] });
     const other = done("non-compliant", { id: "REV-003", links: [{ kind: "requirement", id: "REQ-001" }] });
-    const items = [done("departure"), linked, other, done("compliant", { id: "REV-004" }), review({ id: "REV-005", outcome: "departure" })];
-    expect(unrecordedFindings(items).map((i) => i.id)).toEqual(["REV-001", "REV-003"]);
+    return unrecordedFindings([done("departure"), linked, other, done("compliant", { id: "REV-004" }), review({ id: "REV-005", outcome: "departure" })]).map((i) => i.id);
+  };
+
+  it("finds a done departure with no links", () => {
+    expect(unrecorded()).toContain("REV-001");
   });
 
-  it("lists what a review names that is gone", () => {
+  it("finds a done failure that links only to something other than a decision", () => {
+    expect(unrecorded()).toContain("REV-003");
+  });
+
+  it("leaves out a review with a decision linked, one that passed, and one not done", () => {
+    expect(unrecorded()).toEqual(["REV-001", "REV-003"]);
+  });
+});
+
+describe("Listing what a review names that is gone", () => {
+  it("lists the missing work packages, blocks and decisions, and ignores other kinds of link", () => {
     const data = { ...emptyData(), adrs: [sampleAdr()] };
     data.roadmap.workPackages = [{ ...blankWorkPackage([]), id: "WP-001" }];
     data.architecture.blocks = [newBlock({ name: "API", kind: "Layer", responsibility: "" }, "b1")];
@@ -55,94 +110,211 @@ describe("reviews", () => {
   });
 });
 
-describe("normalizeReviews", () => {
-  it("reads every field, and falls back to defaults for values it does not know", () => {
-    const doc = normalizeReviews({
-      items: [
-        { id: "REV-001", name: "A", status: "done", outcome: "departure", date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001", 3], blockIds: ["b1"], findings: "f", departure: "d", links: [{ kind: "decision", id: "0001" }, { kind: "x" }], notes: "n" },
-        { id: "REV-002", status: "late", outcome: "great" },
-        { name: "no id" },
-        null,
-      ],
+describe("Reading reviews from a file", () => {
+  describe("when a review has every field", () => {
+    it("reads every field and drops list entries that are not valid", () => {
+      const doc = normalizeReviews({
+        items: [{ id: "REV-001", name: "A", status: "done", outcome: "departure", date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001", 3], blockIds: ["b1"], findings: "f", departure: "d", links: [{ kind: "decision", id: "0001" }, { kind: "x" }], notes: "n" }],
+      });
+      expect(doc.items).toEqual([
+        { id: "REV-001", name: "A", status: "done", outcome: "departure", date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001"], blockIds: ["b1"], findings: "f", departure: "d", links: [{ kind: "decision", id: "0001" }], notes: "n" },
+      ]);
     });
-    expect(doc.items).toEqual([
-      { id: "REV-001", name: "A", status: "done", outcome: "departure", date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001"], blockIds: ["b1"], findings: "f", departure: "d", links: [{ kind: "decision", id: "0001" }], notes: "n" },
-      { ...blankReview([]), id: "REV-002" },
-    ]);
-    expect(normalizeReviews(null)).toEqual({ items: [] });
+  });
+
+  describe("when a status or outcome is not known", () => {
+    it("falls back to the defaults", () => {
+      expect(normalizeReviews({ items: [{ id: "REV-002", status: "late", outcome: "great" }] }).items).toEqual([{ ...blankReview([]), id: "REV-002" }]);
+    });
+  });
+
+  describe("when an entry has no id or is not an object", () => {
+    it("drops it", () => {
+      expect(normalizeReviews({ items: [{ name: "no id" }, null] }).items).toEqual([]);
+    });
+  });
+
+  describe("when there is no document", () => {
+    it("has no items", () => {
+      expect(normalizeReviews(null)).toEqual({ items: [] });
+    });
   });
 });
 
-describe("reviews elsewhere in the project", () => {
+describe("Showing reviews elsewhere in the project", () => {
   const withReviews = (...items: ComplianceReview[]) => ({ ...emptyData(), adrs: [sampleAdr()], reviews: { items } });
+  const unrecordedIssue = (data: ReturnType<typeof withReviews>) => projectHealth(data).find((i) => i.id === "reviews-unrecorded");
 
-  it("needs attention for a departure or failure with no decision, and opens Governance", () => {
-    const issue = projectHealth(withReviews(done("departure", { name: "Split" }))).find((i) => i.id === "reviews-unrecorded");
-    expect(issue).toMatchObject({ count: 1, to: "/governance", tone: "yellow", detail: "REV-001 Split" });
-    expect(issue?.title).toBe("1 review with a departure or non-compliance has no decision recorded");
-    expect(projectHealth(withReviews(done("non-compliant"), done("departure", { id: "REV-002" }))).find((i) => i.id === "reviews-unrecorded")?.title).toContain("2 reviews");
-    expect(healthTarget("/governance")).toBe("governance");
+  describe("when a done review has a departure and no decision", () => {
+    const issue = () => unrecordedIssue(withReviews(done("departure", { name: "Split" })));
+
+    it("needs attention, with a yellow tone and a link to Governance", () => {
+      expect(issue()).toMatchObject({ count: 1, to: "/governance", tone: "yellow" });
+    });
+
+    it("names the review", () => {
+      expect(issue()?.detail).toBe("REV-001 Split");
+    });
+
+    it("says one review has no decision recorded", () => {
+      expect(issue()?.title).toBe("1 review with a departure or non-compliance has no decision recorded");
+    });
+
+    it("opens the governance module from that link", () => {
+      expect(healthTarget("/governance")).toBe("governance");
+    });
   });
 
-  it("is quiet when the decision is linked, the review is not done, or it passed", () => {
-    const ids = (data: ReturnType<typeof withReviews>) => projectHealth(data).map((i) => i.id);
-    expect(ids(withReviews(done("departure", { links: [{ kind: "decision", id: "0001" }] })))).not.toContain("reviews-unrecorded");
-    expect(ids(withReviews(review({ outcome: "non-compliant" })))).not.toContain("reviews-unrecorded");
-    expect(ids(withReviews(done("compliant")))).not.toContain("reviews-unrecorded");
+  describe("when two reviews have findings and no decision", () => {
+    it("says that two reviews have none", () => {
+      expect(unrecordedIssue(withReviews(done("non-compliant"), done("departure", { id: "REV-002" })))?.title).toContain("2 reviews");
+    });
   });
 
-  it("counts a link to a missing decision among the dangling ones", () => {
-    const issues = projectHealth(withReviews(done("departure", { links: [{ kind: "decision", id: "0009" }] })));
-    expect(issues.find((i) => i.id === "links-dangling")?.detail).toContain("0009");
+  describe("when nothing is left to record", () => {
+    it.each([
+      ["the decision is linked", () => done("departure", { links: [{ kind: "decision", id: "0001" }] })],
+      ["the review is not done", () => review({ outcome: "non-compliant" })],
+      ["the review passed", () => done("compliant")],
+    ])("raises nothing when %s", (_case, make) => {
+      expect(unrecordedIssue(withReviews(make()))).toBeUndefined();
+    });
   });
 
-  it("is counted, and reported after the roadmap only when there is one", () => {
-    const snapshot = emptySnapshot();
-    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("## Compliance reviews");
-    snapshot.adrs = [sampleAdr()];
-    snapshot.roadmap.workPackages = [{ ...blankWorkPackage([]), id: "WP-001", name: "Split orders" }];
-    snapshot.architecture.blocks = [newBlock({ name: "Orders", kind: "Service", responsibility: "" }, "b1")];
-    snapshot.reviews.items = [done("departure", { date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001", "WP-9"], blockIds: ["b1"], findings: "Uses the old queue.", departure: "Accepted until Q3.", links: [{ kind: "decision", id: "0001" }] })];
-    const summary = summarize("P", snapshot);
-    expect(summary.counts.reviews).toBe(1);
-    const markdown = buildReport("md", summary, snapshot, []);
-    expect(markdown).toContain("## Compliance reviews");
-    expect(markdown).toContain("### REV-001 Payments split");
-    expect(markdown).toContain("Status: Done · Outcome: Compliant with a departure · Date: 2027-03-14 · Reviewer: Sam");
-    expect(markdown).toContain("Split orders, (missing work package)");
-    expect(markdown).toContain("Orders");
-    expect(markdown).toContain("Uses the old queue.");
-    expect(markdown).toContain("Accepted until Q3.");
-    expect(markdown).toContain("0001");
-    expect(markdown.indexOf("## Roadmap")).toBeLessThan(markdown.indexOf("## Compliance reviews"));
-    expect(markdown.indexOf("## Compliance reviews")).toBeLessThan(markdown.indexOf("## Quality attributes"));
+  describe("when a review links to a missing decision", () => {
+    it("counts the link among the dangling ones", () => {
+      const issues = projectHealth(withReviews(done("departure", { links: [{ kind: "decision", id: "0009" }] })));
+      expect(issues.find((i) => i.id === "links-dangling")?.detail).toContain("0009");
+    });
   });
 
-  it("leaves the outcome out of the report until the review is done", () => {
-    const snapshot = emptySnapshot();
-    snapshot.reviews.items = [review({ outcome: "compliant" })];
-    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).toContain("Status: Planned");
-    expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("Outcome:");
+  describe("when the report has no reviews", () => {
+    it("has no Compliance reviews section", () => {
+      const snapshot = emptySnapshot();
+      expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("## Compliance reviews");
+    });
+  });
+
+  describe("when the report has a review", () => {
+    const snapshot = () => {
+      const data = emptySnapshot();
+      data.adrs = [sampleAdr()];
+      data.roadmap.workPackages = [{ ...blankWorkPackage([]), id: "WP-001", name: "Split orders" }];
+      data.architecture.blocks = [newBlock({ name: "Orders", kind: "Service", responsibility: "" }, "b1")];
+      data.reviews.items = [done("departure", { date: "2027-03-14", reviewer: "Sam", workPackageIds: ["WP-001", "WP-9"], blockIds: ["b1"], findings: "Uses the old queue.", departure: "Accepted until Q3.", links: [{ kind: "decision", id: "0001" }] })];
+      return data;
+    };
+    const markdown = () => buildReport("md", summarize("P", snapshot()), snapshot(), []);
+
+    it("counts the review in the summary", () => {
+      expect(summarize("P", snapshot()).counts.reviews).toBe(1);
+    });
+
+    it("has a Compliance reviews section", () => {
+      expect(markdown()).toContain("## Compliance reviews");
+    });
+
+    it("has a heading for the review", () => {
+      expect(markdown()).toContain("### REV-001 Payments split");
+    });
+
+    it("gives its status, outcome, date and reviewer", () => {
+      expect(markdown()).toContain("Status: Done · Outcome: Compliant with a departure · Date: 2027-03-14 · Reviewer: Sam");
+    });
+
+    it("marks a work package that is gone", () => {
+      expect(markdown()).toContain("Split orders, (missing work package)");
+    });
+
+    it.each(["Orders", "Uses the old queue.", "Accepted until Q3.", "0001"])("includes %s", (text) => {
+      expect(markdown()).toContain(text);
+    });
+
+    it("comes after the roadmap", () => {
+      const text = markdown();
+      expect(text.indexOf("## Roadmap")).toBeLessThan(text.indexOf("## Compliance reviews"));
+    });
+
+    it("comes before the quality attributes", () => {
+      const text = markdown();
+      expect(text.indexOf("## Compliance reviews")).toBeLessThan(text.indexOf("## Quality attributes"));
+    });
+  });
+
+  describe("when a review that is not done has an outcome", () => {
+    const markdown = () => {
+      const snapshot = emptySnapshot();
+      snapshot.reviews.items = [review({ outcome: "compliant" })];
+      return buildReport("md", summarize("P", snapshot), snapshot, []);
+    };
+
+    it("reports its status", () => {
+      expect(markdown()).toContain("Status: Planned");
+    });
+
+    it("leaves the outcome out of the report", () => {
+      expect(markdown()).not.toContain("Outcome:");
+    });
   });
 });
 
-describe("missingReviewFields", () => {
+describe("Finding the fields a review is missing", () => {
   const base = { ...blankReview([]), name: "R" };
-  it("needs a name", () => {
-    expect(missingReviewFields({ ...base, name: "  " }).name).toBe(true);
-    expect(missingReviewFields(base).name).toBe(false);
+  const departs = { ...base, status: "done" as const, outcome: "departure" as const };
+
+  describe("when the name is blank", () => {
+    it("needs a name", () => {
+      expect(missingReviewFields({ ...base, name: "  " }).name).toBe(true);
+    });
   });
-  it("needs an outcome only once the review is done", () => {
-    expect(missingReviewFields({ ...base, status: "in-progress" }).outcome).toBe(false);
-    expect(missingReviewFields({ ...base, status: "done", outcome: "not-assessed" }).outcome).toBe(true);
-    expect(missingReviewFields({ ...base, status: "done", outcome: "compliant" }).outcome).toBe(false);
+
+  describe("when the name is given", () => {
+    it("does not need a name", () => {
+      expect(missingReviewFields(base).name).toBe(false);
+    });
   });
-  it("needs the departure said only for a done review that departs", () => {
-    const departs = { ...base, status: "done" as const, outcome: "departure" as const };
-    expect(missingReviewFields(departs).departure).toBe(true);
-    expect(missingReviewFields({ ...departs, departure: "  " }).departure).toBe(true);
-    expect(missingReviewFields({ ...departs, departure: "Old queue" }).departure).toBe(false);
-    expect(missingReviewFields({ ...departs, status: "planned" }).departure).toBe(false);
-    expect(missingReviewFields({ ...departs, outcome: "non-compliant" }).departure).toBe(false);
+
+  describe("when the review is in progress", () => {
+    it("does not need an outcome yet", () => {
+      expect(missingReviewFields({ ...base, status: "in-progress" }).outcome).toBe(false);
+    });
+  });
+
+  describe("when the review is done and not assessed", () => {
+    it("needs an outcome", () => {
+      expect(missingReviewFields({ ...base, status: "done", outcome: "not-assessed" }).outcome).toBe(true);
+    });
+  });
+
+  describe("when the review is done and has an outcome", () => {
+    it("does not need one", () => {
+      expect(missingReviewFields({ ...base, status: "done", outcome: "compliant" }).outcome).toBe(false);
+    });
+  });
+
+  describe("when a done review departs", () => {
+    it("needs the departure said when it is empty", () => {
+      expect(missingReviewFields(departs).departure).toBe(true);
+    });
+
+    it("needs the departure said when it is blank", () => {
+      expect(missingReviewFields({ ...departs, departure: "  " }).departure).toBe(true);
+    });
+
+    it("does not need it once said", () => {
+      expect(missingReviewFields({ ...departs, departure: "Old queue" }).departure).toBe(false);
+    });
+  });
+
+  describe("when a review that departs is not done", () => {
+    it("does not need the departure said", () => {
+      expect(missingReviewFields({ ...departs, status: "planned" }).departure).toBe(false);
+    });
+  });
+
+  describe("when a done review is non-compliant", () => {
+    it("does not need a departure said", () => {
+      expect(missingReviewFields({ ...departs, outcome: "non-compliant" }).departure).toBe(false);
+    });
   });
 });

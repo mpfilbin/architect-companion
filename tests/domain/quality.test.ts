@@ -75,7 +75,7 @@ describe("Finding where an item lands after a drop", () => {
   });
 
   describe("when the gap is on either side of the item", () => {
-    it.each([[2, 2], [2, 3]])("keeps it in place for item 2 and gap %i%#", (_from, gap) => {
+    it.each([2, 3])("keeps it in place for gap %i", (gap) => {
       expect(indexAfterDrop(2, gap)).toBe(2);
     });
   });
