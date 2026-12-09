@@ -14,7 +14,10 @@ Merging a `manifest.json` change to `master` publishes a GitHub release automati
 
 ## Before pushing
 
+`npm run check:svelte` type-checks the `.svelte` files, which `tsc` does not read. It runs `svelte-check` from `tools/svelte-check`, a separate package with its own TypeScript 6 (svelte-check cannot use the plugin's TypeScript 7), and fails on warnings too. Don't run `npx svelte-check`: it brings its own copy of Svelte, whose types clash with the plugin's and give false errors.
+
 ```bash
 npm run typecheck
+npm run check:svelte
 npm test
 ```
