@@ -140,6 +140,26 @@ describe("DiagramEditor", () => {
     expect(keymap.scopes).toHaveLength(0);
   });
 
+  it("copies the diagram as SVG text or a PNG image from the Diagram menu, saying so, or why not", async () => {
+    stubCanvas();
+    vi.stubGlobal("ClipboardItem", class { constructor(public items: Record<string, Blob>) {} });
+    const board = { write: vi.fn(async () => {}), writeText: vi.fn(async () => {}) };
+    Object.defineProperty(navigator, "clipboard", { value: board, configurable: true });
+    const { target, request } = await setup();
+    choose(target, "diagram", "Copy SVG");
+    await vi.waitFor(() => expect(notices).toContain("Diagram copied as SVG"));
+    expect(board.writeText).toHaveBeenCalledWith("<svg/>");
+    choose(target, "diagram", "Copy image");
+    await vi.waitFor(() => expect(notices).toContain("Diagram copied as an image"));
+    expect(board.write).toHaveBeenCalledTimes(1);
+    request.mockResolvedValue({ status: 400, text: "syntax error", arrayBuffer: enc("") });
+    target.querySelector<HTMLElement>(".ac-source .cm-content")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    flushSync();
+    choose(target, "diagram", "Copy image");
+    await vi.waitFor(() => expect(notices.some((notice) => notice.startsWith("Could not copy the diagram: syntax error"))).toBe(true));
+    delete (navigator as unknown as Record<string, unknown>).clipboard;
+  });
+
   it("offers to go to the line Validate finds wrong, and marks it", async () => {
     const { target, request } = await setup("flow.dot", "digraph {\n a -> b\n b -> -> c\n}\n");
     request.mockResolvedValue({ status: 400, text: "Error: <stdin>: syntax error in line 3 near '->'", arrayBuffer: enc("") });
@@ -274,7 +294,7 @@ describe("DiagramEditor", () => {
     const diagram = target.querySelector<HTMLButtonElement>(".ac-menu-diagram")!;
     expect([diagram.getAttribute("aria-haspopup"), diagram.getAttribute("aria-expanded")]).toEqual(["menu", "false"]);
     click(diagram);
-    expect(menus.at(-1)!.titles).toEqual(["Export…", "-", "Delete diagram…"]);
+    expect(menus.at(-1)!.titles).toEqual(["Export…", "Copy image", "Copy SVG", "-", "Delete diagram…"]);
     expect(menus.at(-1)!.position).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
     expect(diagram.getAttribute("aria-expanded")).toBe("true");
     menus.at(-1)!.hide();
@@ -300,8 +320,9 @@ describe("DiagramEditor", () => {
   it("shows the delete entry as a warning, with icons on the entries", async () => {
     const { target } = await setup();
     click(target.querySelector<HTMLButtonElement>(".ac-menu-diagram")!);
-    const [exportItem, , deleteItem] = menus.at(-1)!.items;
+    const [exportItem, imageItem, svgItem, , deleteItem] = menus.at(-1)!.items;
     expect([exportItem.icon, exportItem.warning]).toEqual(["download", false]);
+    expect([imageItem.icon, svgItem.icon]).toEqual(["image", "code"]);
     expect([deleteItem.icon, deleteItem.warning]).toEqual(["trash-2", true]);
   });
 

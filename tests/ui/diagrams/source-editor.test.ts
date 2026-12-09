@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { insertBracket } from "@codemirror/autocomplete";
 import { undo } from "@codemirror/commands";
+import { foldable, foldCode } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSourceEditor, type SourceEditor } from "../../../src/ui/diagrams/source-editor";
@@ -159,7 +160,7 @@ describe("createSourceEditor", () => {
     const marked = () => [...parent.querySelectorAll(".cm-line")].findIndex((line) => line.classList.contains("ac-source-error-line")) + 1;
     editor!.markErrorLine(2);
     expect(marked()).toBe(2);
-    expect(parent.querySelectorAll(".ac-source-error-gutter")).toHaveLength(1);
+    expect(parent.querySelectorAll(".cm-lineNumbers .ac-source-error-gutter")).toHaveLength(1);
     view.dispatch({ changes: { from: 0, insert: "%% new\n" } });
     expect(marked()).toBe(3);
     editor!.markErrorLine(null);
@@ -210,5 +211,38 @@ describe("createSourceEditor", () => {
     editor.destroy();
     editor = null;
     expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  const foldOf = (view: EditorView, line: number) => {
+    const { from, to } = view.state.doc.line(line);
+    return foldable(view.state, from, to);
+  };
+
+  it("folds a block from the bracket that opens it at a line's end to the one that closes it", () => {
+    const { content } = mount("digraph {\n  a -> b\n  b -> c\n}", "graphviz");
+    const view = EditorView.findFromDOM(content)!;
+    expect(foldOf(view, 1)).toEqual({ from: "digraph {".length, to: view.state.doc.line(4).from });
+    expect(foldOf(view, 2)).toBeNull();
+  });
+
+  it("folds the more indented lines under a line, blank lines inside included, those after not", () => {
+    const { parent, content } = mount("sequenceDiagram\n  loop Every minute\n    A->>B: ping\n\n    B->>A: pong\n  end\n\nnote", "mermaid");
+    const view = EditorView.findFromDOM(content)!;
+    expect(foldOf(view, 1)).toEqual({ from: view.state.doc.line(1).to, to: view.state.doc.line(6).to });
+    expect(foldOf(view, 2)).toEqual({ from: view.state.doc.line(2).to, to: view.state.doc.line(5).to });
+    expect(foldOf(view, 3)).toBeNull();
+    expect(foldOf(view, 4)).toBeNull();
+    expect(parent.querySelector(".cm-foldGutter")).not.toBeNull();
+    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
+    expect(foldCode(view)).toBe(true);
+    expect(parent.querySelector(".cm-foldPlaceholder")).not.toBeNull();
+  });
+
+  it("highlights the line the cursor is on", () => {
+    const { parent, content } = mount("graph TD\n  A --> B");
+    const view = EditorView.findFromDOM(content)!;
+    view.dispatch({ selection: { anchor: view.state.doc.line(2).from } });
+    expect(parent.querySelector(".cm-activeLine")?.textContent).toBe("  A --> B");
+    expect(parent.querySelector(".cm-lineNumbers .cm-activeLineGutter")?.textContent).toBe("2");
   });
 });

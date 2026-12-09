@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Component } from "obsidian";
+  import { Component, Menu } from "obsidian";
   import { onDestroy, onMount, untrack } from "svelte";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorLine } from "../../domain/diagram-errors";
@@ -16,6 +16,7 @@
     source,
     onerror,
     ongoto,
+    oncopydiagram,
   }: {
     host: WorkspaceHost;
     type: string;
@@ -24,6 +25,8 @@
     onerror?: (line: number | null) => void;
     /** Asked to show a line of the source: the error's, from its "Go to line" button. */
     ongoto?: (line: number) => void;
+    /** Copying the diagram, from the preview's right-click menu; no menu without it. */
+    oncopydiagram?: (format: "png" | "svg") => void;
   } = $props();
 
   const PREVIEW_DELAY = 700;
@@ -156,6 +159,19 @@
     };
   });
 
+  /** Right-click on a drawn diagram: copy it as an image or as SVG. Over nothing drawn, the usual menu. */
+  function previewMenu(event: MouseEvent): void {
+    const drawn = isMermaid ? Boolean(mermaidEl?.querySelector("svg")) : imageUrl !== null;
+    if (!oncopydiagram || krokiOff || !drawn) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const copyAs = oncopydiagram;
+    const menu = new Menu();
+    menu.addItem((item) => item.setTitle("Copy image").setIcon("image").onClick(() => copyAs("png")));
+    menu.addItem((item) => item.setTitle("Copy SVG").setIcon("code").onClick(() => copyAs("svg")));
+    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+  }
+
   function schedule(text: string, kind: string): void {
     if (timer !== null) clearTimeout(timer);
     const mine = ++ticket;
@@ -188,7 +204,8 @@
   });
 </script>
 
-<div class="ac-diagram-preview" class:is-rendering={rendering} class:has-error={error !== null} bind:this={root}>
+<!-- svelte-ignore a11y_no_static_element_interactions -- the menu's entries are also in the Diagram menu of the menu bar -->
+<div class="ac-diagram-preview" class:is-rendering={rendering} class:has-error={error !== null} bind:this={root} oncontextmenu={previewMenu}>
   {#if krokiOff}
     <div class="ac-callout ac-callout-orange ac-kroki-off">
       <span>Rendering {diagramTypeLabel(type)} needs Kroki. Enable it in Settings → Architect Companion.</span>

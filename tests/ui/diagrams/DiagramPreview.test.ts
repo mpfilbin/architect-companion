@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount } from "svelte";
-import { App, Component, MarkdownRenderer, markdownRenders, mermaidStub, resetObsidianStandIn } from "obsidian";
+import { App, Component, MarkdownRenderer, markdownRenders, menus, mermaidStub, resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
 import PreviewHarness from "./PreviewHarness.svelte";
@@ -260,6 +260,33 @@ describe("DiagramPreview", () => {
     expect(onerror).toHaveBeenLastCalledWith(2);
     expect(target.querySelector(".ac-goto-line")?.textContent).toBe("Go to line 2");
     expect(target.querySelector(".ac-diagram-preview.has-error")).not.toBeNull();
+  });
+
+  it("offers to copy a drawn diagram from a right-click on the preview, and nothing before it is drawn", async () => {
+    vi.useFakeTimers();
+    const oncopydiagram = vi.fn();
+    const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
+    const host = { app: new App(), plugin: { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn() }, setProject: vi.fn(), persist: vi.fn() };
+    const target = render(DiagramPreview, { host, type: "d2", source: "a -> b", oncopydiagram });
+    const preview = target.querySelector<HTMLElement>(".ac-diagram-preview")!;
+    const rightClick = () => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 });
+      preview.dispatchEvent(event);
+      return event;
+    };
+    expect(rightClick().defaultPrevented).toBe(false);
+    expect(menus).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(700);
+    await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
+    expect(rightClick().defaultPrevented).toBe(true);
+    const menu = menus.at(-1)!;
+    expect(menu.titles).toEqual(["Copy image", "Copy SVG"]);
+    expect(menu.position).toEqual({ x: 5, y: 6 });
+    menu.choose("Copy image");
+    expect(oncopydiagram).toHaveBeenLastCalledWith("png");
+    rightClick();
+    menus.at(-1)!.choose("Copy SVG");
+    expect(oncopydiagram).toHaveBeenLastCalledWith("svg");
   });
 
   it("starts each new Kroki image fitted", async () => {
