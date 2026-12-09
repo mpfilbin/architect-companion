@@ -228,6 +228,32 @@ describe("LayerController: shapes", () => {
     expect(controller.moveSelectionTo("gone")).toBe(0);
     expect(editor.marks).toEqual([]);
   });
+
+  it("leaves locked shapes where they are, as tldraw would", () => {
+    const id = controller.add();
+    editor.add("free");
+    (editor.add("locked") as FakeShape & { isLocked?: boolean }).isLocked = true;
+    editor.selected = ["free", "locked"];
+    expect(controller.moveSelectionTo(id)).toBe(1);
+    expect(editor.shapes.map((s) => s.meta.layerId)).toEqual([id, undefined]);
+    editor.selected = ["locked"];
+    expect(controller.moveSelectionTo(id)).toBe(0);
+  });
+
+  it("says which layers the selected top-level shapes are on, bottom to top, and none for a gone layer", () => {
+    const up = controller.add();
+    editor.add("low");
+    editor.add("high", up);
+    editor.add("lost", "gone");
+    editor.add("inner", up, "shape:group");
+    expect(controller.selectionLayers()).toEqual([]);
+    editor.selected = ["high", "low"];
+    expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID, up]);
+    editor.selected = ["lost"];
+    expect(controller.selectionLayers()).toEqual([BASE_LAYER_ID]);
+    editor.selected = ["inner"];
+    expect(controller.selectionLayers()).toEqual([]);
+  });
 });
 
 describe("LayerController: order", () => {

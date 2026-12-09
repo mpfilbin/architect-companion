@@ -21,7 +21,7 @@ import {
 import { sanitizeSketchRecord } from "../../../domain/sketches";
 import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
 import { TLDRAW_ASSET_URLS } from "./assets";
-import { LayersPanel, LayersProvider } from "./Layers";
+import { LayersPanel, LayersProvider, SketchContextMenu } from "./Layers";
 import { controllerFor, layerVisibility } from "./layer-controller";
 import { SketchMainMenu, SketchMenuProvider, type SketchMenuActions } from "./SketchMenu";
 import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "./Stencils";
@@ -84,16 +84,22 @@ const OVERRIDES: TLUiOverrides = {
   },
 };
 
-const STENCIL_COMPONENTS: TLComponents = { Toolbar: StencilsToolbar };
-const MENU_COMPONENTS: TLComponents = { MainMenu: SketchMainMenu };
-const ALL_COMPONENTS: TLComponents = { ...STENCIL_COMPONENTS, ...MENU_COMPONENTS };
+/** One object for each combination, so tldraw is handed the same components on every render. */
+const COMPONENTS = new Map<string, TLComponents | undefined>();
 
 /** The parts of tldraw's UI this editor replaces, none when it is the hidden export. */
-function componentsFor(props: SketchCanvasProps): TLComponents | undefined {
+export function componentsFor(props: Pick<SketchCanvasProps, "mountStencilPanel" | "layers" | "menu">): TLComponents | undefined {
   const toolbar = Boolean(props.mountStencilPanel || props.layers);
-  if (toolbar && props.menu) return ALL_COMPONENTS;
-  if (toolbar) return STENCIL_COMPONENTS;
-  return props.menu ? MENU_COMPONENTS : undefined;
+  const key = `${toolbar}-${Boolean(props.menu)}-${Boolean(props.layers)}`;
+  if (!COMPONENTS.has(key)) {
+    const components: TLComponents = {
+      ...(toolbar ? { Toolbar: StencilsToolbar } : {}),
+      ...(props.menu ? { MainMenu: SketchMainMenu } : {}),
+      ...(props.layers ? { ContextMenu: SketchContextMenu } : {}),
+    };
+    COMPONENTS.set(key, Object.keys(components).length > 0 ? components : undefined);
+  }
+  return COMPONENTS.get(key);
 }
 
 /**

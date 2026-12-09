@@ -1,4 +1,5 @@
-import { getIndices, type Editor, type TLShape, type TLShapeId } from "tldraw";
+import { getIndices, type Editor, type TLAssetId, type TLShape, type TLShapeId } from "tldraw";
+import { shapeLabel, type ShapeLabel } from "../../../domain/sketch-shape-label";
 import {
   BASE_LAYER_ID,
   addLayer,
@@ -46,10 +47,23 @@ export function controllerFor(editor: Editor): LayerController {
   return controller;
 }
 
+/** A shape as the Layers panel lists it. */
+export interface LayerShape extends ShapeLabel {
+  id: string;
+}
+
+/** How far from the edge of the view a shape the panel reveals is brought, in screen pixels. */
+const REVEAL_PADDING = 32;
+
 /** Every change is one undo step (a stopping point, then the whole change in one run). */
 export class LayerController {
   private active = BASE_LAYER_ID;
   private readonly listeners = new Set<() => void>();
+  /**
+   * Labels by shape record. tldraw replaces a record whenever the shape changes, so a label is worked out again only
+   * for a shape that changed (or whose picture did), not for every shape on every change, such as each frame of a drag.
+   */
+  private readonly labels = new WeakMap<TLShape, { asset: unknown; label: ShapeLabel }>();
 
   constructor(
     private readonly editor: Editor,
@@ -82,6 +96,42 @@ export class LayerController {
   }
 
   counts = (): Record<string, number> => layerCounts(this.layers(), this.topLevel().map((shape) => shape.meta.layerId));
+
+  /** Each layer's top-level shapes, top first as they draw, named for the panel. What is in a group or frame goes with it. */
+  contents = (): Record<string, LayerShape[]> => {
+    const layers = this.layers();
+    const byLayer: Record<string, LayerShape[]> = Object.fromEntries(layers.map((layer) => [layer.id, []]));
+    for (const shape of [...this.topLevel()].reverse()) byLayer[layerIdOf(layers, shape.meta.layerId)].push({ id: shape.id, ...this.label(shape) });
+    return byLayer;
+  };
+
+  private label(shape: TLShape): ShapeLabel {
+    const assetId = (shape.props as { assetId?: unknown } | undefined)?.assetId;
+    const asset = typeof assetId === "string" ? this.editor.getAsset(assetId as TLAssetId) : undefined;
+    const cached = this.labels.get(shape);
+    if (cached && cached.asset === asset) return cached.label;
+    let text: string | undefined;
+    try {
+      text = this.editor.getShapeUtil(shape).getText(shape);
+    } catch {
+      text = undefined; // a shape tldraw has no util for is still listed, by its kind
+    }
+    const label = shapeLabel(shape.type, shape.props, text, (asset?.props as { name?: unknown } | undefined)?.name);
+    this.labels.set(shape, { asset, label });
+    return label;
+  }
+
+  /**
+   * Selects a shape and, when it is out of view, pans to it without changing the zoom. False when it cannot be
+   * selected: it is gone, or on a hidden layer.
+   */
+  reveal(id: string): boolean {
+    const shape = this.editor.getShape(id as TLShapeId);
+    if (!shape || this.editor.isShapeHidden(shape)) return false;
+    this.editor.select(shape.id);
+    this.editor.zoomToSelectionIfOffscreen(REVEAL_PADDING, { animation: { duration: this.editor.options.animationMediumMs } });
+    return true;
+  }
 
   /**
    * The layer a shape is drawn with. An arrow bound to shapes is drawn with the highest layer among them: tldraw always
@@ -159,10 +209,22 @@ export class LayerController {
     return doomed.length;
   }
 
+  /** The selected shapes that can change layer: top-level ones (what is in a group or frame goes with it), not locked. */
+  private selectedTopLevel(): TLShape[] {
+    return this.editor.getSelectedShapes().filter((shape) => isPageId(shape.parentId) && !shape.isLocked);
+  }
+
+  /** The layers the selected top-level shapes are on, bottom to top; empty when there are none. */
+  selectionLayers = (): string[] => {
+    const layers = this.layers();
+    const on = new Set(this.selectedTopLevel().map((shape) => layerIdOf(layers, shape.meta.layerId)));
+    return layers.filter((layer) => on.has(layer.id)).map((layer) => layer.id);
+  };
+
   /** Puts the selected top-level shapes on a layer. Returns how many moved. */
   moveSelectionTo(id: string): number {
     if (!this.layers().some((layer) => layer.id === id)) return 0;
-    const shapes = this.editor.getSelectedShapes().filter((shape) => isPageId(shape.parentId));
+    const shapes = this.selectedTopLevel();
     if (shapes.length === 0) return 0;
     this.editor.markHistoryStoppingPoint("move to layer");
     this.editor.run(() => this.editor.updateShapes(shapes.map((shape) => ({ id: shape.id, type: shape.type, meta: { ...shape.meta, layerId: id } }))));
