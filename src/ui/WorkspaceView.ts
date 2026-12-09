@@ -105,9 +105,23 @@ export class WorkspaceView extends ItemView {
    * and does not happen at all if the state arrives first, as it does.
    */
   async onOpen(): Promise<void> {
+    // Obsidian's leaf element has `contain: strict`, which makes it what tldraw's position: fixed menus are placed in.
+    // A context menu near the bottom of a sketch reaches past it, and the leaf (overflow: hidden, but still scrollable
+    // from code) scrolls to show it, a few pixels at a time as the menu moves to keep clear of the edge: the whole view
+    // rides up and leaves a gap below. The leaf never has anything to scroll for this view, so it is held in place.
+    const leafEl = this.containerEl.closest<HTMLElement>(".workspace-leaf") ?? this.containerEl.parentElement;
+    if (leafEl) this.holdInPlace(leafEl);
     setTimeout(() => {
       if (!this.drawn && !this.closed) void this.render();
     }, 0);
+  }
+
+  /** Puts the element back at the top-left whenever it scrolls, until this view unloads. Runs before the frame is drawn. */
+  private holdInPlace(el: HTMLElement): void {
+    this.registerDomEvent(el, "scroll", () => {
+      if (el.scrollTop !== 0) el.scrollTop = 0;
+      if (el.scrollLeft !== 0) el.scrollLeft = 0;
+    });
   }
 
   async onClose(): Promise<void> {

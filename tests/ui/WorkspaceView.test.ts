@@ -77,6 +77,52 @@ describe("WorkspaceView", () => {
     await view.onClose();
   });
 
+  describe("a menu that reaches past the bottom of the view", () => {
+    /** What the browser does when focus moves into a menu item that is out of view: scroll the element, then tell it. */
+    const scroll = (el: HTMLElement, top: number) => {
+      el.scrollTop = top;
+      el.scrollLeft = top;
+      el.dispatchEvent(new Event("scroll"));
+    };
+    /** Obsidian's leaf element around the view. jsdom does no layout, so its scroll position has to be writable. */
+    const leafAround = (view: WorkspaceView) => {
+      const leafEl = document.createElement("div");
+      leafEl.className = "workspace-leaf";
+      leafEl.append(view.containerEl);
+      let top = 0;
+      let left = 0;
+      Object.defineProperty(leafEl, "scrollTop", { configurable: true, get: () => top, set: (value: number) => (top = value) });
+      Object.defineProperty(leafEl, "scrollLeft", { configurable: true, get: () => left, set: (value: number) => (left = value) });
+      return leafEl;
+    };
+
+    it("does not let Obsidian's leaf scroll the project out of place", async () => {
+      const env = makeApp();
+      await seedProject(env.vault, "P", "Payments");
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const leafEl = leafAround(view);
+      await view.setState({ projectPath: "P", module: "sketches", item: null, tab: null }, {} as any);
+      await view.onOpen();
+      flushSync();
+      for (let top = 4; top <= 40; top += 4) {
+        scroll(leafEl, top);
+        expect([leafEl.scrollTop, leafEl.scrollLeft]).toEqual([0, 0]);
+      }
+      await view.onClose();
+    });
+
+    it("lets go of the leaf once the view unloads, when the leaf may show another view", async () => {
+      const env = makeApp();
+      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const leafEl = leafAround(view);
+      await view.onOpen();
+      await view.onClose();
+      view.unload();
+      scroll(leafEl, 50);
+      expect(leafEl.scrollTop).toBe(50);
+    });
+  });
+
   describe("the view lifecycle of Obsidian: onOpen, then setState", () => {
     it("draws the project once, and never the welcome screen first", async () => {
       const env = makeApp();

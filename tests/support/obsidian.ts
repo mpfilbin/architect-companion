@@ -123,6 +123,11 @@ export class Component {
     this.cleanups.push(cb);
   }
   registerEvent(_ref: unknown): void {}
+  /** As Obsidian's: the listener is removed when the component unloads. */
+  registerDomEvent(el: EventTarget, type: string, listener: (event: Event) => unknown, options?: AddEventListenerOptions): void {
+    el.addEventListener(type, listener, options);
+    this.register(() => el.removeEventListener(type, listener, options));
+  }
 }
 
 export class TAbstractFile {
@@ -187,11 +192,15 @@ export class WorkspaceLeaf {
 
 export class ItemView extends Component {
   app: App;
+  /** The leaf's view element (`.workspace-leaf-content`); `contentEl` is inside it, as in Obsidian. */
+  containerEl: HTMLElement;
   contentEl: HTMLElement;
   constructor(public leaf: WorkspaceLeaf) {
     super();
     this.app = leaf.app;
+    this.containerEl = document.createElement("div");
     this.contentEl = document.createElement("div");
+    this.containerEl.append(this.contentEl);
   }
   getState(): Record<string, unknown> {
     return {};
