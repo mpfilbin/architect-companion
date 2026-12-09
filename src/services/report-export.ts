@@ -32,7 +32,7 @@ export interface ReportInput {
 
 async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
   const docs: DiagramDoc[] = [];
-  for (const info of store.listDiagrams()) {
+  for (const info of await store.reportDiagrams()) {
     try {
       const doc = await store.readDiagram(info.fileName);
       docs.push({ ...doc, title: titleInFolder(doc.fileName, doc.title) });
@@ -80,7 +80,7 @@ async function renderTldrawSketch<T>(store: ProjectStore, fileName: string, rend
 /** The Sketches section for the Markdown note: each sketch is rendered to report-assets/<fileName>.svg and embedded (Obsidian can't render a .tldr embed). */
 async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
-  for (const info of store.listSketches()) {
+  for (const info of await store.reportSketches()) {
     let embed: string | null = null;
     const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
     if (svg) {
@@ -101,7 +101,7 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
 /** The Sketches section for the PDF: each sketch as a data-URL PNG (see TldrawPng), or a placeholder. */
 async function renderedSketches(store: ProjectStore, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
-  for (const info of store.listSketches()) {
+  for (const info of await store.reportSketches()) {
     const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
     const picture = png ? pngPicture(png, SKETCH_PNG_PIXEL_RATIO) : { url: null };
     sketches.push({ title: titleInFolder(info.fileName, info.title), ...picture, embed: null });
@@ -227,7 +227,7 @@ export async function exportReportPdf(input: ReportInput & { BrowserWindow: Brow
 /** The Sketches section for a portable Markdown file: each sketch as a data-URL SVG, or a placeholder. */
 async function inlineSketches(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
-  for (const info of store.listSketches()) {
+  for (const info of await store.reportSketches()) {
     const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
     sketches.push({ title: titleInFolder(info.fileName, info.title), url: svg ? svgToDataUrl(svg) : null, embed: null });
   }

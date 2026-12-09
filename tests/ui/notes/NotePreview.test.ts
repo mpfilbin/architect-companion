@@ -63,23 +63,10 @@ describe("NotePreview", () => {
     expect(markdownRenders).toHaveLength(before);
   });
 
-  it("toggles Include in report", async () => {
-    const { target, vault } = await setup("P/notes/Kickoff.md");
-    const toggle = target.querySelector<HTMLInputElement>(".ac-note-in-report input")!;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toContain("[[P/notes/Kickoff]]"));
-  });
-
-  it("resets Include in report when saving fails", async () => {
-    const { target, project } = await setup("P/notes/Kickoff.md");
-    vi.spyOn(project.store, "setInReport").mockRejectedValueOnce(new Error("notes/_index.md could not be read"));
-    const toggle = target.querySelector<HTMLInputElement>(".ac-note-in-report input")!;
-    toggle.checked = true;
-    toggle.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(project.store.setInReport).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(toggle.checked).toBe(false);
+  it("has no Include in report checkbox: the report is chosen from the list's menu", async () => {
+    const { target } = await setup("P/notes/Kickoff.md");
+    expect(target.querySelector(".ac-note-in-report")).toBeNull();
+    expect(target.querySelector("input[type='checkbox']")).toBeNull();
   });
 
   it("offers Rename and Move for a project note when it can be given them, and calls them", async () => {

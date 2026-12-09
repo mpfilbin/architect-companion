@@ -164,6 +164,54 @@ describe("report export", () => {
   });
 });
 
+describe("choosing what goes in the report", () => {
+  async function chosen() {
+    const ctx = await setup(false);
+    await ctx.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
+    await ctx.env.vault.seed("P/sketches/map.tldr", '{"document":{"map":true}}');
+    return ctx;
+  }
+  const svg = async () => "<svg/>";
+
+  it("includes every diagram and sketch until a choice is made", async () => {
+    const { env, store, snapshot, kroki } = await chosen();
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg: svg });
+    const note = env.vault.text("P/Architecture report.md")!;
+    for (const title of ["### Flow (Mermaid)", "### Context (PlantUML)", "### A", "### Map"]) expect(note).toContain(title);
+  });
+
+  it("leaves out the diagrams and sketches that were taken out, in the note, the PDF and the portable file", async () => {
+    const { env, store, snapshot, kroki } = await chosen();
+    await store.setReportIncluded("diagram", "context.puml", false);
+    await store.setReportIncluded("sketch", "map.tldr", false);
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg: svg });
+    const note = env.vault.text("P/Architecture report.md")!;
+    expect(note).toContain("### Flow (Mermaid)");
+    expect(note).toContain("### A");
+    expect(note).not.toContain("Context (PlantUML)");
+    expect(note).not.toContain("### Map");
+    const { BrowserWindow, page } = pdfWindow();
+    await buildReportPdf({ store, kroki, snapshot, now: AT, BrowserWindow, app: env.app, tldrawPng: async () => PNG });
+    expect(page()).toContain("Flow");
+    expect(page()).not.toContain("Context");
+    expect(page()).not.toContain(">Map<");
+    const portable = await buildPortableReport({ store, kroki, snapshot, now: AT, app: env.app, tldrawSvg: svg });
+    expect(portable).toContain("### Flow (Mermaid)");
+    expect(portable).not.toContain("Context (PlantUML)");
+    expect(portable).not.toContain("### Map");
+  });
+
+  it("leaves the Diagrams and Sketches sections out when nothing is chosen for them", async () => {
+    const { env, store, snapshot, kroki } = await chosen();
+    for (const name of ["flow.mmd", "context.puml"]) await store.setReportIncluded("diagram", name, false);
+    for (const name of ["a.tldr", "map.tldr"]) await store.setReportIncluded("sketch", name, false);
+    await exportReportNote({ store, kroki, snapshot, now: AT, tldrawSvg: svg });
+    const note = env.vault.text("P/Architecture report.md")!;
+    expect(note).not.toContain("(Mermaid)");
+    expect(note).not.toContain("### A");
+  });
+});
+
 const sectionOf = (text: string, start: string, end: string) => text.slice(text.indexOf(start), text.indexOf(end));
 
 describe("sketches section", () => {

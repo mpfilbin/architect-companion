@@ -160,6 +160,7 @@
     ondeleteitem={deleteNote}
     ondeletefolder={deleteNoteFolder}
     onmove={move}
+    onreport={(path, include) => void project.run((store) => store.setInReport(path, include))}
     app={host.app}
   />
   <div class="ac-note-main">

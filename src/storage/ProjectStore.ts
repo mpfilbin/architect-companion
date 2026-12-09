@@ -66,6 +66,7 @@ import {
 import { blankRequirement } from "../domain/requirements";
 import { blankRisk } from "../domain/risks";
 import { renamedFileName, slugify } from "../domain/slug";
+import { inReport, withReportChoice, withReportFolderRenamed, withReportMoves, withReportRemoved, type ReportKind } from "../domain/report-inclusion";
 import {
   BASE_SCHEMA_VERSION,
   BUSINESS_FORMAT,
@@ -87,6 +88,7 @@ import {
   type WorkPackage,
   type VisionDoc,
   type ProjectMeta,
+  type ReportSelection,
   type ProjectSnapshot,
   type QualityDoc,
   type QualityItem,
@@ -134,6 +136,11 @@ function isAllowedExport(relative: string): boolean {
 
 /** The module folders whose files the user can group into folders. */
 export type FolderModule = "diagrams" | "sketches" | "notes";
+
+/** The kind a module's items are chosen for the report as in architect.json; notes are chosen in their own index. */
+function reportKindOf(module: FolderModule): ReportKind | null {
+  return module === "diagrams" ? "diagram" : module === "sketches" ? "sketch" : null;
+}
 
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
@@ -504,7 +511,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       const file = this.existingDiagram(fileName);
       await trashOrThrow(this.app, file);
-      await this.touchMeta();
+      await this.touchMeta((selection) => withReportRemoved(selection, "diagram", (path) => path === fileName));
     });
   }
 
@@ -573,7 +580,8 @@ export class ProjectStore {
       const before = module === "notes" ? await this.reportEntriesOf(this.projectNoteFiles().filter((note) => isUnder(note.path, from)).map((note) => note.path)) : new Map<string, string[]>();
       await this.app.fileManager.renameFile(target, to);
       await this.followMovedNotes([...before].map(([old, entries]) => ({ entries, to: renamedPath(old, from, to) })));
-      await this.touchMeta();
+      const kind = reportKindOf(module);
+      await this.touchMeta(kind ? (selection) => withReportFolderRenamed(selection, kind, folder, path) : undefined);
       return path;
     });
   }
@@ -593,7 +601,10 @@ export class ProjectStore {
       const stale = [...(await this.reportEntriesOf(inside)).values()].flat();
       await trashOrThrow(this.app, target);
       if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
-      else await this.touchMeta();
+      else {
+        const kind = reportKindOf(module);
+        await this.touchMeta(kind ? (selection) => withReportRemoved(selection, kind, (path) => isUnder(path, folder)) : undefined);
+      }
     });
   }
 
@@ -623,7 +634,7 @@ export class ProjectStore {
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.app.vault, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
     await this.app.fileManager.renameFile(file, path);
-    await this.touchMeta();
+    await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
   }
 
@@ -635,8 +646,35 @@ export class ProjectStore {
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.app.vault, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
     await this.app.fileManager.renameFile(file, path);
-    await this.touchMeta();
+    await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
+  }
+
+  /** The diagrams chosen for the report: all of them until a choice has been made. */
+  async reportDiagrams(): Promise<DiagramInfo[]> {
+    return inReport((await this.readMeta()).report, "diagram", this.listDiagrams());
+  }
+
+  /** The sketches chosen for the report: all of them until a choice has been made. */
+  async reportSketches(): Promise<SketchInfo[]> {
+    return inReport((await this.readMeta()).report, "sketch", this.listSketches());
+  }
+
+  /** What a diagram or sketch's rename or move does to the report's list; nothing for notes, which have their own. */
+  private reportFollowing(module: FolderModule, moves: { from: string; to: string }[]) {
+    const kind = reportKindOf(module);
+    return kind ? (selection: ReportSelection | undefined) => withReportMoves(selection, kind, moves) : undefined;
+  }
+
+  /** Puts a diagram or sketch in the report, or takes it out. The first choice writes the list of everything else as it is. */
+  setReportIncluded(kind: ReportKind, fileName: string, include: boolean): Promise<void> {
+    return this.serialize(async () => {
+      if (kind === "diagram") this.existingDiagram(fileName);
+      else this.existingSketch(fileName);
+      const all = (kind === "diagram" ? this.listDiagrams() : this.listSketches()).map((info) => info.fileName);
+      // Not touchMeta, which ignores a failed save: the user asked for this one, so a failure must reach them.
+      await this.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString(), report: withReportChoice(meta.report, kind, all, fileName, include) }));
+    });
   }
 
   listSketches(): SketchInfo[] {
@@ -677,7 +715,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       const file = this.existingSketch(fileName);
       await trashOrThrow(this.app, file);
-      await this.touchMeta();
+      await this.touchMeta((selection) => withReportRemoved(selection, "sketch", (path) => path === fileName));
     });
   }
 
@@ -1572,9 +1610,18 @@ export class ProjectStore {
    * Best-effort: bumps architect.json's `updated` after a data write. A failure here must not fail the save,
    * since the data is already on disk and a retry would write it again (e.g. a duplicate new item).
    */
-  private async touchMeta(): Promise<void> {
+  /** Stamps the project as changed; `report` also updates the diagrams and sketches chosen for the report. */
+  private async touchMeta(report?: (selection: ReportSelection | undefined) => ReportSelection | undefined): Promise<void> {
     try {
-      await this.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString() }));
+      await this.changeMeta((meta) => {
+        const next: ProjectMeta = { ...meta, updated: new Date().toISOString() };
+        const selection = report?.(meta.report);
+        if (report) {
+          if (selection) next.report = selection;
+          else delete next.report;
+        }
+        return next;
+      });
     } catch {
       // architect.json is unreadable or couldn't be written; the next load reports it.
     }

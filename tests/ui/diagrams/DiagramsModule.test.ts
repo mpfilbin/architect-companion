@@ -190,7 +190,7 @@ describe("DiagramsModule icons and folder renaming", () => {
   it("shows a diagram icon before each diagram and a folder icon before each folder", async () => {
     const { target } = await setup(null, false, undefined, seeds);
     const icons = (el: Element | null) => [...(el?.querySelectorAll("[data-icon]") ?? [])].map((i) => i.getAttribute("data-icon"));
-    for (const row of target.querySelectorAll(".ac-diagram-row")) expect(icons(row.querySelector(".ac-item-icon"))).toEqual(["workflow"]);
+    for (const row of target.querySelectorAll(".ac-diagram-row")) expect(icons(row.querySelector(".ac-item-icon"))[0]).toBe("workflow");
     expect(icons(folder(target, "Payments")!.querySelector(".ac-folder-icon"))).toEqual(["folder-open"]);
   });
 
@@ -512,5 +512,44 @@ describe("DiagramsModule rename left as it is, and folders with other files", ()
     expect(modals.at(-1)!.contentEl.textContent).toContain("Its 1 diagram and 2 other files, and any folders inside it, will be deleted too.");
     choose(folder(target, "Blank")!.querySelector(".ac-folder-header")!, "Delete folder…");
     expect(modals.at(-1)!.contentEl.textContent).toContain("It is empty.");
+  });
+});
+
+describe("DiagramsModule: choosing diagrams for the report", () => {
+  const row = (target: HTMLElement, title: string) => [...target.querySelectorAll<HTMLElement>(".ac-diagram-row")].find((r) => r.textContent?.includes(title))!;
+  const marked = (target: HTMLElement, title: string) => row(target, title).querySelector(".ac-included-mark [data-icon='check']") !== null;
+  function rightClick(el: Element): void {
+    resetObsidianStandIn();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    flushSync();
+  }
+  function choose(el: Element, entry: string): void {
+    rightClick(el);
+    menus.at(-1)!.choose(entry);
+    flushSync();
+  }
+
+  it("marks every diagram as in the report until a choice is made, then takes one out and puts it back from its menu", async () => {
+    const { env, target } = await setup(null);
+    expect([marked(target, "Old"), marked(target, "New Flow")]).toEqual([true, true]);
+    rightClick(row(target, "Old"));
+    expect(menus.at(-1)!.items.map((item) => item.title)).toEqual(["Remove from report", "Rename…", "Delete diagram…"]);
+    choose(row(target, "Old"), "Remove from report");
+    await vi.waitFor(() => expect(marked(target, "Old")).toBe(false));
+    expect(marked(target, "New Flow")).toBe(true);
+    expect(JSON.parse(env.vault.text("P/architect.json")!).report).toEqual({ diagrams: ["new-flow.mmd"] });
+    rightClick(row(target, "Old"));
+    expect(menus.at(-1)!.items[0].title).toBe("Include in report");
+    choose(row(target, "Old"), "Include in report");
+    await vi.waitFor(() => expect(marked(target, "Old")).toBe(true));
+    expect(JSON.parse(env.vault.text("P/architect.json")!).report.diagrams.sort()).toEqual(["new-flow.mmd", "old.puml"]);
+  });
+
+  it("marks only the diagrams on the saved list, and says so to screen readers", async () => {
+    const { target } = await setup(null, false, undefined, { "P/architect.json": JSON.stringify({ schemaVersion: 1, name: "P", report: { diagrams: ["old.puml"] } }) });
+    expect(marked(target, "Old")).toBe(true);
+    expect(row(target, "Old").querySelector(".ac-visually-hidden")?.textContent?.trim()).toBe("In report:");
+    expect(marked(target, "New Flow")).toBe(false);
+    expect(row(target, "New Flow").querySelector(".ac-visually-hidden")).toBeNull();
   });
 });

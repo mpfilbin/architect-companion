@@ -337,6 +337,12 @@ export const BASE_SCHEMA_VERSION = 1;
 /** Format 2: a building block may have the `business` domain. A project is stamped 2 only when it uses one. */
 export const BUSINESS_FORMAT = 2;
 
+/** The diagrams and sketches chosen for the report, as paths under their module folder. See report-inclusion.ts. */
+export interface ReportSelection {
+  diagrams?: string[];
+  sketches?: string[];
+}
+
 export interface ProjectMeta {
   schemaVersion: number;
   name: string;
@@ -345,6 +351,8 @@ export interface ProjectMeta {
   updated: string;
   /** Ids of items that were deleted; a new item never takes one, so a stale link cannot attach to it. */
   retiredIds: string[];
+  /** Absent until the user first chooses which diagrams or sketches go in the report. */
+  report?: ReportSelection;
 }
 
 /** Every structured document in a project; input to health and traceability. */

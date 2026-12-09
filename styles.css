@@ -473,6 +473,11 @@ button.ac-folder-toggle { display: flex; flex: 1; min-width: 0; align-items: cen
 button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-folder-icon, .ac-item-icon { display: inline-flex; flex-shrink: 0; align-items: center; color: var(--text-muted); }
 .ac-item-icon { margin-top: var(--size-2-1); }
+/* A small green check on the icon of an item that is in the report. */
+.ac-item-icon { position: relative; }
+.ac-included-mark { position: absolute; right: -4px; bottom: -3px; display: inline-flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 50%; background: var(--color-green); box-shadow: 0 0 0 1.5px var(--background-secondary); }
+.ac-included-mark .svg-icon { width: 8px; height: 8px; stroke-width: 4px; color: #fff; }
+.ac-style-row.is-active .ac-included-mark { box-shadow: 0 0 0 1.5px var(--background-modifier-hover); }
 .ac-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-medium); }
 .ac-folder-contents { display: flex; flex-direction: column; gap: var(--size-2-2); margin-left: var(--size-4-3); padding-left: var(--size-4-1); border-left: var(--border-width) solid var(--background-modifier-border); }
 .ac-folder-empty { margin: 0; padding: var(--size-2-2) var(--size-4-2); }
@@ -596,7 +601,6 @@ button.ac-folder-toggle:hover { background: var(--background-modifier-hover); }
 .ac-note-main { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--size-4-3); }
 .ac-note-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--size-4-3); }
 .ac-note-header h3 { margin: 0; }
-.ac-note-in-report { display: inline-flex; align-items: center; gap: var(--size-2-2); white-space: nowrap; }
 .ac-note-body { margin-top: var(--size-4-3); border-top: var(--border-width) solid var(--background-modifier-border); padding-top: var(--size-4-3); }
 
 /* Architecture style topology schematics (StyleTopology.svelte): theme colours, accent on the defining element. */

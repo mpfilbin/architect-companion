@@ -4,6 +4,7 @@
   import FileList from "../components/FileList.svelte";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import { isUnder } from "../../domain/folders";
+  import { isInReport } from "../../domain/report-inclusion";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import { NewSketchModal } from "./NewSketchModal";
@@ -14,7 +15,9 @@
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
-  let sketches = $derived($current ? project.store.listSketches() : []);
+  let sketches = $derived(
+    $current ? project.store.listSketches().map((sketch) => ({ ...sketch, included: isInReport($current.snapshot.meta.report, "sketch", sketch.fileName) })) : [],
+  );
   let folders = $derived($current ? project.store.listFolders("sketches") : []);
 
   /** The open item while its file moves to another folder; its editor is closed until the route follows. */
@@ -97,6 +100,7 @@
     ondeleteitem={deleteOne}
     ondeletefolder={deleteFolderWithItems}
     onmove={move}
+    onreport={(fileName, include) => void project.run((store) => store.setReportIncluded("sketch", fileName, include))}
     app={host.app}
   />
   <div class="ac-sketch-main">

@@ -257,11 +257,39 @@ describe("NotesModule folders, renaming and deleting", () => {
     expect(onroute).not.toHaveBeenCalled();
   });
 
-  it("does not offer rename or delete for the linked notes", async () => {
+  it("offers only the report for the linked notes, not rename or delete", async () => {
     const { target } = await setup();
     const linked = target.querySelector<HTMLElement>(".ac-notes-group .ac-note-row")!;
     linked.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-    expect(menus).toHaveLength(0);
+    expect(menus).toHaveLength(1);
+    expect(menus[0].items.map((item) => item.title)).toEqual(["Include in report"]);
+  });
+
+  it("puts a note in the report or takes it out from its menu, and marks the ones that are in", async () => {
+    const { target, vault } = await setup();
+    const marked = (title: string) => row(target, title).querySelector(".ac-item-icon")!.classList.contains("is-included");
+    expect(marked("Kickoff")).toBe(true);
+    expect(row(target, "Kickoff").querySelector(".ac-included-mark [data-icon='check']")).not.toBeNull();
+    expect(marked("Sync")).toBe(false);
+    expect(row(target, "Sync").querySelector(".ac-included-mark")).toBeNull();
+    expect(target.querySelector(".ac-file-badge.ac-badge-blue")).toBeNull();
+    choose(row(target, "Sync"), "Include in report");
+    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toContain("[[P/notes/meetings/Sync]]"));
+    await vi.waitFor(() => expect(marked("Sync")).toBe(true));
+    choose(row(target, "Kickoff"), "Remove from report");
+    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).not.toContain("[[Kickoff]]"));
+    await vi.waitFor(() => expect(marked("Kickoff")).toBe(false));
+  });
+
+  it("puts a linked note in the report from its menu, and marks it", async () => {
+    const { target, vault } = await setup();
+    const linked = () => target.querySelector<HTMLElement>(".ac-notes-group .ac-note-row")!;
+    expect(linked().querySelector(".ac-included-mark")).toBeNull();
+    choose(linked(), "Include in report");
+    await vi.waitFor(() => expect(vault.text("P/notes/_index.md")).toMatch(/report:[\s\S]*Weekly/));
+    await vi.waitFor(() => expect(linked().querySelector(".ac-included-mark")).not.toBeNull());
+    choose(linked(), "Remove from report");
+    await vi.waitFor(() => expect(linked().querySelector(".ac-included-mark")).toBeNull());
   });
 
   it("searches across folders, showing only the folders with a match, opened", async () => {
