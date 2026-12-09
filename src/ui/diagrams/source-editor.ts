@@ -1,6 +1,6 @@
-import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from "@codemirror/commands";
-import { bracketMatching, StringStream, type StreamParser } from "@codemirror/language";
+import { bracketMatching, foldGutter, foldKeymap, foldService, matchBrackets, StringStream, type StreamParser } from "@codemirror/language";
 import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { Annotation, EditorSelection, EditorState, RangeSet, RangeSetBuilder, StateEffect, StateField, type Text } from "@codemirror/state";
 import {
@@ -8,14 +8,18 @@ import {
   EditorView,
   GutterMarker,
   gutterLineClass,
+  highlightActiveLine,
+  highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  tooltips,
   ViewPlugin,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
 import { normalizeLineEndings } from "../../domain/diagrams";
 import type { ClaimKeys } from "./claim-keys";
+import { diagramCompletions } from "./completions";
 import { diagramComments, diagramSyntax } from "./syntax";
 
 /**
@@ -143,6 +147,52 @@ function languageData(type: string) {
   return EditorState.languageData.of(() => [data]);
 }
 
+const INDENT_WIDTH = 2;
+
+/** How far a line is indented, a tab counting as two spaces; null for a blank line. */
+function indentOf(text: string): number | null {
+  if (text.trim() === "") return null;
+  let width = 0;
+  for (const ch of text) {
+    if (ch === " ") width += 1;
+    else if (ch === "\t") width += INDENT_WIDTH;
+    else break;
+  }
+  return width;
+}
+
+/**
+ * What a line folds: from a bracket that opens at its end to the one that closes it on a later line (a Graphviz or
+ * D2 block, a Structurizr element), or else the more indented lines below it (what Format lays out). Blank lines
+ * inside an indented block fold with it; those after it do not.
+ */
+function foldRange(doc: Text, lineNumber: number, match: (pos: number) => number | null): { from: number; to: number } | null {
+  const line = doc.line(lineNumber);
+  const text = line.text.trimEnd();
+  if (text !== "" && "{[(".includes(text[text.length - 1])) {
+    const open = line.from + text.length - 1;
+    const close = match(open);
+    if (close !== null && doc.lineAt(close).number > lineNumber) return { from: open + 1, to: close };
+  }
+  const base = indentOf(line.text);
+  if (base === null) return null;
+  let last = lineNumber;
+  for (let n = lineNumber + 1; n <= doc.lines; n++) {
+    const indent = indentOf(doc.line(n).text);
+    if (indent === null) continue;
+    if (indent <= base) break;
+    last = n;
+  }
+  return last > lineNumber ? { from: line.to, to: doc.line(last).to } : null;
+}
+
+const folding = foldService.of((state, lineStart) =>
+  foldRange(state.doc, state.doc.lineAt(lineStart).number, (pos) => {
+    const found = matchBrackets(state, pos, 1);
+    return found?.matched && found.end ? found.end.from : null;
+  }),
+);
+
 /** Marks a change that came from outside (a reload from disk), which must not be reported as an edit. */
 const external = Annotation.define<boolean>();
 
@@ -179,22 +229,40 @@ export function createSourceEditor(
   },
 ): SourceEditor {
   const syntax = diagramSyntax(options.type);
+  const completions = diagramCompletions(options.type);
+  // Tooltips (the completion list) go in the document body: a workspace leaf is `contain: strict`, so a fixed tooltip
+  // inside it would be placed against the leaf rather than the window, away from the cursor.
+  const tooltipParent = parent.ownerDocument.body;
   const createState = (doc: string, anchor = 0) =>
     EditorState.create({
       doc,
       selection: { anchor: Math.min(anchor, doc.length) },
       extensions: [
         lineNumbers(),
+        foldGutter({ openText: "⌄", closedText: "›" }),
+        folding,
+        highlightActiveLine(),
+        highlightActiveLineGutter(),
         history(),
         bracketMatching(),
         EditorView.lineWrapping,
         EditorState.tabSize.of(2),
         closeBrackets(),
+        tooltips({ parent: tooltipParent }),
+        ...(completions ? [autocompletion({ override: [completions], icons: false, tooltipClass: () => "ac-source-completions" })] : []),
         search({ top: true }),
         languageData(options.type),
         errorLineField,
         errorGutter,
-        keymap.of([{ key: "Tab", run: tab, shift: indentLess }, ...closeBracketsKeymap, ...searchKeymap, ...defaultKeymap, ...historyKeymap]),
+        keymap.of([
+          { key: "Tab", run: tab, shift: indentLess },
+          ...closeBracketsKeymap,
+          ...completionKeymap,
+          ...searchKeymap,
+          ...foldKeymap,
+          ...defaultKeymap,
+          ...historyKeymap,
+        ]),
         ...(syntax ? [highlighting(syntax)] : []),
         EditorView.contentAttributes.of({ "aria-label": "Diagram source", spellcheck: "false" }),
         EditorView.updateListener.of((update) => {

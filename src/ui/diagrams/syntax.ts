@@ -230,6 +230,11 @@ const jsonParser: StreamParser<null> = {
   },
 };
 
+/** A diagram type's keywords, as the highlighter knows them; none for XML, JSON and plain-text types. */
+export function diagramKeywords(type: string): string[] {
+  return [...new Set(TEXT_LANGUAGES[type]?.keywords ?? [])];
+}
+
 /** How a diagram type comments out a line, or a stretch, in CodeMirror's terms: what Cmd/Ctrl+/ adds and removes. */
 export interface CommentTokens {
   line?: string;

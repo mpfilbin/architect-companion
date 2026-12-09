@@ -290,7 +290,23 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 button.ac-goto-line { flex-shrink: 0; }
 /* The source line an error is about, and its line number. */
 .ac-source .ac-source-error-line { background-color: rgba(var(--color-red-rgb), 0.12); text-decoration: underline wavy rgba(var(--color-red-rgb), 0.7); text-decoration-skip-ink: none; text-underline-offset: 3px; }
-.ac-source .cm-gutterElement.ac-source-error-gutter { color: var(--text-error); font-weight: var(--font-semibold); }
+.ac-source .cm-lineNumbers .cm-gutterElement.ac-source-error-gutter { color: var(--text-error); font-weight: var(--font-semibold); }
+/* The line the cursor is on, while the editor has focus. Its gutter gets the theme's shade too: CodeMirror's own is a
+   fixed light blue, which made the light line number of a dark theme unreadable. */
+.ac-source .cm-focused .cm-activeLine { background-color: var(--background-modifier-hover); }
+.ac-source .cm-focused .cm-activeLineGutter { background-color: var(--background-modifier-hover); color: var(--text-normal); }
+.ac-source .cm-editor:not(.cm-focused) .cm-activeLine, .ac-source .cm-editor:not(.cm-focused) .cm-activeLineGutter { background-color: transparent; }
+/* Folding: the arrows in the gutter, and what stands in for folded lines. */
+.ac-source .cm-foldGutter .cm-gutterElement { padding: 0 var(--size-2-1); color: var(--text-faint); cursor: pointer; }
+.ac-source .cm-foldGutter .cm-gutterElement:hover { color: var(--text-normal); }
+.ac-source .cm-foldPlaceholder { background-color: var(--background-modifier-hover); border: var(--border-width) solid var(--background-modifier-border); color: var(--text-muted); border-radius: var(--radius-s); padding: 0 var(--size-2-2); margin: 0 var(--size-2-1); cursor: pointer; }
+/* The completion list (in the document body, so not under .ac-source). */
+.ac-source-completions.cm-tooltip { background-color: var(--background-primary); border: var(--border-width) solid var(--background-modifier-border); border-radius: var(--radius-m); box-shadow: var(--shadow-s); color: var(--text-normal); font-family: var(--font-monospace); font-size: var(--font-ui-small); overflow: hidden; }
+.ac-source-completions.cm-tooltip > ul { max-height: 14em; }
+.ac-source-completions.cm-tooltip > ul > li { padding: var(--size-2-1) var(--size-4-2); }
+.ac-source-completions.cm-tooltip > ul > li[aria-selected] { background-color: var(--interactive-accent); color: var(--text-on-accent); }
+.ac-source-completions .cm-completionMatchedText { text-decoration: none; font-weight: var(--font-bold); }
+.ac-source-completions .cm-completionDetail { color: var(--text-faint); font-style: normal; }
 /* CodeMirror's find and replace panel, in Obsidian's colours. */
 .ac-source .cm-panels { background-color: var(--background-secondary); color: var(--text-normal); border-color: var(--background-modifier-border); }
 .ac-source .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-2); padding: var(--size-2-3) var(--size-4-2); font-size: var(--font-ui-small); }

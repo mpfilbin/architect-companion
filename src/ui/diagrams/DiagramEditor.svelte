@@ -6,6 +6,7 @@
   import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
+  import { copyDiagram, type CopyFormat } from "../../services/diagram-copy";
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
   import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
@@ -177,6 +178,19 @@
     return result.ok;
   }
 
+  /** Copies the diagram as drawn from the source now: a PNG image, or SVG markup. */
+  async function copyAs(format: CopyFormat): Promise<void> {
+    try {
+      // The clipboard of the window the editor is in: Chromium lets only a focused document write to it, so a diagram
+      // in a pop-out window must not use the main window's.
+      const clipboard = (area?.ownerDocument.defaultView ?? window).navigator.clipboard;
+      await copyDiagram(host.plugin.kroki, doc.type, get(model.source), format, clipboard);
+      new Notice(format === "png" ? "Diagram copied as an image" : "Diagram copied as SVG");
+    } catch (error) {
+      new Notice(`Could not copy the diagram: ${errorText(error)}`);
+    }
+  }
+
   function openExport(): void {
     new ExportDiagramModal(host.app, doc.type, exportAs, saveOutside !== null).open();
   }
@@ -195,6 +209,8 @@
       label: "Diagram",
       entries: [
         { label: "Export…", icon: "download", onselect: openExport },
+        { label: "Copy image", icon: "image", onselect: () => void copyAs("png") },
+        { label: "Copy SVG", icon: "code", onselect: () => void copyAs("svg") },
         "separator",
         { label: "Delete diagram…", icon: "trash-2", warning: true, onselect: confirmDelete },
       ],
@@ -276,6 +292,7 @@
     type={doc.type}
     source={$source}
     onerror={(line) => sourceEditor?.markErrorLine(line)}
+    oncopydiagram={(format) => void copyAs(format)}
     ongoto={(line) => sourceEditor?.goToLine(line)}
   />
 </div>
