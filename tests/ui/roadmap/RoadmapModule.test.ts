@@ -83,9 +83,13 @@ describe("RoadmapModule", () => {
       transitions: [stage({ id: "TR-001", name: "Orders split out", timing: "Q2 2027", description: "Own store" }), stage({ id: "TR-002", name: "Data moved" })],
       workPackages: [pack({ id: "WP-001", name: "Split orders", transitionId: "TR-001", blockIds: ["b1", "gone"], status: "planned" }), pack({ id: "WP-002", name: "Spare idea" })],
     });
-    expect([...target.querySelectorAll(".ac-roadmap > section h3")].map((h) => h.textContent)).toEqual(["Baseline", "Orders split out", "Data moved", "Target"]);
-    expect(target.querySelector(".ac-roadmap-end")?.textContent).toContain("Layered / N-tier");
-    expect(target.querySelector(".ac-roadmap-end:last-child")?.textContent).toContain("Microservices");
+    const stages = [...target.querySelectorAll("ol.ac-roadmap > li")];
+    expect(stages.map((li) => li.querySelector(".ac-roadmap-kicker")?.textContent)).toEqual(["Baseline", "Transition 1", "Transition 2", "Target"]);
+    expect(stages.map((li) => li.querySelector("h3")?.textContent)).toEqual(["Layered / N-tier", "Orders split out", "Data moved", "Microservices"]);
+    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("0 building blocks today");
+    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("Nothing changes");
+    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 building block");
+    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
     const first = target.querySelector(".ac-roadmap-column")!;
     expect(first.textContent).toContain("Q2 2027");
     expect(first.textContent).toContain("Own store");
@@ -94,6 +98,85 @@ describe("RoadmapModule", () => {
     expect(first.querySelector(".ac-wp-blocks")?.textContent).toBe("Order store, (missing block)");
     expect(target.querySelectorAll(".ac-roadmap-column")[1].textContent).toContain("No work packages.");
     expect(target.querySelector(".ac-roadmap-unscheduled")?.textContent).toContain("Spare idea");
+  });
+
+  it("shows how far the work has got, overall and in each transition", async () => {
+    const { target } = await mountModule({
+      transitions: [stage({ id: "TR-001", name: "Pilot" }), stage({ id: "TR-002", name: "Rollout" }), stage({ id: "TR-003", name: "Later" }), stage({ id: "TR-004", name: "Begun" })],
+      workPackages: [
+        pack({ id: "WP-001", transitionId: "TR-001", status: "done" }),
+        pack({ id: "WP-002", transitionId: "TR-001", status: "done" }),
+        pack({ id: "WP-003", transitionId: "TR-002", status: "done" }),
+        pack({ id: "WP-004", transitionId: "TR-002", status: "planned" }),
+        pack({ id: "WP-005", transitionId: "TR-002", status: "dropped" }),
+        pack({ id: "WP-006", transitionId: "TR-004", status: "in-progress" }),
+      ],
+    });
+    const overall = target.querySelector<HTMLProgressElement>(".ac-roadmap-progress progress")!;
+    expect([overall.value, overall.max]).toEqual([3, 5]);
+    expect(target.querySelector(".ac-roadmap-progress")?.textContent).toContain("3 of 5 work packages done");
+    const [pilot, rollout, later, begun] = target.querySelectorAll(".ac-roadmap-column");
+    expect([begun.classList.contains("is-done"), begun.classList.contains("is-started")]).toEqual([false, true]);
+    expect(pilot.textContent).toContain("2 of 2 done");
+    expect([pilot.classList.contains("is-done"), pilot.classList.contains("is-started")]).toEqual([true, false]);
+    expect(rollout.textContent).toContain("1 of 2 done");
+    expect([rollout.classList.contains("is-done"), rollout.classList.contains("is-started")]).toEqual([false, true]);
+    expect(later.querySelector("progress")).toBeNull();
+    expect([later.classList.contains("is-done"), later.classList.contains("is-started")]).toEqual([false, false]);
+  });
+
+  it("counts what the baseline has today, what changes and retires, and what the target adds", async () => {
+    const { target } = await mountModule({
+      blocks: [block("a", "Kept", "retained"), block("b", "Reworked", "changed"), block("c", "Old ERP", "retired"), block("d", "Payments", "new")],
+      transitions: [stage()],
+    });
+    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("3 building blocks today");
+    expect(target.querySelector(".ac-roadmap-baseline")?.textContent).toContain("1 changing · 1 retiring");
+    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("3 building blocks");
+    expect(target.querySelector(".ac-roadmap-target")?.textContent).toContain("1 new");
+  });
+
+  it("shows each changing block's state at every stage, grouped by domain, and the retained ones on request", async () => {
+    const domained = (id: string, name: string, state: string, domain: string) => ({ ...block(id, name, state), domain });
+    const { target } = await mountModule({
+      blocks: [
+        domained("erp", "Old ERP", "retired", "application"),
+        domained("pay", "Payments", "new", "application"),
+        domained("db", "Orders DB", "changed", "data"),
+        domained("keep", "Customer DB", "retained", "data"),
+        block("loose", "Loose end", "new"),
+      ],
+      transitions: [stage({ id: "TR-001", name: "Pilot", timing: "Q2 2027" }), stage({ id: "TR-002", name: "Rollout" })],
+      workPackages: [
+        pack({ id: "WP-001", name: "Build payments", transitionId: "TR-001", blockIds: ["pay"], status: "done" }),
+        pack({ id: "WP-002", name: "Switch off ERP", transitionId: "TR-002", blockIds: ["erp", "db"], status: "in-progress" }),
+      ],
+    });
+    const table = target.querySelector(".ac-transformation-table")!;
+    expect([...table.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Building block", "Baseline", "PilotQ2 2027", "Rollout", "Target"]);
+    expect([...table.querySelectorAll(".ac-transformation-domain th")].map((th) => th.textContent)).toEqual(["Application", "Data", "No domain"]);
+    const row = (name: string) => [...table.querySelectorAll("tbody tr")].find((tr) => tr.querySelector("th")?.textContent === name)!;
+    const kinds = (name: string) => [...row(name).querySelectorAll("td")].map((td) => td.className.match(/ac-stage-(\w+)/)![1]);
+    expect(kinds("Old ERP")).toEqual(["present", "present", "retiring", "absent"]);
+    expect(kinds("Payments")).toEqual(["absent", "arriving", "present", "present"]);
+    expect(kinds("Orders DB")).toEqual(["present", "present", "changing", "present"]);
+    expect(kinds("Loose end")).toEqual(["absent", "absent", "absent", "unscheduled"]);
+    expect(row("Payments").querySelectorAll("td")[1].classList.contains("is-done")).toBe(true);
+    expect(row("Old ERP").querySelectorAll("td")[2].classList.contains("is-done")).toBe(false);
+    expect(row("Old ERP").querySelectorAll("td")[2].getAttribute("title")).toBe("Retired in Rollout, planned: Switch off ERP (in progress)");
+    expect(row("Loose end").querySelector("td:last-child")?.textContent?.trim()).toBe("Not scheduled");
+    expect(row("Customer DB")).toBeUndefined();
+    const retained = target.querySelector<HTMLInputElement>(".ac-transformation-retained input")!;
+    expect(target.querySelector(".ac-transformation-retained")?.textContent).toContain("Show retained blocks (1)");
+    click(retained);
+    expect(kinds("Customer DB")).toEqual(["present", "present", "present", "present"]);
+    expect(row("Customer DB").classList.contains("is-retained")).toBe(true);
+  });
+
+  it("explains the matrix when no block changes", async () => {
+    const { target } = await mountModule({ blocks: [block("a", "Kept", "retained")], transitions: [stage()] });
+    expect(target.querySelector(".ac-transformation-table")).toBeNull();
+    expect(target.querySelector(".ac-transformation")?.textContent).toContain("No building block changes.");
   });
 
   it("opens a work package from its card", async () => {

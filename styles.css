@@ -137,11 +137,59 @@ input.ac-invalid.ac-invalid:focus, textarea.ac-invalid.ac-invalid:focus, select.
 .ac-adm-detail .ac-adm-row-actions { margin-top: var(--size-4-2); }
 .ac-toggle-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--size-2-2); }
 .ac-toggle-list label { display: flex; align-items: center; gap: var(--size-2-3); cursor: pointer; }
-.ac-roadmap { display: flex; align-items: flex-start; gap: var(--size-4-3); overflow-x: auto; padding-bottom: var(--size-4-2); }
-.ac-roadmap-end { flex: 0 0 8rem; border: 1px dashed var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2); }
+/* The journey from the baseline to the target: end cards, transitions between them, joined by arrows. */
+.ac-roadmap-progress { display: flex; align-items: center; gap: var(--size-4-2); margin-bottom: var(--size-4-3); font-size: var(--font-ui-small); color: var(--text-muted); }
+.ac-roadmap-progress progress { flex: 0 1 18rem; }
+.ac-roadmap { --ac-roadmap-gap: 2rem; display: flex; align-items: stretch; gap: var(--ac-roadmap-gap); overflow-x: auto; list-style: none; margin: 0; padding: 0 0 var(--size-4-2); }
+.ac-roadmap > li { position: relative; }
+/* The arrow into each stage from the one before: a line and a head, in the gap between them. */
+.ac-roadmap > li + li::before { content: ""; position: absolute; top: 1.9rem; left: calc(-1 * var(--ac-roadmap-gap) + 4px); width: calc(var(--ac-roadmap-gap) - 12px); height: 2px; background: var(--text-faint); }
+.ac-roadmap > li + li::after { content: ""; position: absolute; top: calc(1.9rem - 4px); left: -10px; border: 5px solid transparent; border-left: 7px solid var(--text-faint); }
+.ac-roadmap-kicker { font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
 .ac-roadmap-end h3, .ac-roadmap-column h3, .ac-roadmap-unscheduled h3 { margin: 0 0 var(--size-2-1); font-size: var(--font-ui-medium); }
-.ac-roadmap-column { flex: 0 0 15rem; display: flex; flex-direction: column; gap: var(--size-2-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: var(--size-4-2); }
+.ac-roadmap-end { flex: 0 0 11rem; display: flex; flex-direction: column; gap: var(--size-2-1); border-radius: var(--radius-l); padding: var(--size-4-3); font-size: var(--font-ui-small); }
+.ac-roadmap-end h3 { margin: 0; }
+.ac-roadmap-baseline { border: 1px dashed var(--background-modifier-border-hover); background: var(--background-secondary); }
+.ac-roadmap-target { border: 1px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.ac-roadmap-target .ac-roadmap-kicker { color: var(--color-accent); }
+.ac-roadmap-change { color: var(--text-normal); }
+/* A transition: its top edge says how far it has got (grey: not started, accent: under way, green: done). */
+.ac-roadmap-column { flex: 0 0 15rem; display: flex; flex-direction: column; gap: var(--size-2-3); border: 1px solid var(--background-modifier-border); border-top: 4px solid var(--background-modifier-border-hover); border-radius: var(--radius-m); padding: var(--size-4-2); background: var(--background-primary); }
+.ac-roadmap-column.is-started { border-top-color: var(--color-accent); }
+.ac-roadmap-column.is-done { border-top-color: var(--color-green); }
 .ac-roadmap-column header { display: flex; flex-direction: column; gap: var(--size-2-1); }
+.ac-roadmap-stage-progress { display: flex; align-items: center; gap: var(--size-2-3); font-size: var(--font-ui-smaller); }
+.ac-roadmap-stage-progress progress { flex: 1; min-width: 0; }
+.ac-roadmap-column.is-done progress::-webkit-progress-value { background-color: var(--color-green); }
+/* How the architecture changes: each building block's state at every stage. */
+.ac-transformation { margin-top: var(--size-4-6); display: flex; flex-direction: column; gap: var(--size-4-2); }
+.ac-transformation-header { display: flex; align-items: baseline; gap: var(--size-4-4); flex-wrap: wrap; }
+.ac-transformation-header h3 { margin: 0; font-size: var(--font-ui-medium); }
+.ac-transformation-retained { display: inline-flex; align-items: center; gap: var(--size-2-2); font-size: var(--font-ui-small); color: var(--text-muted); }
+.ac-transformation-scroll { overflow-x: auto; }
+.ac-transformation-table { border-collapse: separate; border-spacing: 0; font-size: var(--font-ui-small); min-width: 100%; }
+.ac-transformation-table th, .ac-transformation-table td { padding: var(--size-2-2) var(--size-4-2); border-bottom: 1px solid var(--background-modifier-border); text-align: center; white-space: nowrap; }
+.ac-transformation-table thead th { font-weight: var(--font-semibold); color: var(--text-muted); vertical-align: bottom; }
+.ac-transformation-table thead th > .ac-muted { display: block; font-weight: normal; font-size: var(--font-ui-smaller); }
+.ac-transformation-table .ac-transformation-block { text-align: left; font-weight: normal; color: var(--text-normal); position: sticky; left: 0; background: var(--background-primary); }
+.ac-transformation-table thead .ac-transformation-block { color: var(--text-muted); font-weight: var(--font-semibold); }
+.ac-transformation-table .ac-stage-end { background: var(--background-secondary); }
+.ac-transformation-domain th { text-align: left; padding-top: var(--size-4-3); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.ac-transformation-table tr.is-retained th, .ac-transformation-table tr.is-retained td { color: var(--text-muted); }
+/* The first and last stage columns are tinted like the end cards. */
+.ac-transformation-table td:nth-child(2), .ac-transformation-table td:last-child { background: var(--background-secondary); }
+.ac-transformation-table td:last-child { background: color-mix(in srgb, var(--color-accent) 7%, transparent); }
+.ac-stage-dot { display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--text-muted); vertical-align: middle; }
+.ac-stage-none { color: var(--text-faint); }
+/* A change: outlined while planned, filled once its work packages are done. */
+.ac-stage-mark { --ac-stage-color: var(--text-muted); display: inline-block; padding: 0 var(--size-2-3); border-radius: var(--radius-s); border: 1px solid var(--ac-stage-color); color: var(--ac-stage-color); font-size: var(--font-ui-smaller); font-weight: var(--font-semibold); line-height: 1.6; }
+.ac-stage-changing .ac-stage-mark { --ac-stage-color: var(--color-yellow); }
+.ac-stage-retiring .ac-stage-mark { --ac-stage-color: var(--color-red); }
+.ac-stage-arriving .ac-stage-mark { --ac-stage-color: var(--color-green); }
+.ac-stage-unscheduled .ac-stage-mark { --ac-stage-color: var(--color-orange); border-style: dashed; }
+.ac-stage.is-done .ac-stage-mark { background: var(--ac-stage-color); color: var(--background-primary); }
+.ac-transformation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-3) var(--size-4-4); font-size: var(--font-ui-smaller); margin: 0; }
+.ac-transformation-legend > span { display: inline-flex; align-items: center; gap: var(--size-2-2); }
 .ac-roadmap-tools { display: flex; flex-wrap: wrap; gap: var(--size-2-1); margin-top: var(--size-2-2); }
 .ac-roadmap-unscheduled { margin-top: var(--size-4-4); display: flex; flex-direction: column; gap: var(--size-2-3); max-width: 30rem; }
 .ac-wp-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--size-2-1); text-align: left; height: auto; padding: var(--size-4-2); white-space: normal; }
