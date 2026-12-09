@@ -25,6 +25,15 @@ describe("stylesheets", () => {
     expect(css).toContain("Scope: The notes list with its search");
   });
 
+  it("compile smaller and without comments for production, with the same rules", () => {
+    const development = compileStyles(ENTRY) as string;
+    const production = compileStyles(ENTRY, { production: true }) as string;
+    expect(production).not.toContain("Scope:");
+    expect(production.length).toBeLessThan(development.length);
+    const rules = (css: string) => css.match(/\{/g)?.length;
+    expect(rules(production)).toBe(rules(development));
+  });
+
   it.each(files)("%s starts with a comment that says what it styles", (file) => {
     const text = readFileSync(join(STYLES, file), "utf8");
     const header = /^\/\*\n \* [^\n]+\.\n \* Scope: [\s\S]*?\n \*\/\n/.exec(text);

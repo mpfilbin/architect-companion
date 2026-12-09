@@ -44,7 +44,13 @@ const context = await esbuild.context({
 });
 
 // styles.css is compiled from src/styles/ (SCSS); Obsidian reads it from the plugin folder next to main.js.
-buildStyles();
+try {
+  buildStyles({ production });
+} catch (error) {
+  // A typo in a partial must not end `npm run dev`: report it, and the watcher rebuilds when it is fixed.
+  if (production) throw error;
+  console.error(`[styles] ${error.message}`);
+}
 
 if (production) {
   await context.rebuild();
