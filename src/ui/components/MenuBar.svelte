@@ -67,6 +67,7 @@
 </script>
 
 <div class="ac-menubar-row">
+  <!-- svelte-ignore a11y_interactive_supports_focus -- the menu items are the tab stops (one at a time, roving); the menubar itself must not be one -->
   <div class="ac-menubar" role="menubar" aria-label={label} bind:this={bar} {onkeydown}>
     {#each menus as spec (spec.id)}
       <button
