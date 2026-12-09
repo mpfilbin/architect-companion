@@ -1,7 +1,7 @@
 // tests/ui/WorkspaceView.test.ts
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
 import { StoreRegistry } from "../../src/storage/StoreRegistry";
@@ -28,53 +28,91 @@ function plugin(app: any) {
   };
 }
 
-describe("parseViewState", () => {
-  it("validates whatever workspace.json held", () => {
+/** A view on a fresh vault, which is closed after the test (once only, so a test may close it itself). */
+async function setup(options: { projects?: [string, string][]; leaf?: WorkspaceLeaf } = {}) {
+  const env = makeApp();
+  for (const [path, name] of options.projects ?? []) await seedProject(env.vault, path, name);
+  const p = plugin(env.app);
+  const leaf = options.leaf ?? new WorkspaceLeaf(env.app);
+  const view = new WorkspaceView(leaf, p as any);
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await view.onClose();
+  };
+  onTestFinished(close);
+  const go = (state: object) => view.setState(state, {} as any);
+  return { env, p, view, leaf, close, go };
+}
+const state = (module: string, projectPath = "P") => ({ projectPath, module, item: null, tab: null });
+
+describe("Parsing a view state", () => {
+  it("falls back to the overview for null", () => {
     expect(parseViewState(null)).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
-    expect(parseViewState({ projectPath: 3, module: "bogus", item: 1, tab: 2 })).toEqual({
-      projectPath: null, module: "overview", item: null, tab: null,
-    });
-    expect(parseViewState({ projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap" })).toEqual({
-      projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap",
-    });
   });
 
-  it("falls back to the overview for modules that are not enabled", () => {
-    for (const id of MODULE_IDS) {
-      const state = parseViewState({ projectPath: "P", module: id, item: "X", tab: "t" });
-      expect(state.module).toBe(isModuleEnabled(id) ? id : "overview");
-      if (!isModuleEnabled(id)) expect(state).toEqual({ projectPath: "P", module: "overview", item: null, tab: null });
-    }
+  it("rejects values of the wrong type", () => {
+    expect(parseViewState({ projectPath: 3, module: "bogus", item: 1, tab: 2 })).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
+  });
+
+  it("keeps a valid state", () => {
+    expect(parseViewState({ projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap" })).toEqual({ projectPath: "P", module: "decisions", item: "0001-x.md", tab: "heatmap" });
   });
 
   it("maps the Phase 1 `adr` key to `item`", () => {
-    expect(parseViewState({ projectPath: "P", module: "decisions", adr: "0001-x.md" })).toEqual({
-      projectPath: "P", module: "decisions", item: "0001-x.md", tab: null,
+    expect(parseViewState({ projectPath: "P", module: "decisions", adr: "0001-x.md" })).toEqual({ projectPath: "P", module: "decisions", item: "0001-x.md", tab: null });
+  });
+
+  describe.each(MODULE_IDS)("for the %s module", (id) => {
+    const parsed = () => parseViewState({ projectPath: "P", module: id, item: "X", tab: "t" });
+
+    it("falls back to the overview when it is not enabled", () => {
+      expect(parsed().module).toBe(isModuleEnabled(id) ? id : "overview");
+    });
+
+    it("drops the item and tab when it falls back", () => {
+      if (isModuleEnabled(id)) return;
+      expect(parsed()).toEqual({ projectPath: "P", module: "overview", item: null, tab: null });
     });
   });
 });
 
-describe("WorkspaceView", () => {
-  it("shows the welcome screen without a project", async () => {
-    const env = makeApp();
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-    await view.onOpen();
-    await vi.waitFor(() => expect(view.contentEl.textContent).toContain("New project…"));
-    flushSync();
-    expect(view.getDisplayText()).toBe("Architect Companion");
-    await view.onClose();
+describe("The workspace view", () => {
+  describe("when it opens without a project", () => {
+    const opened = async () => {
+      const world = await setup();
+      await world.view.onOpen();
+      await vi.waitFor(() => expect(world.view.contentEl.textContent).toContain("New project…"));
+      flushSync();
+      return world;
+    };
+
+    it("shows the welcome screen", async () => {
+      expect((await opened()).view.contentEl.textContent).toContain("New project…");
+    });
+
+    it("is titled Architect Companion", async () => {
+      expect((await opened()).view.getDisplayText()).toBe("Architect Companion");
+    });
   });
 
-  it("does not draw the empty state over a project that setState already drew", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P", "Payments");
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-    await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-    await view.onOpen();
-    flushSync();
-    expect(view.contentEl.textContent).toContain("Decisions");
-    expect(view.contentEl.textContent).not.toContain("New project…");
-    await view.onClose();
+  describe("when setState drew a project before it opened", () => {
+    const drawn = async () => {
+      const world = await setup({ projects: [["P", "Payments"]] });
+      await world.go(state("decisions"));
+      await world.view.onOpen();
+      flushSync();
+      return world;
+    };
+
+    it("shows the project", async () => {
+      expect((await drawn()).view.contentEl.textContent).toContain("Decisions");
+    });
+
+    it("does not draw the empty state over it", async () => {
+      expect((await drawn()).view.contentEl.textContent).not.toContain("New project…");
+    });
   });
 
   describe("a menu that reaches past the bottom of the view", () => {
@@ -97,26 +135,24 @@ describe("WorkspaceView", () => {
     };
 
     it("does not let Obsidian's leaf scroll the project out of place", async () => {
-      const env = makeApp();
-      await seedProject(env.vault, "P", "Payments");
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const { view, go } = await setup({ projects: [["P", "Payments"]] });
       const leafEl = leafAround(view);
-      await view.setState({ projectPath: "P", module: "sketches", item: null, tab: null }, {} as any);
+      await go(state("sketches"));
       await view.onOpen();
       flushSync();
+      const positions: number[][] = [];
       for (let top = 4; top <= 40; top += 4) {
         scroll(leafEl, top);
-        expect([leafEl.scrollTop, leafEl.scrollLeft]).toEqual([0, 0]);
+        positions.push([leafEl.scrollTop, leafEl.scrollLeft]);
       }
-      await view.onClose();
+      expect(positions.every(([t, l]) => t === 0 && l === 0)).toBe(true);
     });
 
     it("lets go of the leaf once the view unloads, when the leaf may show another view", async () => {
-      const env = makeApp();
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const { view, close } = await setup();
       const leafEl = leafAround(view);
       await view.onOpen();
-      await view.onClose();
+      await close();
       view.unload();
       scroll(leafEl, 50);
       expect(leafEl.scrollTop).toBe(50);
@@ -124,36 +160,49 @@ describe("WorkspaceView", () => {
   });
 
   describe("the view lifecycle of Obsidian: onOpen, then setState", () => {
-    it("draws the project once, and never the welcome screen first", async () => {
+    const lifecycle = async () => {
       const env = makeApp();
       await seedProject(env.vault, "P", "Payments");
       const p = plugin(env.app);
       const leaf = new WorkspaceLeaf(env.app);
       leaf.viewFactory = (made) => new WorkspaceView(made as never, p as any);
-      await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: { projectPath: "P", module: "risks", item: null, tab: null } });
+      await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: state("risks") });
       const view = leaf.view as WorkspaceView;
+      onTestFinished(() => view.onClose());
       flushSync();
+      return { p, view };
+    };
+
+    it("draws the project", async () => {
+      expect((await lifecycle()).view.contentEl.textContent).toContain("Risks");
+    });
+
+    it("never draws the welcome screen first", async () => {
+      expect((await lifecycle()).view.contentEl.querySelector(".ac-welcome")).toBeNull();
+    });
+
+    it("does not let the fallback draw run over it", async () => {
+      const { view } = await lifecycle();
+      await new Promise((resolve) => setTimeout(resolve, 10));
       expect(view.contentEl.textContent).toContain("Risks");
-      expect(view.contentEl.querySelector(".ac-welcome")).toBeNull();
-      await new Promise((resolve) => setTimeout(resolve, 10)); // the fallback draw does not run over it
-      expect(view.contentEl.textContent).toContain("Risks");
+    });
+
+    it("remembers the project once", async () => {
+      const { p } = await lifecycle();
+      await new Promise((resolve) => setTimeout(resolve, 10));
       expect(p.rememberProject).toHaveBeenCalledTimes(1);
-      await view.onClose();
     });
 
     it("draws the welcome screen after all when no state ever arrives", async () => {
-      const env = makeApp();
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const { view } = await setup();
       await view.onOpen();
       await vi.waitFor(() => expect(view.contentEl.textContent).toContain("New project…"));
-      await view.onClose();
     });
 
     it("does not draw once closed", async () => {
-      const env = makeApp();
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
+      const { view, close } = await setup();
       await view.onOpen();
-      await view.onClose();
+      await close();
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(view.contentEl.textContent).toBe("");
     });
@@ -161,192 +210,282 @@ describe("WorkspaceView", () => {
 
   describe("moving to another state while an editor has unsaved changes", () => {
     async function dirtyView() {
-      const env = makeApp();
-      await seedProject(env.vault, "P", "Payments");
-      const p = plugin(env.app);
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
-      await view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
+      const world = await setup({ projects: [["P", "Payments"]] });
+      await world.go(state("risks"));
       flushSync();
-      view.guard.register(() => true);
-      return { view, p };
+      world.view.guard.register(() => true);
+      return world;
     }
 
-    it("asks first, as it must for history back and forward, and stays put on Cancel", async () => {
-      const { view } = await dirtyView();
-      const moving = view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-      await vi.waitFor(() => expect(modals).toHaveLength(1));
-      await settingNamed("Discard").buttons[0].click();
-      await moving;
+    describe("and the user cancels", () => {
+      const cancelled = async () => {
+        const world = await dirtyView();
+        const moving = world.go(state("decisions"));
+        await vi.waitFor(() => expect(modals).toHaveLength(1));
+        await settingNamed("Discard").buttons[0].click();
+        await moving;
+        flushSync();
+        return world;
+      };
+
+      it("asks first, as it must for history back and forward", async () => {
+        await cancelled();
+        expect(modals).toHaveLength(1);
+      });
+
+      it("stays put", async () => {
+        expect((await cancelled()).view.getState()).toEqual(state("risks"));
+      });
+    });
+
+    describe("and the user discards", () => {
+      it("moves on", async () => {
+        const { view, go } = await dirtyView();
+        const moving = go(state("decisions"));
+        await vi.waitFor(() => expect(modals).toHaveLength(1));
+        await settingNamed("Discard").buttons[1].click();
+        await moving;
+        expect(view.getState().module).toBe("decisions");
+      });
+    });
+
+    describe("and the user already agreed through confirmLeave", () => {
+      const agreed = async () => {
+        const world = await dirtyView();
+        const answer = world.view.confirmLeave();
+        await vi.waitFor(() => expect(modals).toHaveLength(1));
+        await settingNamed("Discard").buttons[1].click();
+        return { ...world, answer: await answer };
+      };
+
+      it("answers yes", async () => {
+        expect((await agreed()).answer).toBe(true);
+      });
+
+      it("does not ask a second time", async () => {
+        const { go } = await agreed();
+        await go(state("decisions"));
+        expect(modals).toHaveLength(1);
+      });
+
+      it("moves on", async () => {
+        const { view, go } = await agreed();
+        await go(state("decisions"));
+        expect(view.getState().module).toBe("decisions");
+      });
+
+      describe("and then moves again", () => {
+        it("asks again, as the agreement covers one move", async () => {
+          const { view, go } = await agreed();
+          await go(state("decisions"));
+          resetObsidianStandIn();
+          const next = go(state("risks"));
+          await vi.waitFor(() => expect(modals).toHaveLength(1));
+          await settingNamed("Discard").buttons[0].click();
+          await next;
+          expect(view.getState().module).toBe("decisions");
+        });
+      });
+    });
+
+    describe("and the state is the same", () => {
+      it("does not ask", async () => {
+        const { go } = await dirtyView();
+        await go(state("risks"));
+        expect(modals).toHaveLength(0);
+      });
+    });
+
+    describe("and nothing is unsaved", () => {
+      it("does not ask", async () => {
+        const { go } = await setup();
+        await go({ projectPath: null });
+        expect(modals).toHaveLength(0);
+      });
+    });
+  });
+
+  describe("when a project is opened", () => {
+    const opened = async () => {
+      const world = await setup({ projects: [["P", "Payments"]] });
+      await world.go(state("decisions"));
       flushSync();
-      expect(view.getState()).toEqual({ projectPath: "P", module: "risks", item: null, tab: null });
-      await view.onClose();
+      return world;
+    };
+
+    it("is titled with the project's name", async () => {
+      expect((await opened()).view.getDisplayText()).toBe("Payments");
     });
 
-    it("moves on after Discard", async () => {
-      const { view } = await dirtyView();
-      const moving = view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-      await vi.waitFor(() => expect(modals).toHaveLength(1));
-      await settingNamed("Discard").buttons[1].click();
-      await moving;
-      expect(view.getState().module).toBe("decisions");
-      await view.onClose();
+    it("remembers it", async () => {
+      expect((await opened()).p.rememberProject).toHaveBeenCalledWith("P", "Payments");
     });
 
-    it("does not ask a second time when the user already agreed through confirmLeave", async () => {
-      const { view } = await dirtyView();
-      const agreed = view.confirmLeave();
-      await vi.waitFor(() => expect(modals).toHaveLength(1));
-      await settingNamed("Discard").buttons[1].click();
-      expect(await agreed).toBe(true);
-      await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-      expect(modals).toHaveLength(1);
-      expect(view.getState().module).toBe("decisions");
-      await view.onClose();
+    it("shows the module", async () => {
+      expect((await opened()).view.contentEl.textContent).toContain("Decisions");
     });
 
-    it("asks again for the next move; the agreement covers one", async () => {
-      const { view } = await dirtyView();
-      const agreed = view.confirmLeave();
-      await vi.waitFor(() => expect(modals).toHaveLength(1));
-      await settingNamed("Discard").buttons[1].click();
-      await agreed;
-      await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-      resetObsidianStandIn();
-      const next = view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
-      await vi.waitFor(() => expect(modals).toHaveLength(1));
-      await settingNamed("Discard").buttons[0].click();
-      await next;
-      expect(view.getState().module).toBe("decisions");
-      await view.onClose();
+    it("round-trips its state", async () => {
+      expect((await opened()).view.getState()).toEqual(state("decisions"));
     });
 
-    it("does not ask for the same state again, or when nothing is unsaved", async () => {
-      const { view } = await dirtyView();
-      await view.setState({ projectPath: "P", module: "risks", item: null, tab: null }, {} as any);
-      expect(modals).toHaveLength(0);
-      const clean = new WorkspaceView(new WorkspaceLeaf(makeApp().app), plugin(makeApp().app) as any);
-      await clean.setState({ projectPath: null }, {} as any);
-      expect(modals).toHaveLength(0);
-      await view.onClose();
+    it("has the workspace view type", async () => {
+      expect((await opened()).view.getViewType()).toBe(VIEW_TYPE_WORKSPACE);
+    });
+
+    describe("and the view is closed", () => {
+      it("releases its store", async () => {
+        const { p, close } = await opened();
+        await close();
+        expect(p.registry.size()).toBe(0);
+      });
+
+      it("stops listening to the vault", async () => {
+        const { env, close } = await opened();
+        await close();
+        expect(env.vault.listenerCount()).toBe(0);
+      });
+    });
+
+    it("holds one store while open", async () => {
+      expect((await opened()).p.registry.size()).toBe(1);
     });
   });
 
-  it("opens a project, remembers it, and round-trips its state", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P", "Payments");
-    const p = plugin(env.app);
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
-    await view.setState({ projectPath: "P", module: "decisions", item: null, tab: null }, {} as any);
-    flushSync();
-    expect(view.getDisplayText()).toBe("Payments");
-    expect(p.rememberProject).toHaveBeenCalledWith("P", "Payments");
-    expect(view.contentEl.textContent).toContain("Decisions");
-    expect(view.getState()).toEqual({ projectPath: "P", module: "decisions", item: null, tab: null });
-    expect(view.getViewType()).toBe(VIEW_TYPE_WORKSPACE);
-    await view.onClose();
-    expect(env.vault.listenerCount()).toBe(0);
+  describe("when the project's folder is gone", () => {
+    const missing = async () => {
+      const world = await setup();
+      await world.go({ projectPath: "Missing" });
+      flushSync();
+      return world;
+    };
+
+    it("says so", async () => {
+      await missing();
+      expect(notices).toEqual(["Project folder not found"]);
+    });
+
+    it("clears the project from its state", async () => {
+      expect((await missing()).view.getState()).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
+    });
+
+    it("shows the welcome screen", async () => {
+      expect((await missing()).view.contentEl.textContent).toContain("New project…");
+    });
   });
 
-  it("releases its store on close", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P", "Payments");
-    const p = plugin(env.app);
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
-    await view.setState({ projectPath: "P" }, {} as any);
-    expect(p.registry.size()).toBe(1);
-    await view.onClose();
-    expect(p.registry.size()).toBe(0);
+  describe("when architect.json is unreadable", () => {
+    const broken = async () => {
+      const world = await setup();
+      await world.env.vault.seed("P/architect.json", "{ broken");
+      await world.go({ projectPath: "P" });
+      flushSync();
+      return world;
+    };
+
+    it("says it could not be read", async () => {
+      await broken();
+      expect(notices).toHaveLength(1);
+    });
+
+    it("names the file", async () => {
+      await broken();
+      expect(notices[0]).toContain("architect.json could not be read");
+    });
+
+    it("does not say the folder is missing", async () => {
+      await broken();
+      expect(notices).not.toContain("Project folder not found");
+    });
   });
 
-  it("falls back to the welcome screen when the folder is gone", async () => {
-    const env = makeApp();
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-    await view.setState({ projectPath: "Missing" }, {} as any);
-    flushSync();
-    expect(notices).toEqual(["Project folder not found"]);
-    expect(view.getState()).toEqual({ projectPath: null, module: "overview", item: null, tab: null });
-    expect(view.contentEl.textContent).toContain("New project…");
+  describe("when renders overlap", () => {
+    const overlapped = async () => {
+      const world = await setup({ projects: [["P", "Alpha"], ["Q", "Beta"]] });
+      const first = world.go({ projectPath: "P" });
+      const second = world.go({ projectPath: "Q" });
+      await Promise.all([first, second]);
+      flushSync();
+      return world;
+    };
+
+    it("draws one workspace", async () => {
+      expect((await overlapped()).view.contentEl.querySelectorAll(".ac-workspace")).toHaveLength(1);
+    });
+
+    it("keeps the latest project", async () => {
+      expect((await overlapped()).view.getState().projectPath).toBe("Q");
+    });
+
+    it("is titled for it", async () => {
+      expect((await overlapped()).view.getDisplayText()).toBe("Beta");
+    });
+
+    it("holds only its store", async () => {
+      expect((await overlapped()).p.registry.size()).toBe(1);
+    });
+
+    it("releases everything on close", async () => {
+      const { env, p, close } = await overlapped();
+      await close();
+      expect([env.vault.listenerCount(), p.registry.size()]).toEqual([0, 0]);
+    });
   });
 
-  it("reports an unreadable architect.json distinctly", async () => {
-    const env = makeApp();
-    await env.vault.seed("P/architect.json", "{ broken");
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-    await view.setState({ projectPath: "P" }, {} as any);
-    flushSync();
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toContain("architect.json could not be read");
-    expect(notices).not.toContain("Project folder not found");
-    await view.onClose();
-  });
+  describe("when files in the project change", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  it("keeps only the latest of overlapping renders", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P", "Alpha");
-    await seedProject(env.vault, "Q", "Beta");
-    const p = plugin(env.app);
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), p as any);
-    const first = view.setState({ projectPath: "P" }, {} as any);
-    const second = view.setState({ projectPath: "Q" }, {} as any);
-    await Promise.all([first, second]);
-    flushSync();
-    expect(view.contentEl.querySelectorAll(".ac-workspace")).toHaveLength(1);
-    expect(view.getDisplayText()).toBe("Beta");
-    expect(view.getState().projectPath).toBe("Q");
-    expect(p.registry.size()).toBe(1);
-    await view.onClose();
-    expect(env.vault.listenerCount()).toBe(0);
-    expect(p.registry.size()).toBe(0);
-  });
-
-  it("reloads when files in the project change", async () => {
-    vi.useFakeTimers();
-    try {
-      const env = makeApp();
-      await seedProject(env.vault, "P", "Payments");
-      const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-      await view.setState({ projectPath: "P" }, {} as any);
+    it("reloads", async () => {
+      const { env, view, go } = await setup({ projects: [["P", "Payments"]] });
+      await go({ projectPath: "P" });
       await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
       // With fake timers, vi.waitFor advances the clock on every check.
       await vi.waitFor(() => expect(view.getDisplayText()).toBe("Renamed"));
-      await view.onClose();
-    } finally {
-      vi.useRealTimers();
-    }
+    });
+
+    describe("and the project is renamed", () => {
+      const watched = async () => {
+        const env = makeApp();
+        await seedProject(env.vault, "P", "Payments");
+        const leaf = new WorkspaceLeaf(env.app);
+        const updateHeader = vi.fn();
+        (leaf as unknown as { updateHeader: () => void }).updateHeader = updateHeader;
+        const view = new WorkspaceView(leaf, plugin(env.app) as any);
+        onTestFinished(() => view.onClose());
+        await view.setState({ projectPath: "P" }, {} as any);
+        return { env, view, updateHeader };
+      };
+
+      it("asks Obsidian to redraw the tab header", async () => {
+        const { env, updateHeader } = await watched();
+        await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
+        await vi.waitFor(() => expect(updateHeader).toHaveBeenCalledTimes(1));
+      });
+
+      it("does not ask when another file changes", async () => {
+        const { env, updateHeader } = await watched();
+        await env.vault.seed("P/notes.json", "{}");
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(updateHeader).not.toHaveBeenCalled();
+      });
+    });
   });
 
-  it("asks Obsidian to redraw the tab header when the project is renamed, and only then", async () => {
-    vi.useFakeTimers();
-    try {
-      const env = makeApp();
-      await seedProject(env.vault, "P", "Payments");
-      const leaf = new WorkspaceLeaf(env.app);
-      const updateHeader = vi.fn();
-      (leaf as unknown as { updateHeader: () => void }).updateHeader = updateHeader;
-      const view = new WorkspaceView(leaf, plugin(env.app) as any);
-      await view.setState({ projectPath: "P" }, {} as any);
-      await env.vault.seed("P/notes.json", "{}");
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(updateHeader).not.toHaveBeenCalled();
-      await env.vault.seed("P/architect.json", JSON.stringify({ name: "Renamed" }));
-      await vi.waitFor(() => expect(updateHeader).toHaveBeenCalledTimes(1));
-      expect(view.getDisplayText()).toBe("Renamed");
-      await view.onClose();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+  describe("when the tab is closed", () => {
+    it("says nothing when no edits are unsaved", async () => {
+      const { go, close } = await setup({ projects: [["P", "Payments"]] });
+      await go({ projectPath: "P" });
+      await close();
+      expect(notices).toEqual([]);
+    });
 
-  it("says that unsaved edits were discarded when the tab is closed with some", async () => {
-    const env = makeApp();
-    await seedProject(env.vault, "P", "Payments");
-    const view = new WorkspaceView(new WorkspaceLeaf(env.app), plugin(env.app) as any);
-    await view.setState({ projectPath: "P" }, {} as any);
-    await view.onClose();
-    expect(notices).toEqual([]);
-    await view.setState({ projectPath: "P" }, {} as any);
-    view.guard.register(() => true);
-    await view.onClose();
-    expect(notices).toEqual(["Unsaved edits in Payments were discarded."]);
+    it("says that unsaved edits were discarded", async () => {
+      const { view, go, close } = await setup({ projects: [["P", "Payments"]] });
+      await go({ projectPath: "P" });
+      view.guard.register(() => true);
+      await close();
+      expect(notices).toEqual(["Unsaved edits in Payments were discarded."]);
+    });
   });
 });
