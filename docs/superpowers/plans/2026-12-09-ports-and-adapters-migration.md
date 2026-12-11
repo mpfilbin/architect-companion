@@ -1,0 +1,364 @@
+# Migrating to a ports-and-adapters architecture
+
+Status: proposed. Nothing here is implemented yet. Date: 2026-12-09, written against version 0.51.2.
+
+This plan moves the plugin from its current technical layering (`domain` ← `storage` ← `services` ← `ui`) to a ports-and-adapters (hexagonal) architecture organized by domain module. It is a sequence of small, behavior-preserving pull requests, not a rewrite. Every phase leaves `master` releasable, and no phase changes a stored file format or a user-visible behavior.
+
+## 1. Goals
+
+These are the architecture goals this plan serves. Each phase below says which it advances.
+
+| # | Goal |
+| --- | --- |
+| G1 | A modular, loosely coupled architecture. |
+| G2 | Clear boundaries between modules and a clear separation of concerns. |
+| G3 | Inversion of control through dependency injection. |
+| G4 | Modules depend on interfaces (or other abstractions), not on concrete implementations. |
+| G5 | One composition root where concrete objects are created and injected. |
+| G6 | Tests use doubles that conform to the interfaces their unit depends on, instead of importing concrete implementations from elsewhere in the project. |
+| G7 | The directory structure expresses the application's domain, not the framework, technologies or libraries it uses. |
+| G8 | High-level modules depend on high-level modules, mid-level on mid-level, low-level on low-level, within reason. Levels of abstraction are not mixed. |
+
+### How we will know it is done
+
+1. A static boundary test (section 7) passes with an **empty** baseline of allowed violations.
+2. No file outside `src/infrastructure/` and the composition root imports `obsidian`, `react`, `tldraw`, Electron or Node modules.
+3. No test outside `tests/infrastructure/` imports from `src/infrastructure/`, and no unit test imports an implementation of a port.
+4. `ProjectStore` (1,647 lines) no longer exists.
+5. The existing suite passes throughout (6,636 tests at the time of writing), and a project created before the migration loads and saves byte-for-byte as it does today.
+6. `scripts/bundle-hosts.json` and the bundle check are unchanged: the migration adds no network host and no dependency.
+
+## 2. Where the code stands
+
+Measured on `master` at 0.51.2 by reading the import graph.
+
+**Already good, and kept**
+
+- `src/domain/` (48 files plus `format/`) is pure: no `obsidian`, `svelte` or DOM imports. It is already named by subject.
+- Dependencies run one way (domain, then storage, services, ui) and there are no cycles.
+- Three precedents to extend: `KrokiClient` takes an injected request function; `navigationContext` passes a dependency through Svelte context; `StoreRegistry` shares one store per project.
+
+**Gaps this plan closes**
+
+| # | Finding | Goals |
+| --- | --- | --- |
+| F1 | `src/storage/ProjectStore.ts` is a god class: 1,647 lines, about 100 methods covering ADRs, diagrams, sketches, notes, folders, report inclusion, project metadata and every JSON document. It mixes domain rules (ID numbering, report-inclusion rules, retired fields) with Obsidian `App` calls, and it is the only writer. | G1, G2, G4, G8 |
+| F2 | `ArchitectCompanionPluginLike` exposes concretes (`KrokiClient`, `ProjectStore`, `StencilStore`, the settings object). `WorkspaceHost` exposes `app: App`. The UI is coupled to implementations. | G3, G4 |
+| F3 | The UI imports `storage/` and `services/` directly 25 times (14 of them services, called as module-level functions). 60 UI files import `obsidian`, 13 of them modals. `ProjectState` creates `new Notice(...)` itself. | G2, G4, G8 |
+| F4 | There is no composition root. `main.ts` (221 lines) builds some objects in field initializers and also holds command registration, workspace routing, settings persistence and use-case logic (`addCharacteristic`). | G5, G8 |
+| F5 | Tests are integration tests in disguise: 63 files build the fake vault and 48 import the real `ProjectStore`. | G6 |
+| F6 | Top-level folders are technical (`storage`, `services`, `ui`, `styles`). Only `ui/*` subfolders follow the domain. `domain/types.ts` (379 lines), `domain/normalize.ts` and `domain/catalog.ts` (1,049 lines) each mix several subjects. | G7 |
+
+Where the platform is touched today (call counts across `src/`): `vault.getFileByPath` 17, `vault.cachedRead` 10, `vault.process` 7, `vault.getFolderByPath` 8, `fileManager.renameFile` 4, `vault.create` 3, `workspace.revealLeaf` 4, `workspace.getLeaf` 4, plus a handful of one-offs. That is a small enough surface to put behind a handful of ports.
+
+## 3. Decisions
+
+The defaults below are what this plan assumes. They are the answers to the open design questions, and each is cheap to change before Phase 1 and expensive afterwards. Confirm or override them before starting.
+
+| # | Decision | Default | Why |
+| --- | --- | --- | --- |
+| D1 | Directory layout | **Feature slices by domain module**: `src/<module>/{model,ports,screens}`, with adapters isolated in `src/infrastructure/`. | Meets G7. The 14 modules already exist as `ModuleId` and as `ui/*` folders. |
+| D2 | What tests may import | Tests may import **pure domain code** (types, functions, fixtures built from them). They may not import an **implementation of a port**, nor the composition root. | G6 is about collaborators. Pure functions are values, not collaborators; doubling them would test the double. |
+| D3 | DI mechanism | **Manual constructor injection**, plus Svelte context for components. No container library. | Keeps the bundle and the supply chain unchanged (see AGENTS.md, security-sensitive changes). The app is small enough that a hand-written composition root stays readable. |
+| D4 | Stored data | **No format change, no migration.** `architect.json`, the JSON documents, ADR files, diagram, sketch and note files stay as they are. | Projects created by older versions must keep loading. |
+| D5 | Boundary enforcement | A **static test** in `tests/build/` (like `sinks.test.ts`), not a new linter or dependency. | The repo has no linter; a new dependency is security-sensitive; `sinks.test.ts` already shows the pattern. |
+| D6 | Pace | One pull request per slice, patch bump each (refactors with no user-visible change). Each merge publishes a release, as it does today. | Matches AGENTS.md. Small PRs keep review honest. |
+
+## 4. Target architecture
+
+### 4.1 Levels and the dependency rule
+
+Three levels. A module may depend on its own level and on the levels below it, never above. Within a level, modules depend on each other only through a published `index.ts`.
+
+| Level | What lives here | May depend on |
+| --- | --- | --- |
+| **Shell** (high) | `main.ts`, the composition root, plugin commands, the workspace view, navigation and the module nav, settings screen | Modules, the kernel, ports |
+| **Modules** (mid) | One per domain module (decisions, diagrams, risks, report, …). Each has `model/` (pure rules and types), `ports/` (interfaces it needs and, where others need them, interfaces it offers), `screens/` (Svelte UI) | The kernel, ports, the `index.ts` of other modules |
+| **Kernel and platform contracts** (low) | `src/kernel/`: pure helpers (paths, slug, collections, JSON text, errors) and the shared platform ports | Nothing above it |
+| **Infrastructure** (outside the stack) | `src/infrastructure/`: the only code that imports Obsidian, React, tldraw, Electron or Node | Ports and the kernel; never imported except by the composition root |
+
+Rules, which the boundary test in section 7 checks:
+
+1. `model/` imports only the kernel and other `model/` code. No `obsidian`, `svelte`, DOM, `react`.
+2. `ports/` contains types only.
+3. `screens/` may import its own module, other modules' `index.ts`, the kernel, and ports. Never `infrastructure/`.
+4. Only the composition root imports `infrastructure/`.
+5. No cycles between modules. Cross-cutting modules that read many others (`overview`, `report`) sit at the top of the module level and may depend on the rest; the rest must not depend on them.
+
+### 4.2 Directory layout (end state)
+
+```
+src/
+  main.ts                    # Obsidian entry point: constructs the composition root, nothing else
+  composition/
+    compose.ts               # the composition root: the only place that does `new` on adapters
+    commands.ts              # command handlers, taking ports; main.ts registers them
+  kernel/                    # shared, pure: paths, slug, collections, json-text, errors, encoding, preserve
+    ports/                   # shared platform ports: FileSystem, Notifier, Clock, IdGenerator, ...
+  project/                   # the aggregate: snapshot, summary, meta/format, ProjectState
+  overview/  adm/  vision/  principles/  architecture/  roadmap/  governance/
+  requirements/  quality/  risks/  decisions/  diagrams/  sketches/  notes/  report/
+    model/  ports/  screens/ index.ts          # the same shape in every module
+  shell/                     # workspace view, project shell, welcome, navigation, settings screen
+  infrastructure/
+    obsidian/                # vault file system, notices, dialogs/modals, menus, icons, markdown preview
+    kroki/                   # Kroki HTTP adapter and trust store
+    tldraw/                  # React + tldraw island (today ui/sketches/react)
+    electron/                # PDF window, system Save dialog
+  styles/                    # unchanged: SCSS partials, compiled to styles.css
+tests/                       # mirrors src/; doubles live in tests/support/doubles/
+```
+
+Naming rule for G7: top-level folders name domain areas or architectural roles (`kernel`, `composition`, `infrastructure`, `shell`), never a library. The one exception, subfolders of `infrastructure/`, is deliberate: adapters are where technology names belong, and they are fenced off there.
+
+### 4.3 Where today's domain files go
+
+A mechanical move, done in Phase 6. Three files are split by subject.
+
+| Module | From `src/domain/` |
+| --- | --- |
+| kernel | `collections`, `encoding`, `errors`, `folders`, `json-text`, `markdown`, `preserve`, `slug` |
+| project | `summary`, parts of `types` (`ProjectSnapshot`, `ProjectSummary`), `normalizeMeta` |
+| overview | `health`, `traceability`, `links` |
+| adm | `adm`, `adm-view` |
+| vision | `vision`, `stakeholders` |
+| principles | `principles` |
+| architecture | `architecture`, `gaps`, `transformation`, `scoring`, the styles part of `catalog` |
+| roadmap | `roadmap` |
+| governance | `reviews`, `change-requests` |
+| requirements | `requirements`, `checks` |
+| quality | `quality`, the characteristics part of `catalog` |
+| risks | `risks`, `risk-rules` |
+| decisions | `adr` |
+| diagrams | `diagrams`, `diagram-layout`, `diagram-errors`, `kroki-url`, `format/`, the starters part of `catalog` |
+| sketches | `sketches`, `sketch-layers`, `sketch-shape-label`, `tldraw-colors`, `stencils`, `excalidraw-shapes`, `excalidraw-library` |
+| notes | `notes`, `note-markdown` |
+| report | `report`, `report-inclusion` |
+
+`types.ts` and `normalize.ts` are split so each module owns its own types and normalizers. `catalog.ts` is split into the three parts shown.
+
+### 4.4 Ports
+
+Interfaces live with the module that needs them (`<module>/ports/`), or in `kernel/ports/` when several modules share them. The adapter column is the single place a concrete lives.
+
+| Port | Replaces | Adapter |
+| --- | --- | --- |
+| `FileSystem` | Direct `app.vault` and `app.fileManager` use in `storage/` | `infrastructure/obsidian/VaultFileSystem` |
+| `ProjectReader` (load snapshot, watch for changes, problems) | `ProjectStore.loadAll`, `watch`, `problems` as used by `ProjectState` | `project` module, backed by the repositories |
+| One repository per aggregate: `DecisionRepository`, `DiagramRepository`, `SketchRepository`, `NoteRepository`, `PrincipleRepository`, … | `ProjectStore` methods | JSON or file-based implementations in each module |
+| `ProjectRegistry` (open, share and release a project's repositories) | `StoreRegistry`, `acquireStore`/`releaseStore` | `project` module |
+| `StencilLibrary` | `StencilStore` | `sketches` module over `FileSystem` |
+| `Notifier` | `new Notice(...)` in `ProjectState`, modals and components | `infrastructure/obsidian` |
+| `Dialogs` (confirm, prompt for a name, pick a folder, choose from a list) | The 13 `ui/modals/*` classes called directly | `infrastructure/obsidian`, built on Obsidian `Modal` |
+| `ContextMenus`, `Icons`, `MarkdownPreview` | `Menu`, `setIcon`, `MarkdownRenderer` imported in components | `infrastructure/obsidian` |
+| `WorkspaceNavigator` (open a note or file, reveal in explorer) | `ui/obsidian-actions.ts`, `host.app.workspace.*` | `infrastructure/obsidian` |
+| `SettingsStore` (read, update, persist) | `plugin.settings`, `plugin.saveSettings`, `rememberProject` and the rest | `infrastructure/obsidian` over `loadData`/`saveData` |
+| `DiagramRenderer` (render, validate) | `KrokiClient` and `mermaid.ts` called directly | `infrastructure/kroki` and `infrastructure/obsidian` (Mermaid) |
+| `HttpClient` | `requestUrl` inside `KrokiClient` | `infrastructure/obsidian` |
+| `Rasterizer`, `Clipboard`, `ExternalSaver`, `PdfRenderer`, `SketchRenderer` | `rasterize.ts`, `navigator.clipboard`, `save-outside.ts`, `pdf.ts`, the tldraw export hooks | `infrastructure/*` |
+| `Clock`, `IdGenerator` | `new Date()`, `crypto.randomUUID()`, `today()` | `infrastructure` (trivial) |
+
+`FileSystem` is the most important port, so its shape is worth fixing early. Draft, to be settled against the real call sites in Phase 1:
+
+```ts
+interface FileSystem {
+  kind(path: string): "file" | "folder" | null;
+  readText(path: string): Promise<string>;           // cached read, as vault.cachedRead
+  readTextFresh(path: string): Promise<string>;      // uncached, as vault.read
+  readBinary(path: string): Promise<ArrayBuffer>;
+  createText(path: string, text: string): Promise<void>;
+  writeBinary(path: string, data: ArrayBuffer): Promise<void>;
+  update(path: string, change: (text: string) => string): Promise<string>;  // atomic, as vault.process
+  createFolder(path: string): Promise<void>;
+  list(folder: string): FileEntry[];                  // direct children
+  listTree(folder: string): FileEntry[];              // recursive
+  rename(from: string, to: string): Promise<void>;    // link-updating, as fileManager.renameFile
+  trash(path: string): Promise<void>;                 // throws if the file cannot be trashed (today's trashOrThrow)
+  watch(listener: (change: FileChange) => void): () => void;
+}
+```
+
+Two behaviors the port must preserve, because the store relies on them today: `update` is atomic (`vault.process`), and `readText` can be stale after an outside edit, which is why code that needs the truth uses `readTextFresh`. Both get contract tests (section 6).
+
+### 4.5 The composition root
+
+`composition/compose.ts` exports one function, `compose(plugin: Plugin): AppServices`, called from `onload`. It:
+
+1. Builds the infrastructure adapters from `plugin.app` (file system, notifier, dialogs, HTTP client, clipboard, and so on).
+2. Builds the module services from those ports (repositories, project registry, diagram renderer, report exporter).
+3. Returns an `AppServices` object of **interfaces**. `main.ts` hands slices of it to the workspace view and the commands.
+
+Components do not receive a god object. Each module's root screen reads what it needs from Svelte context through typed accessors (`useDecisions()`, `useNotifier()`), the pattern `navigationContext` already uses. During the migration, `WorkspaceHost` stays as a compatibility shim composed from the ports, with `app` and `plugin` marked `@deprecated` and counted by the boundary test's baseline, so modules migrate one at a time without a flag day.
+
+Per-project state is a `ProjectSession`: the repositories for one open project plus its `ProjectState`. `ProjectRegistry` shares one session per project root across workspace tabs, which preserves today's guarantee that one write queue serializes saves from every tab.
+
+## 5. Constraints that must survive
+
+The migration moves code; these must not move with it.
+
+- **Threat model.** `tests/build/sinks.test.ts` pins which files may use `requestUrl`, `.require` (Electron, Node `fs`), `fetch` and HTML sinks, and `docs/security/threat-model.md` cites source files by path. Every phase that moves one of those files updates both **in the same PR**. After Phase 5 the allowlists name files under `infrastructure/`, which makes the claim stronger: the only places that touch the network, Electron or Node are exactly the adapter folders.
+- **Kroki trust (C-12).** Kroki stays on only when `data.json` says so and this device has confirmed the host. That decision moves into the Kroki adapter and the composition root, not the screens.
+- **Write safety.** All mutating store methods are serialized through one queue per project, writes re-read inside `vault.process`, and unknown fields are preserved (`preserve.ts`, `RETIRED_FIELDS`, `SCHEMA_VERSION`). The repositories share the queue and the document helpers extracted in Phase 3; they do not each reinvent them.
+- **Link-updating renames.** Moves and renames go through `fileManager.renameFile`, so wikilinks update. The `FileSystem.rename` contract says so.
+- **Bundle hygiene.** `react`, `react-dom`, `tldraw` and `@tldraw/*` stay confined to one folder (today `ui/sketches/react/`, afterwards `infrastructure/tldraw/`), and `scripts/check-bundle.mjs` runs unchanged.
+- **AGENTS.md.** Its "Project layout and conventions" section describes today's layout and rules ("`ProjectStore.ts` is the only writer", "Never call `ProjectStore.open` from UI code"). Each phase updates the lines it makes false, in the same PR. The dated plans and specs under `docs/superpowers/` are history and are not edited.
+
+## 6. Testing strategy
+
+Goal G6 needs more than a rule; it needs cheap doubles and proof they are faithful.
+
+1. **Doubles live in `tests/support/doubles/`** and are declared `implements <Port>`, so the compiler rejects a double that drifts from its interface. Stubs for read-only ports are a few lines; stateful ones (an in-memory `FileSystem`, an in-memory repository) are small classes.
+2. **Contract tests** in `tests/contract/` are one suite per port, run against every implementation: the in-memory double and the real adapter. `FileSystem` gets one first (atomic `update`, stale `readText`, link-updating `rename`, `trash` failure, `watch` events). A double that passes the same suite as the adapter is trustworthy.
+3. **Adapter tests** are the only tests that use the Obsidian stand-in (`tests/support/obsidian.ts`) and the fake vault. Each adapter gets tests for its own behavior; nothing else does.
+4. **Unit tests** of a module use doubles of the ports it depends on and import nothing from `infrastructure/`. The behavior-driven structure from the recent test refactor stays: most files build their world in one `setup()`, so switching a file to doubles is mostly a one-place change.
+5. **Composition test**: one test builds the composition root against the fake vault and opens a project end to end, so wiring mistakes fail loudly. It is the only unit-level place both worlds meet.
+
+## 7. The boundary test
+
+`tests/build/architecture.test.ts` reads every file under `src/`, extracts its relative imports and external imports with the same line-based approach as `sinks.test.ts`, and asserts the rules in section 4.1 plus the platform rules (no `obsidian`, `react`, `tldraw`, Electron or Node imports outside `infrastructure/` and the composition root).
+
+It starts in Phase 0 with a **baseline**: an explicit list of today's violations, which is long. The test fails in two directions, so the list can only shrink:
+
+- a new violation not on the list fails the test;
+- a listed violation that has since been fixed also fails the test, until its line is removed from the baseline.
+
+By the end of Phase 7 the list is empty and the baseline mechanism is deleted. A matching rule for tests (section 6, rule 4) is added once the doubles exist, with its own baseline.
+
+## 8. Phases
+
+Each phase is one or more pull requests. Every phase ends with `npm run typecheck`, `npm run check:svelte`, `npm test` (and the two extra timezones where dates are touched) and `npm run build` green, no behavior change, and a patch bump. "Exit" says what must be true to call the phase done.
+
+### Phase 0: guardrails *(advances G2, G8; size S; risk low)*
+
+1. Add `tests/build/architecture.test.ts` with the baseline (section 7).
+2. Add a short "Architecture" section to AGENTS.md: the three levels, the dependency rule, the target layout, and a pointer to this plan.
+3. Write the rules for new code now, before the migration finishes: new code follows the target shape and does not add to the baseline.
+
+Exit: the test passes; adding an `obsidian` import to a domain file fails it.
+
+### Phase 1: platform ports and their adapters *(G3, G4, G6; size M; risk medium)*
+
+1. Create `kernel/ports/` with `FileSystem`, `Notifier`, `Clock`, `IdGenerator`. Settle the `FileSystem` shape by reading every current call site, not by trusting the draft in 4.4.
+2. Create `infrastructure/obsidian/` with `VaultFileSystem`, `ObsidianNotifier`, `SystemClock`, `UuidGenerator`.
+3. Change `ProjectStore`, `StencilStore`, `StoreRegistry`, `discovery.ts`, `trash.ts`, `paths.ts` and `path-taken.ts` to take a `FileSystem` instead of `App`. `trash.ts` and `path-taken.ts` become `FileSystem` concerns.
+4. Add `tests/support/doubles/InMemoryFileSystem.ts` and the `FileSystem` contract suite. Port `tests/storage/*` to the double. Keep the existing fake vault for the adapter's own tests.
+5. `ProjectState` takes a `Notifier`.
+
+Exit: nothing under `storage/` imports `obsidian`; `tests/storage/` does not import the fake vault.
+
+### Phase 2: composition root and a thin `main.ts` *(G5, G8; size M; risk medium)*
+
+1. Create `composition/compose.ts` and move construction there: `KrokiClient`, `StencilStore`, `StoreRegistry`, trust checks, settings load.
+2. Move the command handlers and `addCharacteristic`, `exportReport`, `chooseProject`, `addFolderMenuItem` into `composition/commands.ts`, each taking ports, not `this`.
+3. Extract workspace lookup and routing (`findWorkspace`, `openRoute`, `openProject`) into a `WorkspaceNavigator` the commands depend on.
+4. Replace `ArchitectCompanionPluginLike` with narrow interfaces (`SettingsStore`, `ProjectRegistry`, `StencilLibrary`, `DiagramRenderer` as they exist at this point). Keep a deprecated shim `WorkspaceHost` built from them.
+5. `main.ts` shrinks to the lifecycle: `compose`, register view, commands, setting tab, `onunload`.
+
+Exit: `main.ts` holds no use-case logic and no `new` of an adapter; `tests/main.test.ts` drives the commands through the composition root with doubles.
+
+### Phase 3: split `ProjectStore` by aggregate *(G1, G2, G4, G8; size L; risk high, so it is several PRs)*
+
+Strangler approach: `ProjectStore` stays as a facade that implements each new repository interface and delegates to it, so callers migrate slice by slice (Phase 4) and the facade is deleted at the end.
+
+Order, by how entangled each slice is:
+
+1. **Shared internals first.** Extract from `ProjectStore` into `project/`: the write queue, `readJson`/`updateDoc`, retired-field handling, format checks (`assertKnownFormat`, `requireFormat`), meta and `touchMeta`. Every repository uses these. No behavior change.
+2. **Document aggregates** on a generic `DocumentRepository<T>` over that core. About 40 of the 100 methods are `upsertX`/`deleteX`/`moveX` on a JSON collection, so this removes a lot of code. Slices: principles, vision and stakeholders, requirements, quality (items and trade-offs), risks, roadmap (work packages, transitions), governance (reviews, change requests), architecture (blocks, styles, integration pattern). Their rules (`blankX`, normalization) move into each module's `model/`.
+3. **Decisions.** ADR files, ID allocation, supersede and release rules, `rewriteDecision`. Its own repository, because the storage is per-file Markdown.
+4. **Folder-backed items:** diagrams and sketches. They share folder operations (list, create, rename, move, delete, folder file counts, report inclusion), so extract a `FolderCatalog` first, then the two repositories on it.
+5. **Notes last.** It is the most entangled: notes index, wikilinks, moved-note following, linking and unlinking, link candidates. Isolate the index handling as a unit before moving it.
+6. **Report inclusion and exports** (`setReportIncluded`, `reportDiagrams`, `reportSketches`, `reportNotes`, `exportExists`, `writeExport`) go to the `report` module's repository.
+7. Define `ProjectReader` (`loadAll`, `watch`, `problems`) in `project/` and have `ProjectState` depend on it.
+8. Delete the facade when no caller remains.
+
+Exit: `storage/ProjectStore.ts` is gone; each repository has unit tests against `InMemoryFileSystem` and the `FileSystem` contract holds for both implementations.
+
+### Phase 4: the UI depends on interfaces *(G3, G4, G6, G8; size L; risk medium)*
+
+One PR per module, in this order: leaf modules first (`principles`, `requirements`, `risks`, `quality`), then the rest (`vision`, `roadmap`, `governance`, `architecture`, `adm`, `decisions`), then the file-backed and cross-cutting ones (`diagrams`, `sketches`, `notes`, `report`, `overview`).
+
+For each module:
+
+1. Screens read their ports from Svelte context and stop using `host.app` and `host.plugin`.
+2. Components stop importing `obsidian` directly: `Dialogs`, `ContextMenus`, `Icons`, `MarkdownPreview` and `WorkspaceNavigator` replace the 13 modals' direct use, `setIcon`, `Menu` and `MarkdownRenderer`. The modal classes themselves move into `infrastructure/obsidian/` behind `Dialogs`.
+3. The module's tests switch from the real store and fake vault to doubles in the same PR.
+4. Remove the module's entries from the boundary baseline.
+
+The deprecated `WorkspaceHost` shim shrinks as modules migrate and is deleted with the last one. `WorkspaceView.ts` (the Obsidian `ItemView`) moves to `infrastructure/obsidian/` as a thin adapter that mounts the shell.
+
+Exit: no `.svelte` file or `screens/` code imports `obsidian`, `storage` or `services`.
+
+### Phase 5: services behind interfaces *(G4, G8; size M; risk medium)*
+
+1. `DiagramRenderer` (render, validate, export, copy) over `HttpClient`; Kroki and Mermaid adapters. `KrokiClient` keeps its cache, limits and trust rules.
+2. `PdfRenderer` and `ExternalSaver` for Electron and Node; `SketchRenderer` for the tldraw exports the report uses; `StencilImporter` and `Rasterizer`.
+3. `report-export.ts` (248 lines of orchestration) becomes a `report` use case that depends on these ports. This is the clearest case of mixed levels today: it formats domain content and drives PDF windows in the same file.
+4. Move `ui/sketches/react/` to `infrastructure/tldraw/`; update the bundle check and `sinks.test.ts` allowlists.
+5. Update `docs/security/threat-model.md` paths in the same PRs.
+
+Exit: `src/services/` is empty and deleted; the sinks test allowlists name only `infrastructure/` files.
+
+### Phase 6: re-home to the domain-first layout *(G7; size M, noisy diff; risk low)*
+
+Do this last, so the layout follows seams that are real. It is mostly `git mv` plus mechanical import rewrites, one module per PR, with no logic change in the same PR (reviewers can diff with rename detection).
+
+1. Create the module folders and move each module's `model/`, `ports/` and `screens/` in. Split `types.ts`, `normalize.ts` and `catalog.ts` by subject (section 4.3).
+2. Give each module an `index.ts` that exports only what other modules may use; the boundary test enforces importing through it.
+3. Mirror the moves under `tests/`.
+4. Update AGENTS.md's project-layout section, the README's development notes and the threat model's paths.
+
+Exit: `src/domain/`, `src/storage/`, `src/services/` and `src/ui/` no longer exist.
+
+### Phase 7: close out *(size S)*
+
+1. Delete the baseline mechanism from the boundary test; its list is empty.
+2. Add the test-side rule: nothing in `tests/` outside `tests/infrastructure/` imports `src/infrastructure/`.
+3. Rewrite AGENTS.md's layout and conventions to describe the final architecture, and add a short "Adding a module" checklist.
+4. Review this document and mark it implemented, or record what changed.
+
+## 9. Pull request discipline
+
+- One slice per PR, and never a move together with a behavior change. When code moves, the diff should be renames and import lines.
+- Every PR: Conventional Commit title (`refactor:`), patch bump in its own `chore: update version to X.Y.Z` commit, the three local checks plus `npm run build`, and the threat-model line (`Threat model: no impact`, or `updated (IDs)` when it moves a file the model cites).
+- A PR that shrinks the baseline says by how much in its description.
+- Each merge publishes a release, as it does for every PR here. That is expected, and users see no change.
+- If a slice cannot stay behavior-preserving, stop and split it. The existing suite is the safety net; do not edit a test's expectation to make a refactor pass.
+
+Rough size: about 45 PRs (Phase 0: 1; 1: 2–3; 2: 2; 3: 8–10; 4: 14, or fewer if small modules are batched; 5: 4; 6: 14, or fewer if batched; 7: 1). Phases 0 to 2 prove the pattern and can be reviewed before committing to the rest.
+
+## 10. Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| A repository drops a behavior `ProjectStore` has (write ordering, fields preserved on save, atomic update). | Phase 3 extracts the shared write core first and has every repository use it. Existing store tests move with the code. Add golden-file tests that save and reload a project and compare bytes. |
+| The in-memory `FileSystem` behaves differently from Obsidian's. | The contract suite runs against both. Known divergences (stale cache, link-updating rename) are named in the contract. |
+| Svelte reactivity regressions (`SvelteSet` in `ProjectState`, stores). | Reactive state stays in `ProjectState`; the ports are plain async interfaces. Component tests already assert rendered behavior. |
+| A half-migrated tree is confusing. | Baseline ratchet (section 7) makes the unfinished work visible; the compatibility shim is explicitly deprecated; AGENTS.md says which style applies to new code from Phase 0. |
+| Over-abstraction: ports with one implementation and no second consumer. | A port is justified by an I/O boundary or by a test double, not by symmetry. Pure helpers stay plain functions in the kernel. |
+| Giant rename PRs are hard to review. | One module per PR in Phase 6, no logic change, and rename detection on. |
+| The threat model and `sinks.test.ts` drift from the code as files move. | Both are updated in the same PR as each move; `sinks.test.ts` fails otherwise. |
+
+## 11. Out of scope
+
+- Any change to stored formats, to the Obsidian API surface the plugin targets, or to `minAppVersion`.
+- New features, UI changes or style changes (SCSS partials are untouched).
+- Replacing Svelte, tldraw, esbuild or Vitest.
+- A dependency-injection library or a lint tool.
+
+## 12. Open questions
+
+1. Confirm or override D1 to D6 in section 3.
+2. Should `report` and `overview` be allowed to depend on every other module (as sketched), or should they depend on a read-only `ProjectReader` instead? The second is cleaner and cheaper to test; it costs a read model that carries the data they need.
+3. Is `Dialogs` one port or several (confirm, form, picker)? Start with one and split it if a module needs only part of it.
+4. Do we keep `ProjectState` as a class in `project/`, or turn it into a store created by the composition root? It is not blocking: the first is the smaller step.
+
+## 13. Progress
+
+- [ ] Phase 0: guardrails
+- [ ] Phase 1: platform ports and adapters
+- [ ] Phase 2: composition root and thin `main.ts`
+- [ ] Phase 3: split `ProjectStore` (shared internals, documents, decisions, diagrams and sketches, notes, report, facade removed)
+- [ ] Phase 4: UI on interfaces, per module
+- [ ] Phase 5: services behind interfaces
+- [ ] Phase 6: domain-first layout
+- [ ] Phase 7: close out
