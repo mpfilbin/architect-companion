@@ -10,7 +10,7 @@ describe("Creating a project", () => {
   const created = async () => {
     const env = makeApp();
     await env.vault.createFolder("Work");
-    const store = await ProjectStore.create(env.app, "Work", "  Payments Platform ", " Money ");
+    const store = await ProjectStore.create(env.ports, "Work", "  Payments Platform ", " Money ");
     return { env, store };
   };
   const text = async (path: string) => (await created()).env.vault.text(`Work/payments-platform/${path}`);
@@ -38,14 +38,14 @@ describe("Creating a project", () => {
 
   describe("when the parent is /", () => {
     it("creates it at the vault root", async () => {
-      const store = await ProjectStore.create(makeApp().app, "/", "Alpha", "");
+      const store = await ProjectStore.create(makeApp().ports, "/", "Alpha", "");
       expect(store.root).toBe("alpha");
     });
   });
 
   describe("when the name is empty", () => {
     it("refuses", async () => {
-      await expect(ProjectStore.create(makeApp().app, "/", "  ", "")).rejects.toThrow("Project name is required");
+      await expect(ProjectStore.create(makeApp().ports, "/", "  ", "")).rejects.toThrow("Project name is required");
     });
   });
 
@@ -53,7 +53,7 @@ describe("Creating a project", () => {
     it("refuses", async () => {
       const env = makeApp();
       await env.vault.createFolder("alpha");
-      await expect(ProjectStore.create(env.app, "/", "Alpha", "")).rejects.toThrow("A folder with that name already exists in the chosen location");
+      await expect(ProjectStore.create(env.ports, "/", "Alpha", "")).rejects.toThrow("A folder with that name already exists in the chosen location");
     });
   });
 });
@@ -63,7 +63,7 @@ describe("Initializing a project in an existing folder", () => {
     const initialized = async () => {
       const env = makeApp();
       await env.vault.seed("Existing/risks/risks.json", '{"items":[{"id":"K1"}]}');
-      return { env, store: await ProjectStore.initialize(env.app, "Existing", "Existing", "") };
+      return { env, store: await ProjectStore.initialize(env.ports, "Existing", "Existing", "") };
     };
 
     it("uses the folder as the root", async () => {
@@ -83,13 +83,13 @@ describe("Initializing a project in an existing folder", () => {
     it("refuses", async () => {
       const env = makeApp();
       await seedProject(env.vault, "P");
-      await expect(ProjectStore.initialize(env.app, "P", "P", "")).rejects.toThrow("This folder is already an Architect Companion project");
+      await expect(ProjectStore.initialize(env.ports, "P", "P", "")).rejects.toThrow("This folder is already an Architect Companion project");
     });
   });
 
   describe("when the folder is missing", () => {
     it("asks for a folder", async () => {
-      await expect(ProjectStore.initialize(makeApp().app, "Nope", "Nope", "")).rejects.toThrow("Choose a folder");
+      await expect(ProjectStore.initialize(makeApp().ports, "Nope", "Nope", "")).rejects.toThrow("Choose a folder");
     });
   });
 });
@@ -99,7 +99,7 @@ describe("Opening a project", () => {
     it("refuses", async () => {
       const env = makeApp();
       await env.vault.createFolder("Plain");
-      await expect(ProjectStore.open(env.app, "Plain")).rejects.toThrow("This folder is not an Architect Companion project");
+      await expect(ProjectStore.open(env.ports, "Plain")).rejects.toThrow("This folder is not an Architect Companion project");
     });
   });
 });
@@ -111,7 +111,7 @@ describe("Loading a project", () => {
       await seedProject(env.vault, "P");
       await env.vault.seed("P/decisions/0001-a.md", adrFile("0001", "A"));
       for (const stray of ["README.md", "readme.md", "Index.md", "template.md", "_notes.md"]) await env.vault.seed(`P/decisions/${stray}`, "# About these decisions\n");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       expect((await store.loadAll()).adrs.map((adr) => adr.fileName)).toEqual(["0001-a.md"]);
     });
   });
@@ -126,7 +126,7 @@ describe("Loading a project", () => {
       await env.vault.seed("P/decisions/0001-a.md", adrFile("0001", "A"));
       await env.vault.seed("P/decisions/0002-b.md", adrFile("0002", "B"));
       await env.vault.seed("P/decisions/nested/0003-c.md", "ignored");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       return { store, snapshot: await store.loadAll() };
     };
 
@@ -163,7 +163,7 @@ describe("Loading a project", () => {
       await env.vault.seed("P/sketches/board.tldr", "{}");
       await env.vault.seed("P/sketches/context-map.excalidraw.md", "---\nexcalidraw-plugin: parsed\n---\n");
       await env.vault.seed("P/sketches/notes.md", "# not a sketch\n");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       expect((await store.loadAll()).sketchCount).toBe(1);
     });
   });
@@ -174,7 +174,7 @@ describe("Loading a project", () => {
       await seedProject(env.vault, "P");
       await env.vault.seed("P/risks/risks.json", "{ broken");
       await env.vault.seed("P/decisions/0001-a.md", "---\ntitle: [x\n---\n");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       return { store, snapshot: await store.loadAll() };
     };
 
@@ -192,7 +192,7 @@ describe("Saving a decision", () => {
   async function openSeeded() {
     const env = makeApp();
     await seedProject(env.vault, "P");
-    return { env, store: await ProjectStore.open(env.app, "P") };
+    return { env, store: await ProjectStore.open(env.ports, "P") };
   }
 
   describe("when it is new", () => {
@@ -359,7 +359,7 @@ describe("Deleting a decision", () => {
   const deleted = async () => {
     const env = makeApp();
     await seedProject(env.vault, "P");
-    const store = await ProjectStore.open(env.app, "P");
+    const store = await ProjectStore.open(env.ports, "P");
     const saved = await store.saveAdr({ ...blankAdr("2026-02-01"), title: "T" });
     await store.deleteAdr(saved.fileName);
     return { env, store, saved };
@@ -385,7 +385,7 @@ describe("Reaching a decision by file name", () => {
   const opened = async () => {
     const env = makeApp();
     await seedProject(env.vault, "P");
-    return ProjectStore.open(env.app, "P");
+    return ProjectStore.open(env.ports, "P");
   };
 
   it("refuses to read an unsafe name", async () => {
@@ -401,7 +401,7 @@ describe("Updating the project's details", () => {
   const opened = async () => {
     const env = makeApp();
     await seedProject(env.vault, "P");
-    return { env, store: await ProjectStore.open(env.app, "P") };
+    return { env, store: await ProjectStore.open(env.ports, "P") };
   };
 
   it("renames the project, trimming the name and description", async () => {
@@ -443,7 +443,7 @@ describe("Watching a project", () => {
       const env = makeApp();
       await seedProject(env.vault, "P");
       await env.vault.seed("Other/x.md", "x");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       const onChange = vi.fn();
       const stop = store.watch(onChange, 300);
       await env.vault.seed("P/decisions/0001-a.md", "a");
@@ -477,7 +477,7 @@ describe("Watching a project", () => {
       vi.useFakeTimers();
       const env = makeApp();
       await seedProject(env.vault, "P");
-      const store = await ProjectStore.open(env.app, "P");
+      const store = await ProjectStore.open(env.ports, "P");
       const onChange = vi.fn();
       store.watch(onChange, 10);
       env.vault.emit("rename", { path: "Elsewhere/a.md" }, "P/decisions/a.md");
@@ -500,7 +500,7 @@ describe("Editing data a newer version stored", () => {
     await seed("P/quality/characteristics.json", { items: [{ id: "q1", catalogId: "security", name: "Security", scenario: { measure: "m", artifact: "gateway" }, principleIds: ["p1"] }, { id: "q2", catalogId: "cost", name: "Cost", weight: 2 }], tradeoffs: [{ id: "t1", leftId: "security", rightId: "cost", decision: "", adrFileName: "", reviewed: "2027" }] });
     await seed("P/requirements/requirements.json", { items: [{ id: "REQ-001", statement: "Old", stakeholderIds: ["s1"] }], baseline: 3 });
     await seed("P/risks/risks.json", { items: [{ id: "RSK-001", name: "Risk", workPackage: "wp1" }] });
-    const store = await ProjectStore.open(env.app, "P");
+    const store = await ProjectStore.open(env.ports, "P");
     return { env, read, seed, store, snapshot: await store.loadAll() };
   }
 

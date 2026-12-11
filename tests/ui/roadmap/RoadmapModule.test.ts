@@ -33,7 +33,7 @@ async function project(files: Files = {}) {
   }
   await env.vault.seed("P/architecture/system.json", JSON.stringify({ primaryStyleId: "microservices", baselineStyleId: "layered", integrationPattern: "", blocks: files.blocks ?? [] }));
   await env.vault.seed("P/requirements/requirements.json", JSON.stringify({ items: [{ id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured", acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   return { env, state, host, read: () => JSON.parse(env.vault.text(ROADMAP)!) };

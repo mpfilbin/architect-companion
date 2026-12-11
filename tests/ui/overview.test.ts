@@ -55,7 +55,7 @@ describe("The overview", () => {
     const env = makeApp();
     await seedProject(env.vault, "P", "Payments");
     for (const [path, text] of Object.entries(files)) await env.vault.seed(path, text);
-    const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+    const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
     await project.reload();
     const host = { app: env.app, plugin: { rememberProject: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
     const onnavigate = vi.fn();

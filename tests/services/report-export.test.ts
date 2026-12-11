@@ -23,7 +23,7 @@ async function setup(enabled: boolean, status = 200) {
   await seedProject(env.vault, "P");
   await env.vault.seed("P/diagrams/flow.mmd", "graph TD\nA-->B\n");
   await env.vault.seed("P/diagrams/context.puml", "@startuml\nA->B\n@enduml\n");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   const snapshot = await store.loadAll();
   const request = vi.fn(async () => ({ status, text: status === 200 ? "<svg k/>" : "bad", arrayBuffer: enc(status === 200 ? "<svg k/>" : "bad") }));
   const kroki = new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), request);

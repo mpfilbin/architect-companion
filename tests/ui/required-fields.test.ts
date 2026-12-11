@@ -48,7 +48,7 @@ function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
 async function project() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: undefined as never };
   return { env, state, host };
@@ -138,13 +138,13 @@ describe("The required fields in the dialogs", () => {
 
   /** Dialogs with a Name field, and whether it starts empty. */
   const named: [string, () => unknown, boolean][] = [
-    ["new project", () => new NewProjectModal(app(), vi.fn()).open(), true],
+    ["new project", () => new NewProjectModal(app(), vi.fn(), vi.fn()).open(), true],
     ["new folder", () => new NewFolderModal(app(), [], vi.fn()).open(), true],
     ["new diagram", () => new NewDiagramModal(app(), vi.fn()).open(), true],
     ["new sketch", () => new NewSketchModal(app(), vi.fn()).open(), true],
     ["new note", () => new NewNoteModal(app(), vi.fn()).open(), true],
     ["project details, which start filled in", () => new EditDetailsModal(app(), { name: "Ledger", description: "" }, vi.fn()).open(), false],
-    ["initialize project, which starts filled in", () => new InitProjectModal(app(), "Systems/Billing", vi.fn()).open(), false],
+    ["initialize project, which starts filled in", () => new InitProjectModal(app(), "Systems/Billing", vi.fn(), vi.fn()).open(), false],
     ["building block", () => new BlockModal(app(), { mode: "add", block: newBlock({ name: "", kind: "Tier", responsibility: "" }, "b1"), kinds: ["Tier"], others: [], onsubmit: vi.fn() }).open(), true],
     ["transition", () => new TransitionModal(app(), { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open(), true],
     ["stencil name", () => new StencilNameModal(app(), { title: "Save", label: "Name", value: "", submitText: "Save", onsubmit: vi.fn() }).open(), true],
@@ -205,7 +205,7 @@ describe("The required fields in the dialogs", () => {
 
   describe("an optional field", () => {
     it("never turns red for a project's description", () => {
-      new NewProjectModal(app(), vi.fn()).open();
+      new NewProjectModal(app(), vi.fn(), vi.fn()).open();
       expect(settingNamed("Description").textAreas[0].inputEl.classList.contains("ac-invalid")).toBe(false);
     });
 

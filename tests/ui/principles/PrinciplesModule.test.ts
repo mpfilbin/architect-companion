@@ -22,7 +22,7 @@ async function project(items: unknown[]) {
   await seedProject(env.vault, "P");
   if (items.length) await env.vault.seed(FILE, JSON.stringify({ items }));
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
-  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const saved = () => JSON.parse(env.vault.text(FILE)!).items;

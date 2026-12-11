@@ -3,7 +3,6 @@ import { FormModal } from "./FormModal";
 import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
-import { ProjectStore } from "../../storage/ProjectStore";
 import { FolderSuggestModal } from "./FolderSuggestModal";
 
 export class NewProjectModal extends FormModal {
@@ -11,7 +10,12 @@ export class NewProjectModal extends FormModal {
   private description = "";
   private parent = "/";
 
-  constructor(app: App, private readonly onCreated: (store: ProjectStore) => void) {
+  /** `create` makes the project and resolves to its folder; `onCreated` gets that folder. */
+  constructor(
+    app: App,
+    private readonly create: (parent: string, name: string, description: string) => Promise<string>,
+    private readonly onCreated: (root: string) => void,
+  ) {
     super(app);
   }
 
@@ -50,9 +54,9 @@ export class NewProjectModal extends FormModal {
   private async submit(): Promise<void> {
     await this.once(async () => {
       try {
-        const store = await ProjectStore.create(this.app, this.parent, this.name, this.description);
+        const root = await this.create(this.parent, this.name, this.description);
         this.close();
-        this.onCreated(store);
+        this.onCreated(root);
       } catch (error) {
         new Notice(errorText(error));
       }

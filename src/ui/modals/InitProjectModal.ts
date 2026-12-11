@@ -3,13 +3,18 @@ import { FormModal } from "./FormModal";
 import { markRequired } from "../components/required";
 import { fieldHelp } from "../components/help";
 import { errorText } from "../../domain/errors";
-import { ProjectStore } from "../../storage/ProjectStore";
 
 export class InitProjectModal extends FormModal {
   private name: string;
   private description = "";
 
-  constructor(app: App, private readonly folderPath: string, private readonly onCreated: (store: ProjectStore) => void) {
+  /** `initialize` makes `folderPath` a project and resolves to it; `onCreated` gets it. */
+  constructor(
+    app: App,
+    private readonly folderPath: string,
+    private readonly initialize: (folder: string, name: string, description: string) => Promise<string>,
+    private readonly onCreated: (root: string) => void,
+  ) {
     super(app);
     this.name = folderPath.split("/").pop() ?? folderPath;
   }
@@ -36,9 +41,9 @@ export class InitProjectModal extends FormModal {
   private async submit(): Promise<void> {
     await this.once(async () => {
       try {
-        const store = await ProjectStore.initialize(this.app, this.folderPath, this.name, this.description);
+        const root = await this.initialize(this.folderPath, this.name, this.description);
         this.close();
-        this.onCreated(store);
+        this.onCreated(root);
       } catch (error) {
         new Notice(errorText(error));
       }

@@ -13,7 +13,7 @@ const REPORT = "Architecture report.md";
 async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { ...env, store, index: () => env.vault.text(INDEX_PATH) ?? "" };
 }
 

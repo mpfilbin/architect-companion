@@ -1,12 +1,11 @@
-import { normalizePath, parseYaml, stringifyYaml, type App, type TAbstractFile, type TFile } from "obsidian";
 import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, releaseSupersede, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { parseJsonText } from "../domain/json-text";
-import { VaultFileSystem } from "../infrastructure/obsidian/VaultFileSystem";
-import type { FileSystem } from "../kernel/ports/FileSystem";
+import { normalizePath } from "../kernel/normalize-path";
+import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
+import type { Vault } from "../kernel/ports/Vault";
 import { pathTaken } from "./path-taken";
-import { trashOrThrow } from "./trash";
 import { keepUnknownFields } from "../domain/preserve";
 import { blankPrinciple } from "../domain/principles";
 import { blankChangeRequest } from "../domain/change-requests";
@@ -252,14 +251,14 @@ function freeId<T extends { id: string }>(id: string, items: T[], next: (items: 
   return `${prefix}-${String(number).padStart(digits.length, "0")}`;
 }
 
-async function ensureFolder(app: App, path: string): Promise<void> {
-  if (app.vault.getFolderByPath(path)) return;
+async function ensureFolder(files: FileSystem, path: string): Promise<void> {
+  if (files.isFolder(path)) return;
   const slash = path.lastIndexOf("/");
-  if (slash > 0) await ensureFolder(app, path.slice(0, slash));
+  if (slash > 0) await ensureFolder(files, path.slice(0, slash));
   try {
-    await app.vault.createFolder(path);
+    await files.createFolder(path);
   } catch (error) {
-    if (!app.vault.getFolderByPath(path)) throw error;
+    if (!files.isFolder(path)) throw error;
   }
 }
 
@@ -270,38 +269,39 @@ export class ProjectStore {
   private readonly unreadable = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
 
-  /** The vault through the `FileSystem` port; the rest of this class moves onto it in the next step of Phase 1. */
   private readonly files: FileSystem;
+  private readonly parseYaml = (text: string): unknown => this.vault.yaml.parse(text);
+  private readonly stringifyYaml = (value: unknown): string => this.vault.yaml.stringify(value);
 
-  private constructor(private readonly app: App, root: string) {
+  private constructor(private readonly vault: Vault, root: string) {
     this.root = assertProjectRoot(root);
-    this.files = new VaultFileSystem(app);
+    this.files = vault.files;
   }
 
-  static async open(app: App, root: string): Promise<ProjectStore> {
-    const store = new ProjectStore(app, root);
+  static async open(vault: Vault, root: string): Promise<ProjectStore> {
+    const store = new ProjectStore(vault, root);
     if (!store.file(PROJECT_FILES.meta)) throw new Error(NOT_A_PROJECT);
     await store.readMeta();
     return store;
   }
 
-  static async create(app: App, parentPath: string, name: string, description: string): Promise<ProjectStore> {
+  static async create(vault: Vault, parentPath: string, name: string, description: string): Promise<ProjectStore> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
     const parent = normalizePath(parentPath || "/");
     const root = parent === "/" ? slugify(trimmed) : `${parent}/${slugify(trimmed)}`;
-    if (pathTaken(new VaultFileSystem(app), root)) {
+    if (pathTaken(vault.files, root)) {
       throw new Error("A folder with that name already exists in the chosen location");
     }
-    const store = new ProjectStore(app, root);
-    await ensureFolder(app, store.root);
+    const store = new ProjectStore(vault, root);
+    await ensureFolder(vault.files, store.root);
     await store.writeScaffold(trimmed, description);
     return store;
   }
 
-  static async initialize(app: App, folderPath: string, name: string, description: string): Promise<ProjectStore> {
-    const store = new ProjectStore(app, folderPath);
-    if (!app.vault.getFolderByPath(store.root)) throw new Error("Choose a folder");
+  static async initialize(vault: Vault, folderPath: string, name: string, description: string): Promise<ProjectStore> {
+    const store = new ProjectStore(vault, folderPath);
+    if (!vault.files.isFolder(store.root)) throw new Error("Choose a folder");
     if (store.file(PROJECT_FILES.meta)) throw new Error("This folder is already an Architect Companion project");
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
@@ -318,7 +318,7 @@ export class ProjectStore {
     if (!file) throw new Error(NOT_A_PROJECT);
     let value: unknown;
     try {
-      value = parseJsonText(await this.app.vault.cachedRead(file));
+      value = parseJsonText(await this.files.readText(file.path));
       this.unreadable.delete(PROJECT_FILES.meta);
     } catch (error) {
       this.unreadable.add(PROJECT_FILES.meta);
@@ -372,7 +372,7 @@ export class ProjectStore {
     const files = this.list("decisions", [".md"]).filter((file) => !NOT_A_DECISION.test(file.name));
     const adrs = await Promise.all(
       files.map(async (file) => {
-        const { adr, problem } = parseAdr(file.name, await this.app.vault.cachedRead(file), parseYaml);
+        const { adr, problem } = parseAdr(file.name, await this.files.readText(file.path), this.parseYaml);
         if (problem) this.problemMap.set(`decisions/${file.name}`, problem);
         return adr;
       }),
@@ -381,9 +381,9 @@ export class ProjectStore {
   }
 
   async readAdr(fileName: string): Promise<Adr> {
-    const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
+    const file = this.files.file(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
-    return parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr;
+    return parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
   }
 
   /** Runs mutating operations one at a time, so overlapping saves can't race (e.g. both picking the same ADR number). */
@@ -426,7 +426,7 @@ export class ProjectStore {
     }
     const adrPath = decisionPath(this.root, fileName);
     // An open decision whose file was deleted meanwhile is not brought back by its editor's save.
-    if (input.fileName && !this.app.vault.getFileByPath(adrPath)) throw new Error(GONE);
+    if (input.fileName && !this.files.file(adrPath)) throw new Error(GONE);
     const adr: Adr = {
       ...input,
       fileName,
@@ -437,13 +437,13 @@ export class ProjectStore {
       date: input.date || today(),
       tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     };
-    const text = serializeAdr(adr, stringifyYaml);
+    const text = serializeAdr(adr, this.stringifyYaml);
     await this.writeText(`decisions/${fileName}`, text);
     const previous = existing.find((item) => item.fileName === fileName);
     await this.rewriteDecision(releaseSupersede(previous, adr, existing));
     await this.rewriteDecision(applySupersede(adr, existing));
     await this.touchMeta();
-    return parseAdr(fileName, text, parseYaml).adr;
+    return parseAdr(fileName, text, this.parseYaml).adr;
   }
 
   /**
@@ -452,17 +452,17 @@ export class ProjectStore {
    */
   private async rewriteDecision(adr: Adr | null): Promise<void> {
     if (!adr || this.problemMap.has(`decisions/${adr.fileName}`)) return;
-    if (!this.app.vault.getFileByPath(decisionPath(this.root, adr.fileName))) return;
-    await this.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, stringifyYaml));
+    if (!this.files.file(decisionPath(this.root, adr.fileName))) return;
+    await this.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, this.stringifyYaml));
   }
 
   private async doDeleteAdr(fileName: string): Promise<void> {
     await this.assertKnownFormat();
-    const file = this.app.vault.getFileByPath(decisionPath(this.root, fileName));
+    const file = this.files.file(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
-    const deleted = parseAdr(fileName, await this.app.vault.cachedRead(file), parseYaml).adr;
+    const deleted = parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
     const others = (await this.listAdrs()).filter((item) => item.fileName !== fileName);
-    await trashOrThrow(this.app, file);
+    await this.files.trash(file.path);
     // What it superseded is no longer superseded by it.
     await this.rewriteDecision(releaseSupersede(deleted, null, others));
     if (deleted.id) await this.retire(deleted.id);
@@ -482,14 +482,14 @@ export class ProjectStore {
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
   }
 
-  diagramFile(fileName: string): TFile | null {
+  diagramFile(fileName: string): FileEntry | null {
     if (!isValidDiagramPath(fileName)) return null;
     return this.file(`diagrams/${fileName}`);
   }
 
   async readDiagram(fileName: string): Promise<DiagramDoc> {
     const file = this.existingDiagram(fileName);
-    return { ...this.diagramInfo(file), source: await this.app.vault.read(file) };
+    return { ...this.diagramInfo(file), source: await this.files.readTextFresh(file.path) };
   }
 
   createDiagram(title: string, type: string, source: string, folder = ""): Promise<DiagramDoc> {
@@ -507,7 +507,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       const file = this.existingDiagram(fileName);
       const text = withTrailingNewline(source);
-      await this.app.vault.process(file, () => text);
+      await this.files.update(file.path, () => text);
       await this.touchMeta();
       return { ...this.diagramInfo(file), source: text };
     });
@@ -516,7 +516,7 @@ export class ProjectStore {
   deleteDiagram(fileName: string): Promise<void> {
     return this.serialize(async () => {
       const file = this.existingDiagram(fileName);
-      await trashOrThrow(this.app, file);
+      await this.files.trash(file.path);
       await this.touchMeta((selection) => withReportRemoved(selection, "diagram", (path) => path === fileName));
     });
   }
@@ -537,10 +537,10 @@ export class ProjectStore {
   /** The user's folders under a module folder, as paths relative to it, sorted. */
   listFolders(module: FolderModule): string[] {
     const prefix = `${projectPath(this.root, module)}/`;
-    return this.app.vault
-      .getAllFolders()
-      .filter((folder) => folder.path.startsWith(prefix))
-      .map((folder) => folder.path.slice(prefix.length))
+    return this.files
+      .folders()
+      .filter((folder) => folder.startsWith(prefix))
+      .map((folder) => folder.slice(prefix.length))
       .filter((path) => isValidFolderPath(path, module !== "notes"))
       .sort((a, b) => a.localeCompare(b));
   }
@@ -553,10 +553,10 @@ export class ProjectStore {
       const path = joinPath(parent, trimmed);
       const vaultPath = this.folderPath(module, path);
       const taken =
-        this.app.vault.getAbstractFileByPath(vaultPath) !== null ||
+        this.exists(vaultPath) ||
         this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase());
       if (taken) throw new Error(`"${trimmed}" already exists there`);
-      await ensureFolder(this.app, vaultPath);
+      await ensureFolder(this.files, vaultPath);
       await this.touchMeta();
       return path;
     });
@@ -576,15 +576,14 @@ export class ProjectStore {
       const path = joinPath(parent, trimmed);
       const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
       // A change of case only is the folder itself, which Obsidian renames in place.
-      const there = this.app.vault.getAbstractFileByPath(this.folderPath(module, path));
-      if (taken || (there !== null && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
-      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
-      if (!target) throw new Error(FOLDER_GONE);
+      const there = this.exists(this.folderPath(module, path));
+      if (taken || (there && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
       const from = this.folderPath(module, folder);
+      if (!this.files.isFolder(from)) throw new Error(FOLDER_GONE);
       const to = this.folderPath(module, path);
       // Report entries of the notes inside follow them to the new folder.
       const before = module === "notes" ? await this.reportEntriesOf(this.projectNoteFiles().filter((note) => isUnder(note.path, from)).map((note) => note.path)) : new Map<string, string[]>();
-      await this.app.fileManager.renameFile(target, to);
+      await this.files.rename(from, to);
       await this.followMovedNotes([...before].map(([old, entries]) => ({ entries, to: renamedPath(old, from, to) })));
       const kind = reportKindOf(module);
       await this.touchMeta(kind ? (selection) => withReportFolderRenamed(selection, kind, folder, path) : undefined);
@@ -600,12 +599,12 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!folder) throw new Error(FOLDER_GONE);
       this.requireFolder(module, folder);
-      const target = this.app.vault.getFolderByPath(this.folderPath(module, folder));
-      if (!target) throw new Error(FOLDER_GONE);
+      const target = this.folderPath(module, folder);
+      if (!this.files.isFolder(target)) throw new Error(FOLDER_GONE);
       // Report entries of the notes inside go with them, as when one note is deleted.
-      const inside = module === "notes" ? this.projectNoteFiles().filter((note) => isUnder(note.path, target.path)).map((note) => note.path) : [];
+      const inside = module === "notes" ? this.projectNoteFiles().filter((note) => isUnder(note.path, target)).map((note) => note.path) : [];
       const stale = [...(await this.reportEntriesOf(inside)).values()].flat();
-      await trashOrThrow(this.app, target);
+      await this.files.trash(target);
       if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
       else {
         const kind = reportKindOf(module);
@@ -617,7 +616,7 @@ export class ProjectStore {
   /** How many files of any kind are in a folder, at any depth: what deleting it would trash. */
   folderFileCount(module: FolderModule, folder: string): number {
     const path = this.folderPath(module, folder);
-    return this.app.vault.getFiles().filter((file) => isUnder(file.path, path)).length;
+    return this.files.files().filter((file) => isUnder(file.path, path)).length;
   }
 
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
@@ -629,29 +628,29 @@ export class ProjectStore {
   /** Throws unless `folder` is the top level or an existing folder of the module. */
   requireFolder(module: FolderModule, folder: string): void {
     const path = this.folderPath(module, folder);
-    if (folder && !this.app.vault.getFolderByPath(path)) throw new Error(FOLDER_GONE);
+    if (folder && !this.files.isFolder(path)) throw new Error(FOLDER_GONE);
   }
 
   /** Renames within the folder, to the slug of `title`. renameFile rather than vault.rename, so Obsidian updates links. */
-  private async renameItem(module: FolderModule, file: TFile, fileName: string, extension: string, noun: string, title: string): Promise<string> {
+  private async renameItem(module: FolderModule, file: FileEntry, fileName: string, extension: string, noun: string, title: string): Promise<string> {
     const name = renamedFileName(title, extension, noun);
     if (name === baseName(fileName)) return fileName;
     const target = joinPath(folderOf(fileName), name);
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.files, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
-    await this.app.fileManager.renameFile(file, path);
+    await this.files.rename(file.path, path);
     await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
   }
 
   /** Moves without renaming. renameFile rather than vault.rename, so Obsidian updates links to the file. */
-  private async moveItem(module: FolderModule, file: TFile, fileName: string, folder: string): Promise<string> {
+  private async moveItem(module: FolderModule, file: FileEntry, fileName: string, folder: string): Promise<string> {
     this.requireFolder(module, folder);
     if (folderOf(fileName) === folder) return fileName;
     const target = joinPath(folder, baseName(fileName));
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.files, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
-    await this.app.fileManager.renameFile(file, path);
+    await this.files.rename(file.path, path);
     await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
   }
@@ -692,7 +691,7 @@ export class ProjectStore {
 
   async readSketch(fileName: string): Promise<SketchDoc> {
     const file = this.existingSketch(fileName);
-    const text = await this.app.vault.read(file);
+    const text = await this.files.readTextFresh(file.path);
     const parsed = parseSketch(text);
     return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
   }
@@ -710,7 +709,7 @@ export class ProjectStore {
   saveSketch(fileName: string, text: string): Promise<SketchDoc> {
     return this.serialize(async () => {
       const file = this.existingSketch(fileName);
-      await this.app.vault.process(file, () => text);
+      await this.files.update(file.path, () => text);
       await this.touchMeta();
       const parsed = parseSketch(text);
       return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
@@ -720,7 +719,7 @@ export class ProjectStore {
   deleteSketch(fileName: string): Promise<void> {
     return this.serialize(async () => {
       const file = this.existingSketch(fileName);
-      await trashOrThrow(this.app, file);
+      await this.files.trash(file.path);
       await this.touchMeta((selection) => withReportRemoved(selection, "sketch", (path) => path === fileName));
     });
   }
@@ -735,21 +734,21 @@ export class ProjectStore {
     return this.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
   }
 
-  private existingSketch(fileName: string): TFile {
+  private existingSketch(fileName: string): FileEntry {
     if (!isValidSketchPath(fileName)) throw new Error(SKETCH_INVALID);
     const file = this.file(`sketches/${fileName}`);
     if (!file) throw new Error(SKETCH_GONE);
     return file;
   }
 
-  private sketchInfo(file: TFile): SketchInfo {
+  private sketchInfo(file: FileEntry): SketchInfo {
     const fileName = this.pathUnder("sketches", file);
-    return { fileName, title: sketchTitle(file.name), updatedAt: file.stat.mtime };
+    return { fileName, title: sketchTitle(file.name), updatedAt: file.mtime };
   }
 
   /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */
   /** A Markdown note: `.md`, but not an Excalidraw drawing (`*.excalidraw.md`), whose text is compressed scene data. */
-  private isNoteFile(file: TFile): boolean {
+  private isNoteFile(file: FileEntry): boolean {
     return file.extension === "md" && !file.name.toLowerCase().endsWith(".excalidraw.md");
   }
 
@@ -757,7 +756,7 @@ export class ProjectStore {
    * The index entry for a note: its full vault path, not the shortest link text, so a note created later with the
    * same name (for example in notes/, next to the index) can't take the link over.
    */
-  private indexEntry(file: TFile): string {
+  private indexEntry(file: FileEntry): string {
     // Obsidian reads # as a heading, ^ as a block, | as an alias in a link, so such a note cannot be named by one.
     if (CANNOT_BE_LINKED.test(file.path)) throw new Error(`"${file.name}" has characters a link cannot hold (# ^ [ ] |); rename it first`);
     return this.entryForPath(file.path);
@@ -787,16 +786,16 @@ export class ProjectStore {
     await this.updateNotesIndex((index) => ({ ...index, report: index.report.map((entry) => next.get(entry) ?? entry) }));
   }
 
-  private projectNoteFiles(): TFile[] {
+  private projectNoteFiles(): FileEntry[] {
     const prefix = `${projectPath(this.root, NOTES_FOLDER)}/`;
     const index = projectPath(this.root, NOTES_INDEX);
-    return this.app.vault.getFiles().filter((file) => {
+    return this.files.files().filter((file) => {
       if (!file.path.startsWith(prefix) || file.path === index || !this.isNoteFile(file)) return false;
       return !file.path.slice(prefix.length).split("/").some((segment) => segment.startsWith("."));
     });
   }
 
-  private isProjectNote(file: TFile): boolean {
+  private isProjectNote(file: FileEntry): boolean {
     return this.projectNoteFiles().some((candidate) => candidate.path === file.path);
   }
 
@@ -804,10 +803,11 @@ export class ProjectStore {
     return projectPath(this.root, NOTES_INDEX);
   }
 
-  private resolveEntry(entry: string): TFile | null {
+  private resolveEntry(entry: string): FileEntry | null {
     const linkpath = linkpathOf(entry);
     if (!linkpath) return null;
-    const file = this.app.metadataCache.getFirstLinkpathDest(linkpath, this.indexPath());
+    const path = this.vault.links.resolve(linkpath, this.indexPath());
+    const file = path === null ? null : this.files.file(path);
     return file && this.isNoteFile(file) ? file : null;
   }
 
@@ -821,8 +821,8 @@ export class ProjectStore {
     const file = this.file(NOTES_INDEX);
     if (!file) return { index: { linked: [], report: [] }, unreadable: false };
     try {
-      const { yaml } = splitFrontmatter(await this.app.vault.cachedRead(file));
-      return { index: parseNotesIndex(yaml === null ? null : parseYaml(yaml)), unreadable: false };
+      const { yaml } = splitFrontmatter(await this.files.readText(file.path));
+      return { index: parseNotesIndex(yaml === null ? null : this.parseYaml(yaml)), unreadable: false };
     } catch (error) {
       this.problemMap.set(NOTES_INDEX, `${NOTES_INDEX} could not be read: ${errorText(error)}`);
       this.unreadable.add(NOTES_INDEX);
@@ -839,7 +839,7 @@ export class ProjectStore {
       file = this.file(NOTES_INDEX);
       if (!file) throw new Error(cannotSave(NOTES_INDEX));
     }
-    await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+    await this.vault.frontMatter.update(file.path, (frontmatter) => {
       const next = mutate(parseNotesIndex(frontmatter));
       // Keep entries the index doesn't manage (hand-written paths, other values) instead of silently dropping them.
       const unmanaged = (value: unknown): unknown[] =>
@@ -857,15 +857,15 @@ export class ProjectStore {
     return entry === key || this.resolveEntry(entry)?.path === key;
   }
 
-  private info(file: TFile, source: NoteInfo["source"], reportPaths: Set<string>): NoteInfo {
+  private info(file: FileEntry, source: NoteInfo["source"], reportPaths: Set<string>): NoteInfo {
     const notesPrefix = `${projectPath(this.root, NOTES_FOLDER)}/`;
     const parent = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
     const folder = source === "project" ? (parent + "/").slice(notesPrefix.length).replace(/\/$/, "") : parent;
-    return { path: file.path, title: file.basename, folder, updatedAt: file.stat.mtime, source, inReport: reportPaths.has(file.path) };
+    return { path: file.path, title: file.basename, folder, updatedAt: file.mtime, source, inReport: reportPaths.has(file.path) };
   }
 
   /** Resolved linked notes as of the last listNotes() call. noteFile() and linkCandidates() read it synchronously. */
-  private lastLinked: TFile[] = [];
+  private lastLinked: FileEntry[] = [];
 
   async listNotes(): Promise<{ notes: NoteInfo[]; missing: MissingNote[] }> {
     const { index } = await this.readNotesIndex();
@@ -873,7 +873,7 @@ export class ProjectStore {
     const project = this.projectNoteFiles().map((file) => this.info(file, "project", reportPaths));
     const seen = new Set(project.map((note) => note.path));
     const linked: NoteInfo[] = [];
-    const linkedFiles: TFile[] = [];
+    const linkedFiles: FileEntry[] = [];
     const missing: MissingNote[] = [];
     const unresolvedReport = index.report.filter((entry) => !this.resolveEntry(entry));
     const isMissing = (entry: string) => missing.some((note) => note.entry === entry || note.linkpath === linkpathOf(entry));
@@ -900,8 +900,8 @@ export class ProjectStore {
   }
 
   /** The note's file, only if it is a project note or a linked note (as of the last listNotes()). */
-  noteFile(path: string): TFile | null {
-    const file = this.app.vault.getFileByPath(path);
+  noteFile(path: string): FileEntry | null {
+    const file = this.files.file(path);
     if (!file || !this.isNoteFile(file)) return null;
     if (this.isProjectNote(file)) return file;
     return this.lastLinked.some((linked) => linked.path === path) ? file : null;
@@ -910,9 +910,9 @@ export class ProjectStore {
   async readNote(path: string): Promise<string> {
     // Checked against this call's own listing, not the shared lastLinked cache an overlapping listing may replace.
     const { notes } = await this.listNotes();
-    const file = notes.some((note) => note.path === path) ? this.app.vault.getFileByPath(path) : null;
+    const file = notes.some((note) => note.path === path) ? this.files.file(path) : null;
     if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
-    return this.app.vault.cachedRead(file);
+    return this.files.readText(file.path);
   }
 
   /** Creates a note in `folder` under notes/ ("" for the top level). */
@@ -924,7 +924,7 @@ export class ProjectStore {
       const taken = (candidate: string) =>
         `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || pathTaken(this.files, projectPath(this.root, `${directory}/${candidate}`));
       const name = noteFileName(title, taken);
-      await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
+      await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), this.stringifyYaml));
       await this.touchMeta();
       const file = this.file(`${directory}/${name}`);
       if (!file) throw new Error(NOTE_GONE);
@@ -963,17 +963,17 @@ export class ProjectStore {
     });
   }
 
-  private projectNote(path: string): TFile {
-    const file = this.app.vault.getFileByPath(path);
+  private projectNote(path: string): FileEntry {
+    const file = this.files.file(path);
     if (!file || !this.isProjectNote(file)) throw new Error(NOTE_GONE);
     return file;
   }
 
   /** renameFile rather than vault.rename, so Obsidian updates links to the note; its report entry is pointed at the new path too. */
-  private async relocateNote(file: TFile, target: string): Promise<string> {
+  private async relocateNote(file: FileEntry, target: string): Promise<string> {
     const from = file.path;
     const before = await this.reportEntriesOf([from]);
-    await this.app.fileManager.renameFile(file, target);
+    await this.files.rename(file.path, target);
     await this.followMovedNotes([...before.values()].map((entries) => ({ entries, to: target })));
     await this.touchMeta();
     return target;
@@ -981,12 +981,12 @@ export class ProjectStore {
 
   deleteNote(path: string): Promise<void> {
     return this.serialize(async () => {
-      const file = this.app.vault.getFileByPath(path);
+      const file = this.files.file(path);
       if (!file || !this.isProjectNote(file)) throw new Error(NOTE_GONE);
       // Read the report entries before trashing: once the file is gone, its wikilink no longer resolves to `path`.
       const index = this.file(NOTES_INDEX) ? (await this.readNotesIndex()).index : null;
       const stale = index ? index.report.filter((entry) => this.entryMatches(entry, path)) : [];
-      await trashOrThrow(this.app, file);
+      await this.files.trash(file.path);
       if (stale.length) {
         await this.updateNotesIndex((current) => ({ ...current, report: current.report.filter((entry) => !stale.includes(entry)) }));
       } else {
@@ -999,7 +999,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       // Refuse paths inside the project before looking the file up, so the reason is the same whether or not it exists.
       if (normalizePath(path).startsWith(`${this.root}/`)) throw new Error("Choose a note outside this project");
-      const file = this.app.vault.getFileByPath(path);
+      const file = this.files.file(path);
       if (!file || !this.isNoteFile(file)) throw new Error(NOTE_GONE);
       const entry = this.indexEntry(file);
       await this.updateNotesIndex((index) =>
@@ -1033,10 +1033,10 @@ export class ProjectStore {
     });
   }
 
-  linkCandidates(): TFile[] {
+  linkCandidates(): FileEntry[] {
     const linked = new Set(this.lastLinked.map((file) => file.path));
-    return this.app.vault
-      .getFiles()
+    return this.files
+      .files()
       .filter((file) => this.isNoteFile(file) && !file.path.startsWith(`${this.root}/`) && !linked.has(file.path) && !CANNOT_BE_LINKED.test(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
   }
@@ -1055,9 +1055,9 @@ export class ProjectStore {
         out.push({
           title: file.basename,
           missing: false,
-          linktext: this.app.metadataCache.fileToLinktext(file, from, true),
+          linktext: this.vault.links.linktext(file.path, from),
           path: file.path,
-          markdown: await this.app.vault.cachedRead(file),
+          markdown: await this.files.readText(file.path),
         });
       }
     }
@@ -1074,36 +1074,34 @@ export class ProjectStore {
   }
 
   /** Writes a diagram export or report file. Only the fixed export locations are allowed (C-1). */
-  writeExport(relative: string, data: ArrayBuffer | string): Promise<TFile> {
+  writeExport(relative: string, data: ArrayBuffer | string): Promise<FileEntry> {
     return this.serialize(async () => {
       if (!isAllowedExport(relative)) throw new Error("Export path is not allowed");
       const path = projectPath(this.root, relative);
-      const existing = this.app.vault.getFileByPath(path);
-      if (existing) {
-        if (typeof data === "string") await this.app.vault.modify(existing, data);
-        else await this.app.vault.modifyBinary(existing, data);
-        return existing;
+      if (this.files.file(path)) {
+        await this.files.overwrite(path, data);
+        return this.files.file(path)!;
       }
-      await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/")));
-      return typeof data === "string" ? this.app.vault.create(path, data) : this.app.vault.createBinary(path, data);
+      await ensureFolder(this.files, path.slice(0, path.lastIndexOf("/")));
+      return this.files.create(path, data);
     });
   }
 
-  private existingDiagram(fileName: string): TFile {
+  private existingDiagram(fileName: string): FileEntry {
     if (!isValidDiagramPath(fileName)) throw new Error(DIAGRAM_INVALID);
     const file = this.file(`diagrams/${fileName}`);
     if (!file) throw new Error(DIAGRAM_GONE);
     return file;
   }
 
-  private diagramInfo(file: TFile): DiagramInfo {
+  private diagramInfo(file: FileEntry): DiagramInfo {
     const fileName = this.pathUnder("diagrams", file);
-    return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.stat.mtime };
+    return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.mtime };
   }
 
-  adrFile(fileName: string): TFile | null {
+  adrFile(fileName: string): FileEntry | null {
     try {
-      return this.app.vault.getFileByPath(decisionPath(this.root, fileName));
+      return this.files.file(decisionPath(this.root, fileName));
     } catch {
       return null;
     }
@@ -1113,8 +1111,8 @@ export class ProjectStore {
   watch(onChange: () => void, delayMs = 300): () => void {
     const prefix = `${this.root}/`;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const hit = (file: TAbstractFile, oldPath?: string) => {
-      const inside = file.path.startsWith(prefix) || (typeof oldPath === "string" && oldPath.startsWith(prefix));
+    const hit = (path: string, oldPath?: string) => {
+      const inside = path.startsWith(prefix) || (typeof oldPath === "string" && oldPath.startsWith(prefix));
       if (!inside) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
@@ -1122,27 +1120,26 @@ export class ProjectStore {
         onChange();
       }, delayMs);
     };
-    const vault = this.app.vault;
-    const refs = [
-      vault.on("create", (file) => hit(file)),
-      vault.on("modify", (file) => hit(file)),
-      vault.on("delete", (file) => hit(file)),
-      vault.on("rename", (file, oldPath) => hit(file, oldPath)),
-    ];
+    const stop = this.files.watch((change) => hit(change.path, change.type === "rename" ? change.oldPath : undefined));
     return () => {
       if (timer) clearTimeout(timer);
-      for (const ref of refs) vault.offref(ref);
+      stop();
     };
   }
 
-  private file(relative: string): TFile | null {
-    return this.app.vault.getFileByPath(projectPath(this.root, relative));
+  /** Whether a file or folder has this vault path. */
+  private exists(path: string): boolean {
+    return this.files.file(path) !== null || this.files.isFolder(path);
   }
 
-  private list(folder: string, extensions: string[]): TFile[] {
+  private file(relative: string): FileEntry | null {
+    return this.files.file(projectPath(this.root, relative));
+  }
+
+  private list(folder: string, extensions: string[]): FileEntry[] {
     const prefix = `${projectPath(this.root, folder)}/`;
-    return this.app.vault
-      .getFiles()
+    return this.files
+      .files()
       .filter((file) => {
         if (!file.path.startsWith(prefix)) return false;
         const rest = file.path.slice(prefix.length);
@@ -1151,15 +1148,15 @@ export class ProjectStore {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  private pathUnder(module: FolderModule, file: TFile): string {
+  private pathUnder(module: FolderModule, file: FileEntry): string {
     return file.path.slice(projectPath(this.root, module).length + 1);
   }
 
   /** A module's files at any depth, leaving out exports and anything in a dot folder. */
-  private listTree(module: FolderModule, extensions: string[]): TFile[] {
+  private listTree(module: FolderModule, extensions: string[]): FileEntry[] {
     const prefix = `${projectPath(this.root, module)}/`;
-    return this.app.vault
-      .getFiles()
+    return this.files
+      .files()
       .filter((file) => {
         if (!file.path.startsWith(prefix) || file.name.startsWith(".")) return false;
         return isValidFolderPath(folderOf(file.path.slice(prefix.length))) && extensions.some((ext) => file.name.endsWith(ext));
@@ -1173,7 +1170,7 @@ export class ProjectStore {
     const file = this.file(relative);
     if (!file) return normalize(null);
     try {
-      const parsed: unknown = parseJsonText(await this.app.vault.cachedRead(file));
+      const parsed: unknown = parseJsonText(await this.files.readText(file.path));
       const normalized = normalize(parsed);
       const problem = shapeProblem(relative, parsed, normalized);
       if (problem) {
@@ -1202,7 +1199,7 @@ export class ProjectStore {
       result = mutate(normalize(null));
       await this.writeText(relative, json(result));
     } else {
-      await this.app.vault.process(existing, (data) => {
+      await this.files.update(existing.path, (data) => {
         let parsed: unknown;
         try {
           parsed = parseJsonText(data);
@@ -1533,7 +1530,7 @@ export class ProjectStore {
   /** Refuses to edit a project a newer format wrote: this version may not understand what it would be changing. */
   private async assertKnownFormat(): Promise<void> {
     const file = this.file(PROJECT_FILES.meta);
-    if (file && isNewerFormat(parsedOr(await this.app.vault.cachedRead(file), null))) throw new Error(NEWER_FORMAT);
+    if (file && isNewerFormat(parsedOr(await this.files.readText(file.path), null))) throw new Error(NEWER_FORMAT);
   }
 
   /** Ids of items that were deleted (see `ProjectMeta.retiredIds`). */
@@ -1581,7 +1578,7 @@ export class ProjectStore {
     const file = this.file(PROJECT_FILES.meta);
     if (!file) throw new Error(NOT_A_PROJECT);
     let result!: ProjectMeta;
-    await this.app.vault.process(file, (data) => {
+    await this.files.update(file.path, (data) => {
       let onDisk: unknown;
       try {
         onDisk = parseJsonText(data);
@@ -1602,14 +1599,14 @@ export class ProjectStore {
 
   private async writeText(relative: string, text: string): Promise<void> {
     const path = projectPath(this.root, relative);
-    const existing = this.app.vault.getFileByPath(path);
+    const existing = this.files.file(path);
     if (existing) {
-      await this.app.vault.process(existing, () => text);
+      await this.files.update(existing.path, () => text);
       return;
     }
     const parent = path.slice(0, path.lastIndexOf("/"));
-    await ensureFolder(this.app, parent);
-    await this.app.vault.create(path, text);
+    await ensureFolder(this.files, parent);
+    await this.files.create(path, text);
   }
 
   /**
@@ -1634,7 +1631,7 @@ export class ProjectStore {
   }
 
   private async writeScaffold(name: string, description: string): Promise<void> {
-    for (const folder of PROJECT_FOLDERS) await ensureFolder(this.app, projectPath(this.root, folder));
+    for (const folder of PROJECT_FOLDERS) await ensureFolder(this.files, projectPath(this.root, folder));
     const now = new Date().toISOString();
     await this.writeText(
       PROJECT_FILES.meta,

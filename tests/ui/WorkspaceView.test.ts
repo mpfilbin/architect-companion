@@ -13,8 +13,8 @@ vi.mock("../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn()
 
 beforeEach(() => resetObsidianStandIn());
 
-function plugin(app: any) {
-  const registry = new StoreRegistry(app);
+function plugin(env: { ports: any }) {
+  const registry = new StoreRegistry(env.ports);
   return {
     settings: { recentProjects: [] as any[] },
     saveSettings: vi.fn(),
@@ -33,7 +33,7 @@ function plugin(app: any) {
 async function setup(options: { projects?: [string, string][]; leaf?: WorkspaceLeaf } = {}) {
   const env = makeApp();
   for (const [path, name] of options.projects ?? []) await seedProject(env.vault, path, name);
-  const p = plugin(env.app);
+  const p = plugin(env);
   const leaf = options.leaf ?? new WorkspaceLeaf(env.app);
   const view = new WorkspaceView(leaf, p as any);
   let closed = false;
@@ -164,7 +164,7 @@ describe("The workspace view", () => {
     const lifecycle = async () => {
       const env = makeApp();
       await seedProject(env.vault, "P", "Payments");
-      const p = plugin(env.app);
+      const p = plugin(env);
       const leaf = new WorkspaceLeaf(env.app);
       leaf.viewFactory = (made) => new WorkspaceView(made as never, p as any);
       await leaf.setViewState({ type: VIEW_TYPE_WORKSPACE, active: true, state: state("risks") });
@@ -452,7 +452,7 @@ describe("The workspace view", () => {
         const leaf = new WorkspaceLeaf(env.app);
         const updateHeader = vi.fn();
         (leaf as unknown as { updateHeader: () => void }).updateHeader = updateHeader;
-        const view = new WorkspaceView(leaf, plugin(env.app) as any);
+        const view = new WorkspaceView(leaf, plugin(env) as any);
         onTestFinished(() => view.onClose());
         await view.setState({ projectPath: "P" }, {} as any);
         return { env, view, updateHeader };

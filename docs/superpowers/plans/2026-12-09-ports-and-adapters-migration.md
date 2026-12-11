@@ -355,7 +355,7 @@ Rough size: about 45 PRs (Phase 0: 1; 1: 2–3; 2: 2; 3: 8–10; 4: 14, or fewer
 ## 13. Progress
 
 - [x] Phase 0: guardrails (`tests/build/architecture.test.ts`, 123 violations in the baseline)
-- [ ] Phase 1: platform ports and adapters (part 1 done: `FileSystem` port, `VaultFileSystem`, `InMemoryFileSystem` and their contract; `StencilStore`, `discovery`, `path-taken` and `paths` off Obsidian. Next: `ProjectStore`, `StoreRegistry`, `trash.ts`, links, front matter and YAML, `Notifier`)
+- [ ] Phase 1: platform ports and adapters (part 1 done: `FileSystem` port, `VaultFileSystem`, `InMemoryFileSystem` and their contract; `StencilStore`, `discovery`, `path-taken` and `paths` off Obsidian. Part 2 done: `LinkResolver`, `FrontMatterEditor` and `Yaml` ports bundled as `Vault`; `ProjectStore` and `StoreRegistry` off Obsidian, `trash.ts` gone, projects created through the plugin. Next: `Notifier` for `ProjectState`. The `ProjectStore` tests still run over the fake vault through `makeApp().ports`; they move to doubles in Phase 3, when the store is split, rather than being rewritten twice)
 - [ ] Phase 2: composition root and thin `main.ts`
 - [ ] Phase 3: split `ProjectStore` (shared internals, documents, decisions, diagrams and sketches, notes, report, facade removed)
 - [ ] Phase 4: UI on interfaces, per module

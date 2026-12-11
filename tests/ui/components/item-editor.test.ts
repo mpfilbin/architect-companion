@@ -22,7 +22,7 @@ async function setup(initialId: string | null, options: { guard?: boolean } = {}
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, file(risk()));
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const onclose = vi.fn();
   const guard = new NavigationGuard();

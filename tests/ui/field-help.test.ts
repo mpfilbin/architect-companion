@@ -145,8 +145,8 @@ const formats = [{ id: "svg", label: "SVG" }];
 
 describe("A dialog's fields", () => {
   const dialogs: [string, () => unknown, string[], string[]][] = [
-    ["New project", () => new NewProjectModal(app(), vi.fn()).open(), ["Name", "Description", "Location"], ["Create"]],
-    ["Initialize project", () => new InitProjectModal(app(), "Systems/Billing", vi.fn()).open(), ["Name", "Description"], ["Initialize"]],
+    ["New project", () => new NewProjectModal(app(), vi.fn(), vi.fn()).open(), ["Name", "Description", "Location"], ["Create"]],
+    ["Initialize project", () => new InitProjectModal(app(), "Systems/Billing", vi.fn(), vi.fn()).open(), ["Name", "Description"], ["Initialize"]],
     ["Edit details", () => new EditDetailsModal(app(), { name: "A", description: "B" }, vi.fn()).open(), ["Name", "Description"], ["Save"]],
     ["Building block", () => new BlockModal(app(), { mode: "edit", block: block("API", "b1"), kinds: ["Layer"], others: [block("DB", "b2")], onsubmit: vi.fn() }).open(), ["Name", "Kind", "Domain", "State", "What changes", "Responsibility", "Technology"], ["Save", "DB"]],
     ["Transition", () => new TransitionModal(app(), { mode: "add", transition: blankTransition([]), onsubmit: vi.fn() }).open(), ["Name", "Timing", "Description"], ["Add"]],

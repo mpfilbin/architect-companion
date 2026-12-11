@@ -16,7 +16,7 @@ async function setup(doc?: unknown) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   if (doc !== undefined) await env.vault.seed(FILE, `${JSON.stringify(doc, null, 2)}\n`);
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   await store.loadAll();
   return { env, store, read: () => JSON.parse(env.vault.text(FILE)!), meta: () => JSON.parse(env.vault.text("P/architect.json")!) };
 }
@@ -303,7 +303,7 @@ describe("The format version when saving blocks", () => {
   describe("when a project is created", () => {
     it("is at format 1", async () => {
       const env = makeApp();
-      const store = await ProjectStore.create(env.app, "Work", "Payments", "");
+      const store = await ProjectStore.create(env.ports, "Work", "Payments", "");
       expect(JSON.parse(env.vault.text(`${store.root}/architect.json`)!).schemaVersion).toBe(1);
     });
   });

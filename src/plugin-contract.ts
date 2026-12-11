@@ -11,6 +11,10 @@ export interface ArchitectCompanionPluginLike {
   rememberProject(path: string, name: string): Promise<void>;
   forgetProject(path: string): Promise<void>;
   clearRecentProjects(): Promise<void>;
+  /** Creates a project folder in `parent` and resolves to its path. */
+  createProject(parent: string, name: string, description: string): Promise<string>;
+  /** Makes an existing folder a project and resolves to its path. */
+  initializeProject(folder: string, name: string, description: string): Promise<string>;
   /** Every project in the vault, sorted by path. */
   findProjects(): Promise<ProjectRef[]>;
   /** Shows the project in the active workspace tab, or a new one. */

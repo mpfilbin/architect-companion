@@ -17,7 +17,7 @@ const META = "P/architect.json";
 async function open() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store, read: (path: string) => JSON.parse(env.vault.text(path)!) };
 }
 
@@ -741,7 +741,7 @@ describe("Duplicate ids in a data file", () => {
   const duplicated = async () => {
     const loaded = await open();
     await loaded.env.vault.seed(RISKS, json({ items: [risk("RSK-001"), risk("RSK-001", "Another")] }));
-    const store = await ProjectStore.open(loaded.env.app, "P");
+    const store = await ProjectStore.open(loaded.env.ports, "P");
     await store.loadAll();
     return { ...loaded, store };
   };
@@ -823,7 +823,7 @@ describe("Reading project files saved with a byte order mark", () => {
     const loaded = await open();
     await loaded.env.vault.seed(META, `﻿${json({ schemaVersion: 1, name: "P", description: "", created: "c", updated: "u" })}`);
     await loaded.env.vault.seed(RISKS, `﻿${json({ items: [risk("RSK-001")] })}`);
-    const store = await ProjectStore.open(loaded.env.app, "P");
+    const store = await ProjectStore.open(loaded.env.ports, "P");
     return { ...loaded, store };
   };
 
@@ -848,7 +848,7 @@ describe("Reading project files saved with a byte order mark", () => {
     it("names the parse error", async () => {
       const { env } = await open();
       await env.vault.seed(META, "{ nope");
-      await expect(ProjectStore.open(env.app, "P")).rejects.toThrow(/architect.json could not be read: .+/);
+      await expect(ProjectStore.open(env.ports, "P")).rejects.toThrow(/architect.json could not be read: .+/);
     });
   });
 });

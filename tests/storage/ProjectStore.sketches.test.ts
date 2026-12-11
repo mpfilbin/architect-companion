@@ -8,7 +8,7 @@ beforeEach(() => resetObsidianStandIn());
 async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  return { env, store: await ProjectStore.open(env.app, "P") };
+  return { env, store: await ProjectStore.open(env.ports, "P") };
 }
 
 describe("Creating a sketch", () => {

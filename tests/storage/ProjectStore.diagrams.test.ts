@@ -8,7 +8,7 @@ beforeEach(() => resetObsidianStandIn());
 async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store };
 }
 
@@ -175,7 +175,7 @@ describe("Names that differ only in case (macOS and Windows file systems treat t
       const env = makeApp();
       await env.vault.createFolder("Work");
       await env.vault.createFolder("Work/Payments");
-      await expect(ProjectStore.create(env.app, "Work", "payments", "")).rejects.toThrow("already exists");
+      await expect(ProjectStore.create(env.ports, "Work", "payments", "")).rejects.toThrow("already exists");
     });
   });
 

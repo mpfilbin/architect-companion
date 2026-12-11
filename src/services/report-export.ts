@@ -1,4 +1,5 @@
 import type { App, TFile } from "obsidian";
+import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { DiagramDoc } from "../domain/diagrams";
 import { titleInFolder } from "../domain/folders";
 import { noteToBlocks } from "../domain/note-markdown";
@@ -137,7 +138,7 @@ function renderContext(app: App, kroki: KrokiClient, tldrawPng: TldrawPng | null
  * The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs and rendered tldraw
  * sketches become embeds of files in report-assets/.
  */
-export async function exportReportNote(input: ReportInput & { tldrawSvg?: TldrawSvg | null }): Promise<TFile> {
+export async function exportReportNote(input: ReportInput & { tldrawSvg?: TldrawSvg | null }): Promise<FileEntry> {
   const now = input.now ?? new Date();
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
@@ -220,7 +221,7 @@ export async function buildReportPdf(input: ReportInput & { BrowserWindow: Brows
 }
 
 /** The report as a PDF in the project folder. */
-export async function exportReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<TFile> {
+export async function exportReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<FileEntry> {
   return input.store.writeExport(REPORT_PDF, await buildReportPdf(input));
 }
 

@@ -11,7 +11,7 @@ beforeEach(() => resetObsidianStandIn());
 async function open(name = "Project") {
   const env = makeApp();
   await seedProject(env.vault, "P", name);
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store, state: new ProjectState(store) };
 }
 

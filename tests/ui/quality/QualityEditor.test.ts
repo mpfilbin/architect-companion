@@ -18,7 +18,7 @@ async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "q1", onclose: vi.fn() };
   return { env, props, target: render(QualityEditor, props) };

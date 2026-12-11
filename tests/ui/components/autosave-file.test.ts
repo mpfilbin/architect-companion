@@ -12,7 +12,7 @@ async function setup(beforeWrite?: () => Promise<boolean>) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, "a\n");
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   let draft = "a\n";
   const apply = vi.fn((disk: string) => (draft = disk));

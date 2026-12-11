@@ -28,7 +28,7 @@ async function setup(krokiOn = false) {
   for (const mock of [exportPdf, exportNote, buildPdf, buildPortable, renderSketchPng, renderSketchSvg]) vi.mocked(mock).mockClear();
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const kroki = krokiOn
     ? new KrokiClient(() => ({ enabled: true, url: "https://kroki.example.com" }), vi.fn())

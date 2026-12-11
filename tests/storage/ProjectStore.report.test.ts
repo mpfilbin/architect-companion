@@ -13,7 +13,7 @@ async function setup() {
   await env.vault.seed("P/diagrams/Pay/Deep/model.mmd", "erDiagram\n");
   await env.vault.seed("P/sketches/board.tldr", "{}\n");
   await env.vault.seed("P/sketches/Pay/map.tldr", "{}\n");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   const diagrams = async () => (await store.reportDiagrams()).map((d) => d.fileName).sort();
   const sketches = async () => (await store.reportSketches()).map((s) => s.fileName).sort();
   const saved = () => JSON.parse(env.vault.text("P/architect.json")!);

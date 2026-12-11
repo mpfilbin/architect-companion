@@ -17,7 +17,7 @@ async function setup(tab: string | null, primary = "") {
     "P/architecture/system.json",
     `${JSON.stringify({ primaryStyleId: primary, integrationPattern: "", blocks: [] }, null, 2)}\n`,
   );
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const onroute = vi.fn();

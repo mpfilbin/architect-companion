@@ -4,13 +4,13 @@ import { availableCharacteristics, newQualityItem } from "./domain/quality";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
-import { VaultFileSystem } from "./infrastructure/obsidian/VaultFileSystem";
+import { obsidianVault } from "./infrastructure/obsidian/vault";
 import type { ProjectRef } from "./domain/project-ref";
 import { findProjects } from "./storage/discovery";
 import { KrokiClient } from "./services/kroki";
 import { isKrokiHostTrusted } from "./services/kroki-trust";
 import { PROJECT_FILES } from "./storage/paths";
-import type { ProjectStore } from "./storage/ProjectStore";
+import { ProjectStore } from "./storage/ProjectStore";
 import { StencilStore } from "./storage/StencilStore";
 import { StoreRegistry } from "./storage/StoreRegistry";
 import type { Route } from "./ui/host";
@@ -27,15 +27,16 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
   kroki = new KrokiClient(() => ({ url: this.settings.kroki.url, enabled: this.settings.kroki.enabled && isKrokiHostTrusted(this.app, this.settings.kroki.url) }));
 
-  /** The vault, behind the `FileSystem` port. */
-  private readonly files = new VaultFileSystem(this.app);
+  /** The vault, behind its ports. */
+  private readonly vault = obsidianVault(this.app);
+  private readonly files = this.vault.files;
 
   stencils = new StencilStore(this.files, () => this.settings.stencilFolder);
 
   private stores!: StoreRegistry;
 
   async onload(): Promise<void> {
-    this.stores = new StoreRegistry(this.app);
+    this.stores = new StoreRegistry(this.vault);
     await this.loadSettings();
     this.registerView(VIEW_TYPE_WORKSPACE, (leaf) => new WorkspaceView(leaf, this));
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.openWorkspace());
@@ -157,6 +158,14 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     }).open();
   }
 
+  async createProject(parent: string, name: string, description: string): Promise<string> {
+    return (await ProjectStore.create(this.vault, parent, name, description)).root;
+  }
+
+  async initializeProject(folder: string, name: string, description: string): Promise<string> {
+    return (await ProjectStore.initialize(this.vault, folder, name, description)).root;
+  }
+
   findProjects(): Promise<ProjectRef[]> {
     return findProjects(this.files);
   }
@@ -181,7 +190,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
           if (isProject) {
             void this.openProject(file.path);
           } else {
-            new InitProjectModal(this.app, file.path, (store) => void this.openProject(store.root)).open();
+            new InitProjectModal(this.app, file.path, (folder, name, description) => this.initializeProject(folder, name, description), (root) => void this.openProject(root)).open();
           }
         }),
     );

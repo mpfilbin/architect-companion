@@ -18,7 +18,7 @@ async function setup(path: string, extra: Record<string, unknown> = {}) {
   await seedProject(env.vault, "P");
   await env.vault.seed(KICKOFF, "# Kickoff\nHello\n");
   await env.vault.seed(WEEKLY, "# Weekly\n");
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   await project.store.linkNote(WEEKLY);
   const { notes } = await project.store.listNotes();
