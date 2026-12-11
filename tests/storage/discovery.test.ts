@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { findProjects } from "../../src/storage/discovery";
-import { FakeVault, seedProject } from "../support/vault";
+import { InMemoryFileSystem } from "../support/doubles/InMemoryFileSystem";
 
 describe("Finding projects in a vault", () => {
   describe("when the vault has projects, a broken one and other folders", () => {
     let projects: Awaited<ReturnType<typeof findProjects>>;
 
     beforeEach(async () => {
-      const vault = new FakeVault();
-      await seedProject(vault, "Work/Zeta", "Zeta platform");
-      await seedProject(vault, "Alpha", "Alpha");
-      await vault.seed("Broken/architect.json", "{ nope");
-      await vault.seed("architect.json", "{}");
-      await vault.seed("Notes/readme.md", "# hi");
-      projects = await findProjects(vault as never);
+      const files = new InMemoryFileSystem()
+        .seed("Work/Zeta/architect.json", JSON.stringify({ name: "Zeta platform" }))
+        .seed("Alpha/architect.json", JSON.stringify({ name: "Alpha" }))
+        .seed("Broken/architect.json", "{ nope")
+        .seed("architect.json", "{}")
+        .seed("Notes/readme.md", "# hi");
+      projects = await findProjects(files);
     });
 
     it("finds every folder with architect.json below the root, sorted by path", () => {

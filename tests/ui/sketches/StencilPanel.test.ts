@@ -7,6 +7,7 @@ import { StencilStore, type NewStencil } from "../../../src/storage/StencilStore
 import StencilPanel from "../../../src/ui/sketches/StencilPanel.svelte";
 import { pickFiles } from "../../../src/services/stencil-import";
 import { click, render } from "../../support/svelte";
+import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
 import { makeApp } from "../../support/vault";
 
 vi.mock("../../../src/services/stencil-import", async (importOriginal) => ({ ...(await importOriginal<object>()), pickFiles: vi.fn() }));
@@ -29,12 +30,13 @@ const DEFAULT_GROUPS: Record<string, NewStencil[]> = {
 
 async function setup(options: { groups?: Record<string, NewStencil[]>; island?: unknown; hasSelection?: boolean } = {}) {
   const env = makeApp();
-  const store = new StencilStore(env.app, () => "Stencils");
+  const files = new InMemoryFileSystem();
+  const store = new StencilStore(files, () => "Stencils");
   for (const [name, items] of Object.entries(options.groups ?? DEFAULT_GROUPS)) await store.addItems(name, items);
   const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) } : options.island;
   const target = render(StencilPanel, { app: env.app, store, island, hasSelection: options.hasSelection ?? false });
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
-  return { env, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
+  return { env, files, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
 }
 
 const titles = (target: HTMLElement) => [...target.querySelectorAll(".ac-stencil-group-name")].map((el) => el.textContent);
@@ -115,7 +117,7 @@ describe("The stencil panel's groups", () => {
     const outside = async () => {
       const world = await setup({ groups: { "My stencils": [picture("Lambda")] } });
       fakeTimers();
-      await world.env.vault.seed("Stencils/new.stencils.json", fresh);
+      world.files.seed("Stencils/new.stencils.json", fresh);
       await vi.advanceTimersByTimeAsync(300);
       return world;
     };
@@ -372,7 +374,7 @@ describe("Importing a library into the panel", () => {
       });
 
       it("writes no file", async () => {
-        expect((await empty()).env.vault.getFiles()).toHaveLength(0);
+        expect((await empty()).files.files()).toHaveLength(0);
       });
     });
   });
@@ -443,7 +445,7 @@ describe("Importing a library into the panel", () => {
       });
 
       it("writes nothing", async () => {
-        expect((await closed()).env.vault.getFiles()).toHaveLength(0);
+        expect((await closed()).files.files()).toHaveLength(0);
       });
     });
 
@@ -494,7 +496,7 @@ describe("Importing a library into the panel", () => {
       });
 
       it("writes nothing", async () => {
-        expect((await refused()).env.vault.getFiles()).toHaveLength(0);
+        expect((await refused()).files.files()).toHaveLength(0);
       });
     });
 
@@ -515,7 +517,7 @@ describe("Importing a library into the panel", () => {
       });
 
       it("writes nothing", async () => {
-        expect((await lost()).env.vault.getFiles()).toHaveLength(0);
+        expect((await lost()).files.files()).toHaveLength(0);
       });
     });
 
@@ -575,8 +577,8 @@ describe("Importing a library into the panel", () => {
         });
 
         it("keeps the group a plain version 1 one", async () => {
-          const { env } = await picturesOnly();
-          expect(JSON.parse(env.vault.text("Stencils/decision-flow-control.stencils.json")!).version).toBe(1);
+          const { files } = await picturesOnly();
+          expect(JSON.parse(files.text("Stencils/decision-flow-control.stencils.json")!).version).toBe(1);
         });
       });
     });
@@ -686,7 +688,7 @@ describe("Saving the selection from the panel", () => {
     });
 
     it("writes nothing", async () => {
-      expect((await large()).env.vault.getFiles()).toHaveLength(0);
+      expect((await large()).files.files()).toHaveLength(0);
     });
   });
 
@@ -733,12 +735,12 @@ async function setupFlow() {
 /** The panel over a group file written by hand. */
 async function setupWithFile(text: string) {
   const env = makeApp();
-  await env.vault.seed("Stencils/odd.stencils.json", text);
-  const store = new StencilStore(env.app, () => "Stencils");
+  const files = new InMemoryFileSystem().seed("Stencils/odd.stencils.json", text);
+  const store = new StencilStore(files, () => "Stencils");
   const island = { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) };
   const target = render(StencilPanel, { app: env.app, store, island, hasSelection: false });
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
-  return { env, store, island, target };
+  return { env, files, store, island, target };
 }
 
 const viewButton = (target: HTMLElement, group: string, view: "pictures" | "shapes") => groupEl(target, group).querySelector<HTMLButtonElement>(`.ac-stencil-view-${view}`);
@@ -878,7 +880,7 @@ describe("The stencil panel's versions", () => {
     });
 
     it("leaves the file alone", async () => {
-      expect((await odd()).env.vault.getFiles()).toHaveLength(1);
+      expect((await odd()).files.files()).toHaveLength(1);
     });
   });
 });

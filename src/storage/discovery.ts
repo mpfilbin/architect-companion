@@ -1,22 +1,19 @@
-import type { Vault } from "obsidian";
+import type { ProjectRef } from "../domain/project-ref";
 import { parseJsonText } from "../domain/json-text";
+import type { FileSystem } from "../kernel/ports/FileSystem";
 import { PROJECT_FILES } from "./paths";
 
-export interface ProjectRef {
-  path: string;
-  name: string;
-}
 
 /** Every vault folder (not the vault root) that contains architect.json, sorted by path. */
-export async function findProjects(vault: Vault): Promise<ProjectRef[]> {
+export async function findProjects(files: FileSystem): Promise<ProjectRef[]> {
   const suffix = `/${PROJECT_FILES.meta}`;
-  const metas = vault.getFiles().filter((file) => file.path.endsWith(suffix));
+  const metas = files.files().filter((file) => file.path.endsWith(suffix));
   const refs = await Promise.all(
     metas.map(async (file) => {
       const path = file.path.slice(0, -suffix.length);
       let name = path.split("/").pop() ?? path;
       try {
-        const value: unknown = parseJsonText(await vault.cachedRead(file));
+        const value: unknown = parseJsonText(await files.readText(file.path));
         if (value && typeof value === "object" && typeof (value as { name?: unknown }).name === "string") {
           const stored = ((value as { name: string }).name).trim();
           if (stored) name = stored;

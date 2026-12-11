@@ -1,4 +1,4 @@
-import { normalizePath } from "obsidian";
+import { normalizePath } from "../kernel/normalize-path";
 
 /** Fixed, app-compatible project layout (relative to the project root). */
 export const PROJECT_FILES = {

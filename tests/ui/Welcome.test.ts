@@ -15,7 +15,10 @@ describe("The Welcome screen", () => {
       const setProject = vi.fn();
       const host = {
         app: env.app,
-        plugin: { settings: { recentProjects: [{ path: "Gone", name: "Old", openedAt: "x" }, { path: "P", name: "Payments", openedAt: "x" }] } },
+        plugin: {
+          settings: { recentProjects: [{ path: "Gone", name: "Old", openedAt: "x" }, { path: "P", name: "Payments", openedAt: "x" }] },
+          findProjects: async () => [{ path: "P", name: "Payments" }],
+        },
         setProject,
         persist: vi.fn(),
       };

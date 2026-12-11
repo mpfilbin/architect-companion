@@ -4,6 +4,7 @@ import { NOTES_INDEX } from "../../src/domain/notes";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { StencilStore } from "../../src/storage/StencilStore";
 import { NOT_TRASHED } from "../../src/storage/trash";
+import { InMemoryFileSystem } from "../support/doubles/InMemoryFileSystem";
 import { makeApp, seedProject } from "../support/vault";
 
 /**
@@ -149,10 +150,10 @@ describe("Deleting a folder the trash refuses", () => {
 
 describe("Deleting a stencil group the trash refuses", () => {
   const refused = async () => {
-    const loaded = await setup();
-    const stencils = new StencilStore(loaded.env.app, () => "Stencils");
+    const files = new InMemoryFileSystem();
+    const stencils = new StencilStore(files, () => "Stencils");
     await stencils.addItems("Cloud", [{ name: "A", kind: "picture", svg: "<svg/>", width: 10, height: 10 }]);
-    loaded.state.trashWorks = false;
+    files.trashWorks = false;
     return { stencils, result: stencils.deleteGroup("Cloud") };
   };
 

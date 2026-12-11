@@ -7,6 +7,7 @@ import { StencilStore } from "../../../src/storage/StencilStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
+import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
 import { makeApp, seedProject } from "../../support/vault";
 
 type IslandProps = {
@@ -57,7 +58,7 @@ async function setup(initial = "{}\n", options: { licenseKey?: string; save?: ((
   const project = new ProjectState(await ProjectStore.open(env.app, "P"));
   await project.reload();
   const doc = await project.store.readSketch("s.tldr");
-  const stencils = new StencilStore(env.app, () => "Stencils");
+  const stencils = new StencilStore(new InMemoryFileSystem(), () => "Stencils");
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: options.licenseKey ?? "" }, stencils }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
   const target = render(SketchEditor, { host, project, doc, onclose });

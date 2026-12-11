@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { parseGroup, serializeGroup } from "../../src/domain/stencils";
 import { StencilStore } from "../../src/storage/StencilStore";
-import { makeApp } from "../support/vault";
+import { InMemoryFileSystem } from "../support/doubles/InMemoryFileSystem";
 
 const picture = (name: string) => ({ name, kind: "picture" as const, svg: "<svg/>", width: 10, height: 10 });
 const THUMB = "data:image/png;base64,AA==";
@@ -15,8 +15,8 @@ const pair = (name: string, id: string) => [
 const shapes = (content: unknown, over: object = {}) => ({ name: "S", kind: "shapes" as const, content, thumbnail: THUMB, width: 1, height: 1, ...over }) as never;
 
 function setup() {
-  const env = makeApp();
-  return { env, store: new StencilStore(env.app, () => "Stencils") };
+  const files = new InMemoryFileSystem();
+  return { files, store: new StencilStore(files, () => "Stencils") };
 }
 
 beforeEach(() => resetObsidianStandIn());
@@ -30,11 +30,11 @@ describe("Listing stencil groups", () => {
 
   describe("when the folder has files that are not stencil files", () => {
     const listed = async () => {
-      const { env, store } = setup();
-      await env.vault.seed("Stencils/notes.json", "{ not json");
-      await env.vault.seed("Stencils/other.stencils.json", JSON.stringify({ format: "other" }));
+      const { files, store } = setup();
+      await files.seed("Stencils/notes.json", "{ not json");
+      await files.seed("Stencils/other.stencils.json", JSON.stringify({ format: "other" }));
       await store.addItems("G", [picture("A")]);
-      return { env, store };
+      return { files, store };
     };
 
     it("lists only the stencil group", async () => {
@@ -43,20 +43,20 @@ describe("Listing stencil groups", () => {
     });
 
     it("never overwrites a file that is not JSON", async () => {
-      expect((await listed()).env.vault.text("Stencils/notes.json")).toBe("{ not json");
+      expect((await listed()).files.text("Stencils/notes.json")).toBe("{ not json");
     });
 
     it("never overwrites another format's file", async () => {
-      expect((await listed()).env.vault.text("Stencils/other.stencils.json")).toBe(JSON.stringify({ format: "other" }));
+      expect((await listed()).files.text("Stencils/other.stencils.json")).toBe(JSON.stringify({ format: "other" }));
     });
   });
 
   describe("when a hand-edited file has a bad item", () => {
     it("keeps the good items", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       const edited = JSON.parse(serializeGroup({ name: "G", items: [{ id: "a", name: "A", kind: "picture", svg: "<svg/>", width: 1, height: 1 }] }));
       edited.items.push({ id: "bad" });
-      await env.vault.seed("Stencils/g.stencils.json", JSON.stringify(edited));
+      await files.seed("Stencils/g.stencils.json", JSON.stringify(edited));
       expect((await store.groups())[0].items.map((i) => i.id)).toEqual(["a"]);
     });
   });
@@ -65,9 +65,9 @@ describe("Listing stencil groups", () => {
 describe("Adding stencils", () => {
   describe("when it is the first save", () => {
     it("creates a group file in the folder", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       await store.addItems("My stencils", [picture("A")]);
-      expect(parseGroup(env.vault.text("Stencils/my-stencils.stencils.json"))!.items.map((i) => i.name)).toEqual(["A"]);
+      expect(parseGroup(files.text("Stencils/my-stencils.stencils.json"))!.items.map((i) => i.name)).toEqual(["A"]);
     });
   });
 
@@ -90,9 +90,9 @@ describe("Adding stencils", () => {
 
   describe("when the folder setting is invalid", () => {
     const refused = async () => {
-      const { env } = setup();
-      const bad = new StencilStore(env.app, () => "../x");
-      return { env, result: bad.addItems("G", [picture("A")]) };
+      const { files } = setup();
+      const bad = new StencilStore(files, () => "../x");
+      return { files, result: bad.addItems("G", [picture("A")]) };
     };
 
     it("refuses, naming the folder", async () => {
@@ -100,9 +100,9 @@ describe("Adding stencils", () => {
     });
 
     it("writes nothing", async () => {
-      const { env, result } = await refused();
+      const { files, result } = await refused();
       await result.catch(() => undefined);
-      expect(env.vault.getFiles()).toHaveLength(0);
+      expect(files.files()).toHaveLength(0);
     });
   });
 });
@@ -131,22 +131,22 @@ describe("Importing a group", () => {
     });
 
     it("writes the second to a numbered file", async () => {
-      const { env } = await imported();
-      expect(env.vault.text("Stencils/aws-icons-2.stencils.json")).toContain("AWS-icons");
+      const { files } = await imported();
+      expect(files.text("Stencils/aws-icons-2.stencils.json")).toContain("AWS-icons");
     });
   });
 });
 
 describe("Changing a group file that holds entries this version cannot read", () => {
   const unreadable = async () => {
-    const { env, store } = setup();
+    const { files, store } = setup();
     const good = { id: "a", name: "Good", kind: "picture", svg: "<svg/>", width: 10, height: 10 };
     const text = JSON.stringify({
       format: "architect-companion-stencils", version: 1, name: "G",
       items: [good, { ...good, id: "b", name: "x".repeat(100) }, { ...good, id: "c", kind: "text" }, { ...good }],
     });
-    await env.vault.seed("Stencils/g.stencils.json", text);
-    return { env, store, text };
+    await files.seed("Stencils/g.stencils.json", text);
+    return { files, store, text };
   };
 
   it("refuses to rename an item", async () => {
@@ -165,15 +165,15 @@ describe("Changing a group file that holds entries this version cannot read", ()
   });
 
   it("leaves the file as it is", async () => {
-    const { env, store, text } = await unreadable();
+    const { files, store, text } = await unreadable();
     await store.renameItem("G", "a", "Good renamed").catch(() => undefined);
-    expect(env.vault.text("Stencils/g.stencils.json")).toBe(text);
+    expect(files.text("Stencils/g.stencils.json")).toBe(text);
   });
 
   it("still lets the user delete the group", async () => {
-    const { env, store } = await unreadable();
+    const { files, store } = await unreadable();
     await store.deleteGroup("G");
-    expect(env.vault.getFileByPath("Stencils/g.stencils.json")).toBeNull();
+    expect(files.file("Stencils/g.stencils.json")).toBeNull();
   });
 });
 
@@ -253,9 +253,9 @@ describe("Refusing a stencil that cannot be stored", () => {
     });
 
     it("writes nothing", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       await store.addItems("G", [{ ...picture("P"), svg: wide }]).catch(() => undefined);
-      expect(env.vault.getFiles()).toHaveLength(0);
+      expect(files.files()).toHaveLength(0);
     });
   });
 
@@ -271,9 +271,9 @@ describe("Refusing a stencil that cannot be stored", () => {
     });
 
     it("writes nothing", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       await store.addItems("G", [shapes(cycle())]).catch(() => undefined);
-      expect(env.vault.getFiles()).toHaveLength(0);
+      expect(files.files()).toHaveLength(0);
     });
   });
 
@@ -287,35 +287,35 @@ describe("Refusing a stencil that cannot be stored", () => {
     });
 
     it("writes nothing", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       await store.addItems("G", [shapes({})]).catch(() => undefined);
-      expect(env.vault.getFiles()).toHaveLength(0);
+      expect(files.files()).toHaveLength(0);
     });
   });
 });
 
 describe("Listening for changes", () => {
   it("ignores a change outside the folder", async () => {
-    const { env, store } = setup();
+    const { files, store } = setup();
     const listener = vi.fn();
     store.onChange(listener);
-    await env.vault.seed("Elsewhere/x.json", "{}");
+    await files.seed("Elsewhere/x.json", "{}");
     expect(listener).not.toHaveBeenCalled();
   });
 
   it("tells the listener about a change inside the folder", async () => {
-    const { env, store } = setup();
+    const { files, store } = setup();
     const listener = vi.fn();
     store.onChange(listener);
-    await env.vault.seed("Stencils/new.stencils.json", "{}");
+    await files.seed("Stencils/new.stencils.json", "{}");
     expect(listener).toHaveBeenCalled();
   });
 
   it("stops after the listener is removed", async () => {
-    const { env, store } = setup();
+    const { files, store } = setup();
     const listener = vi.fn();
     store.onChange(listener)();
-    await env.vault.seed("Stencils/more.stencils.json", "{}");
+    await files.seed("Stencils/more.stencils.json", "{}");
     expect(listener).not.toHaveBeenCalled();
   });
 });
@@ -336,14 +336,14 @@ describe("Importing a group with pairs", () => {
   });
 
   it("writes a version 2 file", async () => {
-    const { env } = await imported();
-    expect(JSON.parse(env.vault.text("Stencils/flow.stencils.json")!).version).toBe(2);
+    const { files } = await imported();
+    expect(JSON.parse(files.text("Stencils/flow.stencils.json")!).version).toBe(2);
   });
 
   it("keeps a group without pairs at version 1", async () => {
-    const { env, store } = setup();
+    const { files, store } = setup();
     await store.importGroup("Icons", [picture("A")]);
-    expect(JSON.parse(env.vault.text("Stencils/icons.stencils.json")!).version).toBe(1);
+    expect(JSON.parse(files.text("Stencils/icons.stencils.json")!).version).toBe(1);
   });
 
   it("numbers a repeated name once for the pair", async () => {
@@ -358,9 +358,9 @@ describe("Importing a group with pairs", () => {
     });
 
     it("writes nothing", async () => {
-      const { env, store } = setup();
+      const { files, store } = setup();
       await store.importGroup("Flow", [{ ...picture("A"), pair: "bad id!" }]).catch(() => undefined);
-      expect(env.vault.getFiles()).toHaveLength(0);
+      expect(files.files()).toHaveLength(0);
     });
   });
 });
@@ -396,8 +396,8 @@ describe("Renaming and deleting a pair", () => {
 
   describe("when the pair id dangles", () => {
     const dangling = async () => {
-      const { env, store } = setup();
-      await env.vault.seed("Stencils/flow.stencils.json", serializeGroup({
+      const { files, store } = setup();
+      await files.seed("Stencils/flow.stencils.json", serializeGroup({
         name: "Flow",
         items: [{ id: "a", name: "A", kind: "picture", svg: "<svg/>", width: 1, height: 1, pair: "p0" }, { id: "b", name: "B", kind: "picture", svg: "<svg/>", width: 1, height: 1 }],
       }));
