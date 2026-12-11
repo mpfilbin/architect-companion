@@ -1,6 +1,6 @@
 # Migrating to a ports-and-adapters architecture
 
-Status: proposed. Nothing here is implemented yet. Date: 2026-12-09, written against version 0.51.2.
+Status: accepted on 2026-12-11; in progress. Date: 2026-12-09, written against version 0.51.2.
 
 This plan moves the plugin from its current technical layering (`domain` ← `storage` ← `services` ← `ui`) to a ports-and-adapters (hexagonal) architecture organized by domain module. It is a sequence of small, behavior-preserving pull requests, not a rewrite. Every phase leaves `master` releasable, and no phase changes a stored file format or a user-visible behavior.
 
@@ -53,9 +53,9 @@ Where the platform is touched today (call counts across `src/`): `vault.getFileB
 
 ## 3. Decisions
 
-The defaults below are what this plan assumes. They are the answers to the open design questions, and each is cheap to change before Phase 1 and expensive afterwards. Confirm or override them before starting.
+All six were confirmed as proposed on 2026-12-11.
 
-| # | Decision | Default | Why |
+| # | Decision | Choice | Why |
 | --- | --- | --- | --- |
 | D1 | Directory layout | **Feature slices by domain module**: `src/<module>/{model,ports,screens}`, with adapters isolated in `src/infrastructure/`. | Meets G7. The 14 modules already exist as `ModuleId` and as `ui/*` folders. |
 | D2 | What tests may import | Tests may import **pure domain code** (types, functions, fixtures built from them). They may not import an **implementation of a port**, nor the composition root. | G6 is about collaborators. Pure functions are values, not collaborators; doubling them would test the double. |
@@ -83,7 +83,7 @@ Rules, which the boundary test in section 7 checks:
 2. `ports/` contains types only.
 3. `screens/` may import its own module, other modules' `index.ts`, the kernel, and ports. Never `infrastructure/`.
 4. Only the composition root imports `infrastructure/`.
-5. No cycles between modules. Cross-cutting modules that read many others (`overview`, `report`) sit at the top of the module level and may depend on the rest; the rest must not depend on them.
+5. No cycles between modules. Cross-cutting modules that read many others (`overview`, `report`) do not import those modules: they depend on the read-only `ProjectReader` (decided 2026-12-11), which carries the data they need.
 
 ### 4.2 Directory layout (end state)
 
@@ -144,7 +144,7 @@ Interfaces live with the module that needs them (`<module>/ports/`), or in `kern
 | Port | Replaces | Adapter |
 | --- | --- | --- |
 | `FileSystem` | Direct `app.vault` and `app.fileManager` use in `storage/` | `infrastructure/obsidian/VaultFileSystem` |
-| `ProjectReader` (load snapshot, watch for changes, problems) | `ProjectStore.loadAll`, `watch`, `problems` as used by `ProjectState` | `project` module, backed by the repositories |
+| `ProjectReader` (load snapshot, watch for changes, problems; the read model `overview` and `report` use) | `ProjectStore.loadAll`, `watch`, `problems` as used by `ProjectState`, and the cross-module reads in `overview` and `report` | `project` module, backed by the repositories |
 | One repository per aggregate: `DecisionRepository`, `DiagramRepository`, `SketchRepository`, `NoteRepository`, `PrincipleRepository`, … | `ProjectStore` methods | JSON or file-based implementations in each module |
 | `ProjectRegistry` (open, share and release a project's repositories) | `StoreRegistry`, `acquireStore`/`releaseStore` | `project` module |
 | `StencilLibrary` | `StencilStore` | `sketches` module over `FileSystem` |
@@ -347,14 +347,14 @@ Rough size: about 45 PRs (Phase 0: 1; 1: 2–3; 2: 2; 3: 8–10; 4: 14, or fewer
 
 ## 12. Open questions
 
-1. Confirm or override D1 to D6 in section 3.
-2. Should `report` and `overview` be allowed to depend on every other module (as sketched), or should they depend on a read-only `ProjectReader` instead? The second is cleaner and cheaper to test; it costs a read model that carries the data they need.
+1. ~~Confirm or override D1 to D6 in section 3.~~ Confirmed as proposed, 2026-12-11.
+2. ~~Should `report` and `overview` depend on every other module, or on a read-only `ProjectReader`?~~ Decided 2026-12-11: on `ProjectReader`. It carries the read model they need, and they import no other module.
 3. Is `Dialogs` one port or several (confirm, form, picker)? Start with one and split it if a module needs only part of it.
 4. Do we keep `ProjectState` as a class in `project/`, or turn it into a store created by the composition root? It is not blocking: the first is the smaller step.
 
 ## 13. Progress
 
-- [ ] Phase 0: guardrails
+- [x] Phase 0: guardrails (`tests/build/architecture.test.ts`, 123 violations in the baseline)
 - [ ] Phase 1: platform ports and adapters
 - [ ] Phase 2: composition root and thin `main.ts`
 - [ ] Phase 3: split `ProjectStore` (shared internals, documents, decisions, diagrams and sketches, notes, report, facade removed)
