@@ -25,7 +25,7 @@ async function project(files: { stakeholders?: unknown[]; vision?: object } = {}
   if (files.stakeholders) await env.vault.seed(STAKEHOLDERS, JSON.stringify({ items: files.stakeholders }));
   if (files.vision) await env.vault.seed(VISION, JSON.stringify(files.vision));
   await env.vault.seed("P/requirements/requirements.json", JSON.stringify({ items: [{ id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured", acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const read = (path: string) => JSON.parse(env.vault.text(path)!);

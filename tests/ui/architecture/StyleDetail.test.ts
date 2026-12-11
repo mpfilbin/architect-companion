@@ -21,7 +21,7 @@ async function setup(styleId: string) {
   await seedProject(env.vault, "P");
   await env.vault.createFolder("P/architecture");
   await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [] }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const onopenadr = vi.fn();
   const doc = get(project.current)!.snapshot.architecture;

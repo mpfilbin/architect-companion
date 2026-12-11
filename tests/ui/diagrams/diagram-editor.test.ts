@@ -13,7 +13,7 @@ async function setup(initial = "graph TD\n") {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, initial);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const doc = await project.store.readDiagram("flow.mmd");
   const onclose = vi.fn();

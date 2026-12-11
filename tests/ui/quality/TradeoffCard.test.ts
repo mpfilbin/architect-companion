@@ -22,7 +22,7 @@ const DECISIONS = "P/decisions/";
 async function openProject() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   return { env, project };
 }
@@ -49,7 +49,7 @@ async function setupInModule(tradeoffs: object[] = []) {
   await seedProject(env.vault, "P");
   const items = [newQualityItem("performance", "q1"), newQualityItem("security", "q2")];
   await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items, tradeoffs }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const host = { app: env.app, plugin: { settings: { collapsedTradeoffs: [] }, saveSettings: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
   const target = render(QualityModule, { host, project, item: null, tab: "tradeoffs", onroute: vi.fn(), onopenadr: vi.fn() });

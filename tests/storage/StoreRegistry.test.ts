@@ -5,7 +5,7 @@ import { makeApp, seedProject } from "../support/vault";
 const registryFor = async (seed = true) => {
   const env = makeApp();
   if (seed) await seedProject(env.vault, "P");
-  return new StoreRegistry(env.app);
+  return new StoreRegistry(env.ports);
 };
 
 describe("Sharing a project's store", () => {

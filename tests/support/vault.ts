@@ -1,3 +1,5 @@
+import { obsidianVault } from "../../src/infrastructure/obsidian/vault";
+import type { Vault } from "../../src/kernel/ports/Vault";
 import { App, TAbstractFile, TFile, TFolder, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 
 type Handler = (...args: unknown[]) => void;
@@ -194,7 +196,11 @@ export class FakeVault {
   }
 }
 
-export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; workspace: any } {
+/**
+ * A fake Obsidian app over an in-memory vault. `ports` are the real Obsidian adapters over it, for tests of code that
+ * still needs the whole vault (ProjectStore until Phase 3 of the ports-and-adapters migration splits it).
+ */
+export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; workspace: any; ports: Vault } {
   const vault = new FakeVault();
   const app = new App() as App & { vault: FakeVault };
   app.vault = vault;
@@ -260,7 +266,7 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
     },
   };
   app.workspace = workspace;
-  return { app, vault, workspace };
+  return { app, vault, workspace, ports: obsidianVault(app) };
 }
 
 /** Writes a minimal app-format project. */

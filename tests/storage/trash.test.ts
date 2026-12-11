@@ -3,7 +3,7 @@ import { blankAdr } from "../../src/domain/adr";
 import { NOTES_INDEX } from "../../src/domain/notes";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { StencilStore } from "../../src/storage/StencilStore";
-import { NOT_TRASHED } from "../../src/storage/trash";
+import { NOT_TRASHED } from "../../src/kernel/files";
 import { InMemoryFileSystem } from "../support/doubles/InMemoryFileSystem";
 import { makeApp, seedProject } from "../support/vault";
 
@@ -17,7 +17,7 @@ async function setup() {
   const real = env.app.fileManager.trashFile.bind(env.app.fileManager);
   env.app.fileManager.trashFile = async (file) => (state.trashWorks ? real(file) : false);
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store, state, meta: () => JSON.parse(env.vault.text("P/architect.json")!) };
 }
 

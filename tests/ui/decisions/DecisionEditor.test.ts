@@ -22,7 +22,7 @@ async function setup(fileName: string, extra: Seed = {}, propsExtra: object = {}
   await seedProject(env.vault, "P");
   await env.vault.seed(KAFKA, ADR);
   for (const [path, text] of Object.entries(extra)) await env.vault.seed(path, text);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName, onclose: vi.fn(), onsaved: vi.fn(), ...propsExtra };
   const target = render(DecisionEditor, props, context);

@@ -9,7 +9,7 @@ const request = (name = "Second provider") => ({ ...blankChangeRequest([]), name
 async function open() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store, read: () => JSON.parse(env.vault.text(FILE)!) };
 }
 

@@ -7,6 +7,7 @@ import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
+import { projectMaker } from "../support/projects";
 import { makeApp } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -17,7 +18,7 @@ describe("The New project dialog", () => {
       const env = makeApp();
       await env.vault.createFolder("Work");
       const onCreated = vi.fn();
-      new NewProjectModal(env.app, onCreated).open();
+      new NewProjectModal(env.app, projectMaker(env).create, onCreated).open();
       settingNamed("Name").texts[0].change("Ledger");
       await settingNamed("Location").buttons[0].click();
       (modals.at(-1) as FolderSuggestModal).choose("Work");
@@ -32,7 +33,7 @@ describe("The New project dialog", () => {
     it("creates the project in that folder", async () => {
       const { onCreated, create } = await created();
       await create();
-      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Work/ledger" }));
+      expect(onCreated).toHaveBeenCalledWith("Work/ledger");
     });
 
     it("closes", async () => {
@@ -44,7 +45,8 @@ describe("The New project dialog", () => {
 
   describe("when the name is missing", () => {
     const attempted = async () => {
-      const modal = new NewProjectModal(makeApp().app, vi.fn());
+      const env = makeApp();
+      const modal = new NewProjectModal(env.app, projectMaker(env).create, vi.fn());
       modal.open();
       await settingNamed("Create").buttons[0].click();
       return modal;
@@ -67,7 +69,7 @@ describe("The Initialize project dialog", () => {
       const env = makeApp();
       await env.vault.createFolder("Systems/Billing");
       const onCreated = vi.fn();
-      new InitProjectModal(env.app, "Systems/Billing", onCreated).open();
+      new InitProjectModal(env.app, "Systems/Billing", projectMaker(env).initialize, onCreated).open();
       return onCreated;
     };
 
@@ -79,7 +81,7 @@ describe("The Initialize project dialog", () => {
     it("initializes the project in that folder", async () => {
       const onCreated = await opened();
       await settingNamed("Initialize").buttons[0].click();
-      expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ root: "Systems/Billing" }));
+      expect(onCreated).toHaveBeenCalledWith("Systems/Billing");
     });
   });
 });

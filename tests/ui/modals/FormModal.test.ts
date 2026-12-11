@@ -22,6 +22,7 @@ import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";
 import { StencilGroupModal } from "../../../src/ui/sketches/StencilGroupModal";
 import { StencilNameModal } from "../../../src/ui/sketches/StencilNameModal";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
+import { projectMaker } from "../../support/projects";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -335,7 +336,8 @@ describe("Enter in each dialog", () => {
 
   describe("in a new project without a name", () => {
     const pressed = async () => {
-      const modal = new NewProjectModal(app(), vi.fn());
+      const env = makeApp();
+      const modal = new NewProjectModal(env.app, projectMaker(env).create, vi.fn());
       modal.open();
       enter(modal);
       await vi.waitFor(() => expect(notices).toHaveLength(1));
@@ -357,7 +359,7 @@ describe("Enter in each dialog", () => {
       const env = makeApp();
       await env.vault.createFolder("Systems");
       const onCreated = vi.fn();
-      const modal = new InitProjectModal(env.app, "Systems", onCreated);
+      const modal = new InitProjectModal(env.app, "Systems", projectMaker(env).initialize, onCreated);
       modal.open();
       enter(modal);
       await vi.waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -446,7 +448,8 @@ describe("A dialog that is still working", () => {
       onTestFinished(() => create.mockRestore());
       let release: () => void = () => {};
       create.mockImplementation(() => new Promise((_resolve, reject) => (release = () => reject(new Error("stop")))));
-      const modal = new NewProjectModal(makeApp().app, vi.fn());
+      const env = makeApp();
+      const modal = new NewProjectModal(env.app, projectMaker(env).create, vi.fn());
       modal.open();
       settingNamed("Name").texts[0].change("Ledger");
       const button = modal.contentEl.querySelector<HTMLButtonElement>("button.mod-cta")!;

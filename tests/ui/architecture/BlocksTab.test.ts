@@ -17,7 +17,7 @@ async function setup(blocks: unknown[] = []) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const props = { host, project, blocks: get(project.current)!.snapshot.architecture.blocks, kinds: ["Tier", "Layer"] };

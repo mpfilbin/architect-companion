@@ -11,7 +11,7 @@ const stakeholder = (name = "CFO") => ({ ...blankStakeholder([]), name });
 async function open() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const store = await ProjectStore.open(env.app, "P");
+  const store = await ProjectStore.open(env.ports, "P");
   return { env, store, read: (path: string) => JSON.parse(env.vault.text(path)!) };
 }
 

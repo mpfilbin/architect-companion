@@ -25,12 +25,12 @@
   }
 
   function newProject(): void {
-    new NewProjectModal(host.app, (store) => host.setProject(store.root)).open();
+    new NewProjectModal(host.app, (parent, name, description) => host.plugin.createProject(parent, name, description), (root) => host.setProject(root)).open();
   }
 
   function initFolder(): void {
     new FolderSuggestModal(host.app, (folder) => {
-      new InitProjectModal(host.app, folder.path, (store) => host.setProject(store.root)).open();
+      new InitProjectModal(host.app, folder.path, (path, name, description) => host.plugin.initializeProject(path, name, description), (root) => host.setProject(root)).open();
     }).open();
   }
 

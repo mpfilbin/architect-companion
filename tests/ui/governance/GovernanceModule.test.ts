@@ -29,7 +29,7 @@ async function project(items: unknown[], changes: unknown[] = []) {
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Accept the old queue"\n---\n');
   await env.vault.seed("P/roadmap/roadmap.json", JSON.stringify({ transitions: [], workPackages: [{ id: "WP-001", name: "Split orders", status: "done" }] }));
   await env.vault.seed("P/architecture/system.json", JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [{ id: "b1", name: "Orders", kind: "Service" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.app, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const saved = () => JSON.parse(env.vault.text(FILE)!).items;
