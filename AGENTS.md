@@ -141,6 +141,17 @@ TZ=America/Los_Angeles npm test
 TZ=Pacific/Auckland npm test
 ```
 
+## Architecture
+
+The code is moving to a ports-and-adapters architecture, one small pull request at a time. The plan, its decisions and its progress are in `docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md`. Until it is done, the layout below describes today's code; new code follows these rules.
+
+- **Levels.** The shell (`main.ts`, the composition root, the workspace) depends on the domain modules; modules depend on the kernel and on ports; adapters in `src/infrastructure/` implement ports, and only the composition root (`main.ts`, `src/composition/`) creates them.
+- **Platform code stays in adapters.** Only `src/infrastructure/` and the composition root import `obsidian`, `electron`, `react`, `tldraw`, `@codemirror/*` or Node. Pure code (`domain/`, `kernel/`, any `model/`) imports nothing outside pure code, and `ports/` folders hold types only.
+- **Depend on interfaces.** Code outside the composition root does not import a concrete adapter; `storage/` and `services/` count as adapters until they are gone. Take a port as a constructor parameter, or read it from Svelte context in components.
+- **`overview` and `report` read through `ProjectReader`**, not by importing other modules.
+- **Enforced by `tests/build/architecture.test.ts`.** Its baseline (`architecture-baseline.json`) lists the violations that existed when the rules came in, and it may only shrink: never add a line to it. When a change removes a violation, delete its line in the same PR (the test fails until you do).
+- In tests, use doubles that implement the port the unit depends on; do not import adapters or the composition root. Pure domain code and types may be imported.
+
 ## Project layout and conventions
 
 - `src/main.ts` is the plugin entry point (view, ribbon icon, commands, folder context menu). `src/settings.ts` holds settings (recent projects, validated on load) and `src/plugin-contract.ts` is the interface the UI sees instead of the plugin class.
