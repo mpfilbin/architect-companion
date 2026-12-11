@@ -18,7 +18,7 @@ async function setup(doc: object, roadmap?: object) {
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "microservices", integrationPattern: "", blocks: [], ...doc }, null, 2)}\n`);
   if (roadmap) await env.vault.seed("P/roadmap/roadmap.json", JSON.stringify(roadmap));
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const onroute = vi.fn();

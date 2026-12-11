@@ -24,7 +24,7 @@ async function setup(tab: string | null = null, seed: object[] = items()) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: seed }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const onroute = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };

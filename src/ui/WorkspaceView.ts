@@ -173,7 +173,7 @@ export class WorkspaceView extends ItemView {
         const store = await this.plugin.acquireStore(path);
         acquired = store;
         root = store.root;
-        project = new ProjectState(store);
+        project = new ProjectState(store, this.plugin.notifier);
         await project.reload();
         const loaded = project;
         stopWatching = store.watch(() => void loaded.reload().then(() => this.refreshTitle(loaded)));

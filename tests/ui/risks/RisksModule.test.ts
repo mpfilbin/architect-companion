@@ -20,7 +20,7 @@ async function setup(items: ArchitectureRisk[], tab: string | null = null) {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed("P/risks/risks.json", `${JSON.stringify({ items }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const onroute = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };

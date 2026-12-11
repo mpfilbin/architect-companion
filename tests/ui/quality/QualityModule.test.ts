@@ -18,7 +18,7 @@ async function setup(items = [newQualityItem("performance", "q1")], tab: string 
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ items, tradeoffs: [] }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const onroute = vi.fn();
   const plugin = { settings: { collapsedTradeoffs }, saveSettings: vi.fn(async () => {}) };

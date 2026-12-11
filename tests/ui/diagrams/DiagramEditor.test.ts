@@ -30,7 +30,7 @@ async function setup(file = "flow.puml", source = SOURCE, layout: "beside" | "be
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(`P/diagrams/${file}`, source);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const doc = await project.store.readDiagram(file);
   const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: enc("<svg/>") }));
