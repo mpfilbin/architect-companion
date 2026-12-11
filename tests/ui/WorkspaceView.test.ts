@@ -22,6 +22,7 @@ function plugin(app: any) {
     forgetProject: vi.fn(async () => {}),
     clearRecentProjects: vi.fn(async () => {}),
     openProject: vi.fn(async () => {}),
+    findProjects: vi.fn(async () => []),
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,

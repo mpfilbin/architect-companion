@@ -4,6 +4,8 @@ import { availableCharacteristics, newQualityItem } from "./domain/quality";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
+import { VaultFileSystem } from "./infrastructure/obsidian/VaultFileSystem";
+import type { ProjectRef } from "./domain/project-ref";
 import { findProjects } from "./storage/discovery";
 import { KrokiClient } from "./services/kroki";
 import { isKrokiHostTrusted } from "./services/kroki-trust";
@@ -25,7 +27,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
   kroki = new KrokiClient(() => ({ url: this.settings.kroki.url, enabled: this.settings.kroki.enabled && isKrokiHostTrusted(this.app, this.settings.kroki.url) }));
 
-  stencils = new StencilStore(this.app, () => this.settings.stencilFolder);
+  /** The vault, behind the `FileSystem` port. */
+  private readonly files = new VaultFileSystem(this.app);
+
+  stencils = new StencilStore(this.files, () => this.settings.stencilFolder);
 
   private stores!: StoreRegistry;
 
@@ -152,8 +157,12 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     }).open();
   }
 
+  findProjects(): Promise<ProjectRef[]> {
+    return findProjects(this.files);
+  }
+
   async chooseProject(): Promise<void> {
-    const projects = await findProjects(this.app.vault);
+    const projects = await this.findProjects();
     if (projects.length === 0) {
       new Notice("No Architect Companion projects in this vault yet");
       return;

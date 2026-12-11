@@ -3,7 +3,7 @@
   import { normalizePath } from "obsidian";
   import { onMount } from "svelte";
   import { PROJECT_FILES } from "../storage/paths";
-  import { findProjects, type ProjectRef } from "../storage/discovery";
+  import type { ProjectRef } from "../domain/project-ref";
   import Icon from "./components/Icon.svelte";
   import type { WorkspaceHost } from "./host";
   import { FolderSuggestModal } from "./modals/FolderSuggestModal";
@@ -17,7 +17,7 @@
   let vaultProjects = $state<ProjectRef[]>([]);
 
   onMount(() => {
-    void findProjects(host.app.vault).then((found) => (vaultProjects = found));
+    void host.plugin.findProjects().then((found) => (vaultProjects = found));
   });
 
   function exists(path: string): boolean {

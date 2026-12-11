@@ -1,4 +1,3 @@
-import { normalizePath, type App, type TFile } from "obsidian";
 import {
   MAX_SHAPES_STENCIL_BYTES,
   MAX_SVG_BYTES,
@@ -19,8 +18,9 @@ import {
   type StencilItem,
   type StencilView,
 } from "../domain/stencils";
+import { normalizePath } from "../kernel/normalize-path";
+import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import { pathTaken } from "./path-taken";
-import { trashOrThrow } from "./trash";
 import { overBytes } from "../domain/encoding";
 
 /** `pair` links the picture and the shapes item that are two versions of one library item. */
@@ -51,12 +51,12 @@ function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-async function ensureFolder(app: App, path: string): Promise<void> {
-  if (app.vault.getFolderByPath(path)) return;
+async function ensureFolder(files: FileSystem, path: string): Promise<void> {
+  if (files.isFolder(path)) return;
   try {
-    await app.vault.createFolder(path);
+    await files.createFolder(path);
   } catch (error) {
-    if (!app.vault.getFolderByPath(path)) throw error;
+    if (!files.isFolder(path)) throw error;
   }
 }
 
@@ -68,7 +68,7 @@ export class StencilStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
-    private readonly app: App,
+    private readonly files: FileSystem,
     private readonly folder: () => string,
   ) {}
 
@@ -86,14 +86,14 @@ export class StencilStore {
   }
 
   /** The valid group files directly inside the folder; where two share a group name, the first by path wins. */
-  private async load(root: string): Promise<{ file: TFile; group: StencilGroup }[]> {
-    const files = this.app.vault
-      .getFiles()
+  private async load(root: string): Promise<{ file: FileEntry; group: StencilGroup }[]> {
+    const files = this.files
+      .files()
       .filter((file) => file.path.startsWith(`${root}/`) && !file.path.slice(root.length + 1).includes("/") && file.path.endsWith(GROUP_FILE_SUFFIX))
       .sort((a, b) => a.path.localeCompare(b.path));
-    const found: { file: TFile; group: StencilGroup }[] = [];
+    const found: { file: FileEntry; group: StencilGroup }[] = [];
     for (const file of files) {
-      const group = parseGroup(await this.app.vault.cachedRead(file));
+      const group = parseGroup(await this.files.readText(file.path));
       if (group && !found.some((entry) => entry.group.name === group.name)) found.push({ file, group });
     }
     return found;
@@ -148,17 +148,17 @@ export class StencilStore {
       if (!existing) {
         const created = change(null);
         if (!created) return;
-        await ensureFolder(this.app, root);
-        const fileName = groupFileName(created.name, (name) => pathTaken(this.app.vault, `${root}/${name}`));
-        await this.app.vault.create(`${root}/${fileName}`, serializeGroup(created));
+        await ensureFolder(this.files, root);
+        const fileName = groupFileName(created.name, (name) => pathTaken(this.files, `${root}/${name}`));
+        await this.files.create(`${root}/${fileName}`, serializeGroup(created));
         return;
       }
       const next = change(existing.group);
       if (!next) {
-        await trashOrThrow(this.app, existing.file);
+        await this.files.trash(existing.file.path);
         return;
       }
-      await this.app.vault.process(existing.file, (text) => {
+      await this.files.update(existing.file.path, (text) => {
         const live = parseGroup(text);
         if (!live) throw new Error("That stencil file changed; try again");
         if (unreadableItemCount(text) > 0) throw new Error(UNREADABLE_ENTRIES);
@@ -238,7 +238,7 @@ export class StencilStore {
       if (!entry) throw new Error("Group not found");
       if (clean === name) return;
       if (entries.some((candidate) => candidate.group.name === clean)) throw taken(clean);
-      await this.app.vault.process(entry.file, (text) => {
+      await this.files.update(entry.file.path, (text) => {
         const live = parseGroup(text);
         if (!live) throw new Error("That stencil file changed; try again");
         if (unreadableItemCount(text) > 0) throw new Error(UNREADABLE_ENTRIES);
@@ -263,11 +263,8 @@ export class StencilStore {
         return false;
       }
     };
-    const refs = (["create", "modify", "delete", "rename"] as const).map((event) =>
-      this.app.vault.on(event as "create", (file: { path: string }, oldPath?: string) => {
-        if (inside(file.path) || inside(oldPath)) listener();
-      }),
-    );
-    return () => refs.forEach((ref) => this.app.vault.offref(ref));
+    return this.files.watch((change) => {
+      if (inside(change.path) || (change.type === "rename" && inside(change.oldPath))) listener();
+    });
   }
 }

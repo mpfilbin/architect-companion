@@ -3,6 +3,8 @@ import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
 import { parseJsonText } from "../domain/json-text";
+import { VaultFileSystem } from "../infrastructure/obsidian/VaultFileSystem";
+import type { FileSystem } from "../kernel/ports/FileSystem";
 import { pathTaken } from "./path-taken";
 import { trashOrThrow } from "./trash";
 import { keepUnknownFields } from "../domain/preserve";
@@ -268,8 +270,12 @@ export class ProjectStore {
   private readonly unreadable = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
 
+  /** The vault through the `FileSystem` port; the rest of this class moves onto it in the next step of Phase 1. */
+  private readonly files: FileSystem;
+
   private constructor(private readonly app: App, root: string) {
     this.root = assertProjectRoot(root);
+    this.files = new VaultFileSystem(app);
   }
 
   static async open(app: App, root: string): Promise<ProjectStore> {
@@ -284,7 +290,7 @@ export class ProjectStore {
     if (!trimmed) throw new Error("Project name is required");
     const parent = normalizePath(parentPath || "/");
     const root = parent === "/" ? slugify(trimmed) : `${parent}/${slugify(trimmed)}`;
-    if (pathTaken(app.vault, root)) {
+    if (pathTaken(new VaultFileSystem(app), root)) {
       throw new Error("A folder with that name already exists in the chosen location");
     }
     const store = new ProjectStore(app, root);
@@ -414,7 +420,7 @@ export class ProjectStore {
     if (!fileName) {
       id = nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]);
       fileName = adrFileName(id, title);
-      if (pathTaken(this.app.vault, decisionPath(this.root, fileName))) {
+      if (pathTaken(this.files, decisionPath(this.root, fileName))) {
         throw new Error("A decision with that file name already exists");
       }
     }
@@ -490,7 +496,7 @@ export class ProjectStore {
     return this.serialize(async () => {
       if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
       this.requireFolder("diagrams", folder);
-      const fileName = joinPath(folder, diagramFileName(title, type, (name) => pathTaken(this.app.vault, projectPath(this.root, `diagrams/${joinPath(folder, name)}`))));
+      const fileName = joinPath(folder, diagramFileName(title, type, (name) => pathTaken(this.files, projectPath(this.root, `diagrams/${joinPath(folder, name)}`))));
       await this.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
       await this.touchMeta();
       return this.readDiagram(fileName);
@@ -632,7 +638,7 @@ export class ProjectStore {
     if (name === baseName(fileName)) return fileName;
     const target = joinPath(folderOf(fileName), name);
     const path = projectPath(this.root, `${module}/${target}`);
-    if (pathTaken(this.app.vault, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
+    if (pathTaken(this.files, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
     await this.app.fileManager.renameFile(file, path);
     await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
@@ -644,7 +650,7 @@ export class ProjectStore {
     if (folderOf(fileName) === folder) return fileName;
     const target = joinPath(folder, baseName(fileName));
     const path = projectPath(this.root, `${module}/${target}`);
-    if (pathTaken(this.app.vault, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
+    if (pathTaken(this.files, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
     await this.app.fileManager.renameFile(file, path);
     await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
@@ -694,7 +700,7 @@ export class ProjectStore {
   createSketch(title: string, folder = ""): Promise<SketchDoc> {
     return this.serialize(async () => {
       this.requireFolder("sketches", folder);
-      const fileName = joinPath(folder, sketchFileName(title, (name) => pathTaken(this.app.vault, projectPath(this.root, `sketches/${joinPath(folder, name)}`))));
+      const fileName = joinPath(folder, sketchFileName(title, (name) => pathTaken(this.files, projectPath(this.root, `sketches/${joinPath(folder, name)}`))));
       await this.writeText(`sketches/${fileName}`, "{}\n");
       await this.touchMeta();
       return this.readSketch(fileName);
@@ -916,7 +922,7 @@ export class ProjectStore {
       const directory = folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER;
       // The index's own name counts as taken even before the index exists (case-insensitively, as on macOS/Windows).
       const taken = (candidate: string) =>
-        `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || pathTaken(this.app.vault, projectPath(this.root, `${directory}/${candidate}`));
+        `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || pathTaken(this.files, projectPath(this.root, `${directory}/${candidate}`));
       const name = noteFileName(title, taken);
       await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), stringifyYaml));
       await this.touchMeta();
@@ -936,7 +942,7 @@ export class ProjectStore {
       const name = noteFileName(title, () => false);
       if (name === file.name) return path;
       const target = joinPath(folderOf(file.path), name);
-      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.app.vault, target, file.path)) {
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.files, target, file.path)) {
         throw new Error(`A note named ${name} already exists in that folder`);
       }
       return this.relocateNote(file, target);
@@ -950,7 +956,7 @@ export class ProjectStore {
       this.requireFolder("notes", folder);
       const target = `${projectPath(this.root, folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER)}/${file.name}`;
       if (target === file.path) return path;
-      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.app.vault, target, file.path)) {
+      if (target.toLowerCase() === this.indexPath().toLowerCase() || pathTaken(this.files, target, file.path)) {
         throw new Error(`That folder already has a file named ${file.name}`);
       }
       return this.relocateNote(file, target);

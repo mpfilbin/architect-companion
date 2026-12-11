@@ -1,5 +1,6 @@
 import type { ArchitectCompanionSettings } from "./settings";
 import type { KrokiClient } from "./services/kroki";
+import type { ProjectRef } from "./domain/project-ref";
 import type { ProjectStore } from "./storage/ProjectStore";
 import type { StencilStore } from "./storage/StencilStore";
 
@@ -10,6 +11,8 @@ export interface ArchitectCompanionPluginLike {
   rememberProject(path: string, name: string): Promise<void>;
   forgetProject(path: string): Promise<void>;
   clearRecentProjects(): Promise<void>;
+  /** Every project in the vault, sorted by path. */
+  findProjects(): Promise<ProjectRef[]>;
   /** Shows the project in the active workspace tab, or a new one. */
   openProject(path: string): Promise<void>;
   /** A shared store for the project at `path` (one per root). Pair every acquire with a release. */

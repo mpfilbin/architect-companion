@@ -1,5 +1,5 @@
 import { FuzzySuggestModal, type App } from "obsidian";
-import type { ProjectRef } from "../../storage/discovery";
+import type { ProjectRef } from "../../domain/project-ref";
 
 export class ProjectSuggestModal extends FuzzySuggestModal<ProjectRef> {
   constructor(app: App, private readonly projects: ProjectRef[], private readonly onChoose: (project: ProjectRef) => void) {
