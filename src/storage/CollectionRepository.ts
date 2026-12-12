@@ -1,4 +1,4 @@
-import { removeById, replaceById } from "../domain/collections";
+import { moveById, removeById, replaceById } from "../domain/collections";
 import type { ProjectCore } from "./ProjectCore";
 
 /** What differs between the lists a project keeps in JSON files: where one is, what saving it checks, how it is numbered. */
@@ -72,6 +72,14 @@ export class CollectionRepository<Doc, Item extends { id: string }> {
     return this.core.serialize(async () => {
       await this.core.updateDoc<Doc>(spec.file, spec.normalize, (d) => (spec.remove ? spec.remove(d, id) : spec.withList(d, removeById(spec.list(d), id))));
       if (spec.retiresIds) await this.core.retire(id);
+    });
+  }
+
+  /** Puts an item at `toIndex`. The order of the list is the order the app shows, so this is the only write. */
+  move(id: string, toIndex: number): Promise<void> {
+    const { spec } = this;
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<Doc>(spec.file, spec.normalize, (d) => spec.withList(d, moveById(spec.list(d), id, toIndex)));
     });
   }
 }
