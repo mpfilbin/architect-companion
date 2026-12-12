@@ -5,16 +5,13 @@ import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";
 import { pathTaken } from "./path-taken";
+import { CollectionRepository } from "./CollectionRepository";
+import * as collections from "./collections";
 import { ProjectCore, type FolderModule, type StoreProblem } from "./ProjectCore";
 import { NEWER_FORMAT, NOT_A_PROJECT, cannotSave, ensureFolder, json } from "./project-format";
 
 export { NEWER_FORMAT, NOT_A_PROJECT };
 export type { FolderModule, StoreProblem };
-import { blankPrinciple } from "../domain/principles";
-import { blankChangeRequest } from "../domain/change-requests";
-import { blankReview } from "../domain/reviews";
-import { blankTransition, blankWorkPackage } from "../domain/roadmap";
-import { blankStakeholder } from "../domain/stakeholders";
 import {
   diagramExtension,
   diagramFileName,
@@ -65,8 +62,6 @@ import {
   normalizeRequirements,
   normalizeRisks,
 } from "../domain/normalize";
-import { blankRequirement } from "../domain/requirements";
-import { blankRisk } from "../domain/risks";
 import { renamedFileName, slugify } from "../domain/slug";
 import { inReport, withReportChoice, withReportFolderRenamed, withReportMoves, withReportRemoved, type ReportKind } from "../domain/report-inclusion";
 import {
@@ -142,25 +137,21 @@ const NOT_A_DECISION = /^(readme|index|template)\.md$|^_/i;
 /** Characters that end a note's name inside a [[wikilink]]. */
 const CANNOT_BE_LINKED = /[#^[\]|]/;
 
-/**
- * `id` if no item in `items` has it and no deleted item had it, otherwise the same prefix with the next free number
- * (blankRequirement/blankRisk rule, skipping deleted ones).
- */
-function freeId<T extends { id: string }>(id: string, items: T[], next: (items: T[]) => string, retired: ReadonlySet<string>): string {
-  const taken = (candidate: string) => retired.has(candidate) || items.some((existing) => existing.id === candidate);
-  if (!taken(id)) return id;
-  const prefix = id.split("-")[0];
-  const digits = next(items).split("-")[1];
-  let number = Number.parseInt(digits, 10);
-  while (taken(`${prefix}-${String(number).padStart(digits.length, "0")}`)) number += 1;
-  return `${prefix}-${String(number).padStart(digits.length, "0")}`;
-}
 
 
 /** Reads and writes one project folder through the vault API (the app's project-store.ts). */
 export class ProjectStore {
   readonly root: string;
   readonly core: ProjectCore;
+  private readonly principles: CollectionRepository<PrinciplesDoc, Principle>;
+  private readonly requirements: CollectionRepository<RequirementsDoc, Requirement>;
+  private readonly risks: CollectionRepository<RisksDoc, ArchitectureRisk>;
+  private readonly stakeholders: CollectionRepository<StakeholdersDoc, Stakeholder>;
+  private readonly reviews: CollectionRepository<ReviewsDoc, ComplianceReview>;
+  private readonly changeRequests: CollectionRepository<ChangeRequestsDoc, ChangeRequest>;
+  private readonly workPackages: CollectionRepository<RoadmapDoc, WorkPackage>;
+  private readonly transitions: CollectionRepository<RoadmapDoc, Transition>;
+  private readonly qualityItems: CollectionRepository<QualityDoc, QualityItem>;
   private readonly files: FileSystem;
   private readonly parseYaml = (text: string): unknown => this.vault.yaml.parse(text);
   private readonly stringifyYaml = (value: unknown): string => this.vault.yaml.stringify(value);
@@ -169,6 +160,15 @@ export class ProjectStore {
     this.root = assertProjectRoot(root);
     this.files = vault.files;
     this.core = new ProjectCore(vault.files, this.root);
+    this.principles = new CollectionRepository(this.core, collections.principles);
+    this.requirements = new CollectionRepository(this.core, collections.requirements);
+    this.risks = new CollectionRepository(this.core, collections.risks);
+    this.stakeholders = new CollectionRepository(this.core, collections.stakeholders);
+    this.reviews = new CollectionRepository(this.core, collections.reviews);
+    this.changeRequests = new CollectionRepository(this.core, collections.changeRequests);
+    this.workPackages = new CollectionRepository(this.core, collections.workPackages);
+    this.transitions = new CollectionRepository(this.core, collections.transitions);
+    this.qualityItems = new CollectionRepository(this.core, collections.qualityItems);
   }
 
   static async open(vault: Vault, root: string): Promise<ProjectStore> {
@@ -996,140 +996,57 @@ export class ProjectStore {
 
   /** Saves a principle by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertPrinciple(item: Principle, options: { isNew?: boolean } = {}): Promise<Principle> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Principle name is required");
-      if (!item.statement.trim()) throw new Error("Principle statement is required");
-      let saved = item;
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankPrinciple(items).id, retired) };
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.principles.upsert(item, options);
+  }
+
+  deletePrinciple(id: string): Promise<void> {
+    return this.principles.delete(id);
   }
 
   /** Saves a compliance review by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertReview(item: ComplianceReview, options: { isNew?: boolean } = {}): Promise<ComplianceReview> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Review name is required");
-      let saved: ComplianceReview = {
-        ...item,
-        name: item.name.trim(),
-        date: item.date.trim(),
-        reviewer: item.reviewer.trim(),
-        // The outcome only means something once the review is done.
-        outcome: item.status === "done" ? item.outcome : "not-assessed",
-      };
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankReview(items).id, retired) };
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.reviews.upsert(item, options);
   }
 
   deleteReview(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => ({ items: removeById(d.items, id) }));
-      await this.core.retire(id);
-    });
+    return this.reviews.delete(id);
   }
 
   /** Saves a change request by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertChangeRequest(item: ChangeRequest, options: { isNew?: boolean } = {}): Promise<ChangeRequest> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Change request name is required");
-      let saved: ChangeRequest = { ...item, name: item.name.trim(), source: item.source.trim(), raisedOn: item.raisedOn.trim() };
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankChangeRequest(items).id, retired) };
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.changeRequests.upsert(item, options);
   }
 
   deleteChangeRequest(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => ({ items: removeById(d.items, id) }));
-      await this.core.retire(id);
-    });
+    return this.changeRequests.delete(id);
   }
 
   /** Saves a stakeholder by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertStakeholder(item: Stakeholder, options: { isNew?: boolean } = {}): Promise<Stakeholder> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Stakeholder name is required");
-      let saved = item;
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankStakeholder(items).id, retired) };
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.stakeholders.upsert(item, options);
   }
 
   deleteStakeholder(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
-      await this.core.retire(id);
-    });
+    return this.stakeholders.delete(id);
   }
 
   /** Saves a work package by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertWorkPackage(item: WorkPackage, options: { isNew?: boolean } = {}): Promise<WorkPackage> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Work package name is required");
-      let saved = item;
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
-        if (options.isNew) saved = { ...item, id: freeId(item.id, d.workPackages, (items) => blankWorkPackage(items).id, retired) };
-        saved = {
-          ...saved,
-          name: saved.name.trim(),
-          owner: saved.owner.trim(),
-          dependsOn: saved.dependsOn.filter((id) => id !== saved.id),
-        };
-        return { ...d, workPackages: replaceById(d.workPackages, saved) };
-      });
-      return doc.workPackages.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.workPackages.upsert(item, options);
   }
 
   deleteWorkPackage(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, workPackages: removeById(d.workPackages, id) }));
-      await this.core.retire(id);
-    });
+    return this.workPackages.delete(id);
   }
 
   /** Saves a transition by id; a new one goes last in the order. */
   upsertTransition(item: Transition, options: { isNew?: boolean } = {}): Promise<Transition> {
-    return this.core.serialize(async () => {
-      if (!item.name.trim()) throw new Error("Transition name is required");
-      let saved = { ...item, name: item.name.trim(), timing: item.timing.trim() };
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
-        if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.transitions, (items) => blankTransition(items).id, retired) };
-        return { ...d, transitions: replaceById(d.transitions, saved) };
-      });
-      return doc.transitions.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.transitions.upsert(item, options);
   }
 
   /** Removes a transition; its work packages become unscheduled. */
   deleteTransition(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({
-        ...d,
-        transitions: removeById(d.transitions, id),
-        workPackages: d.workPackages.map((item) => (item.transitionId === id ? { ...item, transitionId: "" } : item)),
-      }));
-      await this.core.retire(id);
-    });
+    return this.transitions.delete(id);
   }
 
   moveTransition(id: string, toIndex: number): Promise<void> {
@@ -1138,63 +1055,38 @@ export class ProjectStore {
     });
   }
 
-  /** Saves the project's vision and scope, the one document in vision/vision.json. */
-  saveVision(doc: VisionDoc): Promise<VisionDoc> {
-    return this.core.serialize(() => this.core.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
-  }
-
-  deletePrinciple(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => ({ items: removeById(d.items, id) }));
-      await this.core.retire(id);
-    });
-  }
-
   /**
    * Saves a requirement by id. With `isNew`, an id already taken on disk (another tab or a sync got there first)
    * is renumbered instead of overwriting that item; the returned item carries the id actually stored.
    */
   upsertRequirement(item: Requirement, options: { isNew?: boolean } = {}): Promise<Requirement> {
-    return this.core.serialize(async () => {
-      if (!item.statement.trim()) throw new Error("Requirement statement is required");
-      let saved = item;
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
-        if (options.isNew) {
-          saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id, retired) };
-        }
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
+    return this.requirements.upsert(item, options);
   }
 
   deleteRequirement(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
-        items: removeById(d.items, id),
-      }));
-      await this.core.retire(id);
-    });
+    return this.requirements.delete(id);
   }
 
   upsertQualityItem(item: QualityItem): Promise<QualityItem> {
-    return this.core.serialize(async () => {
-      const doc = await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
-        ...d,
-        items: replaceById(d.items, item),
-      }));
-      return doc.items.find((existing) => existing.id === item.id) ?? item;
-    });
+    return this.qualityItems.upsert(item);
   }
 
   deleteQualityItem(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
-        ...d,
-        items: removeById(d.items, id),
-      }));
-    });
+    return this.qualityItems.delete(id);
+  }
+
+  /** Saves a risk by id; `isNew` renumbers a taken id, as for upsertRequirement. */
+  upsertRisk(risk: ArchitectureRisk, options: { isNew?: boolean } = {}): Promise<ArchitectureRisk> {
+    return this.risks.upsert(risk, options);
+  }
+
+  deleteRisk(id: string): Promise<void> {
+    return this.risks.delete(id);
+  }
+
+  /** Saves the project's vision and scope, the one document in vision/vision.json. */
+  saveVision(doc: VisionDoc): Promise<VisionDoc> {
+    return this.core.serialize(() => this.core.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
   }
 
   /** Moves a characteristic to `toIndex` in the ranking. The list order is the rank, so this is the only write. */
@@ -1218,27 +1110,6 @@ export class ProjectStore {
         return { ...d, tradeoffs: [...others, saved] };
       });
       return saved;
-    });
-  }
-
-  /** Saves a risk by id; `isNew` renumbers a taken id, as for upsertRequirement. */
-  upsertRisk(risk: ArchitectureRisk, options: { isNew?: boolean } = {}): Promise<ArchitectureRisk> {
-    return this.core.serialize(async () => {
-      if (!risk.name.trim()) throw new Error("Risk name is required");
-      let saved = risk;
-      const retired = await this.core.retiredIds();
-      const doc = await this.core.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
-        if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id, retired) };
-        return { items: replaceById(d.items, saved) };
-      });
-      return doc.items.find((existing) => existing.id === saved.id) ?? saved;
-    });
-  }
-
-  deleteRisk(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
-      await this.core.retire(id);
     });
   }
 
