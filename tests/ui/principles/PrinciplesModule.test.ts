@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { blankPrinciple } from "../../../src/domain/principles";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { navigationContext } from "../../../src/ui/navigation";
+import { uiPortsContext } from "../../../src/ui/ports";
 import PrincipleEditor from "../../../src/ui/principles/PrincipleEditor.svelte";
 import PrinciplesModule from "../../../src/ui/principles/PrinciplesModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { expectFieldsHelped } from "../../support/field-help";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
@@ -22,23 +25,26 @@ async function project(items: unknown[]) {
   await seedProject(env.vault, "P");
   if (items.length) await env.vault.seed(FILE, JSON.stringify({ items }));
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const saved = () => JSON.parse(env.vault.text(FILE)!).items;
-  return { env, state, host, saved };
+  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
+  return { env, state, host, saved, notifier, dialogs, context };
 }
 
 async function module(items: unknown[]) {
-  const { state, host } = await project(items);
+  const { state, host, context } = await project(items);
   const onroute = vi.fn();
-  return { onroute, target: render(PrinciplesModule, { host, project: state, item: null, onroute }) };
+  return { onroute, target: render(PrinciplesModule, { host, project: state, item: null, onroute }, context()) };
 }
 
 async function editor(id: string, items: unknown[] = [existing()], navigate = vi.fn()) {
   const env = await project(items);
   const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
-  const target = render(PrincipleEditor, props, navigationContext(navigate));
+  const target = render(PrincipleEditor, props, env.context(navigationContext(navigate)));
   const type = (selector: string, value: string) => {
     const el = target.querySelector<HTMLInputElement>(selector)!;
     el.value = value;
@@ -131,8 +137,8 @@ describe("The principle editor", () => {
       });
 
       it("says it was saved", async () => {
-        await created();
-        expect(notices).toContain("Principle saved");
+        const loaded = await created();
+        expect(loaded.notifier.messages).toContain("Principle saved");
       });
     });
   });
@@ -225,14 +231,12 @@ describe("The principle editor", () => {
     };
 
     it("asks first", async () => {
-      await deleted();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this principle?");
+      expect((await deleted()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this principle?", confirmText: "Delete" });
     });
 
     describe("and confirmed", () => {
       const confirmed = async () => {
         const loaded = await deleted();
-        await settingNamed("Delete").buttons[1].click();
         await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
         return loaded;
       };
@@ -243,6 +247,24 @@ describe("The principle editor", () => {
 
       it("removes the principle", async () => {
         expect((await confirmed()).saved()).toEqual([]);
+      });
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const loaded = await editor("PRN-001");
+        loaded.dialogs.confirmAnswer = false;
+        click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+        await vi.waitFor(() => expect(loaded.dialogs.confirmations).toHaveLength(1));
+        return loaded;
+      };
+
+      it("keeps the principle", async () => {
+        expect((await declined()).saved()).toHaveLength(1);
+      });
+
+      it("keeps the editor open", async () => {
+        expect((await declined()).props.onclose).not.toHaveBeenCalled();
       });
     });
   });

@@ -77,7 +77,6 @@
   "platform: ui/notes/NotePreview.svelte -> obsidian",
   "platform: ui/notes/NotesList.svelte -> obsidian",
   "platform: ui/obsidian-actions.ts -> obsidian",
-  "platform: ui/principles/PrincipleEditor.svelte -> obsidian",
   "platform: ui/quality/AddCharacteristicModal.ts -> obsidian",
   "platform: ui/quality/CharacteristicSuggest.ts -> obsidian",
   "platform: ui/quality/QualityEditor.svelte -> obsidian",

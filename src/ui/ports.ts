@@ -1,0 +1,33 @@
+import { getContext } from "svelte";
+import type { Dialogs } from "../kernel/ports/Dialogs";
+import type { Notifier } from "../kernel/ports/Notifier";
+
+/** What the screens may ask of the platform. Each screen reads only what it needs, through the accessors below. */
+export interface UiPorts {
+  notifier: Notifier;
+  dialogs: Dialogs;
+}
+
+const NOTIFIER = Symbol("ac-notifier");
+const DIALOGS = Symbol("ac-dialogs");
+
+/** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
+export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
+  return new Map([...extra, [NOTIFIER, ports.notifier], [DIALOGS, ports.dialogs]]);
+}
+
+function provided<T>(key: symbol, name: string): T {
+  const value = getContext<T | undefined>(key);
+  if (!value) throw new Error(`No ${name} was provided to this screen`);
+  return value;
+}
+
+/** Tells the user something briefly. Call during component setup. */
+export function useNotifier(): Notifier {
+  return provided<Notifier>(NOTIFIER, "notifier");
+}
+
+/** Asks the user to confirm. Call during component setup. */
+export function useDialogs(): Dialogs {
+  return provided<Dialogs>(DIALOGS, "dialogs");
+}
