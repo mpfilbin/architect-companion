@@ -1,8 +1,8 @@
-import { Notice } from "obsidian";
 import { SvelteSet } from "svelte/reactivity";
 import { writable, type Writable } from "svelte/store";
 import { errorText } from "../domain/errors";
 import { summarize } from "../domain/summary";
+import type { Notifier } from "../kernel/ports/Notifier";
 import type { ProjectSnapshot, ProjectSummary } from "../domain/types";
 import type { ProjectStore, StoreProblem } from "../storage/ProjectStore";
 
@@ -22,7 +22,10 @@ export class ProjectState {
   readonly closedFolders = { diagrams: new SvelteSet<string>(), sketches: new SvelteSet<string>(), notes: new SvelteSet<string>() };
   private readonly saves = new Set<Promise<unknown>>();
 
-  constructor(readonly store: ProjectStore) {}
+  constructor(
+    readonly store: ProjectStore,
+    private readonly notifier: Notifier,
+  ) {}
 
   /** Counts reloads, so a slow load that was started earlier cannot publish over a newer one. */
   private reloads = 0;
@@ -51,14 +54,14 @@ export class ProjectState {
     while (this.saves.size > 0) await Promise.all(this.saves);
   }
 
-  /** Runs a store operation; reloads on success. On failure shows a Notice and returns { ok: false }. */
+  /** Runs a store operation; reloads on success. On failure tells the user why and returns { ok: false }. */
   async run<T>(work: (store: ProjectStore) => Promise<T>): Promise<RunResult<T>> {
     try {
       const value = await work(this.store);
       await this.reload();
       return { ok: true, value };
     } catch (error) {
-      new Notice(errorText(error));
+      this.notifier.notify(errorText(error));
       return { ok: false };
     }
   }

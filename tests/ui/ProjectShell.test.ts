@@ -19,7 +19,7 @@ async function open(route: Route, files: Record<string, string> = {}, options: {
   const env = makeApp();
   await seedProject(env.vault, "P");
   for (const [path, text] of Object.entries(files)) await env.vault.seed(path, text);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const host = {
     app: env.app, plugin: options.plugin ?? {}, setProject: vi.fn(), persist: vi.fn(),

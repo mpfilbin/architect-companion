@@ -1,4 +1,6 @@
+import { ObsidianNotifier } from "../../src/infrastructure/obsidian/ObsidianNotifier";
 import { obsidianVault } from "../../src/infrastructure/obsidian/vault";
+import type { Notifier } from "../../src/kernel/ports/Notifier";
 import type { Vault } from "../../src/kernel/ports/Vault";
 import { App, TAbstractFile, TFile, TFolder, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 
@@ -197,10 +199,10 @@ export class FakeVault {
 }
 
 /**
- * A fake Obsidian app over an in-memory vault. `ports` are the real Obsidian adapters over it, for tests of code that
+ * A fake Obsidian app over an in-memory vault. `ports` and `notifier` are the real Obsidian adapters over it, for tests of code that
  * still needs the whole vault (ProjectStore until Phase 3 of the ports-and-adapters migration splits it).
  */
-export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; workspace: any; ports: Vault } {
+export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; workspace: any; ports: Vault; notifier: Notifier } {
   const vault = new FakeVault();
   const app = new App() as App & { vault: FakeVault };
   app.vault = vault;
@@ -266,7 +268,7 @@ export function makeApp(): { app: App & { vault: FakeVault }; vault: FakeVault; 
     },
   };
   app.workspace = workspace;
-  return { app, vault, workspace, ports: obsidianVault(app) };
+  return { app, vault, workspace, ports: obsidianVault(app), notifier: new ObsidianNotifier() };
 }
 
 /** Writes a minimal app-format project. */

@@ -1,6 +1,7 @@
 import type { ArchitectCompanionSettings } from "./settings";
 import type { KrokiClient } from "./services/kroki";
 import type { ProjectRef } from "./domain/project-ref";
+import type { Notifier } from "./kernel/ports/Notifier";
 import type { ProjectStore } from "./storage/ProjectStore";
 import type { StencilStore } from "./storage/StencilStore";
 
@@ -25,6 +26,8 @@ export interface ArchitectCompanionPluginLike {
   kroki: KrokiClient;
   /** The vault-wide stencil library. */
   stencils: StencilStore;
+  /** Tells the user something briefly. */
+  notifier: Notifier;
   /** Opens Obsidian's settings on this plugin's tab. */
   openSettings(): void;
 }

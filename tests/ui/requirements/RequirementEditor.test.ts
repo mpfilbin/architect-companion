@@ -23,7 +23,7 @@ async function setup(id: string, seed: { type: string; notes: string } | null = 
   await seedProject(env.vault, "P");
   await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, ...over }] }, null, 2)}\n`);
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id, seed, onclose: vi.fn(), onsaved: vi.fn() };
   return { env, project, props, target: render(RequirementEditor, props) };
@@ -232,7 +232,7 @@ describe("The requirement editor", () => {
       await seedProject(env.vault, "P");
       await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, linkedCharacteristics: ["q1"] }] }, null, 2)}\n`);
       await env.vault.seed("P/quality/characteristics.json", `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
-      const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+      const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
       await project.reload();
       const navigate = vi.fn();
       const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "REQ-001", seed: null, onclose: vi.fn(), onsaved: vi.fn() };

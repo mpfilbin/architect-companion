@@ -55,7 +55,7 @@ async function setup(initial = "{}\n", options: { licenseKey?: string; save?: ((
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, initial);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const doc = await project.store.readSketch("s.tldr");
   const stencils = new StencilStore(new InMemoryFileSystem(), () => "Stencils");

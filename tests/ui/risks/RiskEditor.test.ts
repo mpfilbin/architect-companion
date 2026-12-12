@@ -16,7 +16,7 @@ const FILE = "P/risks/risks.json";
 async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "", onclose: vi.fn(), onsaved: vi.fn() };
   return { env, props, target: render(RiskEditor, props) };

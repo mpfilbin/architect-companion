@@ -22,7 +22,7 @@ async function setup(item: string | null = null, tab: string | null = null, inde
   await env.vault.seed("P/notes/meetings/Sync.md", "# Sync\n");
   await env.vault.seed("Team/Weekly.md", "# Weekly\n");
   await env.vault.seed(INDEX_FILE, index);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const onroute = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), confirmLeave: async () => true };

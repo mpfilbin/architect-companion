@@ -109,6 +109,5 @@
   "platform: ui/sketches/react/mountSketch.tsx -> tldraw",
   "platform: ui/sketches/react/tldraw-css-text.ts -> tldraw/tldraw.css",
   "platform: ui/sketches/sketch-editor.ts -> obsidian",
-  "platform: ui/state.ts -> obsidian",
   "platform: ui/vision/StakeholderEditor.svelte -> obsidian"
 ]

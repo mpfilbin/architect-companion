@@ -18,7 +18,7 @@ async function setup(files: { blocks?: object[]; risks?: object[] } = {}) {
   await seedProject(env.vault, "P");
   await env.vault.seed("P/architecture/system.json", JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: files.blocks ?? [] }));
   if (files.risks) await env.vault.seed("P/risks/risks.json", JSON.stringify({ items: files.risks }));
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const onnavigate = vi.fn();
   const target = render(AdmModule, { project, onnavigate });

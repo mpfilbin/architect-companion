@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { get } from "svelte/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { notices, resetObsidianStandIn } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { ProjectState } from "../../src/ui/state";
+import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { makeApp, seedProject } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -12,7 +13,8 @@ async function open(name = "Project") {
   const env = makeApp();
   await seedProject(env.vault, "P", name);
   const store = await ProjectStore.open(env.ports, "P");
-  return { env, store, state: new ProjectState(store) };
+  const notifier = new RecordingNotifier();
+  return { env, store, notifier, state: new ProjectState(store, notifier) };
 }
 
 describe("The project state", () => {
@@ -86,18 +88,17 @@ describe("The project state", () => {
 
   describe("when an action fails", () => {
     const failed = async () => {
-      const { state } = await open();
+      const { state, notifier } = await open();
       await state.reload();
-      return state.run((store) => store.updateMeta("", ""));
+      return { result: await state.run((store) => store.updateMeta("", "")), notifier };
     };
 
     it("reports failure", async () => {
-      expect(await failed()).toEqual({ ok: false });
+      expect((await failed()).result).toEqual({ ok: false });
     });
 
     it("tells the user why", async () => {
-      await failed();
-      expect(notices).toContain("Project name is required");
+      expect((await failed()).notifier.messages).toEqual(["Project name is required"]);
     });
   });
 

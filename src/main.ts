@@ -4,6 +4,7 @@ import { availableCharacteristics, newQualityItem } from "./domain/quality";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import { addRecent, mergeSettings, removeRecent, type ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
+import { ObsidianNotifier } from "./infrastructure/obsidian/ObsidianNotifier";
 import { obsidianVault } from "./infrastructure/obsidian/vault";
 import type { ProjectRef } from "./domain/project-ref";
 import { findProjects } from "./storage/discovery";
@@ -30,6 +31,8 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   /** The vault, behind its ports. */
   private readonly vault = obsidianVault(this.app);
   private readonly files = this.vault.files;
+
+  readonly notifier = new ObsidianNotifier();
 
   stencils = new StencilStore(this.files, () => this.settings.stencilFolder);
 

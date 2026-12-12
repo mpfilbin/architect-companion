@@ -13,7 +13,7 @@ vi.mock("../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn()
 
 beforeEach(() => resetObsidianStandIn());
 
-function plugin(env: { ports: any }) {
+function plugin(env: { ports: any; notifier: any }) {
   const registry = new StoreRegistry(env.ports);
   return {
     settings: { recentProjects: [] as any[] },
@@ -23,6 +23,7 @@ function plugin(env: { ports: any }) {
     clearRecentProjects: vi.fn(async () => {}),
     openProject: vi.fn(async () => {}),
     findProjects: vi.fn(async () => []),
+    notifier: env.notifier,
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,

@@ -48,7 +48,7 @@ function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
 async function project() {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"));
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: undefined as never };
   return { env, state, host };
