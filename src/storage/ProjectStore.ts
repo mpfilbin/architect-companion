@@ -1,12 +1,13 @@
 import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, releaseSupersede, serializeAdr, today } from "../domain/adr";
-import { styleById } from "../domain/catalog";
-import { moveById, removeById, replaceById } from "../domain/collections";
 import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";
 import { pathTaken } from "./path-taken";
+import { ArchitectureRepository } from "./ArchitectureRepository";
 import { CollectionRepository } from "./CollectionRepository";
 import * as collections from "./collections";
+import { DocumentRepository } from "./DocumentRepository";
+import { QualityRepository } from "./QualityRepository";
 import { ProjectCore, type FolderModule, type StoreProblem } from "./ProjectCore";
 import { NEWER_FORMAT, NOT_A_PROJECT, cannotSave, ensureFolder, json } from "./project-format";
 
@@ -66,7 +67,6 @@ import { renamedFileName, slugify } from "../domain/slug";
 import { inReport, withReportChoice, withReportFolderRenamed, withReportMoves, withReportRemoved, type ReportKind } from "../domain/report-inclusion";
 import {
   BASE_SCHEMA_VERSION,
-  BUSINESS_FORMAT,
   SCHEMA_VERSION,
   type Adr,
   type ArchitectureDoc,
@@ -87,7 +87,6 @@ import {
   type ProjectMeta,
   type ReportSelection,
   type ProjectSnapshot,
-  type QualityDoc,
   type QualityItem,
   type Requirement,
   type RequirementsDoc,
@@ -151,7 +150,9 @@ export class ProjectStore {
   private readonly changeRequests: CollectionRepository<ChangeRequestsDoc, ChangeRequest>;
   private readonly workPackages: CollectionRepository<RoadmapDoc, WorkPackage>;
   private readonly transitions: CollectionRepository<RoadmapDoc, Transition>;
-  private readonly qualityItems: CollectionRepository<QualityDoc, QualityItem>;
+  private readonly quality: QualityRepository;
+  private readonly vision: DocumentRepository<VisionDoc>;
+  private readonly architecture: ArchitectureRepository;
   private readonly files: FileSystem;
   private readonly parseYaml = (text: string): unknown => this.vault.yaml.parse(text);
   private readonly stringifyYaml = (value: unknown): string => this.vault.yaml.stringify(value);
@@ -168,7 +169,9 @@ export class ProjectStore {
     this.changeRequests = new CollectionRepository(this.core, collections.changeRequests);
     this.workPackages = new CollectionRepository(this.core, collections.workPackages);
     this.transitions = new CollectionRepository(this.core, collections.transitions);
-    this.qualityItems = new CollectionRepository(this.core, collections.qualityItems);
+    this.quality = new QualityRepository(this.core);
+    this.vision = new DocumentRepository(this.core, PROJECT_FILES.vision, normalizeVision);
+    this.architecture = new ArchitectureRepository(this.core);
   }
 
   static async open(vault: Vault, root: string): Promise<ProjectStore> {
@@ -1049,12 +1052,6 @@ export class ProjectStore {
     return this.transitions.delete(id);
   }
 
-  moveTransition(id: string, toIndex: number): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, transitions: moveById(d.transitions, id, toIndex) }));
-    });
-  }
-
   /**
    * Saves a requirement by id. With `isNew`, an id already taken on disk (another tab or a sync got there first)
    * is renumbered instead of overwriting that item; the returned item carries the id actually stored.
@@ -1067,12 +1064,52 @@ export class ProjectStore {
     return this.requirements.delete(id);
   }
 
+  moveTransition(id: string, toIndex: number): Promise<void> {
+    return this.transitions.move(id, toIndex);
+  }
+
   upsertQualityItem(item: QualityItem): Promise<QualityItem> {
-    return this.qualityItems.upsert(item);
+    return this.quality.upsertItem(item);
   }
 
   deleteQualityItem(id: string): Promise<void> {
-    return this.qualityItems.delete(id);
+    return this.quality.deleteItem(id);
+  }
+
+  /** Moves a characteristic to `toIndex` in the ranking. The list order is the rank, so this is the only write. */
+  moveQualityItem(id: string, toIndex: number): Promise<void> {
+    return this.quality.moveItem(id, toIndex);
+  }
+
+  /** Trade-off notes are keyed by their (leftId, rightId) pair, as in the app; an existing note keeps its id. */
+  upsertTradeoff(note: TradeoffNote): Promise<TradeoffNote> {
+    return this.quality.upsertTradeoff(note);
+  }
+
+  /** Saves the project's vision and scope, the one document in vision/vision.json. */
+  saveVision(doc: VisionDoc): Promise<VisionDoc> {
+    return this.vision.update(() => normalizeVision(doc));
+  }
+
+  setPrimaryStyle(styleId: string): Promise<ArchitectureDoc> {
+    return this.architecture.setPrimaryStyle(styleId);
+  }
+
+  /** Records the style the system has today; empty clears it. */
+  setBaselineStyle(styleId: string): Promise<ArchitectureDoc> {
+    return this.architecture.setBaselineStyle(styleId);
+  }
+
+  setIntegrationPattern(value: string): Promise<ArchitectureDoc> {
+    return this.architecture.setIntegrationPattern(value);
+  }
+
+  upsertBlock(block: BuildingBlock): Promise<BuildingBlock> {
+    return this.architecture.upsertBlock(block);
+  }
+
+  removeBlock(id: string): Promise<void> {
+    return this.architecture.removeBlock(id);
   }
 
   /** Saves a risk by id; `isNew` renumbers a taken id, as for upsertRequirement. */
@@ -1082,92 +1119,6 @@ export class ProjectStore {
 
   deleteRisk(id: string): Promise<void> {
     return this.risks.delete(id);
-  }
-
-  /** Saves the project's vision and scope, the one document in vision/vision.json. */
-  saveVision(doc: VisionDoc): Promise<VisionDoc> {
-    return this.core.serialize(() => this.core.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
-  }
-
-  /** Moves a characteristic to `toIndex` in the ranking. The list order is the rank, so this is the only write. */
-  moveQualityItem(id: string, toIndex: number): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
-        ...d,
-        items: moveById(d.items, id, toIndex),
-      }));
-    });
-  }
-
-  /** Trade-off notes are keyed by their (leftId, rightId) pair, as in the app; an existing note keeps its id. */
-  upsertTradeoff(note: TradeoffNote): Promise<TradeoffNote> {
-    return this.core.serialize(async () => {
-      let saved = note;
-      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => {
-        const existing = d.tradeoffs.find((t) => t.leftId === note.leftId && t.rightId === note.rightId);
-        saved = { ...note, id: existing?.id ?? note.id };
-        const others = d.tradeoffs.filter((t) => !(t.leftId === note.leftId && t.rightId === note.rightId));
-        return { ...d, tradeoffs: [...others, saved] };
-      });
-      return saved;
-    });
-  }
-
-  setPrimaryStyle(styleId: string): Promise<ArchitectureDoc> {
-    return this.core.serialize(async () => {
-      if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
-      return this.updateArchitecture((d) => ({ ...d, primaryStyleId: styleId }));
-    });
-  }
-
-  /** Records the style the system has today; empty clears it. */
-  setBaselineStyle(styleId: string): Promise<ArchitectureDoc> {
-    return this.core.serialize(async () => {
-      if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
-      return this.updateArchitecture((d) => ({ ...d, baselineStyleId: styleId }));
-    });
-  }
-
-  setIntegrationPattern(value: string): Promise<ArchitectureDoc> {
-    return this.core.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
-  }
-
-  upsertBlock(block: BuildingBlock): Promise<BuildingBlock> {
-    return this.core.serialize(async () => {
-      const saved: BuildingBlock = {
-        ...block,
-        name: block.name.trim(),
-        responsibility: block.responsibility.trim(),
-        technology: block.technology.trim(),
-        change: block.change.trim(),
-        dependsOn: block.dependsOn.filter((id) => id !== block.id),
-      };
-      if (!saved.name) throw new Error("Block name is required");
-      // Older versions would erase a domain they do not know, so the project says it needs this one first.
-      const raised = saved.domain === "business" ? await this.core.requireFormat(BUSINESS_FORMAT) : null;
-      try {
-        const doc = await this.updateArchitecture((d) => ({ ...d, blocks: replaceById(d.blocks, saved) }));
-        return doc.blocks.find((existing) => existing.id === saved.id) ?? saved;
-      } catch (error) {
-        // The block was refused (an unreadable system.json, entries that would be dropped): do not leave the project
-        // stamped for a block it does not have, which older versions could then no longer edit.
-        if (raised !== null) await this.core.changeMeta((meta) => (meta.schemaVersion === BUSINESS_FORMAT ? { ...meta, schemaVersion: raised } : meta)).catch(() => undefined);
-        throw error;
-      }
-    });
-  }
-
-  removeBlock(id: string): Promise<void> {
-    return this.core.serialize(async () => {
-      await this.updateArchitecture((d) => ({
-        ...d,
-        blocks: removeById(d.blocks, id).map((b) => ({ ...b, dependsOn: b.dependsOn.filter((dep) => dep !== id) })),
-      }));
-    });
-  }
-
-  private updateArchitecture(mutate: (doc: ArchitectureDoc) => ArchitectureDoc): Promise<ArchitectureDoc> {
-    return this.core.updateDoc<ArchitectureDoc>(PROJECT_FILES.architecture, normalizeArchitecture, mutate);
   }
 
   private async writeScaffold(name: string, description: string): Promise<void> {
