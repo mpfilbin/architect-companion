@@ -1,4 +1,4 @@
-import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, releaseSupersede, serializeAdr, today } from "../domain/adr";
+import { today } from "../domain/adr";
 import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";
@@ -6,6 +6,7 @@ import { pathTaken } from "./path-taken";
 import { ArchitectureRepository } from "./ArchitectureRepository";
 import { CollectionRepository } from "./CollectionRepository";
 import * as collections from "./collections";
+import { DecisionRepository } from "./DecisionRepository";
 import { DocumentRepository } from "./DocumentRepository";
 import { QualityRepository } from "./QualityRepository";
 import { ProjectCore, type FolderModule, type StoreProblem } from "./ProjectCore";
@@ -99,11 +100,9 @@ import {
   PROJECT_FOLDERS,
   SKETCH_EXTENSION,
   assertProjectRoot,
-  decisionPath,
   projectPath,
 } from "./paths";
 
-const GONE = "That decision no longer exists";
 const DIAGRAM_INVALID = "Diagram file name is not valid";
 const DIAGRAM_GONE = "That diagram no longer exists";
 const SKETCH_INVALID = "Sketch file name is not valid";
@@ -130,8 +129,6 @@ function reportKindOf(module: FolderModule): ReportKind | null {
   return module === "diagrams" ? "diagram" : module === "sketches" ? "sketch" : null;
 }
 
-/** File names that sit in a decisions folder without being a decision. */
-const NOT_A_DECISION = /^(readme|index|template)\.md$|^_/i;
 
 /** Characters that end a note's name inside a [[wikilink]]. */
 const CANNOT_BE_LINKED = /[#^[\]|]/;
@@ -151,6 +148,7 @@ export class ProjectStore {
   private readonly workPackages: CollectionRepository<RoadmapDoc, WorkPackage>;
   private readonly transitions: CollectionRepository<RoadmapDoc, Transition>;
   private readonly quality: QualityRepository;
+  private readonly decisions: DecisionRepository;
   private readonly vision: DocumentRepository<VisionDoc>;
   private readonly architecture: ArchitectureRepository;
   private readonly files: FileSystem;
@@ -170,6 +168,7 @@ export class ProjectStore {
     this.workPackages = new CollectionRepository(this.core, collections.workPackages);
     this.transitions = new CollectionRepository(this.core, collections.transitions);
     this.quality = new QualityRepository(this.core);
+    this.decisions = new DecisionRepository(this.core, vault.yaml);
     this.vision = new DocumentRepository(this.core, PROJECT_FILES.vision, normalizeVision);
     this.architecture = new ArchitectureRepository(this.core);
   }
@@ -224,7 +223,7 @@ export class ProjectStore {
       this.core.readJson(PROJECT_FILES.quality, normalizeQuality),
       this.core.readJson(PROJECT_FILES.requirements, normalizeRequirements),
       this.core.readJson(PROJECT_FILES.risks, normalizeRisks),
-      this.listAdrs(),
+      this.decisions.list(),
     ]);
     const noteCount = await this.countNotes();
     return {
@@ -246,97 +245,28 @@ export class ProjectStore {
     };
   }
 
-  async listAdrs(): Promise<Adr[]> {
-    for (const key of [...this.core.problemMap.keys()]) {
-      if (key.startsWith("decisions/")) this.core.problemMap.delete(key);
-    }
-    // A README or index in the folder describes the decisions; it is not one, and saving it would restructure it.
-    const files = this.core.list("decisions", [".md"]).filter((file) => !NOT_A_DECISION.test(file.name));
-    const adrs = await Promise.all(
-      files.map(async (file) => {
-        const { adr, problem } = parseAdr(file.name, await this.files.readText(file.path), this.parseYaml);
-        if (problem) this.core.problemMap.set(`decisions/${file.name}`, problem);
-        return adr;
-      }),
-    );
-    return adrs.sort((a, b) => b.id.localeCompare(a.id));
+  listAdrs(): Promise<Adr[]> {
+    return this.decisions.list();
   }
 
-  async readAdr(fileName: string): Promise<Adr> {
-    const file = this.files.file(decisionPath(this.root, fileName));
-    if (!file) throw new Error(GONE);
-    return parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
+  readAdr(fileName: string): Promise<Adr> {
+    return this.decisions.read(fileName);
   }
 
   saveAdr(input: Adr): Promise<Adr> {
-    return this.core.serialize(() => this.doSaveAdr(input));
+    return this.decisions.save(input);
   }
 
   deleteAdr(fileName: string): Promise<void> {
-    return this.core.serialize(() => this.doDeleteAdr(fileName));
+    return this.decisions.delete(fileName);
+  }
+
+  adrFile(fileName: string): FileEntry | null {
+    return this.decisions.file(fileName);
   }
 
   updateMeta(name: string, description: string): Promise<ProjectMeta> {
     return this.core.serialize(() => this.doUpdateMeta(name, description));
-  }
-
-  private async doSaveAdr(input: Adr): Promise<Adr> {
-    await this.core.assertKnownFormat();
-    const title = input.title.trim();
-    if (!title) throw new Error("Decision title is required");
-    const existing = await this.listAdrs();
-    let fileName = input.fileName;
-    let id = input.id;
-    if (!fileName) {
-      id = nextAdrId([...existing, ...[...(await this.core.retiredIds())].map((retired) => ({ id: retired }))]);
-      fileName = adrFileName(id, title);
-      if (pathTaken(this.files, decisionPath(this.root, fileName))) {
-        throw new Error("A decision with that file name already exists");
-      }
-    }
-    const adrPath = decisionPath(this.root, fileName);
-    // An open decision whose file was deleted meanwhile is not brought back by its editor's save.
-    if (input.fileName && !this.files.file(adrPath)) throw new Error(GONE);
-    const adr: Adr = {
-      ...input,
-      fileName,
-      // A decision whose file name carries no number is numbered now, so that links to it are unambiguous.
-      id: id || adrIdFromFileName(fileName) || nextAdrId([...existing, ...[...(await this.core.retiredIds())].map((retired) => ({ id: retired }))]),
-      title,
-      status: ADR_STATUSES.includes(input.status) ? input.status : "proposed",
-      date: input.date || today(),
-      tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
-    };
-    const text = serializeAdr(adr, this.stringifyYaml);
-    await this.core.writeText(`decisions/${fileName}`, text);
-    const previous = existing.find((item) => item.fileName === fileName);
-    await this.rewriteDecision(releaseSupersede(previous, adr, existing));
-    await this.rewriteDecision(applySupersede(adr, existing));
-    await this.core.touchMeta();
-    return parseAdr(fileName, text, this.parseYaml).adr;
-  }
-
-  /**
-   * Writes another decision back after a supersede changed it. Never one whose frontmatter could not be parsed (that
-   * would discard it), nor one that was deleted meanwhile (writing it would bring it back).
-   */
-  private async rewriteDecision(adr: Adr | null): Promise<void> {
-    if (!adr || this.core.problemMap.has(`decisions/${adr.fileName}`)) return;
-    if (!this.files.file(decisionPath(this.root, adr.fileName))) return;
-    await this.core.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, this.stringifyYaml));
-  }
-
-  private async doDeleteAdr(fileName: string): Promise<void> {
-    await this.core.assertKnownFormat();
-    const file = this.files.file(decisionPath(this.root, fileName));
-    if (!file) throw new Error(GONE);
-    const deleted = parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
-    const others = (await this.listAdrs()).filter((item) => item.fileName !== fileName);
-    await this.files.trash(file.path);
-    // What it superseded is no longer superseded by it.
-    await this.rewriteDecision(releaseSupersede(deleted, null, others));
-    if (deleted.id) await this.core.retire(deleted.id);
-    await this.core.touchMeta();
   }
 
   private async doUpdateMeta(name: string, description: string): Promise<ProjectMeta> {
@@ -967,14 +897,6 @@ export class ProjectStore {
   private diagramInfo(file: FileEntry): DiagramInfo {
     const fileName = this.core.pathUnder("diagrams", file);
     return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.mtime };
-  }
-
-  adrFile(fileName: string): FileEntry | null {
-    try {
-      return this.files.file(decisionPath(this.root, fileName));
-    } catch {
-      return null;
-    }
   }
 
   /** Calls onChange (debounced) after any create/modify/delete/rename under the root. */
