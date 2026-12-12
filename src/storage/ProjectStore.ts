@@ -7,6 +7,9 @@ import { ArchitectureRepository } from "./ArchitectureRepository";
 import { CollectionRepository } from "./CollectionRepository";
 import * as collections from "./collections";
 import { DecisionRepository } from "./DecisionRepository";
+import { DiagramRepository } from "./DiagramRepository";
+import { FolderCatalog } from "./FolderCatalog";
+import { SketchRepository } from "./SketchRepository";
 import { DocumentRepository } from "./DocumentRepository";
 import { QualityRepository } from "./QualityRepository";
 import { ProjectCore, type FolderModule, type StoreProblem } from "./ProjectCore";
@@ -15,19 +18,11 @@ import { NEWER_FORMAT, NOT_A_PROJECT, cannotSave, ensureFolder, json } from "./p
 export { NEWER_FORMAT, NOT_A_PROJECT };
 export type { FolderModule, StoreProblem };
 import {
-  diagramExtension,
-  diagramFileName,
-  diagramTitle,
-  diagramTypeForFile,
-  isDiagramType,
-  isValidDiagramFileName,
-  isValidDiagramPath,
-  withTrailingNewline,
   type DiagramDoc,
   type DiagramInfo,
 } from "../domain/diagrams";
 import { errorText } from "../domain/errors";
-import { baseName, folderOf, isUnder, isValidFolderPath, joinPath, newFolderName, renamedPath } from "../domain/folders";
+import { folderOf, isUnder, joinPath } from "../domain/folders";
 import {
   NOTES_FOLDER,
   NOTES_INDEX,
@@ -44,11 +39,6 @@ import {
   type NotesIndex,
 } from "../domain/notes";
 import {
-  isValidSketchFileName,
-  isValidSketchPath,
-  parseSketch,
-  sketchFileName,
-  sketchTitle,
   type SketchDoc,
   type SketchInfo,
 } from "../domain/sketches";
@@ -64,8 +54,8 @@ import {
   normalizeRequirements,
   normalizeRisks,
 } from "../domain/normalize";
-import { renamedFileName, slugify } from "../domain/slug";
-import { inReport, withReportChoice, withReportFolderRenamed, withReportMoves, withReportRemoved, type ReportKind } from "../domain/report-inclusion";
+import { slugify } from "../domain/slug";
+import { inReport, withReportChoice, type ReportKind } from "../domain/report-inclusion";
 import {
   BASE_SCHEMA_VERSION,
   SCHEMA_VERSION,
@@ -86,7 +76,6 @@ import {
   type WorkPackage,
   type VisionDoc,
   type ProjectMeta,
-  type ReportSelection,
   type ProjectSnapshot,
   type QualityItem,
   type Requirement,
@@ -95,20 +84,13 @@ import {
   type TradeoffNote,
 } from "../domain/types";
 import {
-  DIAGRAM_EXTENSIONS,
   PROJECT_FILES,
   PROJECT_FOLDERS,
-  SKETCH_EXTENSION,
   assertProjectRoot,
   projectPath,
 } from "./paths";
 
-const DIAGRAM_INVALID = "Diagram file name is not valid";
-const DIAGRAM_GONE = "That diagram no longer exists";
-const SKETCH_INVALID = "Sketch file name is not valid";
-const SKETCH_GONE = "That sketch no longer exists";
 const NOTE_GONE = "That note no longer exists";
-const FOLDER_GONE = "That folder no longer exists";
 /** Below these, exports mirror the folders of the diagram or sketch they came from. */
 const EXPORT_ROOTS = ["diagrams/exports/", "report-assets/", "sketches/exports/"];
 const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
@@ -121,12 +103,6 @@ function isAllowedExport(relative: string): boolean {
     .slice(root.length)
     .split("/")
     .every((segment) => segment !== "" && !segment.startsWith(".") && !segment.includes("\\"));
-}
-
-/** The module folders whose files the user can group into folders. */
-/** The kind a module's items are chosen for the report as in architect.json; notes are chosen in their own index. */
-function reportKindOf(module: FolderModule): ReportKind | null {
-  return module === "diagrams" ? "diagram" : module === "sketches" ? "sketch" : null;
 }
 
 
@@ -149,6 +125,9 @@ export class ProjectStore {
   private readonly transitions: CollectionRepository<RoadmapDoc, Transition>;
   private readonly quality: QualityRepository;
   private readonly decisions: DecisionRepository;
+  private readonly folders: FolderCatalog;
+  private readonly diagrams: DiagramRepository;
+  private readonly sketches: SketchRepository;
   private readonly vision: DocumentRepository<VisionDoc>;
   private readonly architecture: ArchitectureRepository;
   private readonly files: FileSystem;
@@ -169,6 +148,14 @@ export class ProjectStore {
     this.transitions = new CollectionRepository(this.core, collections.transitions);
     this.quality = new QualityRepository(this.core);
     this.decisions = new DecisionRepository(this.core, vault.yaml);
+    this.folders = new FolderCatalog(this.core, {
+      noteFilesIn: (folderPath) => this.projectNoteFiles().filter((note) => isUnder(note.path, folderPath)).map((note) => note.path),
+      reportEntriesOf: (paths) => this.reportEntriesOf(paths),
+      followMovedNotes: (moves) => this.followMovedNotes(moves),
+      dropReportEntries: (stale) => this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) })),
+    });
+    this.diagrams = new DiagramRepository(this.core, this.folders);
+    this.sketches = new SketchRepository(this.core, this.folders);
     this.vision = new DocumentRepository(this.core, PROJECT_FILES.vision, normalizeVision);
     this.architecture = new ArchitectureRepository(this.core);
   }
@@ -276,183 +263,72 @@ export class ProjectStore {
   }
 
   listDiagrams(): DiagramInfo[] {
-    return this.core.listTree("diagrams", DIAGRAM_EXTENSIONS)
-      .filter((file) => isValidDiagramFileName(file.name))
-      .map((file) => this.diagramInfo(file))
-      .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
+    return this.diagrams.list();
   }
 
   diagramFile(fileName: string): FileEntry | null {
-    if (!isValidDiagramPath(fileName)) return null;
-    return this.core.file(`diagrams/${fileName}`);
+    return this.diagrams.file(fileName);
   }
 
-  async readDiagram(fileName: string): Promise<DiagramDoc> {
-    const file = this.existingDiagram(fileName);
-    return { ...this.diagramInfo(file), source: await this.files.readTextFresh(file.path) };
+  readDiagram(fileName: string): Promise<DiagramDoc> {
+    return this.diagrams.read(fileName);
   }
 
   createDiagram(title: string, type: string, source: string, folder = ""): Promise<DiagramDoc> {
-    return this.core.serialize(async () => {
-      if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
-      this.requireFolder("diagrams", folder);
-      const fileName = joinPath(folder, diagramFileName(title, type, (name) => pathTaken(this.files, projectPath(this.root, `diagrams/${joinPath(folder, name)}`))));
-      await this.core.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
-      await this.core.touchMeta();
-      return this.readDiagram(fileName);
-    });
+    return this.diagrams.create(title, type, source, folder);
   }
 
   saveDiagramSource(fileName: string, source: string): Promise<DiagramDoc> {
-    return this.core.serialize(async () => {
-      const file = this.existingDiagram(fileName);
-      const text = withTrailingNewline(source);
-      await this.files.update(file.path, () => text);
-      await this.core.touchMeta();
-      return { ...this.diagramInfo(file), source: text };
-    });
+    return this.diagrams.saveSource(fileName, source);
   }
 
   deleteDiagram(fileName: string): Promise<void> {
-    return this.core.serialize(async () => {
-      const file = this.existingDiagram(fileName);
-      await this.files.trash(file.path);
-      await this.core.touchMeta((selection) => withReportRemoved(selection, "diagram", (path) => path === fileName));
-    });
+    return this.diagrams.delete(fileName);
   }
 
   /** Renames a diagram to `title`, keeping its folder and type, and returns its new path. */
   renameDiagram(fileName: string, title: string): Promise<string> {
-    return this.core.serialize(() => {
-      const file = this.existingDiagram(fileName);
-      return this.renameItem("diagrams", file, fileName, diagramExtension(diagramTypeForFile(file.name)!), "diagram", title);
-    });
+    return this.diagrams.rename(fileName, title);
   }
 
   /** Moves a diagram into `folder` ("" for the top level) and returns its new path. */
   moveDiagram(fileName: string, folder: string): Promise<string> {
-    return this.core.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
+    return this.diagrams.move(fileName, folder);
   }
 
   /** The user's folders under a module folder, as paths relative to it, sorted. */
   listFolders(module: FolderModule): string[] {
-    const prefix = `${projectPath(this.root, module)}/`;
-    return this.files
-      .folders()
-      .filter((folder) => folder.startsWith(prefix))
-      .map((folder) => folder.slice(prefix.length))
-      .filter((path) => isValidFolderPath(path, module !== "notes"))
-      .sort((a, b) => a.localeCompare(b));
+    return this.folders.list(module);
   }
 
   /** Creates a folder inside `parent` ("" for the top level) and returns its path under the module folder. */
   createFolder(module: FolderModule, parent: string, name: string): Promise<string> {
-    return this.core.serialize(async () => {
-      this.requireFolder(module, parent);
-      const trimmed = newFolderName(parent, name, module !== "notes");
-      const path = joinPath(parent, trimmed);
-      const vaultPath = this.folderPath(module, path);
-      const taken =
-        this.core.exists(vaultPath) ||
-        this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase());
-      if (taken) throw new Error(`"${trimmed}" already exists there`);
-      await ensureFolder(this.files, vaultPath);
-      await this.core.touchMeta();
-      return path;
-    });
+    return this.folders.create(module, parent, name);
   }
 
-  /**
-   * Renames a folder, keeping it where it is, and returns its new path under the module folder. Everything in it
-   * comes along. renameFile rather than vault.rename, so Obsidian updates links to the files in it.
-   */
+  /** Renames a folder, keeping it where it is, and returns its new path. Everything in it comes along. */
   renameFolder(module: FolderModule, folder: string, name: string): Promise<string> {
-    return this.core.serialize(async () => {
-      if (!folder) throw new Error(FOLDER_GONE);
-      this.requireFolder(module, folder);
-      const parent = folderOf(folder);
-      const trimmed = newFolderName(parent, name, module !== "notes");
-      if (trimmed === baseName(folder)) return folder;
-      const path = joinPath(parent, trimmed);
-      const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
-      // A change of case only is the folder itself, which Obsidian renames in place.
-      const there = this.core.exists(this.folderPath(module, path));
-      if (taken || (there && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
-      const from = this.folderPath(module, folder);
-      if (!this.files.isFolder(from)) throw new Error(FOLDER_GONE);
-      const to = this.folderPath(module, path);
-      // Report entries of the notes inside follow them to the new folder.
-      const before = module === "notes" ? await this.reportEntriesOf(this.projectNoteFiles().filter((note) => isUnder(note.path, from)).map((note) => note.path)) : new Map<string, string[]>();
-      await this.files.rename(from, to);
-      await this.followMovedNotes([...before].map(([old, entries]) => ({ entries, to: renamedPath(old, from, to) })));
-      const kind = reportKindOf(module);
-      await this.core.touchMeta(kind ? (selection) => withReportFolderRenamed(selection, kind, folder, path) : undefined);
-      return path;
-    });
+    return this.folders.rename(module, folder, name);
   }
 
-  /**
-   * Deletes a folder and everything in it, to the trash as the user's Obsidian setting says. Every diagram or
-   * sketch inside it, at any depth, goes with it.
-   */
+  /** Deletes a folder and everything in it. Every diagram or sketch inside it, at any depth, goes with it. */
   deleteFolder(module: FolderModule, folder: string): Promise<void> {
-    return this.core.serialize(async () => {
-      if (!folder) throw new Error(FOLDER_GONE);
-      this.requireFolder(module, folder);
-      const target = this.folderPath(module, folder);
-      if (!this.files.isFolder(target)) throw new Error(FOLDER_GONE);
-      // Report entries of the notes inside go with them, as when one note is deleted.
-      const inside = module === "notes" ? this.projectNoteFiles().filter((note) => isUnder(note.path, target)).map((note) => note.path) : [];
-      const stale = [...(await this.reportEntriesOf(inside)).values()].flat();
-      await this.files.trash(target);
-      if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
-      else {
-        const kind = reportKindOf(module);
-        await this.core.touchMeta(kind ? (selection) => withReportRemoved(selection, kind, (path) => isUnder(path, folder)) : undefined);
-      }
-    });
+    return this.folders.delete(module, folder);
   }
 
   /** How many files of any kind are in a folder, at any depth: what deleting it would trash. */
   folderFileCount(module: FolderModule, folder: string): number {
-    const path = this.folderPath(module, folder);
-    return this.files.files().filter((file) => isUnder(file.path, path)).length;
+    return this.folders.fileCount(module, folder);
   }
 
   /** The vault path of a folder under a module folder ("" for the module folder itself). */
   folderPath(module: FolderModule, folder = ""): string {
-    if (!isValidFolderPath(folder, module !== "notes")) throw new Error(FOLDER_GONE);
-    return projectPath(this.root, joinPath(module, folder));
+    return this.folders.pathOf(module, folder);
   }
 
   /** Throws unless `folder` is the top level or an existing folder of the module. */
   requireFolder(module: FolderModule, folder: string): void {
-    const path = this.folderPath(module, folder);
-    if (folder && !this.files.isFolder(path)) throw new Error(FOLDER_GONE);
-  }
-
-  /** Renames within the folder, to the slug of `title`. renameFile rather than vault.rename, so Obsidian updates links. */
-  private async renameItem(module: FolderModule, file: FileEntry, fileName: string, extension: string, noun: string, title: string): Promise<string> {
-    const name = renamedFileName(title, extension, noun);
-    if (name === baseName(fileName)) return fileName;
-    const target = joinPath(folderOf(fileName), name);
-    const path = projectPath(this.root, `${module}/${target}`);
-    if (pathTaken(this.files, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
-    await this.files.rename(file.path, path);
-    await this.core.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
-    return target;
-  }
-
-  /** Moves without renaming. renameFile rather than vault.rename, so Obsidian updates links to the file. */
-  private async moveItem(module: FolderModule, file: FileEntry, fileName: string, folder: string): Promise<string> {
-    this.requireFolder(module, folder);
-    if (folderOf(fileName) === folder) return fileName;
-    const target = joinPath(folder, baseName(fileName));
-    const path = projectPath(this.root, `${module}/${target}`);
-    if (pathTaken(this.files, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
-    await this.files.rename(file.path, path);
-    await this.core.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
-    return target;
+    this.folders.requireFolder(module, folder);
   }
 
   /** The diagrams chosen for the report: all of them until a choice has been made. */
@@ -465,17 +341,11 @@ export class ProjectStore {
     return inReport((await this.core.readMeta()).report, "sketch", this.listSketches());
   }
 
-  /** What a diagram or sketch's rename or move does to the report's list; nothing for notes, which have their own. */
-  private reportFollowing(module: FolderModule, moves: { from: string; to: string }[]) {
-    const kind = reportKindOf(module);
-    return kind ? (selection: ReportSelection | undefined) => withReportMoves(selection, kind, moves) : undefined;
-  }
-
   /** Puts a diagram or sketch in the report, or takes it out. The first choice writes the list of everything else as it is. */
   setReportIncluded(kind: ReportKind, fileName: string, include: boolean): Promise<void> {
     return this.core.serialize(async () => {
-      if (kind === "diagram") this.existingDiagram(fileName);
-      else this.existingSketch(fileName);
+      if (kind === "diagram") this.diagrams.existing(fileName);
+      else this.sketches.existing(fileName);
       const all = (kind === "diagram" ? this.listDiagrams() : this.listSketches()).map((info) => info.fileName);
       // Not touchMeta, which ignores a failed save: the user asked for this one, so a failure must reach them.
       await this.core.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString(), report: withReportChoice(meta.report, kind, all, fileName, include) }));
@@ -483,67 +353,33 @@ export class ProjectStore {
   }
 
   listSketches(): SketchInfo[] {
-    return this.core.listTree("sketches", [SKETCH_EXTENSION])
-      .filter((file) => isValidSketchFileName(file.name))
-      .map((file) => this.sketchInfo(file))
-      .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
+    return this.sketches.list();
   }
 
-  async readSketch(fileName: string): Promise<SketchDoc> {
-    const file = this.existingSketch(fileName);
-    const text = await this.files.readTextFresh(file.path);
-    const parsed = parseSketch(text);
-    return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
+  readSketch(fileName: string): Promise<SketchDoc> {
+    return this.sketches.read(fileName);
   }
 
   createSketch(title: string, folder = ""): Promise<SketchDoc> {
-    return this.core.serialize(async () => {
-      this.requireFolder("sketches", folder);
-      const fileName = joinPath(folder, sketchFileName(title, (name) => pathTaken(this.files, projectPath(this.root, `sketches/${joinPath(folder, name)}`))));
-      await this.core.writeText(`sketches/${fileName}`, "{}\n");
-      await this.core.touchMeta();
-      return this.readSketch(fileName);
-    });
+    return this.sketches.create(title, folder);
   }
 
   saveSketch(fileName: string, text: string): Promise<SketchDoc> {
-    return this.core.serialize(async () => {
-      const file = this.existingSketch(fileName);
-      await this.files.update(file.path, () => text);
-      await this.core.touchMeta();
-      const parsed = parseSketch(text);
-      return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
-    });
+    return this.sketches.save(fileName, text);
   }
 
   deleteSketch(fileName: string): Promise<void> {
-    return this.core.serialize(async () => {
-      const file = this.existingSketch(fileName);
-      await this.files.trash(file.path);
-      await this.core.touchMeta((selection) => withReportRemoved(selection, "sketch", (path) => path === fileName));
-    });
+    return this.sketches.delete(fileName);
   }
 
   /** Renames a sketch to `title`, keeping its folder, and returns its new path. */
   renameSketch(fileName: string, title: string): Promise<string> {
-    return this.core.serialize(() => this.renameItem("sketches", this.existingSketch(fileName), fileName, SKETCH_EXTENSION, "sketch", title));
+    return this.sketches.rename(fileName, title);
   }
 
   /** Moves a sketch into `folder` ("" for the top level) and returns its new path. */
   moveSketch(fileName: string, folder: string): Promise<string> {
-    return this.core.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
-  }
-
-  private existingSketch(fileName: string): FileEntry {
-    if (!isValidSketchPath(fileName)) throw new Error(SKETCH_INVALID);
-    const file = this.core.file(`sketches/${fileName}`);
-    if (!file) throw new Error(SKETCH_GONE);
-    return file;
-  }
-
-  private sketchInfo(file: FileEntry): SketchInfo {
-    const fileName = this.core.pathUnder("sketches", file);
-    return { fileName, title: sketchTitle(file.name), updatedAt: file.mtime };
+    return this.sketches.move(fileName, folder);
   }
 
   /** Project notes: .md files under notes/ at any depth, except the index and dot files or folders. */
@@ -885,18 +721,6 @@ export class ProjectStore {
       await ensureFolder(this.files, path.slice(0, path.lastIndexOf("/")));
       return this.files.create(path, data);
     });
-  }
-
-  private existingDiagram(fileName: string): FileEntry {
-    if (!isValidDiagramPath(fileName)) throw new Error(DIAGRAM_INVALID);
-    const file = this.core.file(`diagrams/${fileName}`);
-    if (!file) throw new Error(DIAGRAM_GONE);
-    return file;
-  }
-
-  private diagramInfo(file: FileEntry): DiagramInfo {
-    const fileName = this.core.pathUnder("diagrams", file);
-    return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.mtime };
   }
 
   /** Calls onChange (debounced) after any create/modify/delete/rename under the root. */
