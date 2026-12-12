@@ -1,6 +1,6 @@
 import { Notice, type App } from "obsidian";
 import { get } from "svelte/store";
-import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
+import type { DiagramRenderer, SettingsStore } from "../../plugin-contract";
 import { resolveBrowserWindow, type BrowserWindowCtor } from "../../services/pdf";
 import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../services/report-export";
 import { resolveSaveOutside, type SaveOutside } from "../../services/save-outside";
@@ -14,7 +14,7 @@ import { ExportReportModal } from "./ExportReportModal";
 /** "Export report": format modal → replace confirmation → write → open the note (or report where the PDF went). */
 export function openExportReport(
   app: App,
-  plugin: ArchitectCompanionPluginLike,
+  plugin: DiagramRenderer & SettingsStore,
   project: ProjectState,
   resolve: () => BrowserWindowCtor | null = () => resolveBrowserWindow(),
   saveOutside: SaveOutside | null = resolveSaveOutside(),

@@ -5,7 +5,7 @@ import { availableCharacteristics, newQualityItem } from "../domain/quality";
 import type { FileSystem } from "../kernel/ports/FileSystem";
 import type { Notifier } from "../kernel/ports/Notifier";
 import { normalizePath } from "../kernel/normalize-path";
-import type { ArchitectCompanionPluginLike } from "../plugin-contract";
+import type { DiagramRenderer, ProjectRegistry, SettingsStore } from "../plugin-contract";
 import { PROJECT_FILES } from "../storage/paths";
 import type { Route } from "../ui/host";
 import { InitProjectModal } from "../ui/modals/InitProjectModal";
@@ -23,7 +23,7 @@ export interface Command {
 /** What the commands use. The dialogs still take Obsidian's `app` and the plugin; Phase 4 replaces both. */
 export interface CommandDeps {
   app: App;
-  host: ArchitectCompanionPluginLike;
+  host: ProjectRegistry & DiagramRenderer & SettingsStore;
   files: FileSystem;
   navigator: WorkspaceNavigator;
   notifier: Notifier;

@@ -5,9 +5,9 @@ import { isKrokiHostTrusted, trustKrokiHost } from "./services/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "./settings";
 import { accepts, markRequired } from "./ui/components/required";
 import { confirmAction } from "./ui/modals/ConfirmModal";
-import type { ArchitectCompanionPluginLike } from "./plugin-contract";
+import type { DiagramRenderer, SettingsStore } from "./plugin-contract";
 
-type ArchitectCompanionPluginInstance = Plugin & ArchitectCompanionPluginLike;
+type ArchitectCompanionPluginInstance = Plugin & SettingsStore & DiagramRenderer;
 
 export class ArchitectCompanionSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: ArchitectCompanionPluginInstance) {
