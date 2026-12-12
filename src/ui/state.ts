@@ -4,12 +4,13 @@ import { errorText } from "../domain/errors";
 import { summarize } from "../domain/summary";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { ProjectSnapshot, ProjectSummary } from "../domain/types";
-import type { ProjectStore, StoreProblem } from "../storage/ProjectStore";
+import type { ProjectProblem, ProjectReader } from "../project/ports/ProjectReader";
+import type { ProjectStore } from "../storage/ProjectStore";
 
 export interface ProjectView {
   snapshot: ProjectSnapshot;
   summary: ProjectSummary;
-  problems: StoreProblem[];
+  problems: ProjectProblem[];
 }
 
 export type RunResult<T> = { ok: true; value: T } | { ok: false };
@@ -22,10 +23,20 @@ export class ProjectState {
   readonly closedFolders = { diagrams: new SvelteSet<string>(), sketches: new SvelteSet<string>(), notes: new SvelteSet<string>() };
   private readonly saves = new Set<Promise<unknown>>();
 
+  /**
+   * The project is read through `reader` and written through `store`; they are the same project store until each
+   * module has its own writer.
+   */
   constructor(
     readonly store: ProjectStore,
     private readonly notifier: Notifier,
+    private readonly reader: ProjectReader = store,
   ) {}
+
+  /** Calls `onChange` (debounced) after anything in the project changes; returns the function that stops it. */
+  watch(onChange: () => void, delayMs?: number): () => void {
+    return this.reader.watch(onChange, delayMs);
+  }
 
   /** Counts reloads, so a slow load that was started earlier cannot publish over a newer one. */
   private reloads = 0;
@@ -33,10 +44,10 @@ export class ProjectState {
   async reload(): Promise<void> {
     const mine = ++this.reloads;
     try {
-      const snapshot = await this.store.loadAll();
+      const snapshot = await this.reader.loadAll();
       // A reload started after this one has its own result; this one may already be older than the files.
       if (mine !== this.reloads) return;
-      this.current.set({ snapshot, summary: summarize(this.store.root, snapshot), problems: this.store.problems() });
+      this.current.set({ snapshot, summary: summarize(this.reader.root, snapshot), problems: this.reader.problems() });
       this.error.set(null);
     } catch (error) {
       if (mine === this.reloads) this.error.set(errorText(error));

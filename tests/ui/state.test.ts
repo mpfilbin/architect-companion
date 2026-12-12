@@ -5,6 +5,7 @@ import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { ProjectState } from "../../src/ui/state";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
+import { StubProjectReader } from "../support/doubles/StubProjectReader";
 import { makeApp, seedProject } from "../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -108,6 +109,63 @@ describe("The project state", () => {
       await env.vault.seed("P/architect.json", "{ bad");
       await state.reload();
       expect(get(state.error)).toMatch(/^architect\.json could not be read: /);
+    });
+  });
+});
+
+describe("The project state reading through a reader", () => {
+  /** A state whose store is a real project but whose reader is a stub, so what it shows can only come from the reader. */
+  async function readingFrom(reader: StubProjectReader) {
+    const { store, notifier } = await open("Store project");
+    return new ProjectState(store, notifier, reader);
+  }
+
+  describe("when the reader serves a project", () => {
+    const loaded = async () => {
+      const reader = new StubProjectReader("Elsewhere");
+      reader.snapshot = { ...reader.snapshot, meta: { ...reader.snapshot.meta, name: "Reader project" } };
+      reader.readProblems = [{ file: "risks/risks.json", message: "could not be read" }];
+      const state = await readingFrom(reader);
+      await state.reload();
+      return get(state.current)!;
+    };
+
+    it("shows the reader's snapshot", async () => {
+      expect((await loaded()).snapshot.meta.name).toBe("Reader project");
+    });
+
+    it("summarises it under the reader's root", async () => {
+      expect((await loaded()).summary.folderPath).toBe("Elsewhere");
+    });
+
+    it("lists the reader's problems", async () => {
+      expect((await loaded()).problems).toEqual([{ file: "risks/risks.json", message: "could not be read" }]);
+    });
+  });
+
+  describe("when the reader fails", () => {
+    it("records why", async () => {
+      const reader = new StubProjectReader();
+      reader.failWith = new Error("Disk gone");
+      const state = await readingFrom(reader);
+      await state.reload();
+      expect(get(state.error)).toBe("Disk gone");
+    });
+  });
+
+  describe("when it is asked to watch", () => {
+    it("watches through the reader", async () => {
+      const reader = new StubProjectReader();
+      const state = await readingFrom(reader);
+      state.watch(() => {});
+      expect(reader.watchers).toHaveLength(1);
+    });
+
+    it("stops watching through the reader", async () => {
+      const reader = new StubProjectReader();
+      const state = await readingFrom(reader);
+      state.watch(() => {})();
+      expect(reader.stopped).toBe(1);
     });
   });
 });
