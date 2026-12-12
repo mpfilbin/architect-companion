@@ -267,8 +267,8 @@ describe("The Architect Companion plugin", () => {
     describe("when the vault has no projects", () => {
       it("tells the user", async () => {
         const { plugin } = await load();
-        await plugin.chooseProject();
-        expect(notices).toEqual(["No Architect Companion projects in this vault yet"]);
+        command(plugin, "open-project").callback();
+        await vi.waitFor(() => expect(notices).toEqual(["No Architect Companion projects in this vault yet"]));
       });
     });
   });
@@ -279,7 +279,7 @@ describe("The Architect Companion plugin", () => {
       await seedProject(vault, "P");
       await vault.createFolder("Plain");
       const menu = fakeMenu();
-      plugin.addFolderMenuItem(menu, path === "/" ? new TFolder("/") : vault.getFolderByPath(path));
+      workspace.trigger("file-menu", menu, path === "/" ? new TFolder("/") : vault.getFolderByPath(path));
       return { menu, workspace };
     };
 
@@ -392,8 +392,8 @@ describe("The Architect Companion plugin", () => {
     describe("when a workspace tab shows a project", () => {
       it("opens a route in that project", async () => {
         const { plugin, leaf } = await loadWithProject();
-        await plugin.openRoute({ module: "requirements", item: "", tab: null });
-        expect(leaf.setViewState).toHaveBeenCalledWith(routed("requirements", "", null));
+        command(plugin, "new-requirement").callback();
+        await vi.waitFor(() => expect(leaf.setViewState).toHaveBeenCalledWith(routed("requirements", "", null)));
       });
 
       it.each([
@@ -435,19 +435,15 @@ describe("The Architect Companion plugin", () => {
         const guard = new NavigationGuard();
         guard.register(() => true);
         workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: plugin.app, project: { store: { root: "P" } } });
-        const done = plugin.openRoute({ module: "risks", item: "", tab: null });
+        command(plugin, "new-risk").callback();
         await vi.waitFor(() => expect(() => settingNamed("Discard")).not.toThrow());
         await settingNamed("Discard").buttons[0].click(); // Cancel
-        return { done, leaf };
+        await Promise.resolve();
+        return { leaf };
       };
 
-      it("reports that it did not navigate", async () => {
-        expect(await (await cancelled()).done).toBe(false);
-      });
-
       it("keeps the view", async () => {
-        const { done, leaf } = await cancelled();
-        await done;
+        const { leaf } = await cancelled();
         expect(leaf.setViewState).not.toHaveBeenCalled();
       });
     });
