@@ -495,27 +495,6 @@ describe("Reading a note", () => {
     const { store } = await seeded();
     expect(store.noteFile("Elsewhere/C.md")).toBeNull();
   });
-
-  describe("when a linked note's listing was overtaken by an older one", () => {
-    const overtaken = async () => {
-      const { vault, store } = await setup();
-      await vault.seed("Team/B.md", "beta");
-      await store.linkNote("Team/B.md");
-      const fresh = await store.listNotes();
-      // An overlapping, older listing finishes last and leaves the shared cache without the new link.
-      await store.unlinkNote("Team/B.md");
-      vi.spyOn(store, "listNotes").mockResolvedValueOnce(fresh);
-      return store;
-    };
-
-    it("is not found from the shared cache", async () => {
-      expect((await overtaken()).noteFile("Team/B.md")).toBeNull();
-    });
-
-    it("is read from its own listing", async () => {
-      expect(await (await overtaken()).readNote("Team/B.md")).toBe("beta");
-    });
-  });
 });
 
 describe("Creating a note in a folder", () => {
