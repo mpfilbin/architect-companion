@@ -11,6 +11,7 @@ import { FolderCatalog } from "./FolderCatalog";
 import { NoteFiles } from "./NoteFiles";
 import { NoteRepository } from "./NoteRepository";
 import { NotesIndexFile } from "./NotesIndexFile";
+import { ReportRepository, type ReportNote } from "./ReportRepository";
 import { SketchRepository } from "./SketchRepository";
 import { DocumentRepository } from "./DocumentRepository";
 import { QualityRepository } from "./QualityRepository";
@@ -23,11 +24,7 @@ import {
   type DiagramDoc,
   type DiagramInfo,
 } from "../domain/diagrams";
-import {
-  linkpathOf,
-  type MissingNote,
-  type NoteInfo,
-} from "../domain/notes";
+import type { MissingNote, NoteInfo } from "../domain/notes";
 import {
   type SketchDoc,
   type SketchInfo,
@@ -45,7 +42,7 @@ import {
   normalizeRisks,
 } from "../domain/normalize";
 import { slugify } from "../domain/slug";
-import { inReport, withReportChoice, type ReportKind } from "../domain/report-inclusion";
+import type { ReportKind } from "../domain/report-inclusion";
 import {
   BASE_SCHEMA_VERSION,
   SCHEMA_VERSION,
@@ -80,23 +77,6 @@ import {
   projectPath,
 } from "./paths";
 
-/** Below these, exports mirror the folders of the diagram or sketch they came from. */
-const EXPORT_ROOTS = ["diagrams/exports/", "report-assets/", "sketches/exports/"];
-const EXPORT_FILES = new Set(["Architecture report.md", "Architecture report.pdf"]);
-
-function isAllowedExport(relative: string): boolean {
-  if (EXPORT_FILES.has(relative)) return true;
-  const root = EXPORT_ROOTS.find((candidate) => relative.startsWith(candidate));
-  if (!root) return false;
-  return relative
-    .slice(root.length)
-    .split("/")
-    .every((segment) => segment !== "" && !segment.startsWith(".") && !segment.includes("\\"));
-}
-
-
-
-
 /** Reads and writes one project folder through the vault API (the app's project-store.ts). */
 export class ProjectStore {
   readonly root: string;
@@ -117,11 +97,12 @@ export class ProjectStore {
   private readonly folders: FolderCatalog;
   private readonly diagrams: DiagramRepository;
   private readonly sketches: SketchRepository;
+  private readonly report: ReportRepository;
   private readonly vision: DocumentRepository<VisionDoc>;
   private readonly architecture: ArchitectureRepository;
   private readonly files: FileSystem;
 
-  private constructor(private readonly vault: Vault, root: string) {
+  private constructor(vault: Vault, root: string) {
     this.root = assertProjectRoot(root);
     this.files = vault.files;
     this.core = new ProjectCore(vault.files, this.root);
@@ -146,6 +127,7 @@ export class ProjectStore {
     this.notes = new NoteRepository(this.core, vault, this.noteFiles, this.noteIndex, this.folders);
     this.diagrams = new DiagramRepository(this.core, this.folders);
     this.sketches = new SketchRepository(this.core, this.folders);
+    this.report = new ReportRepository(this.core, vault, this.diagrams, this.sketches, this.noteIndex);
     this.vision = new DocumentRepository(this.core, PROJECT_FILES.vision, normalizeVision);
     this.architecture = new ArchitectureRepository(this.core);
   }
@@ -321,26 +303,6 @@ export class ProjectStore {
     this.folders.requireFolder(module, folder);
   }
 
-  /** The diagrams chosen for the report: all of them until a choice has been made. */
-  async reportDiagrams(): Promise<DiagramInfo[]> {
-    return inReport((await this.core.readMeta()).report, "diagram", this.listDiagrams());
-  }
-
-  /** The sketches chosen for the report: all of them until a choice has been made. */
-  async reportSketches(): Promise<SketchInfo[]> {
-    return inReport((await this.core.readMeta()).report, "sketch", this.listSketches());
-  }
-
-  /** Puts a diagram or sketch in the report, or takes it out. The first choice writes the list of everything else as it is. */
-  setReportIncluded(kind: ReportKind, fileName: string, include: boolean): Promise<void> {
-    return this.core.serialize(async () => {
-      if (kind === "diagram") this.diagrams.existing(fileName);
-      else this.sketches.existing(fileName);
-      const all = (kind === "diagram" ? this.listDiagrams() : this.listSketches()).map((info) => info.fileName);
-      // Not touchMeta, which ignores a failed save: the user asked for this one, so a failure must reach them.
-      await this.core.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString(), report: withReportChoice(meta.report, kind, all, fileName, include) }));
-    });
-  }
 
   listSketches(): SketchInfo[] {
     return this.sketches.list();
@@ -420,50 +382,38 @@ export class ProjectStore {
     return this.notes.linkCandidates();
   }
 
+  /** The diagrams chosen for the report: all of them until a choice has been made. */
+  reportDiagrams(): Promise<DiagramInfo[]> {
+    return this.report.diagramsInReport();
+  }
+
+  /** The sketches chosen for the report: all of them until a choice has been made. */
+  reportSketches(): Promise<SketchInfo[]> {
+    return this.report.sketchesInReport();
+  }
+
+  /** Puts a diagram or sketch in the report, or takes it out. The first choice writes the list of everything else as it is. */
+  setReportIncluded(kind: ReportKind, fileName: string, include: boolean): Promise<void> {
+    return this.report.setIncluded(kind, fileName, include);
+  }
+
   /** The report list, resolved, with link text relative to `fromRelative` (a project-relative path). */
-  async reportNotes(fromRelative: string): Promise<{ title: string; missing: boolean; linktext: string; path: string | null; markdown: string }[]> {
-    const { index } = await this.noteIndex.read();
-    const from = projectPath(this.root, fromRelative);
-    const out = [];
-    for (const entry of index.report) {
-      const file = this.noteIndex.resolve(entry);
-      if (!file) {
-        const linkpath = linkpathOf(entry);
-        out.push({ title: linkpath.split("/").pop() ?? linkpath, missing: true, linktext: linkpath, path: null, markdown: "" });
-      } else {
-        out.push({
-          title: file.basename,
-          missing: false,
-          linktext: this.vault.links.linktext(file.path, from),
-          path: file.path,
-          markdown: await this.files.readText(file.path),
-        });
-      }
-    }
-    return out;
+  reportNotes(fromRelative: string): Promise<ReportNote[]> {
+    return this.report.notes(fromRelative);
+  }
+
+  exportExists(relative: string): boolean {
+    return this.report.exportExists(relative);
+  }
+
+  /** Writes a diagram export or report file. Only the fixed export locations are allowed (C-1). */
+  writeExport(relative: string, data: ArrayBuffer | string): Promise<FileEntry> {
+    return this.report.writeExport(relative, data);
   }
 
   private async countNotes(): Promise<number> {
     const { notes } = await this.notes.list();
     return notes.length;
-  }
-
-  exportExists(relative: string): boolean {
-    return isAllowedExport(relative) && this.core.file(relative) !== null;
-  }
-
-  /** Writes a diagram export or report file. Only the fixed export locations are allowed (C-1). */
-  writeExport(relative: string, data: ArrayBuffer | string): Promise<FileEntry> {
-    return this.core.serialize(async () => {
-      if (!isAllowedExport(relative)) throw new Error("Export path is not allowed");
-      const path = projectPath(this.root, relative);
-      if (this.files.file(path)) {
-        await this.files.overwrite(path, data);
-        return this.files.file(path)!;
-      }
-      await ensureFolder(this.files, path.slice(0, path.lastIndexOf("/")));
-      return this.files.create(path, data);
-    });
   }
 
   /** Calls onChange (debounced) after any create/modify/delete/rename under the root. */
