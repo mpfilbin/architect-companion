@@ -1,12 +1,15 @@
 import { ADR_STATUSES, adrFileName, adrIdFromFileName, applySupersede, nextAdrId, parseAdr, releaseSupersede, serializeAdr, today } from "../domain/adr";
 import { styleById } from "../domain/catalog";
 import { moveById, removeById, replaceById } from "../domain/collections";
-import { parseJsonText } from "../domain/json-text";
 import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";
 import { pathTaken } from "./path-taken";
-import { keepUnknownFields } from "../domain/preserve";
+import { ProjectCore, type FolderModule, type StoreProblem } from "./ProjectCore";
+import { NEWER_FORMAT, NOT_A_PROJECT, cannotSave, ensureFolder, json } from "./project-format";
+
+export { NEWER_FORMAT, NOT_A_PROJECT };
+export type { FolderModule, StoreProblem };
 import { blankPrinciple } from "../domain/principles";
 import { blankChangeRequest } from "../domain/change-requests";
 import { blankReview } from "../domain/reviews";
@@ -51,9 +54,7 @@ import {
   type SketchInfo,
 } from "../domain/sketches";
 import {
-  isRecord,
   normalizeArchitecture,
-  normalizeMeta,
   normalizePrinciples,
   normalizeChangeRequests,
   normalizeReviews,
@@ -108,12 +109,6 @@ import {
   projectPath,
 } from "./paths";
 
-export interface StoreProblem {
-  file: string;
-  message: string;
-}
-
-export const NOT_A_PROJECT = "This folder is not an Architect Companion project";
 const GONE = "That decision no longer exists";
 const DIAGRAM_INVALID = "Diagram file name is not valid";
 const DIAGRAM_GONE = "That diagram no longer exists";
@@ -136,41 +131,9 @@ function isAllowedExport(relative: string): boolean {
 }
 
 /** The module folders whose files the user can group into folders. */
-export type FolderModule = "diagrams" | "sketches" | "notes";
-
 /** The kind a module's items are chosen for the report as in architect.json; notes are chosen in their own index. */
 function reportKindOf(module: FolderModule): ReportKind | null {
   return module === "diagrams" ? "diagram" : module === "sketches" ? "sketch" : null;
-}
-
-function json(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
-
-export const NEWER_FORMAT = "This project uses a newer format than this version of Architect Companion. Update the plugin before editing it.";
-
-/** Whether architect.json says a newer version of the format wrote this project. */
-function isNewerFormat(meta: unknown): boolean {
-  return isRecord(meta) && typeof meta.schemaVersion === "number" && meta.schemaVersion > SCHEMA_VERSION;
-}
-
-/** Fields this plugin once stored and removed on purpose, by file. Saving drops them, unlike fields it never knew. */
-const RETIRED_FIELDS: Record<string, string[]> = {
-  [PROJECT_FILES.architecture]: ["rationale"],
-};
-
-function withoutRetired(relative: string, parsed: unknown): unknown {
-  const retired = RETIRED_FIELDS[relative];
-  if (!retired || !isRecord(parsed)) return parsed;
-  return Object.fromEntries(Object.entries(parsed).filter(([key]) => !retired.includes(key)));
-}
-
-function parsedOr(text: string, fallback: unknown): unknown {
-  try {
-    return parseJsonText(text);
-  } catch {
-    return fallback;
-  }
 }
 
 /** File names that sit in a decisions folder without being a decision. */
@@ -178,64 +141,6 @@ const NOT_A_DECISION = /^(readme|index|template)\.md$|^_/i;
 
 /** Characters that end a note's name inside a [[wikilink]]. */
 const CANNOT_BE_LINKED = /[#^[\]|]/;
-
-function cannotSave(relative: string): string {
-  return `${relative} could not be read; fix or remove it before saving`;
-}
-
-/** The list-valued keys of each item file. Saving rewrites them, so they must load without losing entries. */
-const COLLECTIONS: Record<string, string[]> = {
-  [PROJECT_FILES.architecture]: ["blocks"],
-  [PROJECT_FILES.quality]: ["items", "tradeoffs"],
-  [PROJECT_FILES.requirements]: ["items"],
-  [PROJECT_FILES.risks]: ["items"],
-  [PROJECT_FILES.principles]: ["items"],
-  [PROJECT_FILES.stakeholders]: ["items"],
-  [PROJECT_FILES.roadmap]: ["transitions", "workPackages"],
-  [PROJECT_FILES.reviews]: ["items"],
-  [PROJECT_FILES.changeRequests]: ["items"],
-};
-
-/**
- * Why saving `normalized` back over `parsed` would lose data, or null when it wouldn't:
- * the root isn't an object, a collection isn't a list, or the normalizer dropped entries (e.g. ones with no id).
- */
-function shapeProblem(relative: string, parsed: unknown, normalized: unknown): string | null {
-  if (relative === PROJECT_FILES.vision) return visionProblem(parsed);
-  const keys = COLLECTIONS[relative];
-  if (!keys) return null;
-  if (!isRecord(parsed)) return "expected a JSON object";
-  const doc = normalized as Record<string, unknown[]>;
-  for (const key of keys) {
-    const raw = parsed[key];
-    if (raw === undefined) continue;
-    if (!Array.isArray(raw)) return `"${key}" is not a list`;
-    const dropped = raw.length - doc[key].length;
-    if (dropped > 0) return `${dropped} ${dropped === 1 ? "entry" : "entries"} in "${key}" could not be loaded (missing an id?)`;
-    // Deleting or replacing goes by id, so two entries with one id would be deleted together or only one of them edited.
-    const seen = new Set<string>();
-    for (const entry of doc[key] as { id?: unknown }[]) {
-      if (typeof entry.id !== "string") continue;
-      if (seen.has(entry.id)) return `"${key}" has more than one entry with the id ${entry.id}`;
-      seen.add(entry.id);
-    }
-  }
-  return null;
-}
-
-/** The vision's lists hold text; an entry of another kind (something a newer version stored) would be dropped on save. */
-const VISION_LISTS = ["drivers", "goals", "inScope", "outOfScope"];
-
-function visionProblem(parsed: unknown): string | null {
-  if (!isRecord(parsed)) return "expected a JSON object";
-  for (const key of VISION_LISTS) {
-    const raw = parsed[key];
-    if (raw === undefined || typeof raw === "string") continue;
-    if (!Array.isArray(raw)) return `"${key}" is not a list`;
-    if (raw.some((entry) => typeof entry !== "string")) return `"${key}" has entries that are not text`;
-  }
-  return null;
-}
 
 /**
  * `id` if no item in `items` has it and no deleted item had it, otherwise the same prefix with the next free number
@@ -251,24 +156,11 @@ function freeId<T extends { id: string }>(id: string, items: T[], next: (items: 
   return `${prefix}-${String(number).padStart(digits.length, "0")}`;
 }
 
-async function ensureFolder(files: FileSystem, path: string): Promise<void> {
-  if (files.isFolder(path)) return;
-  const slash = path.lastIndexOf("/");
-  if (slash > 0) await ensureFolder(files, path.slice(0, slash));
-  try {
-    await files.createFolder(path);
-  } catch (error) {
-    if (!files.isFolder(path)) throw error;
-  }
-}
 
 /** Reads and writes one project folder through the vault API (the app's project-store.ts). */
 export class ProjectStore {
   readonly root: string;
-  private readonly problemMap = new Map<string, string>();
-  private readonly unreadable = new Set<string>();
-  private queue: Promise<unknown> = Promise.resolve();
-
+  readonly core: ProjectCore;
   private readonly files: FileSystem;
   private readonly parseYaml = (text: string): unknown => this.vault.yaml.parse(text);
   private readonly stringifyYaml = (value: unknown): string => this.vault.yaml.stringify(value);
@@ -276,12 +168,13 @@ export class ProjectStore {
   private constructor(private readonly vault: Vault, root: string) {
     this.root = assertProjectRoot(root);
     this.files = vault.files;
+    this.core = new ProjectCore(vault.files, this.root);
   }
 
   static async open(vault: Vault, root: string): Promise<ProjectStore> {
     const store = new ProjectStore(vault, root);
-    if (!store.file(PROJECT_FILES.meta)) throw new Error(NOT_A_PROJECT);
-    await store.readMeta();
+    if (!store.core.file(PROJECT_FILES.meta)) throw new Error(NOT_A_PROJECT);
+    await store.core.readMeta();
     return store;
   }
 
@@ -302,7 +195,7 @@ export class ProjectStore {
   static async initialize(vault: Vault, folderPath: string, name: string, description: string): Promise<ProjectStore> {
     const store = new ProjectStore(vault, folderPath);
     if (!vault.files.isFolder(store.root)) throw new Error("Choose a folder");
-    if (store.file(PROJECT_FILES.meta)) throw new Error("This folder is already an Architect Companion project");
+    if (store.core.file(PROJECT_FILES.meta)) throw new Error("This folder is already an Architect Companion project");
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
     await store.writeScaffold(trimmed, description);
@@ -310,38 +203,24 @@ export class ProjectStore {
   }
 
   problems(): StoreProblem[] {
-    return [...this.problemMap.entries()].map(([file, message]) => ({ file, message }));
-  }
-
-  async readMeta(): Promise<ProjectMeta> {
-    const file = this.file(PROJECT_FILES.meta);
-    if (!file) throw new Error(NOT_A_PROJECT);
-    let value: unknown;
-    try {
-      value = parseJsonText(await this.files.readText(file.path));
-      this.unreadable.delete(PROJECT_FILES.meta);
-    } catch (error) {
-      this.unreadable.add(PROJECT_FILES.meta);
-      throw new Error(`${PROJECT_FILES.meta} could not be read: ${errorText(error)}`);
-    }
-    return normalizeMeta(value, this.root);
+    return this.core.problems();
   }
 
   async loadAll(): Promise<ProjectSnapshot> {
-    const meta = await this.readMeta();
-    if (meta.schemaVersion > SCHEMA_VERSION) this.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
-    else this.problemMap.delete(PROJECT_FILES.meta);
+    const meta = await this.core.readMeta();
+    if (meta.schemaVersion > SCHEMA_VERSION) this.core.problemMap.set(PROJECT_FILES.meta, NEWER_FORMAT);
+    else this.core.problemMap.delete(PROJECT_FILES.meta);
     const [vision, stakeholders, principles, roadmap, reviews, changeRequests, architecture, quality, requirements, risks, adrs] = await Promise.all([
-      this.readJson(PROJECT_FILES.vision, normalizeVision),
-      this.readJson(PROJECT_FILES.stakeholders, normalizeStakeholders),
-      this.readJson(PROJECT_FILES.principles, normalizePrinciples),
-      this.readJson(PROJECT_FILES.roadmap, normalizeRoadmap),
-      this.readJson(PROJECT_FILES.reviews, normalizeReviews),
-      this.readJson(PROJECT_FILES.changeRequests, normalizeChangeRequests),
-      this.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
-      this.readJson(PROJECT_FILES.quality, normalizeQuality),
-      this.readJson(PROJECT_FILES.requirements, normalizeRequirements),
-      this.readJson(PROJECT_FILES.risks, normalizeRisks),
+      this.core.readJson(PROJECT_FILES.vision, normalizeVision),
+      this.core.readJson(PROJECT_FILES.stakeholders, normalizeStakeholders),
+      this.core.readJson(PROJECT_FILES.principles, normalizePrinciples),
+      this.core.readJson(PROJECT_FILES.roadmap, normalizeRoadmap),
+      this.core.readJson(PROJECT_FILES.reviews, normalizeReviews),
+      this.core.readJson(PROJECT_FILES.changeRequests, normalizeChangeRequests),
+      this.core.readJson(PROJECT_FILES.architecture, normalizeArchitecture),
+      this.core.readJson(PROJECT_FILES.quality, normalizeQuality),
+      this.core.readJson(PROJECT_FILES.requirements, normalizeRequirements),
+      this.core.readJson(PROJECT_FILES.risks, normalizeRisks),
       this.listAdrs(),
     ]);
     const noteCount = await this.countNotes();
@@ -365,15 +244,15 @@ export class ProjectStore {
   }
 
   async listAdrs(): Promise<Adr[]> {
-    for (const key of [...this.problemMap.keys()]) {
-      if (key.startsWith("decisions/")) this.problemMap.delete(key);
+    for (const key of [...this.core.problemMap.keys()]) {
+      if (key.startsWith("decisions/")) this.core.problemMap.delete(key);
     }
     // A README or index in the folder describes the decisions; it is not one, and saving it would restructure it.
-    const files = this.list("decisions", [".md"]).filter((file) => !NOT_A_DECISION.test(file.name));
+    const files = this.core.list("decisions", [".md"]).filter((file) => !NOT_A_DECISION.test(file.name));
     const adrs = await Promise.all(
       files.map(async (file) => {
         const { adr, problem } = parseAdr(file.name, await this.files.readText(file.path), this.parseYaml);
-        if (problem) this.problemMap.set(`decisions/${file.name}`, problem);
+        if (problem) this.core.problemMap.set(`decisions/${file.name}`, problem);
         return adr;
       }),
     );
@@ -386,39 +265,27 @@ export class ProjectStore {
     return parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
   }
 
-  /** Runs mutating operations one at a time, so overlapping saves can't race (e.g. both picking the same ADR number). */
-  private serialize<T>(work: () => Promise<T>): Promise<T> {
-    // A project folder renamed or deleted under an open tab must not be recreated by a late save.
-    const guarded = () => {
-      if (!this.file(PROJECT_FILES.meta)) return Promise.reject(new Error(NOT_A_PROJECT));
-      return work();
-    };
-    const next = this.queue.then(guarded, guarded);
-    this.queue = next.catch(() => undefined);
-    return next;
-  }
-
   saveAdr(input: Adr): Promise<Adr> {
-    return this.serialize(() => this.doSaveAdr(input));
+    return this.core.serialize(() => this.doSaveAdr(input));
   }
 
   deleteAdr(fileName: string): Promise<void> {
-    return this.serialize(() => this.doDeleteAdr(fileName));
+    return this.core.serialize(() => this.doDeleteAdr(fileName));
   }
 
   updateMeta(name: string, description: string): Promise<ProjectMeta> {
-    return this.serialize(() => this.doUpdateMeta(name, description));
+    return this.core.serialize(() => this.doUpdateMeta(name, description));
   }
 
   private async doSaveAdr(input: Adr): Promise<Adr> {
-    await this.assertKnownFormat();
+    await this.core.assertKnownFormat();
     const title = input.title.trim();
     if (!title) throw new Error("Decision title is required");
     const existing = await this.listAdrs();
     let fileName = input.fileName;
     let id = input.id;
     if (!fileName) {
-      id = nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]);
+      id = nextAdrId([...existing, ...[...(await this.core.retiredIds())].map((retired) => ({ id: retired }))]);
       fileName = adrFileName(id, title);
       if (pathTaken(this.files, decisionPath(this.root, fileName))) {
         throw new Error("A decision with that file name already exists");
@@ -431,18 +298,18 @@ export class ProjectStore {
       ...input,
       fileName,
       // A decision whose file name carries no number is numbered now, so that links to it are unambiguous.
-      id: id || adrIdFromFileName(fileName) || nextAdrId([...existing, ...[...(await this.retiredIds())].map((retired) => ({ id: retired }))]),
+      id: id || adrIdFromFileName(fileName) || nextAdrId([...existing, ...[...(await this.core.retiredIds())].map((retired) => ({ id: retired }))]),
       title,
       status: ADR_STATUSES.includes(input.status) ? input.status : "proposed",
       date: input.date || today(),
       tags: input.tags.map((tag) => tag.trim()).filter(Boolean),
     };
     const text = serializeAdr(adr, this.stringifyYaml);
-    await this.writeText(`decisions/${fileName}`, text);
+    await this.core.writeText(`decisions/${fileName}`, text);
     const previous = existing.find((item) => item.fileName === fileName);
     await this.rewriteDecision(releaseSupersede(previous, adr, existing));
     await this.rewriteDecision(applySupersede(adr, existing));
-    await this.touchMeta();
+    await this.core.touchMeta();
     return parseAdr(fileName, text, this.parseYaml).adr;
   }
 
@@ -451,13 +318,13 @@ export class ProjectStore {
    * would discard it), nor one that was deleted meanwhile (writing it would bring it back).
    */
   private async rewriteDecision(adr: Adr | null): Promise<void> {
-    if (!adr || this.problemMap.has(`decisions/${adr.fileName}`)) return;
+    if (!adr || this.core.problemMap.has(`decisions/${adr.fileName}`)) return;
     if (!this.files.file(decisionPath(this.root, adr.fileName))) return;
-    await this.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, this.stringifyYaml));
+    await this.core.writeText(`decisions/${adr.fileName}`, serializeAdr(adr, this.stringifyYaml));
   }
 
   private async doDeleteAdr(fileName: string): Promise<void> {
-    await this.assertKnownFormat();
+    await this.core.assertKnownFormat();
     const file = this.files.file(decisionPath(this.root, fileName));
     if (!file) throw new Error(GONE);
     const deleted = parseAdr(fileName, await this.files.readText(file.path), this.parseYaml).adr;
@@ -465,18 +332,18 @@ export class ProjectStore {
     await this.files.trash(file.path);
     // What it superseded is no longer superseded by it.
     await this.rewriteDecision(releaseSupersede(deleted, null, others));
-    if (deleted.id) await this.retire(deleted.id);
-    await this.touchMeta();
+    if (deleted.id) await this.core.retire(deleted.id);
+    await this.core.touchMeta();
   }
 
   private async doUpdateMeta(name: string, description: string): Promise<ProjectMeta> {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Project name is required");
-    return this.changeMeta((current) => ({ ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() }));
+    return this.core.changeMeta((current) => ({ ...current, name: trimmed, description: description.trim(), updated: new Date().toISOString() }));
   }
 
   listDiagrams(): DiagramInfo[] {
-    return this.listTree("diagrams", DIAGRAM_EXTENSIONS)
+    return this.core.listTree("diagrams", DIAGRAM_EXTENSIONS)
       .filter((file) => isValidDiagramFileName(file.name))
       .map((file) => this.diagramInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
@@ -484,7 +351,7 @@ export class ProjectStore {
 
   diagramFile(fileName: string): FileEntry | null {
     if (!isValidDiagramPath(fileName)) return null;
-    return this.file(`diagrams/${fileName}`);
+    return this.core.file(`diagrams/${fileName}`);
   }
 
   async readDiagram(fileName: string): Promise<DiagramDoc> {
@@ -493,37 +360,37 @@ export class ProjectStore {
   }
 
   createDiagram(title: string, type: string, source: string, folder = ""): Promise<DiagramDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!isDiagramType(type)) throw new Error("Choose a supported diagram type");
       this.requireFolder("diagrams", folder);
       const fileName = joinPath(folder, diagramFileName(title, type, (name) => pathTaken(this.files, projectPath(this.root, `diagrams/${joinPath(folder, name)}`))));
-      await this.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
-      await this.touchMeta();
+      await this.core.writeText(`diagrams/${fileName}`, withTrailingNewline(source));
+      await this.core.touchMeta();
       return this.readDiagram(fileName);
     });
   }
 
   saveDiagramSource(fileName: string, source: string): Promise<DiagramDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.existingDiagram(fileName);
       const text = withTrailingNewline(source);
       await this.files.update(file.path, () => text);
-      await this.touchMeta();
+      await this.core.touchMeta();
       return { ...this.diagramInfo(file), source: text };
     });
   }
 
   deleteDiagram(fileName: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.existingDiagram(fileName);
       await this.files.trash(file.path);
-      await this.touchMeta((selection) => withReportRemoved(selection, "diagram", (path) => path === fileName));
+      await this.core.touchMeta((selection) => withReportRemoved(selection, "diagram", (path) => path === fileName));
     });
   }
 
   /** Renames a diagram to `title`, keeping its folder and type, and returns its new path. */
   renameDiagram(fileName: string, title: string): Promise<string> {
-    return this.serialize(() => {
+    return this.core.serialize(() => {
       const file = this.existingDiagram(fileName);
       return this.renameItem("diagrams", file, fileName, diagramExtension(diagramTypeForFile(file.name)!), "diagram", title);
     });
@@ -531,7 +398,7 @@ export class ProjectStore {
 
   /** Moves a diagram into `folder` ("" for the top level) and returns its new path. */
   moveDiagram(fileName: string, folder: string): Promise<string> {
-    return this.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
+    return this.core.serialize(() => this.moveItem("diagrams", this.existingDiagram(fileName), fileName, folder));
   }
 
   /** The user's folders under a module folder, as paths relative to it, sorted. */
@@ -547,17 +414,17 @@ export class ProjectStore {
 
   /** Creates a folder inside `parent` ("" for the top level) and returns its path under the module folder. */
   createFolder(module: FolderModule, parent: string, name: string): Promise<string> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       this.requireFolder(module, parent);
       const trimmed = newFolderName(parent, name, module !== "notes");
       const path = joinPath(parent, trimmed);
       const vaultPath = this.folderPath(module, path);
       const taken =
-        this.exists(vaultPath) ||
+        this.core.exists(vaultPath) ||
         this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase());
       if (taken) throw new Error(`"${trimmed}" already exists there`);
       await ensureFolder(this.files, vaultPath);
-      await this.touchMeta();
+      await this.core.touchMeta();
       return path;
     });
   }
@@ -567,7 +434,7 @@ export class ProjectStore {
    * comes along. renameFile rather than vault.rename, so Obsidian updates links to the files in it.
    */
   renameFolder(module: FolderModule, folder: string, name: string): Promise<string> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!folder) throw new Error(FOLDER_GONE);
       this.requireFolder(module, folder);
       const parent = folderOf(folder);
@@ -576,7 +443,7 @@ export class ProjectStore {
       const path = joinPath(parent, trimmed);
       const taken = this.listFolders(module).some((existing) => existing.toLowerCase() === path.toLowerCase() && existing !== folder);
       // A change of case only is the folder itself, which Obsidian renames in place.
-      const there = this.exists(this.folderPath(module, path));
+      const there = this.core.exists(this.folderPath(module, path));
       if (taken || (there && path.toLowerCase() !== folder.toLowerCase())) throw new Error(`"${trimmed}" already exists there`);
       const from = this.folderPath(module, folder);
       if (!this.files.isFolder(from)) throw new Error(FOLDER_GONE);
@@ -586,7 +453,7 @@ export class ProjectStore {
       await this.files.rename(from, to);
       await this.followMovedNotes([...before].map(([old, entries]) => ({ entries, to: renamedPath(old, from, to) })));
       const kind = reportKindOf(module);
-      await this.touchMeta(kind ? (selection) => withReportFolderRenamed(selection, kind, folder, path) : undefined);
+      await this.core.touchMeta(kind ? (selection) => withReportFolderRenamed(selection, kind, folder, path) : undefined);
       return path;
     });
   }
@@ -596,7 +463,7 @@ export class ProjectStore {
    * sketch inside it, at any depth, goes with it.
    */
   deleteFolder(module: FolderModule, folder: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!folder) throw new Error(FOLDER_GONE);
       this.requireFolder(module, folder);
       const target = this.folderPath(module, folder);
@@ -608,7 +475,7 @@ export class ProjectStore {
       if (stale.length) await this.updateNotesIndex((index) => ({ ...index, report: index.report.filter((entry) => !stale.includes(entry)) }));
       else {
         const kind = reportKindOf(module);
-        await this.touchMeta(kind ? (selection) => withReportRemoved(selection, kind, (path) => isUnder(path, folder)) : undefined);
+        await this.core.touchMeta(kind ? (selection) => withReportRemoved(selection, kind, (path) => isUnder(path, folder)) : undefined);
       }
     });
   }
@@ -639,7 +506,7 @@ export class ProjectStore {
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.files, path, file.path)) throw new Error(`A ${noun} named ${name} already exists in that folder`);
     await this.files.rename(file.path, path);
-    await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
+    await this.core.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
   }
 
@@ -651,18 +518,18 @@ export class ProjectStore {
     const path = projectPath(this.root, `${module}/${target}`);
     if (pathTaken(this.files, path, file.path)) throw new Error(`That folder already has a file named ${file.name}`);
     await this.files.rename(file.path, path);
-    await this.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
+    await this.core.touchMeta(this.reportFollowing(module, [{ from: fileName, to: target }]));
     return target;
   }
 
   /** The diagrams chosen for the report: all of them until a choice has been made. */
   async reportDiagrams(): Promise<DiagramInfo[]> {
-    return inReport((await this.readMeta()).report, "diagram", this.listDiagrams());
+    return inReport((await this.core.readMeta()).report, "diagram", this.listDiagrams());
   }
 
   /** The sketches chosen for the report: all of them until a choice has been made. */
   async reportSketches(): Promise<SketchInfo[]> {
-    return inReport((await this.readMeta()).report, "sketch", this.listSketches());
+    return inReport((await this.core.readMeta()).report, "sketch", this.listSketches());
   }
 
   /** What a diagram or sketch's rename or move does to the report's list; nothing for notes, which have their own. */
@@ -673,17 +540,17 @@ export class ProjectStore {
 
   /** Puts a diagram or sketch in the report, or takes it out. The first choice writes the list of everything else as it is. */
   setReportIncluded(kind: ReportKind, fileName: string, include: boolean): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (kind === "diagram") this.existingDiagram(fileName);
       else this.existingSketch(fileName);
       const all = (kind === "diagram" ? this.listDiagrams() : this.listSketches()).map((info) => info.fileName);
       // Not touchMeta, which ignores a failed save: the user asked for this one, so a failure must reach them.
-      await this.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString(), report: withReportChoice(meta.report, kind, all, fileName, include) }));
+      await this.core.changeMeta((meta) => ({ ...meta, updated: new Date().toISOString(), report: withReportChoice(meta.report, kind, all, fileName, include) }));
     });
   }
 
   listSketches(): SketchInfo[] {
-    return this.listTree("sketches", [SKETCH_EXTENSION])
+    return this.core.listTree("sketches", [SKETCH_EXTENSION])
       .filter((file) => isValidSketchFileName(file.name))
       .map((file) => this.sketchInfo(file))
       .sort((a, b) => b.updatedAt - a.updatedAt || a.fileName.localeCompare(b.fileName));
@@ -697,52 +564,52 @@ export class ProjectStore {
   }
 
   createSketch(title: string, folder = ""): Promise<SketchDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       this.requireFolder("sketches", folder);
       const fileName = joinPath(folder, sketchFileName(title, (name) => pathTaken(this.files, projectPath(this.root, `sketches/${joinPath(folder, name)}`))));
-      await this.writeText(`sketches/${fileName}`, "{}\n");
-      await this.touchMeta();
+      await this.core.writeText(`sketches/${fileName}`, "{}\n");
+      await this.core.touchMeta();
       return this.readSketch(fileName);
     });
   }
 
   saveSketch(fileName: string, text: string): Promise<SketchDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.existingSketch(fileName);
       await this.files.update(file.path, () => text);
-      await this.touchMeta();
+      await this.core.touchMeta();
       const parsed = parseSketch(text);
       return { ...this.sketchInfo(file), text, snapshot: parsed.snapshot, ...(parsed.problem ? { problem: parsed.problem } : {}) };
     });
   }
 
   deleteSketch(fileName: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.existingSketch(fileName);
       await this.files.trash(file.path);
-      await this.touchMeta((selection) => withReportRemoved(selection, "sketch", (path) => path === fileName));
+      await this.core.touchMeta((selection) => withReportRemoved(selection, "sketch", (path) => path === fileName));
     });
   }
 
   /** Renames a sketch to `title`, keeping its folder, and returns its new path. */
   renameSketch(fileName: string, title: string): Promise<string> {
-    return this.serialize(() => this.renameItem("sketches", this.existingSketch(fileName), fileName, SKETCH_EXTENSION, "sketch", title));
+    return this.core.serialize(() => this.renameItem("sketches", this.existingSketch(fileName), fileName, SKETCH_EXTENSION, "sketch", title));
   }
 
   /** Moves a sketch into `folder` ("" for the top level) and returns its new path. */
   moveSketch(fileName: string, folder: string): Promise<string> {
-    return this.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
+    return this.core.serialize(() => this.moveItem("sketches", this.existingSketch(fileName), fileName, folder));
   }
 
   private existingSketch(fileName: string): FileEntry {
     if (!isValidSketchPath(fileName)) throw new Error(SKETCH_INVALID);
-    const file = this.file(`sketches/${fileName}`);
+    const file = this.core.file(`sketches/${fileName}`);
     if (!file) throw new Error(SKETCH_GONE);
     return file;
   }
 
   private sketchInfo(file: FileEntry): SketchInfo {
-    const fileName = this.pathUnder("sketches", file);
+    const fileName = this.core.pathUnder("sketches", file);
     return { fileName, title: sketchTitle(file.name), updatedAt: file.mtime };
   }
 
@@ -769,7 +636,7 @@ export class ProjectStore {
   /** The report entries of the project notes at these vault paths, read before the notes move or go. */
   private async reportEntriesOf(paths: string[]): Promise<Map<string, string[]>> {
     const found = new Map<string, string[]>();
-    if (paths.length === 0 || !this.file(NOTES_INDEX)) return found;
+    if (paths.length === 0 || !this.core.file(NOTES_INDEX)) return found;
     const { index } = await this.readNotesIndex();
     for (const path of paths) {
       const entries = index.report.filter((entry) => this.entryMatches(entry, path));
@@ -816,16 +683,16 @@ export class ProjectStore {
    * shared `unreadable` set, which an overlapping read may have changed in the meantime.
    */
   private async readNotesIndex(): Promise<{ index: NotesIndex; unreadable: boolean }> {
-    this.problemMap.delete(NOTES_INDEX);
-    this.unreadable.delete(NOTES_INDEX);
-    const file = this.file(NOTES_INDEX);
+    this.core.problemMap.delete(NOTES_INDEX);
+    this.core.unreadable.delete(NOTES_INDEX);
+    const file = this.core.file(NOTES_INDEX);
     if (!file) return { index: { linked: [], report: [] }, unreadable: false };
     try {
       const { yaml } = splitFrontmatter(await this.files.readText(file.path));
       return { index: parseNotesIndex(yaml === null ? null : this.parseYaml(yaml)), unreadable: false };
     } catch (error) {
-      this.problemMap.set(NOTES_INDEX, `${NOTES_INDEX} could not be read: ${errorText(error)}`);
-      this.unreadable.add(NOTES_INDEX);
+      this.core.problemMap.set(NOTES_INDEX, `${NOTES_INDEX} could not be read: ${errorText(error)}`);
+      this.core.unreadable.add(NOTES_INDEX);
       return { index: { linked: [], report: [] }, unreadable: true };
     }
   }
@@ -833,10 +700,10 @@ export class ProjectStore {
   /** Applies `mutate` to the index's lists through processFrontMatter, creating the index first if needed. */
   private async updateNotesIndex(mutate: (index: NotesIndex) => NotesIndex): Promise<void> {
     if ((await this.readNotesIndex()).unreadable) throw new Error(cannotSave(NOTES_INDEX));
-    let file = this.file(NOTES_INDEX);
+    let file = this.core.file(NOTES_INDEX);
     if (!file) {
-      await this.writeText(NOTES_INDEX, `---\nlinked: []\nreport: []\n---\n${NOTES_INDEX_BODY}`);
-      file = this.file(NOTES_INDEX);
+      await this.core.writeText(NOTES_INDEX, `---\nlinked: []\nreport: []\n---\n${NOTES_INDEX_BODY}`);
+      file = this.core.file(NOTES_INDEX);
       if (!file) throw new Error(cannotSave(NOTES_INDEX));
     }
     await this.vault.frontMatter.update(file.path, (frontmatter) => {
@@ -849,7 +716,7 @@ export class ProjectStore {
       frontmatter.linked = [...next.linked, ...unmanaged(frontmatter.linked)];
       frontmatter.report = [...next.report, ...unmanaged(frontmatter.report)];
     });
-    await this.touchMeta();
+    await this.core.touchMeta();
   }
 
   /** True when `entry` points at `key`: the same raw entry, or the same resolved vault path. */
@@ -917,16 +784,16 @@ export class ProjectStore {
 
   /** Creates a note in `folder` under notes/ ("" for the top level). */
   createNote(title: string, templateId: string, folder = ""): Promise<NoteInfo> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       this.requireFolder("notes", folder);
       const directory = folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER;
       // The index's own name counts as taken even before the index exists (case-insensitively, as on macOS/Windows).
       const taken = (candidate: string) =>
         `${directory}/${candidate}`.toLowerCase() === NOTES_INDEX.toLowerCase() || pathTaken(this.files, projectPath(this.root, `${directory}/${candidate}`));
       const name = noteFileName(title, taken);
-      await this.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), this.stringifyYaml));
-      await this.touchMeta();
-      const file = this.file(`${directory}/${name}`);
+      await this.core.writeText(`${directory}/${name}`, noteContent(templateId, title, today(), this.stringifyYaml));
+      await this.core.touchMeta();
+      const file = this.core.file(`${directory}/${name}`);
       if (!file) throw new Error(NOTE_GONE);
       return this.info(file, "project", new Set());
     });
@@ -937,7 +804,7 @@ export class ProjectStore {
    * for it follows.
    */
   renameNote(path: string, title: string): Promise<string> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.projectNote(path);
       const name = noteFileName(title, () => false);
       if (name === file.name) return path;
@@ -951,7 +818,7 @@ export class ProjectStore {
 
   /** Moves a project note into `folder` under notes/ ("" for the top level) and returns its new vault path. */
   moveNote(path: string, folder: string): Promise<string> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.projectNote(path);
       this.requireFolder("notes", folder);
       const target = `${projectPath(this.root, folder ? `${NOTES_FOLDER}/${folder}` : NOTES_FOLDER)}/${file.name}`;
@@ -975,28 +842,28 @@ export class ProjectStore {
     const before = await this.reportEntriesOf([from]);
     await this.files.rename(file.path, target);
     await this.followMovedNotes([...before.values()].map((entries) => ({ entries, to: target })));
-    await this.touchMeta();
+    await this.core.touchMeta();
     return target;
   }
 
   deleteNote(path: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const file = this.files.file(path);
       if (!file || !this.isProjectNote(file)) throw new Error(NOTE_GONE);
       // Read the report entries before trashing: once the file is gone, its wikilink no longer resolves to `path`.
-      const index = this.file(NOTES_INDEX) ? (await this.readNotesIndex()).index : null;
+      const index = this.core.file(NOTES_INDEX) ? (await this.readNotesIndex()).index : null;
       const stale = index ? index.report.filter((entry) => this.entryMatches(entry, path)) : [];
       await this.files.trash(file.path);
       if (stale.length) {
         await this.updateNotesIndex((current) => ({ ...current, report: current.report.filter((entry) => !stale.includes(entry)) }));
       } else {
-        await this.touchMeta();
+        await this.core.touchMeta();
       }
     });
   }
 
   linkNote(path: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       // Refuse paths inside the project before looking the file up, so the reason is the same whether or not it exists.
       if (normalizePath(path).startsWith(`${this.root}/`)) throw new Error("Choose a note outside this project");
       const file = this.files.file(path);
@@ -1010,7 +877,7 @@ export class ProjectStore {
   }
 
   unlinkNote(key: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       await this.updateNotesIndex((index) => ({
         linked: index.linked.filter((entry) => !this.entryMatches(entry, key)),
         report: index.report.filter((entry) => !this.entryMatches(entry, key)),
@@ -1020,7 +887,7 @@ export class ProjectStore {
   }
 
   setInReport(key: string, include: boolean): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       // Only a project note or a linked note can be put in the report, not any file of the vault.
       const file = this.noteFile(key);
       await this.updateNotesIndex((index) => {
@@ -1070,12 +937,12 @@ export class ProjectStore {
   }
 
   exportExists(relative: string): boolean {
-    return isAllowedExport(relative) && this.file(relative) !== null;
+    return isAllowedExport(relative) && this.core.file(relative) !== null;
   }
 
   /** Writes a diagram export or report file. Only the fixed export locations are allowed (C-1). */
   writeExport(relative: string, data: ArrayBuffer | string): Promise<FileEntry> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!isAllowedExport(relative)) throw new Error("Export path is not allowed");
       const path = projectPath(this.root, relative);
       if (this.files.file(path)) {
@@ -1089,13 +956,13 @@ export class ProjectStore {
 
   private existingDiagram(fileName: string): FileEntry {
     if (!isValidDiagramPath(fileName)) throw new Error(DIAGRAM_INVALID);
-    const file = this.file(`diagrams/${fileName}`);
+    const file = this.core.file(`diagrams/${fileName}`);
     if (!file) throw new Error(DIAGRAM_GONE);
     return file;
   }
 
   private diagramInfo(file: FileEntry): DiagramInfo {
-    const fileName = this.pathUnder("diagrams", file);
+    const fileName = this.core.pathUnder("diagrams", file);
     return { fileName, title: diagramTitle(file.name), type: diagramTypeForFile(file.name) ?? "", updatedAt: file.mtime };
   }
 
@@ -1127,109 +994,14 @@ export class ProjectStore {
     };
   }
 
-  /** Whether a file or folder has this vault path. */
-  private exists(path: string): boolean {
-    return this.files.file(path) !== null || this.files.isFolder(path);
-  }
-
-  private file(relative: string): FileEntry | null {
-    return this.files.file(projectPath(this.root, relative));
-  }
-
-  private list(folder: string, extensions: string[]): FileEntry[] {
-    const prefix = `${projectPath(this.root, folder)}/`;
-    return this.files
-      .files()
-      .filter((file) => {
-        if (!file.path.startsWith(prefix)) return false;
-        const rest = file.path.slice(prefix.length);
-        return !rest.includes("/") && !file.name.startsWith(".") && extensions.some((ext) => file.name.endsWith(ext));
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-
-  private pathUnder(module: FolderModule, file: FileEntry): string {
-    return file.path.slice(projectPath(this.root, module).length + 1);
-  }
-
-  /** A module's files at any depth, leaving out exports and anything in a dot folder. */
-  private listTree(module: FolderModule, extensions: string[]): FileEntry[] {
-    const prefix = `${projectPath(this.root, module)}/`;
-    return this.files
-      .files()
-      .filter((file) => {
-        if (!file.path.startsWith(prefix) || file.name.startsWith(".")) return false;
-        return isValidFolderPath(folderOf(file.path.slice(prefix.length))) && extensions.some((ext) => file.name.endsWith(ext));
-      })
-      .sort((a, b) => a.path.localeCompare(b.path));
-  }
-
-  private async readJson<T>(relative: string, normalize: (value: unknown) => T): Promise<T> {
-    this.problemMap.delete(relative);
-    this.unreadable.delete(relative);
-    const file = this.file(relative);
-    if (!file) return normalize(null);
-    try {
-      const parsed: unknown = parseJsonText(await this.files.readText(file.path));
-      const normalized = normalize(parsed);
-      const problem = shapeProblem(relative, parsed, normalized);
-      if (problem) {
-        this.problemMap.set(relative, `${relative} could not be read: ${problem}`);
-        this.unreadable.add(relative);
-      }
-      return normalized;
-    } catch (error) {
-      this.problemMap.set(relative, `${relative} could not be read: ${errorText(error)}`);
-      this.unreadable.add(relative);
-      return normalize(null);
-    }
-  }
-
-  /**
-   * Re-reads `relative` inside vault.process, applies `mutate` to the normalized document and writes it back,
-   * so items edited on disk since the last load are preserved. Refuses files that don't parse, and files
-   * whose entries the normalizer would drop (saving would delete them).
-   */
-  private async updateDoc<T>(relative: string, normalize: (value: unknown) => T, mutate: (doc: T) => T): Promise<T> {
-    if (this.unreadable.has(relative)) throw new Error(cannotSave(relative));
-    await this.assertKnownFormat();
-    const existing = this.file(relative);
-    let result: T | undefined;
-    if (!existing) {
-      result = mutate(normalize(null));
-      await this.writeText(relative, json(result));
-    } else {
-      await this.files.update(existing.path, (data) => {
-        let parsed: unknown;
-        try {
-          parsed = parseJsonText(data);
-        } catch {
-          this.unreadable.add(relative);
-          throw new Error(cannotSave(relative));
-        }
-        const normalized = normalize(parsed);
-        const problem = shapeProblem(relative, parsed, normalized);
-        if (problem) {
-          this.unreadable.add(relative);
-          this.problemMap.set(relative, `${relative} could not be read: ${problem}`);
-          throw new Error(cannotSave(relative));
-        }
-        result = mutate(normalized);
-        return json(keepUnknownFields(withoutRetired(relative, parsed), result));
-      });
-    }
-    await this.touchMeta();
-    return result as T;
-  }
-
   /** Saves a principle by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertPrinciple(item: Principle, options: { isNew?: boolean } = {}): Promise<Principle> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Principle name is required");
       if (!item.statement.trim()) throw new Error("Principle statement is required");
       let saved = item;
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => {
         if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankPrinciple(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
@@ -1239,7 +1011,7 @@ export class ProjectStore {
 
   /** Saves a compliance review by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertReview(item: ComplianceReview, options: { isNew?: boolean } = {}): Promise<ComplianceReview> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Review name is required");
       let saved: ComplianceReview = {
         ...item,
@@ -1249,8 +1021,8 @@ export class ProjectStore {
         // The outcome only means something once the review is done.
         outcome: item.status === "done" ? item.outcome : "not-assessed",
       };
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => {
         if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankReview(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
@@ -1259,19 +1031,19 @@ export class ProjectStore {
   }
 
   deleteReview(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => ({ items: removeById(d.items, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<ReviewsDoc>(PROJECT_FILES.reviews, normalizeReviews, (d) => ({ items: removeById(d.items, id) }));
+      await this.core.retire(id);
     });
   }
 
   /** Saves a change request by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertChangeRequest(item: ChangeRequest, options: { isNew?: boolean } = {}): Promise<ChangeRequest> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Change request name is required");
       let saved: ChangeRequest = { ...item, name: item.name.trim(), source: item.source.trim(), raisedOn: item.raisedOn.trim() };
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => {
         if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.items, (items) => blankChangeRequest(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
@@ -1280,19 +1052,19 @@ export class ProjectStore {
   }
 
   deleteChangeRequest(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => ({ items: removeById(d.items, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<ChangeRequestsDoc>(PROJECT_FILES.changeRequests, normalizeChangeRequests, (d) => ({ items: removeById(d.items, id) }));
+      await this.core.retire(id);
     });
   }
 
   /** Saves a stakeholder by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertStakeholder(item: Stakeholder, options: { isNew?: boolean } = {}): Promise<Stakeholder> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Stakeholder name is required");
       let saved = item;
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => {
         if (options.isNew) saved = { ...item, id: freeId(item.id, d.items, (items) => blankStakeholder(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
@@ -1301,19 +1073,19 @@ export class ProjectStore {
   }
 
   deleteStakeholder(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<StakeholdersDoc>(PROJECT_FILES.stakeholders, normalizeStakeholders, (d) => ({ items: removeById(d.items, id) }));
+      await this.core.retire(id);
     });
   }
 
   /** Saves a work package by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertWorkPackage(item: WorkPackage, options: { isNew?: boolean } = {}): Promise<WorkPackage> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Work package name is required");
       let saved = item;
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
         if (options.isNew) saved = { ...item, id: freeId(item.id, d.workPackages, (items) => blankWorkPackage(items).id, retired) };
         saved = {
           ...saved,
@@ -1328,19 +1100,19 @@ export class ProjectStore {
   }
 
   deleteWorkPackage(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, workPackages: removeById(d.workPackages, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, workPackages: removeById(d.workPackages, id) }));
+      await this.core.retire(id);
     });
   }
 
   /** Saves a transition by id; a new one goes last in the order. */
   upsertTransition(item: Transition, options: { isNew?: boolean } = {}): Promise<Transition> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.name.trim()) throw new Error("Transition name is required");
       let saved = { ...item, name: item.name.trim(), timing: item.timing.trim() };
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => {
         if (options.isNew) saved = { ...saved, id: freeId(saved.id, d.transitions, (items) => blankTransition(items).id, retired) };
         return { ...d, transitions: replaceById(d.transitions, saved) };
       });
@@ -1350,31 +1122,31 @@ export class ProjectStore {
 
   /** Removes a transition; its work packages become unscheduled. */
   deleteTransition(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({
         ...d,
         transitions: removeById(d.transitions, id),
         workPackages: d.workPackages.map((item) => (item.transitionId === id ? { ...item, transitionId: "" } : item)),
       }));
-      await this.retire(id);
+      await this.core.retire(id);
     });
   }
 
   moveTransition(id: string, toIndex: number): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, transitions: moveById(d.transitions, id, toIndex) }));
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<RoadmapDoc>(PROJECT_FILES.roadmap, normalizeRoadmap, (d) => ({ ...d, transitions: moveById(d.transitions, id, toIndex) }));
     });
   }
 
   /** Saves the project's vision and scope, the one document in vision/vision.json. */
   saveVision(doc: VisionDoc): Promise<VisionDoc> {
-    return this.serialize(() => this.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
+    return this.core.serialize(() => this.core.updateDoc<VisionDoc>(PROJECT_FILES.vision, normalizeVision, () => normalizeVision(doc)));
   }
 
   deletePrinciple(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => ({ items: removeById(d.items, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<PrinciplesDoc>(PROJECT_FILES.principles, normalizePrinciples, (d) => ({ items: removeById(d.items, id) }));
+      await this.core.retire(id);
     });
   }
 
@@ -1383,11 +1155,11 @@ export class ProjectStore {
    * is renumbered instead of overwriting that item; the returned item carries the id actually stored.
    */
   upsertRequirement(item: Requirement, options: { isNew?: boolean } = {}): Promise<Requirement> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!item.statement.trim()) throw new Error("Requirement statement is required");
       let saved = item;
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => {
         if (options.isNew) {
           saved = { ...item, id: freeId(item.id, d.items, (items) => blankRequirement(item.type, items).id, retired) };
         }
@@ -1398,17 +1170,17 @@ export class ProjectStore {
   }
 
   deleteRequirement(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<RequirementsDoc>(PROJECT_FILES.requirements, normalizeRequirements, (d) => ({
         items: removeById(d.items, id),
       }));
-      await this.retire(id);
+      await this.core.retire(id);
     });
   }
 
   upsertQualityItem(item: QualityItem): Promise<QualityItem> {
-    return this.serialize(async () => {
-      const doc = await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+    return this.core.serialize(async () => {
+      const doc = await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
         ...d,
         items: replaceById(d.items, item),
       }));
@@ -1417,8 +1189,8 @@ export class ProjectStore {
   }
 
   deleteQualityItem(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
         ...d,
         items: removeById(d.items, id),
       }));
@@ -1427,8 +1199,8 @@ export class ProjectStore {
 
   /** Moves a characteristic to `toIndex` in the ranking. The list order is the rank, so this is the only write. */
   moveQualityItem(id: string, toIndex: number): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => ({
         ...d,
         items: moveById(d.items, id, toIndex),
       }));
@@ -1437,9 +1209,9 @@ export class ProjectStore {
 
   /** Trade-off notes are keyed by their (leftId, rightId) pair, as in the app; an existing note keeps its id. */
   upsertTradeoff(note: TradeoffNote): Promise<TradeoffNote> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       let saved = note;
-      await this.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => {
+      await this.core.updateDoc<QualityDoc>(PROJECT_FILES.quality, normalizeQuality, (d) => {
         const existing = d.tradeoffs.find((t) => t.leftId === note.leftId && t.rightId === note.rightId);
         saved = { ...note, id: existing?.id ?? note.id };
         const others = d.tradeoffs.filter((t) => !(t.leftId === note.leftId && t.rightId === note.rightId));
@@ -1451,11 +1223,11 @@ export class ProjectStore {
 
   /** Saves a risk by id; `isNew` renumbers a taken id, as for upsertRequirement. */
   upsertRisk(risk: ArchitectureRisk, options: { isNew?: boolean } = {}): Promise<ArchitectureRisk> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (!risk.name.trim()) throw new Error("Risk name is required");
       let saved = risk;
-      const retired = await this.retiredIds();
-      const doc = await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
+      const retired = await this.core.retiredIds();
+      const doc = await this.core.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => {
         if (options.isNew) saved = { ...risk, id: freeId(risk.id, d.items, (items) => blankRisk(items).id, retired) };
         return { items: replaceById(d.items, saved) };
       });
@@ -1464,14 +1236,14 @@ export class ProjectStore {
   }
 
   deleteRisk(id: string): Promise<void> {
-    return this.serialize(async () => {
-      await this.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
-      await this.retire(id);
+    return this.core.serialize(async () => {
+      await this.core.updateDoc<RisksDoc>(PROJECT_FILES.risks, normalizeRisks, (d) => ({ items: removeById(d.items, id) }));
+      await this.core.retire(id);
     });
   }
 
   setPrimaryStyle(styleId: string): Promise<ArchitectureDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
       return this.updateArchitecture((d) => ({ ...d, primaryStyleId: styleId }));
     });
@@ -1479,18 +1251,18 @@ export class ProjectStore {
 
   /** Records the style the system has today; empty clears it. */
   setBaselineStyle(styleId: string): Promise<ArchitectureDoc> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       if (styleId && !styleById(styleId)) throw new Error("Choose a style from the catalog");
       return this.updateArchitecture((d) => ({ ...d, baselineStyleId: styleId }));
     });
   }
 
   setIntegrationPattern(value: string): Promise<ArchitectureDoc> {
-    return this.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
+    return this.core.serialize(() => this.updateArchitecture((d) => ({ ...d, integrationPattern: value })));
   }
 
   upsertBlock(block: BuildingBlock): Promise<BuildingBlock> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       const saved: BuildingBlock = {
         ...block,
         name: block.name.trim(),
@@ -1501,21 +1273,21 @@ export class ProjectStore {
       };
       if (!saved.name) throw new Error("Block name is required");
       // Older versions would erase a domain they do not know, so the project says it needs this one first.
-      const raised = saved.domain === "business" ? await this.requireFormat(BUSINESS_FORMAT) : null;
+      const raised = saved.domain === "business" ? await this.core.requireFormat(BUSINESS_FORMAT) : null;
       try {
         const doc = await this.updateArchitecture((d) => ({ ...d, blocks: replaceById(d.blocks, saved) }));
         return doc.blocks.find((existing) => existing.id === saved.id) ?? saved;
       } catch (error) {
         // The block was refused (an unreadable system.json, entries that would be dropped): do not leave the project
         // stamped for a block it does not have, which older versions could then no longer edit.
-        if (raised !== null) await this.changeMeta((meta) => (meta.schemaVersion === BUSINESS_FORMAT ? { ...meta, schemaVersion: raised } : meta)).catch(() => undefined);
+        if (raised !== null) await this.core.changeMeta((meta) => (meta.schemaVersion === BUSINESS_FORMAT ? { ...meta, schemaVersion: raised } : meta)).catch(() => undefined);
         throw error;
       }
     });
   }
 
   removeBlock(id: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.core.serialize(async () => {
       await this.updateArchitecture((d) => ({
         ...d,
         blocks: removeById(d.blocks, id).map((b) => ({ ...b, dependsOn: b.dependsOn.filter((dep) => dep !== id) })),
@@ -1524,116 +1296,13 @@ export class ProjectStore {
   }
 
   private updateArchitecture(mutate: (doc: ArchitectureDoc) => ArchitectureDoc): Promise<ArchitectureDoc> {
-    return this.updateDoc<ArchitectureDoc>(PROJECT_FILES.architecture, normalizeArchitecture, mutate);
-  }
-
-  /** Refuses to edit a project a newer format wrote: this version may not understand what it would be changing. */
-  private async assertKnownFormat(): Promise<void> {
-    const file = this.file(PROJECT_FILES.meta);
-    if (file && isNewerFormat(parsedOr(await this.files.readText(file.path), null))) throw new Error(NEWER_FORMAT);
-  }
-
-  /** Ids of items that were deleted (see `ProjectMeta.retiredIds`). */
-  private async retiredIds(): Promise<Set<string>> {
-    try {
-      return new Set((await this.readMeta()).retiredIds);
-    } catch {
-      // An unreadable architect.json is reported on load; numbering falls back to the items that exist.
-      return new Set();
-    }
-  }
-
-  /** Remembers that `id` belonged to an item that is gone, best-effort like touchMeta: the delete has happened. */
-  private async retire(id: string): Promise<void> {
-    try {
-      await this.changeMeta((meta) => (meta.retiredIds.includes(id) ? meta : { ...meta, retiredIds: [...meta.retiredIds, id] }));
-    } catch {
-      // architect.json is unreadable or couldn't be written; the next load reports it.
-    }
-  }
-
-  /**
-   * Stamps the project with at least this format version, so an older version opens it read-only. Fails the save if it
-   * cannot. Returns the version it was before when this raised it, or null when it was already enough.
-   */
-  private async requireFormat(version: number): Promise<number | null> {
-    let before: number | null = null;
-    await this.changeMeta((meta) => {
-      if (meta.schemaVersion >= version) return meta;
-      before = meta.schemaVersion;
-      return { ...meta, schemaVersion: version };
-    });
-    return before;
-  }
-
-  /**
-   * Changes architect.json from the text on disk, read inside `vault.process`, never from a cached read (which can be
-   * older than the file when it was changed outside Obsidian: a stale copy would write an old name or format back).
-   * Fields this version does not know are kept. Refuses a file that doesn't parse, or one a newer version stamped.
-   */
-  private async changeMeta(change: (current: ProjectMeta) => ProjectMeta): Promise<ProjectMeta> {
-    if (this.unreadable.has(PROJECT_FILES.meta)) {
-      throw new Error(cannotSave(PROJECT_FILES.meta));
-    }
-    const file = this.file(PROJECT_FILES.meta);
-    if (!file) throw new Error(NOT_A_PROJECT);
-    let result!: ProjectMeta;
-    await this.files.update(file.path, (data) => {
-      let onDisk: unknown;
-      try {
-        onDisk = parseJsonText(data);
-      } catch {
-        this.unreadable.add(PROJECT_FILES.meta);
-        throw new Error(cannotSave(PROJECT_FILES.meta));
-      }
-      if (isNewerFormat(onDisk)) throw new Error(NEWER_FORMAT);
-      const current = normalizeMeta(onDisk, this.root);
-      result = change(current);
-      if (result === current) return data;
-      // Nothing is written for a project that has never deleted a numbered item.
-      const { retiredIds, ...rest } = result;
-      return json(keepUnknownFields(onDisk, retiredIds.length > 0 ? result : rest));
-    });
-    return result;
-  }
-
-  private async writeText(relative: string, text: string): Promise<void> {
-    const path = projectPath(this.root, relative);
-    const existing = this.files.file(path);
-    if (existing) {
-      await this.files.update(existing.path, () => text);
-      return;
-    }
-    const parent = path.slice(0, path.lastIndexOf("/"));
-    await ensureFolder(this.files, parent);
-    await this.files.create(path, text);
-  }
-
-  /**
-   * Best-effort: bumps architect.json's `updated` after a data write. A failure here must not fail the save,
-   * since the data is already on disk and a retry would write it again (e.g. a duplicate new item).
-   */
-  /** Stamps the project as changed; `report` also updates the diagrams and sketches chosen for the report. */
-  private async touchMeta(report?: (selection: ReportSelection | undefined) => ReportSelection | undefined): Promise<void> {
-    try {
-      await this.changeMeta((meta) => {
-        const next: ProjectMeta = { ...meta, updated: new Date().toISOString() };
-        const selection = report?.(meta.report);
-        if (report) {
-          if (selection) next.report = selection;
-          else delete next.report;
-        }
-        return next;
-      });
-    } catch {
-      // architect.json is unreadable or couldn't be written; the next load reports it.
-    }
+    return this.core.updateDoc<ArchitectureDoc>(PROJECT_FILES.architecture, normalizeArchitecture, mutate);
   }
 
   private async writeScaffold(name: string, description: string): Promise<void> {
     for (const folder of PROJECT_FOLDERS) await ensureFolder(this.files, projectPath(this.root, folder));
     const now = new Date().toISOString();
-    await this.writeText(
+    await this.core.writeText(
       PROJECT_FILES.meta,
       json({ schemaVersion: BASE_SCHEMA_VERSION, name, description: description.trim(), created: now, updated: now }),
     );
@@ -1644,7 +1313,7 @@ export class ProjectStore {
       [PROJECT_FILES.risks, { items: [] }],
     ];
     for (const [relative, value] of defaults) {
-      if (!this.file(relative)) await this.writeText(relative, json(value));
+      if (!this.core.file(relative)) await this.core.writeText(relative, json(value));
     }
   }
 }
