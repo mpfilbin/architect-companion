@@ -1,6 +1,7 @@
 import type { ArchitectCompanionSettings } from "./settings";
 import type { KrokiClient } from "./services/kroki";
 import type { ProjectRef } from "./domain/project-ref";
+import type { Dialogs } from "./kernel/ports/Dialogs";
 import type { Notifier } from "./kernel/ports/Notifier";
 import type { ProjectStore } from "./storage/ProjectStore";
 import type { StencilStore } from "./storage/StencilStore";
@@ -46,6 +47,8 @@ export interface DiagramRenderer {
 export interface ArchitectCompanionPluginLike extends SettingsStore, ProjectRegistry, StencilLibrary, DiagramRenderer {
   /** Tells the user something briefly. */
   notifier: Notifier;
+  /** Asks the user to confirm. */
+  dialogs: Dialogs;
   /** Opens Obsidian's settings on this plugin's tab. */
   openSettings(): void;
 }
