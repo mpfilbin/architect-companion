@@ -5,13 +5,17 @@ import type { Notifier } from "./kernel/ports/Notifier";
 import type { ProjectStore } from "./storage/ProjectStore";
 import type { StencilStore } from "./storage/StencilStore";
 
-/** The parts of the plugin that the rest of the code may depend on. */
-export interface ArchitectCompanionPluginLike {
+/** The plugin's settings and the recent-projects list kept in them. */
+export interface SettingsStore {
   settings: ArchitectCompanionSettings;
   saveSettings(): Promise<void>;
   rememberProject(path: string, name: string): Promise<void>;
   forgetProject(path: string): Promise<void>;
   clearRecentProjects(): Promise<void>;
+}
+
+/** The projects in the vault: finding, creating and opening them, and the shared stores that read them. */
+export interface ProjectRegistry {
   /** Creates a project folder in `parent` and resolves to its path. */
   createProject(parent: string, name: string, description: string): Promise<string>;
   /** Makes an existing folder a project and resolves to its path. */
@@ -23,9 +27,23 @@ export interface ArchitectCompanionPluginLike {
   /** A shared store for the project at `path` (one per root). Pair every acquire with a release. */
   acquireStore(path: string): Promise<ProjectStore>;
   releaseStore(store: ProjectStore): void;
-  kroki: KrokiClient;
-  /** The vault-wide stencil library. */
+}
+
+/** The vault-wide stencil library. */
+export interface StencilLibrary {
   stencils: StencilStore;
+}
+
+/** Turns diagram source into pictures. */
+export interface DiagramRenderer {
+  kroki: KrokiClient;
+}
+
+/**
+ * Everything the workspace view and its screens may ask of the plugin.
+ * @deprecated Depend on the narrow interfaces above; this goes when the last screen does (Phase 4).
+ */
+export interface ArchitectCompanionPluginLike extends SettingsStore, ProjectRegistry, StencilLibrary, DiagramRenderer {
   /** Tells the user something briefly. */
   notifier: Notifier;
   /** Opens Obsidian's settings on this plugin's tab. */

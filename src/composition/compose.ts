@@ -5,15 +5,16 @@ import { ObsidianNotifier } from "../infrastructure/obsidian/ObsidianNotifier";
 import { obsidianVault } from "../infrastructure/obsidian/vault";
 import { KrokiClient } from "../services/kroki";
 import { isKrokiHostTrusted } from "../services/kroki-trust";
-import type { ArchitectCompanionSettings } from "../settings";
 import { StencilStore } from "../storage/StencilStore";
 import { StoreRegistry } from "../storage/StoreRegistry";
+import { PluginSettings, type DataFile } from "./PluginSettings";
 import { ObsidianWorkspaceNavigator, type WorkspaceNavigator } from "./WorkspaceNavigator";
 
 /** Everything the plugin is built from. */
 export interface Composition {
   vault: Vault;
   notifier: Notifier;
+  settings: PluginSettings;
   navigator: WorkspaceNavigator;
   /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
   kroki: KrokiClient;
@@ -21,13 +22,17 @@ export interface Composition {
   stores: StoreRegistry;
 }
 
-/** The one place that builds the adapters and wires them together. `settings` is read when used, as it is replaced on load. */
-export function compose(app: App, settings: () => ArchitectCompanionSettings): Composition {
+/** The one place that builds the adapters and wires them together. */
+export function compose(app: App, dataFile: DataFile): Composition {
   const vault = obsidianVault(app);
   const notifier = new ObsidianNotifier();
+  const pluginSettings = new PluginSettings(dataFile, notifier, (url) => isKrokiHostTrusted(app, url));
+  // Read when used: loading the settings replaces them.
+  const settings = () => pluginSettings.settings;
   return {
     vault,
     notifier,
+    settings: pluginSettings,
     navigator: new ObsidianWorkspaceNavigator(app, notifier),
     kroki: new KrokiClient(() => ({ url: settings().kroki.url, enabled: settings().kroki.enabled && isKrokiHostTrusted(app, settings().kroki.url) })),
     stencils: new StencilStore(vault.files, () => settings().stencilFolder),
