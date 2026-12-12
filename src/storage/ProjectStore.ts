@@ -11,6 +11,7 @@ import { FolderCatalog } from "./FolderCatalog";
 import { NoteFiles } from "./NoteFiles";
 import { NoteRepository } from "./NoteRepository";
 import { NotesIndexFile } from "./NotesIndexFile";
+import type { ProjectReader } from "../project/ports/ProjectReader";
 import { ReportRepository, type ReportNote } from "./ReportRepository";
 import { SketchRepository } from "./SketchRepository";
 import { DocumentRepository } from "./DocumentRepository";
@@ -78,7 +79,7 @@ import {
 } from "./paths";
 
 /** Reads and writes one project folder through the vault API (the app's project-store.ts). */
-export class ProjectStore {
+export class ProjectStore implements ProjectReader {
   readonly root: string;
   readonly core: ProjectCore;
   private readonly principles: CollectionRepository<PrinciplesDoc, Principle>;
