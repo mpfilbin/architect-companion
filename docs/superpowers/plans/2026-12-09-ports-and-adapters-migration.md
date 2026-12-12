@@ -356,7 +356,7 @@ Rough size: about 45 PRs (Phase 0: 1; 1: 2–3; 2: 2; 3: 8–10; 4: 14, or fewer
 
 - [x] Phase 0: guardrails (`tests/build/architecture.test.ts`, 123 violations in the baseline)
 - [x] Phase 1: platform ports and adapters. Ports: `FileSystem`, `LinkResolver`, `FrontMatterEditor`, `Yaml` (bundled as `Vault`) and `Notifier`, with Obsidian adapters in `src/infrastructure/obsidian/`, an `InMemoryFileSystem` and a `RecordingNotifier` double, and a `FileSystem` contract suite. Nothing in `src/storage/` imports `obsidian`, and `ProjectState` takes a `Notifier`. Changed from the plan: `Clock` and `IdGenerator` are not added yet, because no test needs to control time or ids; add them when one does. The `ProjectStore` tests still run over the fake vault through `makeApp().ports`; they move to doubles in Phase 3, when the store is split, rather than being rewritten twice. Baseline: 123 → 111.
-- [ ] Phase 2: composition root and thin `main.ts`
+- [ ] Phase 2: composition root and thin `main.ts`. Part 1 done: `src/composition/` holds `compose` (builds the adapters, Kroki client, stencils and store registry), `commands` (the commands and the folder menu item, taking a deps object, not `this`) and `WorkspaceNavigator` (an interface plus its Obsidian implementation). `main.ts` is the lifecycle plus settings and the contract methods. Left for part 2: settings load and save and the Kroki trust notice (the notice needs a duration on `Notifier`), the narrow interfaces replacing `ArchitectCompanionPluginLike`, and the `WorkspaceHost` shim.
 - [ ] Phase 3: split `ProjectStore` (shared internals, documents, decisions, diagrams and sketches, notes, report, facade removed)
 - [ ] Phase 4: UI on interfaces, per module
 - [ ] Phase 5: services behind interfaces
