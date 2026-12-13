@@ -82,7 +82,6 @@
   "platform: ui/quality/QualityModule.svelte -> obsidian",
   "platform: ui/report/ExportReportModal.ts -> obsidian",
   "platform: ui/report/export-report.ts -> obsidian",
-  "platform: ui/requirements/RequirementEditor.svelte -> obsidian",
   "platform: ui/risks/RiskEditor.svelte -> obsidian",
   "platform: ui/roadmap/TransitionModal.ts -> obsidian",
   "platform: ui/roadmap/WorkPackageEditor.svelte -> obsidian",

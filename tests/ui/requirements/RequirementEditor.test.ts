@@ -2,13 +2,16 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import RequirementEditor from "../../../src/ui/requirements/RequirementEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
+import { uiPortsContext } from "../../../src/ui/ports";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { navigationContext } from "../../../src/ui/navigation";
 import { newQualityItem } from "../../../src/domain/quality";
 
@@ -23,10 +26,13 @@ async function setup(id: string, seed: { type: string; notes: string } | null = 
   await seedProject(env.vault, "P");
   await env.vault.seed("P/requirements/requirements.json", `${JSON.stringify({ items: [{ ...existing, ...over }] }, null, 2)}\n`);
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id, seed, onclose: vi.fn(), onsaved: vi.fn() };
-  return { env, project, props, target: render(RequirementEditor, props) };
+  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
+  return { env, project, props, notifier, dialogs, context, target: render(RequirementEditor, props, context()) };
 }
 
 function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
@@ -86,8 +92,7 @@ describe("The requirement editor", () => {
       });
 
       it("says it was saved", async () => {
-        await saved();
-        expect(notices).toContain("Requirement saved");
+        expect((await saved()).notifier.messages).toContain("Requirement saved");
       });
     });
 
@@ -136,8 +141,8 @@ describe("The requirement editor", () => {
 
     describe("when two are opened from the same snapshot and both saved", () => {
       it("gives them different ids", async () => {
-        const { env, props, target: first } = await setup("");
-        const second = render(RequirementEditor, { ...props, onsaved: vi.fn() });
+        const { env, props, target: first, context } = await setup("");
+        const second = render(RequirementEditor, { ...props, onsaved: vi.fn() }, context());
         type(field.statement(first), "First");
         type(field.statement(second), "Second");
         click(field.save(first));
@@ -194,14 +199,12 @@ describe("The requirement editor", () => {
     const deleted = async () => {
       const loaded = await setup("REQ-001");
       click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
-      const asked = modals.length;
-      await settingNamed("Delete").buttons[1].click();
       await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
-      return { ...loaded, asked };
+      return loaded;
     };
 
     it("asks first", async () => {
-      expect((await deleted()).asked).toBe(1);
+      expect((await deleted()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this requirement?", confirmText: "Delete" });
     });
 
     it("closes the editor", async () => {
@@ -213,6 +216,24 @@ describe("The requirement editor", () => {
     });
   });
 
+  describe("when it is deleted and declined", () => {
+    const declined = async () => {
+      const loaded = await setup("REQ-001");
+      loaded.dialogs.confirmAnswer = false;
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      await vi.waitFor(() => expect(loaded.dialogs.confirmations).toHaveLength(1));
+      return loaded;
+    };
+
+    it("keeps the requirement", async () => {
+      expect(fileItems((await declined()).env)).toHaveLength(1);
+    });
+
+    it("keeps the editor open", async () => {
+      expect((await declined()).props.onclose).not.toHaveBeenCalled();
+    });
+  });
+
   describe("when opened on a missing requirement", () => {
     it("closes", async () => {
       const { props } = await setup("REQ-404");
@@ -220,9 +241,9 @@ describe("The requirement editor", () => {
     });
 
     it("says it no longer exists", async () => {
-      const { props } = await setup("REQ-404");
+      const { props, notifier } = await setup("REQ-404");
       await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
-      expect(notices).toContain("That requirement no longer exists");
+      expect(notifier.messages).toContain("That requirement no longer exists");
     });
   });
 
@@ -236,7 +257,7 @@ describe("The requirement editor", () => {
       await project.reload();
       const navigate = vi.fn();
       const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "REQ-001", seed: null, onclose: vi.fn(), onsaved: vi.fn() };
-      const target = render(RequirementEditor, props, navigationContext(navigate));
+      const target = render(RequirementEditor, props, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs() }, navigationContext(navigate)));
       click(target.querySelector<HTMLButtonElement>(".ac-open-link")!);
       expect(navigate).toHaveBeenCalledWith("quality", "q1");
     });
