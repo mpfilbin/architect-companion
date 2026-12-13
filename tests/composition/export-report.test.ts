@@ -1,25 +1,25 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { ProjectStore } from "../../../src/storage/ProjectStore";
-import { KrokiClient } from "../../../src/services/kroki";
-import { openExportReport } from "../../../src/ui/report/export-report";
-import { ProjectState } from "../../../src/ui/state";
-import { makeApp, seedProject } from "../../support/vault";
+import { ProjectStore } from "../../src/storage/ProjectStore";
+import { KrokiClient } from "../../src/services/kroki";
+import { openExportReport } from "../../src/composition/export-report";
+import { ProjectState } from "../../src/ui/state";
+import { makeApp, seedProject } from "../support/vault";
 
 const exportPdf = vi.hoisted(() => vi.fn());
 const exportNote = vi.hoisted(() => vi.fn());
 const buildPdf = vi.hoisted(() => vi.fn());
 const buildPortable = vi.hoisted(() => vi.fn());
-vi.mock("../../../src/services/report-export", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../../src/services/report-export")>();
+vi.mock("../../src/services/report-export", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/services/report-export")>();
   exportPdf.mockImplementation(actual.exportReportPdf);
   exportNote.mockImplementation(actual.exportReportNote);
   return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote, buildReportPdf: buildPdf, buildPortableReport: buildPortable };
 });
-vi.mock("../../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
+vi.mock("../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
 
-import { renderSketchPng, renderSketchSvg } from "../../../src/ui/sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../../src/ui/sketches/react/render-sketch-svg";
 
 beforeEach(() => resetObsidianStandIn());
 

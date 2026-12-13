@@ -3,6 +3,7 @@ import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
+import type { ReportExporter } from "../kernel/ports/ReportExporter";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { SettingsStore } from "../plugin-contract";
 
@@ -18,6 +19,8 @@ export interface UiPorts {
   menus?: ContextMenus;
   /** Renders Markdown and follows its links. Optional for the same reason. */
   markdown?: MarkdownPreview;
+  /** Starts the report export. Optional for the same reason. */
+  reports?: ReportExporter;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -26,6 +29,7 @@ const SETTINGS = Symbol("ac-settings");
 const FILES = Symbol("ac-files");
 const MENUS = Symbol("ac-menus");
 const MARKDOWN = Symbol("ac-markdown");
+const REPORTS = Symbol("ac-reports");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -34,6 +38,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.files) context.set(FILES, ports.files);
   if (ports.menus) context.set(MENUS, ports.menus);
   if (ports.markdown) context.set(MARKDOWN, ports.markdown);
+  if (ports.reports) context.set(REPORTS, ports.reports);
   return context;
 }
 
@@ -71,4 +76,9 @@ export function useContextMenus(): ContextMenus {
 /** Renders Markdown and follows its links. Call during component setup. */
 export function useMarkdownPreview(): MarkdownPreview {
   return provided<MarkdownPreview>(MARKDOWN, "markdown preview");
+}
+
+/** Starts the report export. Call during component setup. */
+export function useReportExporter(): ReportExporter {
+  return provided<ReportExporter>(REPORTS, "report exporter");
 }

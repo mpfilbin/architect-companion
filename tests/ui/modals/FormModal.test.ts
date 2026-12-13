@@ -7,7 +7,7 @@ import { blankTransition } from "../../../src/domain/roadmap";
 import { BlockModal } from "../../../src/infrastructure/obsidian/BlockModal";
 import { NewDiagramModal } from "../../../src/ui/diagrams/NewDiagramModal";
 import { ConfirmModal } from "../../../src/ui/modals/ConfirmModal";
-import { EditDetailsModal } from "../../../src/ui/modals/EditDetailsModal";
+import { EditDetailsModal } from "../../../src/infrastructure/obsidian/EditDetailsModal";
 import { ExportFormatModal } from "../../../src/ui/modals/ExportFormatModal";
 import { FormModal } from "../../../src/ui/modals/FormModal";
 import { InitProjectModal } from "../../../src/ui/modals/InitProjectModal";
@@ -15,7 +15,7 @@ import { NewFolderModal } from "../../../src/infrastructure/obsidian/NewFolderMo
 import { NewProjectModal } from "../../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../../src/infrastructure/obsidian/NewNoteModal";
 import { AddCharacteristicModal } from "../../../src/infrastructure/obsidian/AddCharacteristicModal";
-import { ExportReportModal } from "../../../src/ui/report/ExportReportModal";
+import { ExportReportModal } from "../../../src/infrastructure/obsidian/ExportReportModal";
 import { TransitionModal } from "../../../src/infrastructure/obsidian/TransitionModal";
 import { chooseImportMode } from "../../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";

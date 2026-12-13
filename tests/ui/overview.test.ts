@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { summarize } from "../../src/domain/summary";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import Overview from "../../src/ui/overview/Overview.svelte";
 import { isModuleEnabled } from "../../src/ui/modules";
 import { buildTiles } from "../../src/ui/overview/tiles";
+import { uiPortsContext } from "../../src/ui/ports";
+import type { SettingsStore } from "../../src/plugin-contract";
+import { RecordingReportExporter } from "../support/doubles/RecordingReportExporter";
+import { StubDialogs } from "../support/doubles/StubDialogs";
 import { ProjectState } from "../../src/ui/state";
 import { emptySnapshot } from "../support/fixtures";
 import { click, render } from "../support/svelte";
@@ -57,10 +61,13 @@ describe("The overview", () => {
     for (const [path, text] of Object.entries(files)) await env.vault.seed(path, text);
     const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
     await project.reload();
-    const host = { app: env.app, plugin: { rememberProject: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
+    const dialogs = new StubDialogs();
+    const reports = new RecordingReportExporter();
+    const rememberProject = vi.fn(async () => {});
+    const settings = { settings: {}, saveSettings: async () => {}, rememberProject, forgetProject: async () => {}, clearRecentProjects: async () => {} } as SettingsStore;
     const onnavigate = vi.fn();
-    const target = render(Overview, { host, project, onnavigate });
-    return { env, project, host, target, onnavigate };
+    const target = render(Overview, { project, onnavigate }, uiPortsContext({ notifier: env.notifier, dialogs, settings, reports }));
+    return { env, project, dialogs, reports, rememberProject, target, onnavigate };
   }
   const tile = (target: HTMLElement, label: string) => [...target.querySelectorAll<HTMLButtonElement>(".ac-tile")].find((t) => t.textContent?.includes(label))!;
   const issue = (target: HTMLElement, text: string) => [...target.querySelectorAll<HTMLButtonElement>(".ac-link")].find((b) => b.textContent?.includes(text))!;
@@ -151,14 +158,14 @@ describe("The overview", () => {
     const edited = async () => {
       const loaded = await setup();
       click(loaded.target.querySelector<HTMLButtonElement>(".ac-edit-details")!);
-      settingNamed("Name").texts[0].change("Ledger");
-      await settingNamed("Save").buttons[0].click();
+      await loaded.dialogs.detailsForms[0].onsubmit("Ledger", "");
       return loaded;
     };
 
-    it("opens a dialog", async () => {
-      await edited();
-      expect(modals).toHaveLength(1);
+    it("opens the details dialog on the project's name and description", async () => {
+      const loaded = await setup();
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-edit-details")!);
+      expect(loaded.dialogs.detailsForms.map((form) => form.current.name)).toEqual(["Payments"]);
     });
 
     it("writes the new name", async () => {
@@ -166,7 +173,7 @@ describe("The overview", () => {
     });
 
     it("remembers the project under its new name", async () => {
-      expect((await edited()).host.plugin.rememberProject).toHaveBeenCalledWith("P", "Ledger");
+      expect((await edited()).rememberProject).toHaveBeenCalledWith("P", "Ledger");
     });
 
     it("shows the new name", async () => {
@@ -176,11 +183,10 @@ describe("The overview", () => {
   });
 
   describe("when Export report is clicked", () => {
-    it("opens the Export report dialog", async () => {
-      const { target, host } = await setup();
-      (host.plugin as any).kroki = { enabled: false };
+    it("starts the export", async () => {
+      const { target, reports } = await setup();
       click(target.querySelector<HTMLButtonElement>(".ac-export-report")!);
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Export report");
+      expect(reports.opened).toBe(1);
     });
   });
 });

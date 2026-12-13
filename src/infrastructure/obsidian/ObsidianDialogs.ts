@@ -7,6 +7,7 @@ import type {
   LinkNoteDialogOptions,
   MoveItemDialogOptions,
   NewNoteDialogOptions,
+  ProjectDetailsDialogOptions,
   NewFolderDialogOptions,
   RenameFolderDialogOptions,
   RenameItemDialogOptions,
@@ -14,6 +15,7 @@ import type {
 } from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
+import { EditDetailsModal } from "./EditDetailsModal";
 import { LinkNoteModal } from "./LinkNoteModal";
 import { MoveItemModal } from "./MoveItemModal";
 import { NewFolderModal } from "./NewFolderModal";
@@ -69,5 +71,9 @@ export class ObsidianDialogs implements Dialogs {
 
   linkNote(options: LinkNoteDialogOptions): void {
     new LinkNoteModal(this.app, options.files, options.onchoose).open();
+  }
+
+  editDetails(options: ProjectDetailsDialogOptions): void {
+    new EditDetailsModal(this.app, options.current, options.onsubmit).open();
   }
 }

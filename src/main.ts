@@ -7,6 +7,8 @@ import { ArchitectCompanionSettingTab } from "./settings-tab";
 import type { ProjectRef } from "./domain/project-ref";
 import { findProjects } from "./storage/discovery";
 import { ProjectStore } from "./storage/ProjectStore";
+import type { ReportExporter } from "./kernel/ports/ReportExporter";
+import { ObsidianReportExporter } from "./composition/ObsidianReportExporter";
 import { unmountAllSketches } from "./ui/sketches/react/mountSketch";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 
@@ -44,10 +46,14 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     return this.built.markdown;
   }
 
+  /** Built once the plugin has loaded, since it works with the plugin itself. */
+  reports!: ReportExporter;
+
   async onload(): Promise<void> {
     this.built = compose(this.app, { load: () => this.loadData(), save: (data) => this.saveData(data) });
     await this.built.settings.load();
     this.settings = this.built.settings.settings;
+    this.reports = new ObsidianReportExporter(this.app, this, this.built.navigator);
     const deps: CommandDeps = { app: this.app, host: this, files: this.built.vault.files, navigator: this.built.navigator, notifier: this.built.notifier, dialogs: this.built.dialogs };
     this.registerView(VIEW_TYPE_WORKSPACE, (leaf) => new WorkspaceView(leaf, this));
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.built.navigator.openWorkspace());
