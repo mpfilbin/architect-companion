@@ -82,6 +82,7 @@ const phases = data.phases.map((phase) => {
 });
 const moduleDone = new Map(measured.filter((part) => part.module).map((part) => [part.module, part]));
 const modules = data.modules.map((module) => {
+  if (module.clean) return { name: module.name, status: "migrated", version: "already clean" };
   const part = moduleDone.get(module.id);
   const active = data.inProgress?.module === module.id;
   return { name: module.name, status: part ? "migrated" : active ? "in progress" : "waiting", version: part ? part.version : active ? data.inProgress.version ?? "" : "" };
