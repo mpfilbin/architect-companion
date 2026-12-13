@@ -27,6 +27,20 @@ describe("The Obsidian file opener", () => {
     });
   });
 
+  describe("when asked to open a file to the right", () => {
+    it("opens it in a split", async () => {
+      const { env, opener } = await setup();
+      await opener.openToTheRight({ path: "P/decisions/0001-a.md" });
+      expect(env.workspace.leaves.at(-1).viewState).toEqual({ file: "P/decisions/0001-a.md" });
+    });
+
+    it("does nothing when the file is gone", async () => {
+      const { env, opener } = await setup();
+      await opener.openToTheRight({ path: "P/decisions/missing.md" });
+      expect(env.workspace.leaves).toHaveLength(0);
+    });
+  });
+
   describe("when asked to reveal a file", () => {
     it("says the explorer is not available when Obsidian has none", async () => {
       const { opener } = await setup();

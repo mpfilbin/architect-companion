@@ -2,6 +2,7 @@ import { getContext } from "svelte";
 import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
+import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { SettingsStore } from "../plugin-contract";
 
@@ -15,6 +16,8 @@ export interface UiPorts {
   files?: FileOpener;
   /** Shows right-click menus. Optional for the same reason. */
   menus?: ContextMenus;
+  /** Renders Markdown and follows its links. Optional for the same reason. */
+  markdown?: MarkdownPreview;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -22,6 +25,7 @@ const DIALOGS = Symbol("ac-dialogs");
 const SETTINGS = Symbol("ac-settings");
 const FILES = Symbol("ac-files");
 const MENUS = Symbol("ac-menus");
+const MARKDOWN = Symbol("ac-markdown");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -29,6 +33,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.settings) context.set(SETTINGS, ports.settings);
   if (ports.files) context.set(FILES, ports.files);
   if (ports.menus) context.set(MENUS, ports.menus);
+  if (ports.markdown) context.set(MARKDOWN, ports.markdown);
   return context;
 }
 
@@ -61,4 +66,9 @@ export function useFileOpener(): FileOpener {
 /** Shows a right-click menu. Call during component setup. */
 export function useContextMenus(): ContextMenus {
   return provided<ContextMenus>(MENUS, "context menus");
+}
+
+/** Renders Markdown and follows its links. Call during component setup. */
+export function useMarkdownPreview(): MarkdownPreview {
+  return provided<MarkdownPreview>(MARKDOWN, "markdown preview");
 }

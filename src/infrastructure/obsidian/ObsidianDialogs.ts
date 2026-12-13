@@ -4,7 +4,9 @@ import type {
   BlockDialogOptions,
   ConfirmOptions,
   Dialogs,
+  LinkNoteDialogOptions,
   MoveItemDialogOptions,
+  NewNoteDialogOptions,
   NewFolderDialogOptions,
   RenameFolderDialogOptions,
   RenameItemDialogOptions,
@@ -12,8 +14,11 @@ import type {
 } from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
+import { LinkNoteModal } from "./LinkNoteModal";
 import { MoveItemModal } from "./MoveItemModal";
 import { NewFolderModal } from "./NewFolderModal";
+import { NewNoteModal } from "./NewNoteModal";
+// from "./NewFolderModal";
 import { RenameFolderModal } from "./RenameFolderModal";
 import { RenameItemModal } from "./RenameItemModal";
 import { TransitionModal } from "./TransitionModal";
@@ -56,5 +61,13 @@ export class ObsidianDialogs implements Dialogs {
 
   renameItem(options: RenameItemDialogOptions): void {
     new RenameItemModal(this.app, options.noun, options.title, options.onsubmit, options.isValid).open();
+  }
+
+  newNote(options: NewNoteDialogOptions): void {
+    new NewNoteModal(this.app, options.onsubmit, { folders: options.folders, folder: options.folder }).open();
+  }
+
+  linkNote(options: LinkNoteDialogOptions): void {
+    new LinkNoteModal(this.app, options.files, options.onchoose).open();
   }
 }

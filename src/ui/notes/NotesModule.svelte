@@ -7,8 +7,6 @@
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
-  import { LinkNoteModal } from "./LinkNoteModal";
-  import { NewNoteModal } from "./NewNoteModal";
   import NotePreview from "./NotePreview.svelte";
   import NotesList from "./NotesList.svelte";
 
@@ -107,24 +105,27 @@
   }
 
   function openNew(folder = ""): void {
-    new NewNoteModal(
-      host.app,
-      async (title, templateId, chosen) => {
+    ui.dialogs.newNote({
+      folders: project.store.listFolders("notes"),
+      folder,
+      onsubmit: async (title, templateId, chosen) => {
         const result = await project.run((store) => store.createNote(title, templateId, chosen));
         if (result.ok) onroute(result.value.path, null);
         return result.ok;
       },
-      { folders: project.store.listFolders("notes"), folder },
-    ).open();
+    });
   }
 
   async function openLink(): Promise<void> {
     await project.store.listNotes();
-    new LinkNoteModal(host.app, project.store.linkCandidates(), (file) => {
-      void project.run((store) => store.linkNote(file.path)).then((result) => {
-        if (result.ok) onroute(file.path, null);
-      });
-    }).open();
+    ui.dialogs.linkNote({
+      files: project.store.linkCandidates(),
+      onchoose: (file) => {
+        void project.run((store) => store.linkNote(file.path)).then((result) => {
+          if (result.ok) onroute(file.path, null);
+        });
+      },
+    });
   }
 
   async function removeMissing(entry: string): Promise<void> {
@@ -167,7 +168,6 @@
     {#if selected && selected.path !== moving}
       {#key selected.path}
         <NotePreview
-          {host}
           {project}
           note={selected}
           onclosed={() => onroute(null, null)}

@@ -3,9 +3,9 @@
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
   "inProgress": {
-    "title": "File list and folder dialogs (the first half of Notes)",
+    "title": "Notes, second half (new-note and link dialogs, markdown preview)",
     "module": "notes",
-    "version": "0.51.28"
+    "version": "0.51.29"
   },
   "phases": [
     {
@@ -402,6 +402,18 @@
       "what": "A FileOpener port (open a file in a tab, reveal it in the file explorer) with an Obsidian adapter. The decision editor takes its confirm dialog, notices and file actions from context. ADM was already free of platform code, so it needed no change.",
       "impact": "The first port for showing a vault file, which the notes and report modules will reuse. Both modules of the group are now done.",
       "tests": 7007
+    },
+    {
+      "phase": 4,
+      "part": 11,
+      "module": "notes",
+      "pr": 90,
+      "version": "0.51.28",
+      "date": "2026-12-13",
+      "title": "File list and folder dialogs",
+      "what": "A ContextMenus port for right-click menus, and four more dialogs behind Dialogs (move, new folder, rename folder, rename item). The file list and folder actions shared by Diagrams, Sketches and Notes now use them.",
+      "impact": "Seven boundary violations gone, and the shared foundation for three modules is on ports, so Diagrams and Sketches have less left to migrate. Notes is half done.",
+      "tests": 7049
     }
   ]
 }

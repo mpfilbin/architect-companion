@@ -3,7 +3,9 @@ import type {
   BlockDialogOptions,
   ConfirmOptions,
   Dialogs,
+  LinkNoteDialogOptions,
   MoveItemDialogOptions,
+  NewNoteDialogOptions,
   NewFolderDialogOptions,
   RenameFolderDialogOptions,
   RenameItemDialogOptions,
@@ -59,6 +61,17 @@ export class StubDialogs implements Dialogs {
 
   renameItem(options: RenameItemDialogOptions): void {
     this.renameItemForms.push(options);
+  }
+
+  readonly newNoteForms: NewNoteDialogOptions[] = [];
+  readonly linkNoteRequests: LinkNoteDialogOptions[] = [];
+
+  newNote(options: NewNoteDialogOptions): void {
+    this.newNoteForms.push(options);
+  }
+
+  linkNote(options: LinkNoteDialogOptions): void {
+    this.linkNoteRequests.push(options);
   }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {

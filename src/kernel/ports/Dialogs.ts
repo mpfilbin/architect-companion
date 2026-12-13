@@ -1,4 +1,5 @@
 import type { CharacteristicDef } from "../../domain/catalog";
+import type { FileEntry } from "./FileSystem";
 import type { BuildingBlock, Transition } from "../../domain/types";
 
 /** Asks the user things and waits for the answer. Starts with confirmation; more questions are added as modules need them. */
@@ -19,6 +20,23 @@ export interface Dialogs {
   renameFolder(options: RenameFolderDialogOptions): void;
   /** Asks for a diagram's, sketch's or note's new name. It stays open while `onsubmit` resolves false. */
   renameItem(options: RenameItemDialogOptions): void;
+  /** Asks for a new note's name, template and folder. It stays open while `onsubmit` resolves false. */
+  newNote(options: NewNoteDialogOptions): void;
+  /** Lets the user search `files` and choose a vault note to link. Does nothing more when it is dismissed. */
+  linkNote(options: LinkNoteDialogOptions): void;
+}
+
+export interface NewNoteDialogOptions {
+  /** The notes' own folders. */
+  folders: string[];
+  /** The folder offered to begin with ("" for the top level). */
+  folder: string;
+  onsubmit: (title: string, templateId: string, folder: string) => Promise<boolean>;
+}
+
+export interface LinkNoteDialogOptions {
+  files: FileEntry[];
+  onchoose: (file: FileEntry) => void;
 }
 
 export interface MoveItemDialogOptions {

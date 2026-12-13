@@ -1,10 +1,10 @@
 // src/ui/notes/NewNoteModal.ts
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { accepts, markRequired } from "../components/required";
-import { addFolderField } from "../components/folder-field";
+import { FormModal } from "../../ui/modals/FormModal";
+import { accepts, markRequired } from "../../ui/components/required";
+import { addFolderField } from "../../ui/components/folder-field";
 import { NOTE_TEMPLATES, noteFileName } from "../../domain/notes";
-import { fieldHelp } from "../components/help";
+import { fieldHelp } from "../../ui/components/help";
 
 export class NewNoteModal extends FormModal {
   private title = "";

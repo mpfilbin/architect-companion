@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { NOTE_TEMPLATES } from "../../../src/domain/notes";
-import { NewNoteModal } from "../../../src/ui/notes/NewNoteModal";
+import { NewNoteModal } from "../../../src/infrastructure/obsidian/NewNoteModal";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());

@@ -20,7 +20,7 @@ import { uiPortsContext } from "../../src/ui/ports";
 import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { StubDialogs } from "../support/doubles/StubDialogs";
-import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
+import { NewNoteModal } from "../../src/infrastructure/obsidian/NewNoteModal";
 import PrincipleEditor from "../../src/ui/principles/PrincipleEditor.svelte";
 import { AddCharacteristicModal } from "../../src/infrastructure/obsidian/AddCharacteristicModal";
 import RequirementEditor from "../../src/ui/requirements/RequirementEditor.svelte";
