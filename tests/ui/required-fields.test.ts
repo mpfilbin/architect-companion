@@ -7,7 +7,7 @@ import { CHARACTERISTICS } from "../../src/domain/catalog";
 import { blankTransition } from "../../src/domain/roadmap";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { BlockModal } from "../../src/infrastructure/obsidian/BlockModal";
-import { NewDiagramModal } from "../../src/ui/diagrams/NewDiagramModal";
+import { NewDiagramModal } from "../../src/infrastructure/obsidian/NewDiagramModal";
 import DecisionEditor from "../../src/ui/decisions/DecisionEditor.svelte";
 import ChangeEditor from "../../src/ui/governance/ChangeEditor.svelte";
 import ReviewEditor from "../../src/ui/governance/ReviewEditor.svelte";

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { diagramTypeLabel } from "../../domain/catalog";
@@ -11,20 +10,23 @@
   import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
   import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
+  import { useDialogs, useDiagramRenderer, useNotifier, useSettings } from "../ports";
   import MenuBar from "../components/MenuBar.svelte";
   import type { MenuSpec } from "../components/menu-bar";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
-  import { ExportDiagramModal } from "./ExportDiagramModal";
   import SourceEditor from "./SourceEditor.svelte";
   import { formatSource, validateDiagram, type DiagramToolResult } from "./validate-format";
 
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
 
+  const dialogs = useDialogs();
+  const notifier = useNotifier();
+  const renderer = useDiagramRenderer();
+  const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard });
   const { source, conflict, reloads } = model;
@@ -55,14 +57,14 @@
     checking = true;
     outcome = null;
     try {
-      const result = await validateDiagram(host.plugin.kroki, doc.type, text);
+      const result = await validateDiagram(renderer.kroki, doc.type, text);
       // The result describes the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
       outcome = result;
       // Valid clears the mark; an error that names no line leaves the preview's mark alone.
       if (result.tone === "green" || outcomeLine !== null) sourceEditor?.markErrorLine(outcomeLine);
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
     } finally {
       checking = false;
     }
@@ -74,13 +76,13 @@
     checking = true;
     outcome = null;
     try {
-      const result = await formatSource(host.plugin.kroki, doc.type, text);
+      const result = await formatSource(renderer.kroki, doc.type, text);
       // The result is for the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
       if (result.text !== text) model.edit(result.text);
       outcome = result;
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
     } finally {
       checking = false;
     }
@@ -88,19 +90,19 @@
 
   // Seeded from the saved choice; the settings object is not reactive, so the layout is tracked here too.
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
-  let layout = $state<DiagramEditorLayout>(host.plugin.settings.diagramEditorLayout);
+  let layout = $state<DiagramEditorLayout>(settings.settings.diagramEditorLayout);
 
   /** Moves the source beside or below the diagram, for every diagram from now on. */
   function setLayout(next: DiagramEditorLayout): void {
     if (next === layout) return;
     layout = next;
-    host.plugin.settings.diagramEditorLayout = next;
+    settings.settings.diagramEditorLayout = next;
     keepSettings();
   }
 
   // How much of the editor the source takes in each layout; tracked here too, as the settings object is not reactive.
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
-  let split = $state({ ...host.plugin.settings.diagramEditorSplit });
+  let split = $state({ ...settings.settings.diagramEditorSplit });
   let share = $derived(split[layout]);
   /** The diagram's share, rounded so the style does not carry floating-point tails such as 0.30000000000000004. */
   let rest = $derived(Math.round((1 - share) * 1000) / 1000);
@@ -109,11 +111,11 @@
 
   /** Saves the settings; a failure is said, not left as an unhandled rejection. */
   function keepSettings(): void {
-    host.plugin.saveSettings().catch((error) => new Notice(`Could not save the setting: ${errorText(error)}`));
+    settings.saveSettings().catch((error) => notifier.notify(`Could not save the setting: ${errorText(error)}`));
   }
 
   function rememberSplit(): void {
-    host.plugin.settings.diagramEditorSplit = { ...split };
+    settings.settings.diagramEditorSplit = { ...split };
     keepSettings();
   }
 
@@ -162,19 +164,19 @@
     const relative = diagramExportPath(doc.fileName, format);
     const outside = destination === "outside" && saveOutside !== null;
     if (!outside && project.store.exportExists(relative)) {
-      const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
+      const replace = await dialogs.confirm({ title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
     }
     let data: ArrayBuffer | string;
     try {
-      data = await diagramExport(host.plugin.kroki, doc.type, $source, format);
+      data = await diagramExport(renderer.kroki, doc.type, $source, format);
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
       return false;
     }
     if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
     const result = await project.run((store) => store.writeExport(relative, data));
-    if (result.ok) new Notice("Diagram exported");
+    if (result.ok) notifier.notify("Diagram exported");
     return result.ok;
   }
 
@@ -184,23 +186,20 @@
       // The clipboard of the window the editor is in: Chromium lets only a focused document write to it, so a diagram
       // in a pop-out window must not use the main window's.
       const clipboard = (area?.ownerDocument.defaultView ?? window).navigator.clipboard;
-      await copyDiagram(host.plugin.kroki, doc.type, get(model.source), format, clipboard);
-      new Notice(format === "png" ? "Diagram copied as an image" : "Diagram copied as SVG");
+      await copyDiagram(renderer.kroki, doc.type, get(model.source), format, clipboard);
+      notifier.notify(format === "png" ? "Diagram copied as an image" : "Diagram copied as SVG");
     } catch (error) {
-      new Notice(`Could not copy the diagram: ${errorText(error)}`);
+      notifier.notify(`Could not copy the diagram: ${errorText(error)}`);
     }
   }
 
   function openExport(): void {
-    new ExportDiagramModal(host.app, doc.type, exportAs, saveOutside !== null).open();
+    dialogs.exportDiagram({ type: doc.type, saveOutside: saveOutside !== null, onsubmit: exportAs });
   }
 
-  function confirmDelete(): void {
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this diagram?", message: "The source file will be removed from the project folder.", confirmText: "Delete" },
-      () => void model.remove(),
-    ).open();
+  async function confirmDelete(): Promise<void> {
+    const confirmed = await dialogs.confirm({ title: "Delete this diagram?", message: "The source file will be removed from the project folder.", confirmText: "Delete" });
+    if (confirmed) void model.remove();
   }
 
   let menus = $derived<MenuSpec[]>([
@@ -288,7 +287,6 @@
     onkeydown={dividerKey}
   ></div>
   <DiagramPreview
-    {host}
     type={doc.type}
     source={$source}
     onerror={(line) => sourceEditor?.markErrorLine(line)}

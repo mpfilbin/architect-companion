@@ -4,7 +4,9 @@ import type {
   ConfirmOptions,
   Dialogs,
   LinkNoteDialogOptions,
+  ExportDiagramDialogOptions,
   MoveItemDialogOptions,
+  NewDiagramDialogOptions,
   NewNoteDialogOptions,
   ProjectDetailsDialogOptions,
   NewFolderDialogOptions,
@@ -79,6 +81,17 @@ export class StubDialogs implements Dialogs {
 
   editDetails(options: ProjectDetailsDialogOptions): void {
     this.detailsForms.push(options);
+  }
+
+  readonly newDiagramForms: NewDiagramDialogOptions[] = [];
+  readonly exportDiagramForms: ExportDiagramDialogOptions[] = [];
+
+  newDiagram(options: NewDiagramDialogOptions): void {
+    this.newDiagramForms.push(options);
+  }
+
+  exportDiagram(options: ExportDiagramDialogOptions): void {
+    this.exportDiagramForms.push(options);
   }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {

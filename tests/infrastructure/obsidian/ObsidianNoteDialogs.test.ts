@@ -56,4 +56,48 @@ describe("The Obsidian note dialogs", () => {
       expect(onsubmit).toHaveBeenCalledWith("Ledger", "");
     });
   });
+
+  describe("when asked for a new diagram", () => {
+    it("hands back its name, folder, syntax and starter", async () => {
+      const onsubmit = vi.fn(async () => true);
+      dialogs().newDiagram({ folders: ["Payments"], folder: "Payments", onsubmit });
+      settingNamed("Name").texts[0].change("Checkout");
+      await settingNamed("Create").buttons[0].click();
+      expect(onsubmit).toHaveBeenCalledWith("Checkout", expect.any(String), expect.any(String), "Payments");
+    });
+
+    it("stays open while it cannot be created", async () => {
+      dialogs().newDiagram({ folders: [], folder: "", onsubmit: vi.fn(async () => false) });
+      settingNamed("Name").texts[0].change("Checkout");
+      await settingNamed("Create").buttons[0].click();
+      expect(modals.at(-1)!.isOpen).toBe(true);
+    });
+  });
+
+  describe("when asked which format to export a diagram in", () => {
+    const formats = () => [...settingNamed("Format").dropdowns[0].options.keys()];
+
+    it("offers a transparent PNG for Mermaid", () => {
+      dialogs().exportDiagram({ type: "mermaid", saveOutside: false, onsubmit: vi.fn(async () => true) });
+      expect(formats()).toEqual(["png", "png-transparent", "svg"]);
+    });
+
+    it("offers SVG and PNG for the Kroki types", () => {
+      dialogs().exportDiagram({ type: "plantuml", saveOutside: false, onsubmit: vi.fn(async () => true) });
+      expect(formats()).toEqual(["svg", "png"]);
+    });
+
+    it("hands back the format and where to save it", async () => {
+      const onsubmit = vi.fn(async () => true);
+      dialogs().exportDiagram({ type: "plantuml", saveOutside: true, onsubmit });
+      settingNamed("Save to").dropdowns[0].change("outside");
+      await settingNamed("Export").buttons[0].click();
+      expect(onsubmit).toHaveBeenCalledWith("svg", "outside");
+    });
+
+    it("offers no place to save when saving outside cannot work", () => {
+      dialogs().exportDiagram({ type: "plantuml", saveOutside: false, onsubmit: vi.fn(async () => true) });
+      expect(() => settingNamed("Save to")).toThrow();
+    });
+  });
 });

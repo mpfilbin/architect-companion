@@ -1,24 +1,21 @@
 <script lang="ts">
-  import { Component, Menu } from "obsidian";
   import { onDestroy, onMount, untrack } from "svelte";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import { svgToDataUrl } from "../../domain/report";
-  import { checkMermaid, renderMermaidPreview } from "../../services/mermaid";
-  import type { WorkspaceHost } from "../host";
+  import { checkMermaid, mermaidMarkdown } from "../../services/mermaid";
+  import { useContextMenus, useDiagramRenderer, useMarkdownPreview, useSettingsPage } from "../ports";
   import { containedSize } from "./pan-zoom";
   import ZoomableImage from "./ZoomableImage.svelte";
 
   let {
-    host,
     type,
     source,
     onerror,
     ongoto,
     oncopydiagram,
   }: {
-    host: WorkspaceHost;
     type: string;
     source: string;
     /** After each render: the source line its error is about (counted from 1), or null (drawn, or no line given). */
@@ -29,6 +26,11 @@
     oncopydiagram?: (format: "png" | "svg") => void;
   } = $props();
 
+  const renderer = useDiagramRenderer();
+  const menus = useContextMenus();
+  const markdownPreview = useMarkdownPreview();
+  const settingsPage = useSettingsPage();
+
   const PREVIEW_DELAY = 700;
   let mermaidEl = $state<HTMLDivElement | null>(null);
   let imageUrl = $state<string | null>(null);
@@ -38,28 +40,29 @@
   let rendering = $state(false);
   let root: HTMLElement;
   let ownWindow: Window | null = null;
-  let child: Component | null = null;
+  /** Releases the Mermaid drawing that is on screen. */
+  let releaseDrawing: (() => void) | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let ticket = 0;
 
   // The setting is a plain getter, not reactive: re-read it before each render and when the window regains
   // focus (the user may have just turned Kroki on in settings).
   // svelte-ignore state_referenced_locally -- refreshed by refreshKroki()
-  let krokiEnabled = $state(host.plugin.kroki.enabled);
+  let krokiEnabled = $state(renderer.kroki.enabled);
   let isMermaid = $derived(type === "mermaid");
   let krokiOff = $derived(!isMermaid && !krokiEnabled);
 
   /** Re-reads the Kroki setting; returns true if it changed. */
   function refreshKroki(): boolean {
-    const next = host.plugin.kroki.enabled;
+    const next = renderer.kroki.enabled;
     if (next === krokiEnabled) return false;
     krokiEnabled = next;
     return true;
   }
 
   function dropChild(): void {
-    child?.unload();
-    child = null;
+    releaseDrawing?.();
+    releaseDrawing = null;
   }
 
   /** Shows a render's error, keeping the last drawing (dimmed) so a slip while typing does not blank the preview. */
@@ -92,37 +95,35 @@
     }
     // The last good image stays, dimmed, until the new one or an error arrives; blanking it made live editing jump.
     rendering = true;
-    let owner: Component | null = null;
+    let released: (() => void) | null = null;
     try {
       if (kind === "mermaid") {
         // Checked first: Obsidian draws its own error box in place of a diagram that does not parse, and that box would
         // replace the last good drawing and say nothing of which line is wrong.
         await checkMermaid(text);
         if (mine !== ticket) return;
-        owner = new Component();
-        owner.load();
         const scratch = root.ownerDocument.createElement("div");
-        await renderMermaidPreview(host.app, text, scratch, owner);
+        released = await markdownPreview.render(mermaidMarkdown(text), scratch, "");
         if (mine !== ticket || !mermaidEl) {
-          owner.unload();
-          owner = null;
+          released();
+          released = null;
           return;
         }
         dropChild();
         mermaidEl.replaceChildren(...Array.from(scratch.childNodes));
-        child = owner;
-        owner = null;
+        releaseDrawing = released;
+        released = null;
         fitMermaid();
         clearError();
       } else {
-        const svg = await host.plugin.kroki.svg(kind, text);
+        const svg = await renderer.kroki.svg(kind, text);
         if (mine === ticket) {
           imageUrl = svgToDataUrl(svg);
           clearError();
         }
       }
     } catch (failure) {
-      owner?.unload();
+      released?.();
       if (mine === ticket) fail(errorText(failure), text);
     } finally {
       if (mine === ticket) rendering = false;
@@ -166,10 +167,10 @@
     event.preventDefault();
     event.stopPropagation();
     const copyAs = oncopydiagram;
-    const menu = new Menu();
-    menu.addItem((item) => item.setTitle("Copy image").setIcon("image").onClick(() => copyAs("png")));
-    menu.addItem((item) => item.setTitle("Copy SVG").setIcon("code").onClick(() => copyAs("svg")));
-    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+    menus.show({ x: event.clientX, y: event.clientY }, [
+      { label: "Copy image", icon: "image", run: () => copyAs("png") },
+      { label: "Copy SVG", icon: "code", run: () => copyAs("svg") },
+    ]);
   }
 
   function schedule(text: string, kind: string): void {
@@ -209,7 +210,7 @@
   {#if krokiOff}
     <div class="ac-callout ac-callout-orange ac-kroki-off">
       <span>Rendering {diagramTypeLabel(type)} needs Kroki. Enable it in Settings → Architect Companion.</span>
-      <button class="ac-open-settings" onclick={() => host.plugin.openSettings()}>Open settings</button>
+      <button class="ac-open-settings" onclick={() => settingsPage.open()}>Open settings</button>
     </div>
   {:else}
     {#if rendering}<span class="ac-hint">Rendering…</span>{/if}

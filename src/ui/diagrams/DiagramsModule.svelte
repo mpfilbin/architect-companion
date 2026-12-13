@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { useDialogs } from "../ports";
+  import { useDialogs, useDiagramRenderer } from "../ports";
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
@@ -9,11 +9,11 @@
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
   import DiagramList from "./DiagramList.svelte";
-  import { NewDiagramModal } from "./NewDiagramModal";
 
   let { host, project, item, onroute }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
     $props();
 
+  const renderer = useDiagramRenderer();
   const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
@@ -64,16 +64,17 @@
 
   // The setting is a plain getter, not reactive; re-read it when the window regains focus (after settings).
   // svelte-ignore state_referenced_locally -- refreshed on window focus
-  let krokiEnabled = $state(host.plugin.kroki.enabled);
+  let krokiEnabled = $state(renderer.kroki.enabled);
 
   function onFocus(): void {
-    krokiEnabled = host.plugin.kroki.enabled;
+    krokiEnabled = renderer.kroki.enabled;
   }
 
   function openNew(folder = ""): void {
-    new NewDiagramModal(
-      host.app,
-      async (title, type, starterId, chosen) => {
+    ui.dialogs.newDiagram({
+      folders: project.store.listFolders("diagrams"),
+      folder,
+      onsubmit: async (title, type, starterId, chosen) => {
         const starters = startersFor(type);
         const starter = starters.find((entry) => entry.id === starterId) ?? starters[0];
         if (!starter) return false;
@@ -81,8 +82,7 @@
         if (result.ok) onroute(result.value.fileName);
         return result.ok;
       },
-      { folders: project.store.listFolders("diagrams"), folder },
-    ).open();
+    });
   }
 
   let root: HTMLElement;

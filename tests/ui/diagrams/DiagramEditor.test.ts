@@ -38,7 +38,7 @@ async function setup(file = "flow.puml", source = SOURCE, layout: "beside" | "be
   const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn(), settings: { diagramEditorLayout: layout, diagramEditorSplit: { beside: split.beside ?? 0.5, below: split.below ?? 0.5 } }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
   const onclose = vi.fn();
-  const target = render(DiagramEditor, { host, project, doc, onclose }, realUiPorts(env));
+  const target = render(DiagramEditor, { host, project, doc, onclose }, realUiPorts(env, plugin));
   return { env, project, target, onclose, request, plugin };
 }
 type World = Awaited<ReturnType<typeof setup>>;

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { BLANK_STARTER_ID, DIAGRAM_SYNTAXES, startersFor } from "../../../src/domain/catalog";
-import { NewDiagramModal } from "../../../src/ui/diagrams/NewDiagramModal";
+import { NewDiagramModal } from "../../../src/infrastructure/obsidian/NewDiagramModal";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());

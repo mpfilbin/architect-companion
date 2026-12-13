@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { flushSync, mount } from "svelte";
-import { App, Component, MarkdownRenderer, markdownRenders, menus, mermaidStub, resetObsidianStandIn } from "obsidian";
+import { Component, MarkdownRenderer, markdownRenders, menus, mermaidStub, resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
 import PreviewHarness from "./PreviewHarness.svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { click, render } from "../../support/svelte";
+import { makeApp } from "../../support/vault";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 const ok = (text = "<svg/>") => ({ status: 200, text, arrayBuffer: enc(text) });
@@ -14,21 +16,22 @@ type Settings = { enabled: boolean; url: string };
 /** A host whose Kroki client answers with `request` (a successful empty SVG by default) under live `settings`. */
 function hostWith(request: (...args: never[]) => Promise<{ status: number; text: string; arrayBuffer: ArrayBuffer }> = vi.fn(async () => ok()), settings: Settings = { enabled: true, url: "https://kroki.io" }) {
   const plugin = { kroki: new KrokiClient(() => settings, request as never), openSettings: vi.fn() };
-  return { host: { app: new App(), plugin, setProject: vi.fn(), persist: vi.fn() }, plugin, request, settings };
+  const env = makeApp();
+  return { context: realUiPorts(env, plugin as never), plugin, request, settings };
 }
 
 function setup(type: string, source: string, enabled: boolean, response = ok()) {
   const request = vi.fn(async () => response);
   const world = hostWith(request, { enabled, url: "https://kroki.io" });
-  const target = render(DiagramPreview, { host: world.host, type, source });
+  const target = render(DiagramPreview, { type, source }, world.context);
   return { target, request, plugin: world.plugin };
 }
 
 /** A preview that can be given new source, mounted outside `render` so the harness can set props. */
-function harness(host: unknown, type: string, source: string, extra: object = {}) {
+function harness(context: Map<unknown, unknown>, type: string, source: string, extra: object = {}) {
   const target = document.body.appendChild(document.createElement("div"));
   onTestFinished(() => target.remove());
-  const api = mount(PreviewHarness, { target, props: { host, type, source, ...extra } } as never) as { set(t: string, s: string): void };
+  const api = mount(PreviewHarness, { target, props: { type, source, ...extra }, context } as never) as { set(t: string, s: string): void };
   flushSync();
   return { target, set: (t: string, s: string) => { api.set(t, s); flushSync(); } };
 }
@@ -98,7 +101,7 @@ describe("The diagram preview", () => {
   describe("when Kroki is turned on in the settings", () => {
     const turnedOn = async () => {
       const world = hostWith(undefined, { enabled: false, url: "https://kroki.io" });
-      const target = render(DiagramPreview, { host: world.host, type: "plantuml", source: "@startuml\n@enduml" });
+      const target = render(DiagramPreview, { type: "plantuml", source: "@startuml\n@enduml" }, world.context);
       await vi.advanceTimersByTimeAsync(700);
       const before = world.request as ReturnType<typeof vi.fn>;
       const idle = target.querySelector(".ac-kroki-off") !== null && before.mock.calls.length === 0;
@@ -130,7 +133,7 @@ describe("The diagram preview", () => {
   describe("when Kroki is turned off before a scheduled render fires", () => {
     const turnedOff = async () => {
       const world = hostWith();
-      const target = render(DiagramPreview, { host: world.host, type: "plantuml", source: "@startuml\n@enduml" });
+      const target = render(DiagramPreview, { type: "plantuml", source: "@startuml\n@enduml" }, world.context);
       world.settings.enabled = false;
       await vi.advanceTimersByTimeAsync(700);
       flushSync();
@@ -189,8 +192,8 @@ describe("The diagram preview", () => {
         if (calls === 1) await new Promise<void>((resolve) => (release = resolve));
         return original(...args);
       });
-      const { host } = hostWith(vi.fn());
-      const { target, set } = harness(host, "mermaid", "graph TD\nA-->B");
+      const { context } = hostWith(vi.fn());
+      const { target, set } = harness(context, "mermaid", "graph TD\nA-->B");
       await vi.advanceTimersByTimeAsync(700);
       const startedFirst = calls === 1;
       set("mermaid", "graph TD\nC-->D");
@@ -223,8 +226,8 @@ describe("The diagram preview", () => {
         if (calls === 2) await new Promise<void>((resolve) => (release = resolve));
         return ok(`<svg id="${calls}"/>`);
       });
-      const { host } = hostWith(request);
-      const { target, set } = harness(host, "d2", "a -> b");
+      const { context } = hostWith(request);
+      const { target, set } = harness(context, "d2", "a -> b");
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
       const first = target.querySelector("img")!.getAttribute("src");
@@ -287,7 +290,7 @@ describe("The diagram preview", () => {
       onTestFinished(() => frame.remove());
       const world = hostWith(undefined, { enabled: false, url: "https://kroki.io" });
       const target = frame.contentDocument!.body;
-      mount(DiagramPreview, { target, props: { host: world.host, type: "plantuml", source: "@startuml\n@enduml" } } as never);
+      mount(DiagramPreview, { target, props: { type: "plantuml", source: "@startuml\n@enduml" }, context: world.context } as never);
       flushSync();
       await vi.advanceTimersByTimeAsync(700);
       world.settings.enabled = true;
@@ -317,8 +320,8 @@ describe("The diagram preview", () => {
     const failed = async () => {
       let works = true;
       const request = vi.fn(async () => (works ? ok() : { status: 400, text: "bad", arrayBuffer: enc("bad") }));
-      const { host } = hostWith(request);
-      const { target, set } = harness(host, "d2", "a -> b");
+      const { context } = hostWith(request);
+      const { target, set } = harness(context, "d2", "a -> b");
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(target.querySelector("img.ac-diagram-image")).not.toBeNull());
       works = false;
@@ -365,8 +368,8 @@ describe("The diagram preview", () => {
       const onerror = vi.fn();
       const ongoto = vi.fn();
       const request = vi.fn(async () => ({ status: 400, text: "Syntax Error? (Assumed diagram type: sequence) (line: 2)", arrayBuffer: enc("") }));
-      const { host } = hostWith(request);
-      const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\nA -> \n@enduml", onerror, ongoto });
+      const { context } = hostWith(request);
+      const target = render(DiagramPreview, { type: "plantuml", source: "@startuml\nA -> \n@enduml", onerror, ongoto }, context);
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(onerror).toHaveBeenCalledWith(2));
       return { target, onerror, ongoto, go: target.querySelector<HTMLButtonElement>(".ac-preview-error .ac-goto-line")! };
@@ -391,8 +394,8 @@ describe("The diagram preview", () => {
     const past = async () => {
       const onerror = vi.fn();
       const request = vi.fn(async () => ({ status: 400, text: "Syntax Error? (line: 9)", arrayBuffer: enc("") }));
-      const { host } = hostWith(request);
-      const target = render(DiagramPreview, { host, type: "plantuml", source: "@startuml\n@enduml", onerror, ongoto: vi.fn() });
+      const { context } = hostWith(request);
+      const target = render(DiagramPreview, { type: "plantuml", source: "@startuml\n@enduml", onerror, ongoto: vi.fn() }, context);
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(target.querySelector(".ac-preview-error")).not.toBeNull());
       return { target, onerror };
@@ -410,8 +413,8 @@ describe("The diagram preview", () => {
   describe("when a Mermaid source is broken", () => {
     const broken = async () => {
       const onerror = vi.fn();
-      const { host } = hostWith(vi.fn());
-      const { target, set } = harness(host, "mermaid", "graph TD\nA-->B", { onerror, ongoto: vi.fn() });
+      const { context } = hostWith(vi.fn());
+      const { target, set } = harness(context, "mermaid", "graph TD\nA-->B", { onerror, ongoto: vi.fn() });
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(target.querySelector(".ac-mermaid pre")?.textContent).toContain("A-->B"));
       onerror.mockClear();
@@ -451,8 +454,8 @@ describe("The diagram preview", () => {
   describe("when the preview is right-clicked", () => {
     const previewed = () => {
       const oncopydiagram = vi.fn();
-      const { host } = hostWith();
-      const target = render(DiagramPreview, { host, type: "d2", source: "a -> b", oncopydiagram });
+      const { context } = hostWith();
+      const target = render(DiagramPreview, { type: "d2", source: "a -> b", oncopydiagram }, context);
       const preview = target.querySelector<HTMLElement>(".ac-diagram-preview")!;
       const rightClick = () => {
         const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 });
@@ -517,8 +520,8 @@ describe("The diagram preview", () => {
         calls += 1;
         return ok(`<svg id="${calls}"/>`);
       });
-      const { host } = hostWith(request);
-      const { target, set } = harness(host, "d2", "a -> b");
+      const { context } = hostWith(request);
+      const { target, set } = harness(context, "d2", "a -> b");
       await vi.advanceTimersByTimeAsync(700);
       await vi.waitFor(() => expect(target.querySelector(".ac-zoom img.ac-diagram-image")).not.toBeNull());
       const view = target.querySelector<HTMLElement>(".ac-zoom-view")!;

@@ -26,6 +26,30 @@ export interface Dialogs {
   linkNote(options: LinkNoteDialogOptions): void;
   /** Asks for the project's name and description. It stays open while `onsubmit` resolves false. */
   editDetails(options: ProjectDetailsDialogOptions): void;
+  /** Asks for a new diagram's name, folder, syntax and starter. It stays open while `onsubmit` resolves false. */
+  newDiagram(options: NewDiagramDialogOptions): void;
+  /** Asks which format to export a diagram in, and where to save it. It stays open while `onsubmit` resolves false. */
+  exportDiagram(options: ExportDiagramDialogOptions): void;
+}
+
+export interface NewDiagramDialogOptions {
+  folders: string[];
+  /** The folder offered to begin with ("" for the top level). */
+  folder: string;
+  onsubmit: (title: string, type: string, starterId: string, folder: string) => Promise<boolean>;
+}
+
+export type DiagramExportFormat = "svg" | "png" | "png-transparent";
+
+/** Where an export goes: the project folder in the vault, or a place the user chooses outside it. */
+export type ExportDestination = "project" | "outside";
+
+export interface ExportDiagramDialogOptions {
+  /** The diagram's syntax: Mermaid offers a transparent PNG, the Kroki types do not. */
+  type: string;
+  /** Whether saving outside the vault can work here, which adds the "Save to" choice. */
+  saveOutside: boolean;
+  onsubmit: (format: DiagramExportFormat, destination: ExportDestination) => Promise<boolean>;
 }
 
 export interface ProjectDetailsDialogOptions {
