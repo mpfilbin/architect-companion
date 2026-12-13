@@ -55,8 +55,6 @@
   "platform: ui/diagrams/source-editor.ts -> @codemirror/state",
   "platform: ui/diagrams/source-editor.ts -> @codemirror/view",
   "platform: ui/diagrams/syntax.ts -> @codemirror/language",
-  "platform: ui/governance/ChangeEditor.svelte -> obsidian",
-  "platform: ui/governance/ReviewEditor.svelte -> obsidian",
   "platform: ui/host.ts -> obsidian",
   "platform: ui/modals/ConfirmModal.ts -> obsidian",
   "platform: ui/modals/EditDetailsModal.ts -> obsidian",
