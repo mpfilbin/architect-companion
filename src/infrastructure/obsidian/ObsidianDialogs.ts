@@ -1,8 +1,21 @@
 import type { App } from "obsidian";
 import type { CharacteristicDef } from "../../domain/catalog";
-import type { BlockDialogOptions, ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../kernel/ports/Dialogs";
+import type {
+  BlockDialogOptions,
+  ConfirmOptions,
+  Dialogs,
+  MoveItemDialogOptions,
+  NewFolderDialogOptions,
+  RenameFolderDialogOptions,
+  RenameItemDialogOptions,
+  TransitionDialogOptions,
+} from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
+import { MoveItemModal } from "./MoveItemModal";
+import { NewFolderModal } from "./NewFolderModal";
+import { RenameFolderModal } from "./RenameFolderModal";
+import { RenameItemModal } from "./RenameItemModal";
 import { TransitionModal } from "./TransitionModal";
 import { confirmAction } from "../../ui/modals/ConfirmModal";
 
@@ -27,5 +40,21 @@ export class ObsidianDialogs implements Dialogs {
 
   editBlock(options: BlockDialogOptions): void {
     new BlockModal(this.app, options).open();
+  }
+
+  moveItem(options: MoveItemDialogOptions): void {
+    new MoveItemModal(this.app, options).open();
+  }
+
+  newFolder(options: NewFolderDialogOptions): void {
+    new NewFolderModal(this.app, options.folders, options.onsubmit, options.exportsReserved, options.parent).open();
+  }
+
+  renameFolder(options: RenameFolderDialogOptions): void {
+    new RenameFolderModal(this.app, options.folder, options.onsubmit, options.exportsReserved).open();
+  }
+
+  renameItem(options: RenameItemDialogOptions): void {
+    new RenameItemModal(this.app, options.noun, options.title, options.onsubmit, options.isValid).open();
   }
 }

@@ -6,6 +6,7 @@ import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 const canvas = vi.hoisted(() => ({ changed: null as ((snapshot: unknown) => void) | null }));
@@ -31,7 +32,7 @@ async function setup(item: string | null, files: Record<string, string> = SKETCH
   await project.reload();
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
-  return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }) };
+  return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }, realUiPorts(env)) };
 }
 
 const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);

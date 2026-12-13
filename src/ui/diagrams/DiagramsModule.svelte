@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useDialogs } from "../ports";
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
@@ -13,6 +14,7 @@
   let { host, project, item, onroute }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
     $props();
 
+  const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let diagrams = $derived(
@@ -28,7 +30,7 @@
 
   function move(fileName: string, folder: string): void {
     void moveToFolder({
-      host,
+      ui,
       project,
       fileName,
       folder,
@@ -40,11 +42,11 @@
   }
 
   function renameFolder(folder: string): void {
-    openRenameFolder({ host, project, module: "diagrams", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
+    openRenameFolder({ ui, project, module: "diagrams", folder, active: () => item, setMoving: (next) => (moving = next), onroute });
   }
 
   /** What renaming and deleting need to know about this module's open item. */
-  const opening = () => ({ host, project, active: () => item, setMoving: (next: string | null) => (moving = next), onroute });
+  const opening = () => ({ ui, project, active: () => item, setMoving: (next: string | null) => (moving = next), onroute });
   const titleOf = (fileName: string) => diagrams.find((d) => d.fileName === fileName)?.title ?? fileName;
 
   function renameItem(fileName: string): void {
@@ -108,14 +110,13 @@
     active={item}
     onopen={(fileName) => onroute(fileName)}
     onnew={openNew}
-    onnewfolder={(parent) => openNewFolder(host, project, "diagrams", parent)}
+    onnewfolder={(parent) => openNewFolder(ui.dialogs, project, "diagrams", parent)}
     onrenamefolder={renameFolder}
     onrenameitem={renameItem}
     ondeleteitem={deleteOne}
     ondeletefolder={deleteFolderWithItems}
     onmove={move}
     onreport={(fileName, include) => void project.run((store) => store.setReportIncluded("diagram", fileName, include))}
-    app={host.app}
   />
   <div class="ac-diagram-main">
     {#if item && item !== moving}

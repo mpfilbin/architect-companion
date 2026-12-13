@@ -10,6 +10,7 @@ import DiagramsModule from "../../../src/ui/diagrams/DiagramsModule.svelte";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -25,7 +26,7 @@ async function setup(item: string | null, enabled = false, settings = { enabled,
   const plugin = { kroki: new KrokiClient(() => settings, vi.fn()), openSettings: vi.fn(), settings: { diagramEditorLayout: "beside", diagramEditorSplit: { beside: 0.5, below: 0.5 } }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
-  const target = render(DiagramsModule, { host, project, item, onroute });
+  const target = render(DiagramsModule, { host, project, item, onroute }, realUiPorts(env));
   return { env, target, onroute };
 }
 

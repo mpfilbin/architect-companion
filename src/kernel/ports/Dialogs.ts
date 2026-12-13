@@ -11,6 +11,45 @@ export interface Dialogs {
   editTransition(options: TransitionDialogOptions): void;
   /** Opens the form for a building block. It stays open while `onsubmit` resolves false, and closes when it resolves true. */
   editBlock(options: BlockDialogOptions): void;
+  /** Asks which folder to move an item to. `onsubmit` is called with the chosen folder ("" for the top level) and the dialog closes. */
+  moveItem(options: MoveItemDialogOptions): void;
+  /** Asks for a new folder's name and where it goes. It stays open while `onsubmit` resolves false. */
+  newFolder(options: NewFolderDialogOptions): void;
+  /** Asks for a folder's new name. It stays open while `onsubmit` resolves false. */
+  renameFolder(options: RenameFolderDialogOptions): void;
+  /** Asks for a diagram's, sketch's or note's new name. It stays open while `onsubmit` resolves false. */
+  renameItem(options: RenameItemDialogOptions): void;
+}
+
+export interface MoveItemDialogOptions {
+  title: string;
+  /** The item's path under its module folder; the folder it is in is not offered. */
+  fileName: string;
+  folders: string[];
+  onsubmit: (folder: string) => void;
+}
+
+export interface NewFolderDialogOptions {
+  folders: string[];
+  /** The folder offered to begin with ("" for the top level). */
+  parent: string;
+  /** Whether "exports" is a reserved name at the top level (it is for diagrams and sketches, not notes). */
+  exportsReserved: boolean;
+  onsubmit: (parent: string, name: string) => Promise<boolean>;
+}
+
+export interface RenameFolderDialogOptions {
+  folder: string;
+  exportsReserved: boolean;
+  onsubmit: (name: string) => Promise<boolean>;
+}
+
+export interface RenameItemDialogOptions {
+  noun: "diagram" | "sketch" | "note";
+  title: string;
+  /** Whether a typed name can be used; by default, anything not blank. */
+  isValid?: (value: string) => boolean;
+  onsubmit: (title: string) => Promise<boolean>;
 }
 
 export interface BlockDialogOptions {

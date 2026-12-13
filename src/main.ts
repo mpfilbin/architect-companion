@@ -36,6 +36,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     return this.built.files;
   }
 
+  get menus() {
+    return this.built.menus;
+  }
+
   async onload(): Promise<void> {
     this.built = compose(this.app, { load: () => this.loadData(), save: (data) => this.saveData(data) });
     await this.built.settings.load();

@@ -1,5 +1,6 @@
 // tests/ui/WorkspaceView.test.ts
 // @vitest-environment jsdom
+import { RecordingContextMenus } from "../support/doubles/RecordingContextMenus";
 import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
 import { StubDialogs } from "../support/doubles/StubDialogs";
 import { flushSync } from "svelte";
@@ -28,6 +29,7 @@ function plugin(env: { ports: any; notifier: any }) {
     notifier: env.notifier,
     dialogs: new StubDialogs(),
     files: new RecordingFileOpener(),
+    menus: new RecordingContextMenus(),
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,

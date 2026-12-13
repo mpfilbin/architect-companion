@@ -7,6 +7,7 @@ import { ProjectStore } from "../../../src/storage/ProjectStore";
 import NotesModule from "../../../src/ui/notes/NotesModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render } from "../../support/svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -26,7 +27,7 @@ async function setup(item: string | null = null, tab: string | null = null, inde
   await project.reload();
   const onroute = vi.fn();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), confirmLeave: async () => true };
-  const target = render(NotesModule, { host, project, item, tab, onroute });
+  const target = render(NotesModule, { host, project, item, tab, onroute }, realUiPorts(env));
   await vi.waitFor(() => expect(target.querySelector(".ac-note-row")).not.toBeNull());
   return { ...env, project, target, onroute };
 }

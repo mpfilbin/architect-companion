@@ -13,7 +13,7 @@ import ChangeEditor from "../../src/ui/governance/ChangeEditor.svelte";
 import ReviewEditor from "../../src/ui/governance/ReviewEditor.svelte";
 import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
-import { NewFolderModal } from "../../src/ui/modals/NewFolderModal";
+import { NewFolderModal } from "../../src/infrastructure/obsidian/NewFolderModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { navigationContext } from "../../src/ui/navigation";
 import { uiPortsContext } from "../../src/ui/ports";

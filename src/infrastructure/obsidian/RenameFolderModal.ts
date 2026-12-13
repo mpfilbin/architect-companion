@@ -1,7 +1,7 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "./FormModal";
-import { accepts, markRequired } from "../components/required";
-import { fieldHelp } from "../components/help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { accepts, markRequired } from "../../ui/components/required";
+import { fieldHelp } from "../../ui/components/help";
 import { baseName, folderLabel, folderOf, newFolderName } from "../../domain/folders";
 
 /** Asks for a folder's new name. `onsubmit` returns true to close the dialog, false to keep it open after showing why. */

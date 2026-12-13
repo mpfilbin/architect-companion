@@ -1,4 +1,5 @@
 import { getContext } from "svelte";
+import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { Notifier } from "../kernel/ports/Notifier";
@@ -12,18 +13,22 @@ export interface UiPorts {
   settings?: SettingsStore;
   /** Shows a vault file in a tab or the file explorer. Optional for the same reason. */
   files?: FileOpener;
+  /** Shows right-click menus. Optional for the same reason. */
+  menus?: ContextMenus;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
 const DIALOGS = Symbol("ac-dialogs");
 const SETTINGS = Symbol("ac-settings");
 const FILES = Symbol("ac-files");
+const MENUS = Symbol("ac-menus");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
   const context = new Map([...extra, [NOTIFIER, ports.notifier], [DIALOGS, ports.dialogs]]);
   if (ports.settings) context.set(SETTINGS, ports.settings);
   if (ports.files) context.set(FILES, ports.files);
+  if (ports.menus) context.set(MENUS, ports.menus);
   return context;
 }
 
@@ -51,4 +56,9 @@ export function useSettings(): SettingsStore {
 /** Opens a vault file in a tab or reveals it in the file explorer. Call during component setup. */
 export function useFileOpener(): FileOpener {
   return provided<FileOpener>(FILES, "file opener");
+}
+
+/** Shows a right-click menu. Call during component setup. */
+export function useContextMenus(): ContextMenus {
+  return provided<ContextMenus>(MENUS, "context menus");
 }

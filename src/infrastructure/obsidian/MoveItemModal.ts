@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
-import { FormModal } from "./FormModal";
-import { addFolderField } from "../components/folder-field";
+import { FormModal } from "../../ui/modals/FormModal";
+import { addFolderField } from "../../ui/components/folder-field";
 import { Setting } from "obsidian";
 import { folderOf } from "../../domain/folders";
 

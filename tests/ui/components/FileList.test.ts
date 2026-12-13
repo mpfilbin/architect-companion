@@ -4,8 +4,12 @@ import { flushSync } from "svelte";
 import { menus, modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { SvelteSet } from "svelte/reactivity";
 import FileList from "../../../src/ui/components/FileList.svelte";
-import { click, render } from "../../support/svelte";
+import { click, render as mount } from "../../support/svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp } from "../../support/vault";
+
+/** The list over the real dialogs and menus of the fake app, since its tests drive them through the list. */
+const render = (component: Parameters<typeof mount>[0], props: Record<string, unknown>) => mount(component, props, realUiPorts(makeApp()));
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -560,16 +564,14 @@ describe("The file list's context menus", () => {
   describe("when an item is moved from its menu", () => {
     const moving = async () => {
       const onmove = vi.fn();
-      const { app } = makeApp();
-      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove, app });
+      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove });
       contextmenu(rowY(target));
       menus.at(-1)!.choose("Move to…");
       return { onmove };
     };
 
     it("offers Move to… alone", () => {
-      const { app } = makeApp();
-      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove: vi.fn(), app });
+      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove: vi.fn() });
       contextmenu(rowY(target));
       expect(menus.at(-1)!.titles).toEqual(["Move to…"]);
     });
@@ -605,8 +607,7 @@ describe("The file list's context menus", () => {
 
   describe("when an item that is in a folder is moved", () => {
     it("offers the top level, and not its own folder", () => {
-      const { app } = makeApp();
-      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove: vi.fn(), app });
+      const target = render(FileList, { ...props(), folders: ["A", "B"], onmove: vi.fn() });
       // The row listed first is the one in folder A (a folder's items come before the top level's).
       contextmenu(target.querySelector(".ac-sketch-row")!);
       menus.at(-1)!.choose("Move to…");
@@ -616,8 +617,7 @@ describe("The file list's context menus", () => {
 
   describe("when there are no folders", () => {
     it("offers no menu for an item", () => {
-      const { app } = makeApp();
-      const flat = render(FileList, { ...props(), folders: [], items: [{ fileName: "y.tldr", title: "Y" }], onmove: vi.fn(), app });
+      const flat = render(FileList, { ...props(), folders: [], items: [{ fileName: "y.tldr", title: "Y" }], onmove: vi.fn() });
       expect(contextmenu(flat.querySelector(".ac-sketch-row")!).defaultPrevented).toBe(false);
     });
   });
