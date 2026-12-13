@@ -38,8 +38,24 @@ export interface Dialogs {
   chooseStencilImportMode(options: StencilImportOptions): Promise<StencilImportMode | null>;
   /** Asks for one name, to rename a stencil or a group. It stays open while `onsubmit` resolves false. */
   nameStencil(options: StencilNameDialogOptions): void;
+  /** Asks for a new project's name, description and place. It closes once `create` has made the project, then calls `onCreated` with its folder. */
+  newProject(options: NewProjectDialogOptions): void;
+  /** Lets the user choose a vault folder, then asks for the name and description to make it a project. */
+  initProject(options: InitProjectDialogOptions): void;
   /** Asks for a stencil group (typed or chosen) and, when `askName`, a name. It stays open while `onsubmit` resolves false. */
   pickStencilGroup(options: StencilGroupDialogOptions): void;
+}
+
+export interface NewProjectDialogOptions {
+  /** Makes the project in `parent` and resolves to its folder. A rejection is shown to the user and the dialog stays open. */
+  create: (parent: string, name: string, description: string) => Promise<string>;
+  onCreated: (root: string) => void;
+}
+
+export interface InitProjectDialogOptions {
+  /** Makes `folder` a project and resolves to it. A rejection is shown to the user and the dialog stays open. */
+  initialize: (folder: string, name: string, description: string) => Promise<string>;
+  onCreated: (root: string) => void;
 }
 
 export interface NewSketchDialogOptions {

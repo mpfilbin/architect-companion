@@ -1,6 +1,6 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
-import { fieldHelp } from "../../ui/components/help";
+import { FormModal } from "./FormModal";
+import { fieldHelp } from "./field-help";
 import { markRequired } from "../../ui/components/required";
 import { cleanName } from "../../domain/stencils";
 

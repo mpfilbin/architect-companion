@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { ObsidianDialogs } from "../src/infrastructure/obsidian/ObsidianDialogs";
 import { KrokiClient } from "../src/services/kroki";
 import { isKrokiHostTrusted, trustKrokiHost } from "../src/services/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "../src/settings";
@@ -42,6 +43,7 @@ describe("The Diagrams settings", () => {
     if (trusted) trustKrokiHost(app, "https://kroki.io");
     const request = vi.fn(async () => ({ status: 200, text: "<svg/>", arrayBuffer: new TextEncoder().encode("<svg/>").buffer as ArrayBuffer }));
     const plugin: any = {
+      dialogs: new ObsidianDialogs(app as never),
       settings: { recentProjects: [], kroki: { enabled, url: "https://kroki.io" } },
       saveSettings: vi.fn(async () => {}),
       clearRecentProjects: vi.fn(async () => {}),

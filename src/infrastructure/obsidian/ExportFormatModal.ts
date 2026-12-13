@@ -1,8 +1,9 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
-import { fieldHelp } from "../components/help";
-import { addDestinationSetting, type ExportDestination } from "./export-destination";
-import type { FieldHelpKey } from "../field-help";
+import { fieldHelp } from "./field-help";
+import type { ExportDestination } from "../../kernel/ports/Dialogs";
+import { addDestinationSetting } from "./destination-setting";
+import type { FieldHelpKey } from "../../ui/field-help";
 
 export class ExportFormatModal<T extends string> extends FormModal {
   private format: T;

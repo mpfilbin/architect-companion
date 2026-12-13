@@ -1,9 +1,9 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
+import { FormModal } from "./FormModal";
 import { accepts, markRequired } from "../../ui/components/required";
 import { newFolderName } from "../../domain/folders";
-import { addFolderField } from "../../ui/components/folder-field";
-import { fieldHelp } from "../../ui/components/help";
+import { addFolderField } from "./folder-field";
+import { fieldHelp } from "./field-help";
 
 export class NewFolderModal extends FormModal {
   private name = "";

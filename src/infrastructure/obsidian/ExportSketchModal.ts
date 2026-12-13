@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";
-import { ExportFormatModal } from "../../ui/modals/ExportFormatModal";
+import { ExportFormatModal } from "./ExportFormatModal";
 
 /** The first format is the preselected one. */
 const FORMATS: { id: DiagramExportFormat; label: string }[] = [

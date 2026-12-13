@@ -1,7 +1,7 @@
 import { Setting, type App, type ButtonComponent, type SearchComponent } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
+import { FormModal } from "./FormModal";
 import { markRequired } from "../../ui/components/required";
-import { fieldHelp } from "../../ui/components/help";
+import { fieldHelp } from "./field-help";
 import type { CharacteristicDef } from "../../domain/catalog";
 import { searchCharacteristics } from "../../domain/quality";
 import { CharacteristicSuggest } from "./CharacteristicSuggest";

@@ -4,10 +4,10 @@ import { normalizeStencilFolder } from "./domain/stencils";
 import { isKrokiHostTrusted, trustKrokiHost } from "./services/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "./settings";
 import { accepts, markRequired } from "./ui/components/required";
-import { confirmAction } from "./ui/modals/ConfirmModal";
+import type { Dialogs } from "./kernel/ports/Dialogs";
 import type { DiagramRenderer, SettingsStore } from "./plugin-contract";
 
-type ArchitectCompanionPluginInstance = Plugin & SettingsStore & DiagramRenderer;
+type ArchitectCompanionPluginInstance = Plugin & SettingsStore & DiagramRenderer & { dialogs: Dialogs };
 
 export class ArchitectCompanionSettingTab extends PluginSettingTab {
   constructor(app: App, private plugin: ArchitectCompanionPluginInstance) {
@@ -155,7 +155,7 @@ export class ArchitectCompanionSettingTab extends PluginSettingTab {
 
   /** C-12: diagram source never goes to a host the user has not confirmed. */
   private confirmHost(url: string): Promise<boolean> {
-    return confirmAction(this.app, {
+    return this.plugin.dialogs.confirm({
       title: "Send diagrams to Kroki?",
       message: `Diagram source will be sent to ${url} when you render or export a diagram, and the preview refreshes as you type, so source you are still writing is sent too. Exporting the report sends every diagram that is not Mermaid. Mermaid always renders locally.`,
       confirmText: "Enable",

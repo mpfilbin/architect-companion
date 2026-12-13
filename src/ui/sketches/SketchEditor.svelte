@@ -6,7 +6,7 @@
   import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";
   import { useDialogs, useNotifier, useSettings } from "../ports";
   import type { WorkspaceHost } from "../host";
-  import { saveOutsideVault } from "../modals/export-destination";
+  import { saveOutsideVault } from "../save-outside-vault";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
@@ -63,7 +63,7 @@
       notifier.notify("Draw something before exporting.");
       return false;
     }
-    if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
+    if (outside) return saveOutsideVault(saveOutside, { name: relative, data }, notifier);
     const result = await project.run((store) => store.writeExport(relative, data));
     if (result.ok) notifier.notify("Sketch exported");
     return result.ok;

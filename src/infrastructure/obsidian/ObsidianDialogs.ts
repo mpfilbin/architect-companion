@@ -20,6 +20,8 @@ import type {
   RenameFolderDialogOptions,
   RenameItemDialogOptions,
   TransitionDialogOptions,
+  InitProjectDialogOptions,
+  NewProjectDialogOptions,
 } from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
@@ -33,13 +35,16 @@ import { ExportDiagramModal } from "./ExportDiagramModal";
 import { NewDiagramModal } from "./NewDiagramModal";
 import { LinkNoteModal } from "./LinkNoteModal";
 import { MoveItemModal } from "./MoveItemModal";
+import { FolderSuggestModal } from "./FolderSuggestModal";
+import { InitProjectModal } from "./InitProjectModal";
 import { NewFolderModal } from "./NewFolderModal";
 import { NewNoteModal } from "./NewNoteModal";
+import { NewProjectModal } from "./NewProjectModal";
 // from "./NewFolderModal";
 import { RenameFolderModal } from "./RenameFolderModal";
 import { RenameItemModal } from "./RenameItemModal";
 import { TransitionModal } from "./TransitionModal";
-import { confirmAction } from "../../ui/modals/ConfirmModal";
+import { confirmAction } from "./ConfirmModal";
 
 /** The `Dialogs` port as Obsidian modals. The modal classes move here as the modules that use them migrate. */
 export class ObsidianDialogs implements Dialogs {
@@ -47,6 +52,16 @@ export class ObsidianDialogs implements Dialogs {
 
   confirm(options: ConfirmOptions): Promise<boolean> {
     return confirmAction(this.app, options);
+  }
+
+  newProject(options: NewProjectDialogOptions): void {
+    new NewProjectModal(this.app, options.create, options.onCreated).open();
+  }
+
+  initProject(options: InitProjectDialogOptions): void {
+    new FolderSuggestModal(this.app, (folder) => {
+      new InitProjectModal(this.app, folder.path, options.initialize, options.onCreated).open();
+    }).open();
   }
 
   pickCharacteristic(available: CharacteristicDef[]): Promise<string | null> {
