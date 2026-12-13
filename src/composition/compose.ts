@@ -3,6 +3,8 @@ import type { Vault } from "../kernel/ports/Vault";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import { ObsidianContextMenus } from "../infrastructure/obsidian/ObsidianContextMenus";
+import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
+import { ObsidianMarkdownPreview } from "../infrastructure/obsidian/ObsidianMarkdownPreview";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import { ObsidianFileOpener } from "../infrastructure/obsidian/ObsidianFileOpener";
 import type { Notifier } from "../kernel/ports/Notifier";
@@ -23,6 +25,7 @@ export interface Composition {
   dialogs: Dialogs;
   files: FileOpener;
   menus: ContextMenus;
+  markdown: MarkdownPreview;
   settings: PluginSettings;
   navigator: WorkspaceNavigator;
   /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
@@ -44,6 +47,7 @@ export function compose(app: App, dataFile: DataFile): Composition {
     dialogs: new ObsidianDialogs(app),
     files: new ObsidianFileOpener(app),
     menus: new ObsidianContextMenus(),
+    markdown: new ObsidianMarkdownPreview(app),
     settings: pluginSettings,
     navigator: new ObsidianWorkspaceNavigator(app, notifier),
     kroki: new KrokiClient(() => ({ url: settings().kroki.url, enabled: settings().kroki.enabled && isKrokiHostTrusted(app, settings().kroki.url) })),

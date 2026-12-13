@@ -10,6 +10,11 @@ export class ObsidianFileOpener implements FileOpener {
     return openInNewTab(this.app, file);
   }
 
+  async openToTheRight(file: { path: string }): Promise<void> {
+    const target = this.app.vault.getFileByPath(file.path);
+    if (target) await this.app.workspace.getLeaf("split", "vertical").openFile(target);
+  }
+
   revealInExplorer(file: { path: string }): boolean {
     return revealInExplorer(this.app, file);
   }

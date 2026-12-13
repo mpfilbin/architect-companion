@@ -1,22 +1,17 @@
 <script lang="ts">
-  import { Component, MarkdownRenderer, Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import type { NoteInfo } from "../../domain/notes";
   import { errorText } from "../../domain/errors";
-  import type { WorkspaceHost } from "../host";
-  import { confirmAction } from "../modals/ConfirmModal";
-  import { openInNewTab, revealInExplorer } from "../obsidian-actions";
+  import { useDialogs, useFileOpener, useMarkdownPreview, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let {
-    host,
     project,
     note,
     onclosed,
     onrename,
     onmove,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     note: NoteInfo;
     onclosed: () => void;
@@ -25,39 +20,37 @@
     onmove?: () => void;
   } = $props();
 
+  const dialogs = useDialogs();
+  const files = useFileOpener();
+  const markdownPreview = useMarkdownPreview();
+  const notifier = useNotifier();
+
   let body: HTMLElement;
-  let owner: Component | null = null;
+  /** Releases the render that is on screen. */
+  let release: (() => void) | null = null;
   /** Bumped by every render and by unmount; a render whose number is stale discards its output. */
   let generation = 0;
 
   /** Renders into a detached element; only the latest render swaps it in, so overlapping renders never stack up. */
   async function render(): Promise<void> {
     const mine = ++generation;
-    const component = new Component();
-    component.load();
+    let released: (() => void) | null = null;
     const el = document.createElement("div");
     try {
       const markdown = await project.store.readNote(note.path);
-      if (mine !== generation) {
-        component.unload();
-        return;
-      }
-      await MarkdownRenderer.render(host.app, markdown, el, note.path, component);
+      if (mine !== generation) return;
+      released = await markdownPreview.render(markdown, el, note.path);
     } catch (error) {
       el.replaceChildren();
       el.createEl("p", { cls: "ac-warning", text: errorText(error) });
     }
     if (mine !== generation) {
-      component.unload();
+      released?.();
       return;
     }
-    owner?.unload();
-    owner = component;
+    release?.();
+    release = released;
     body.replaceChildren(el);
-  }
-
-  function file() {
-    return host.app.vault.getFileByPath(note.path);
   }
 
   function onBodyClick(event: MouseEvent): void {
@@ -65,19 +58,16 @@
     if (!link) return;
     event.preventDefault();
     const href = link.getAttribute("data-href") ?? link.getAttribute("href") ?? "";
-    void host.app.workspace.openLinkText(href, note.path, event.metaKey || event.ctrlKey);
+    markdownPreview.openLink(href, note.path, event.metaKey || event.ctrlKey);
   }
 
   async function open(split: boolean): Promise<void> {
-    const target = file();
-    if (!target) return;
-    if (split) await host.app.workspace.getLeaf("split", "vertical").openFile(target);
-    else await openInNewTab(host.app, target);
+    if (split) await files.openToTheRight(note);
+    else await files.openInNewTab(note);
   }
 
   function reveal(): void {
-    const target = file();
-    if (target && !revealInExplorer(host.app, target)) new Notice("The file explorer is not available");
+    if (!files.revealInExplorer(note)) notifier.notify("The file explorer is not available");
   }
 
   async function unlink(): Promise<void> {
@@ -86,23 +76,21 @@
   }
 
   async function remove(): Promise<void> {
-    const ok = await confirmAction(host.app, { title: "Delete this note?", message: `${note.title} will be removed from the project folder.`, confirmText: "Delete" });
+    const ok = await dialogs.confirm({ title: "Delete this note?", message: `${note.title} will be removed from the project folder.`, confirmText: "Delete" });
     if (!ok) return;
     const result = await project.run((store) => store.deleteNote(note.path));
     if (result.ok) onclosed();
   }
 
   onMount(() => {
-    const ref = host.app.vault.on("modify", (changed: { path: string }) => {
-      if (changed.path === note.path) void render();
-    });
+    const stop = markdownPreview.watchFile(note.path, () => void render());
     void render();
-    return () => host.app.vault.offref(ref);
+    return stop;
   });
   onDestroy(() => {
     generation++;
-    owner?.unload();
-    owner = null;
+    release?.();
+    release = null;
   });
 </script>
 
