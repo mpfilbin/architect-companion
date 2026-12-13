@@ -36,7 +36,7 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     this.built = compose(this.app, { load: () => this.loadData(), save: (data) => this.saveData(data) });
     await this.built.settings.load();
     this.settings = this.built.settings.settings;
-    const deps: CommandDeps = { app: this.app, host: this, files: this.built.vault.files, navigator: this.built.navigator, notifier: this.built.notifier };
+    const deps: CommandDeps = { app: this.app, host: this, files: this.built.vault.files, navigator: this.built.navigator, notifier: this.built.notifier, dialogs: this.built.dialogs };
     this.registerView(VIEW_TYPE_WORKSPACE, (leaf) => new WorkspaceView(leaf, this));
     this.addRibbonIcon("drafting-compass", "Open Architect Companion", () => void this.built.navigator.openWorkspace());
     for (const command of commands(deps)) this.addCommand(command);

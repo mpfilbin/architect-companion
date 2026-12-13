@@ -1,6 +1,5 @@
 <script lang="ts">
   import FieldLabel from "../components/FieldLabel.svelte";
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { QUALITY_PRIORITIES, newQualityItem } from "../../domain/quality";
@@ -9,7 +8,7 @@
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
+  import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let { host, project, id, onclose }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void } = $props();
@@ -23,6 +22,8 @@
     { key: "measure", label: "Measure", description: "A number you can test", placeholder: "p95 under 200 ms" },
   ];
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
   // svelte-ignore state_referenced_locally -- the editor is remounted per item via {#key}
   const current = project.current;
   // svelte-ignore state_referenced_locally -- one-time read at mount
@@ -43,7 +44,7 @@
 
   onMount(() => {
     if (!initial) {
-      new Notice("That characteristic no longer exists");
+      notifier.notify("That characteristic no longer exists");
       editor.close();
       return;
     }
@@ -51,12 +52,9 @@
   });
   onDestroy(() => editor.stop());
 
-  function confirmRemove(): void {
-    new ConfirmModal(
-      host.app,
-      { title: "Remove this characteristic?", message: `${$draft.name} will be removed from this project.`, confirmText: "Remove" },
-      () => void editor.remove((store, loaded) => store.deleteQualityItem(loaded.id)),
-    ).open();
+  async function confirmRemove(): Promise<void> {
+    const confirmed = await dialogs.confirm({ title: "Remove this characteristic?", message: `${$draft.name} will be removed from this project.`, confirmText: "Remove" });
+    if (confirmed) void editor.remove((store, loaded) => store.deleteQualityItem(loaded.id));
   }
 </script>
 

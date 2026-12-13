@@ -3,6 +3,7 @@ import { TFolder } from "obsidian";
 import { get } from "svelte/store";
 import { availableCharacteristics, newQualityItem } from "../domain/quality";
 import type { FileSystem } from "../kernel/ports/FileSystem";
+import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { Notifier } from "../kernel/ports/Notifier";
 import { normalizePath } from "../kernel/normalize-path";
 import type { DiagramRenderer, ProjectRegistry, SettingsStore } from "../plugin-contract";
@@ -10,7 +11,6 @@ import { PROJECT_FILES } from "../storage/paths";
 import type { Route } from "../ui/host";
 import { InitProjectModal } from "../ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "../ui/modals/ProjectSuggestModal";
-import { AddCharacteristicModal } from "../ui/quality/AddCharacteristicModal";
 import { openExportReport } from "../ui/report/export-report";
 import type { WorkspaceNavigator } from "./WorkspaceNavigator";
 
@@ -27,6 +27,7 @@ export interface CommandDeps {
   files: FileSystem;
   navigator: WorkspaceNavigator;
   notifier: Notifier;
+  dialogs: Dialogs;
 }
 
 /** The command that goes to a route: "New risk" and the like. */
@@ -46,7 +47,7 @@ async function exportReport({ app, host, navigator }: CommandDeps): Promise<void
   if (project) openExportReport(app, host, project);
 }
 
-async function addCharacteristic({ app, navigator, notifier }: CommandDeps): Promise<void> {
+async function addCharacteristic({ navigator, notifier, dialogs }: CommandDeps): Promise<void> {
   if (!navigator.requireProject()) return;
   if (!(await navigator.openRoute({ module: "quality", item: null, tab: null }))) return;
   // Re-read after navigating: re-rendering the view replaces its ProjectState.
@@ -57,9 +58,8 @@ async function addCharacteristic({ app, navigator, notifier }: CommandDeps): Pro
     notifier.notify("All catalog characteristics are already in this project");
     return;
   }
-  new AddCharacteristicModal(app, available, (catalogId) => {
-    void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
-  }).open();
+  const catalogId = await dialogs.pickCharacteristic(available);
+  if (catalogId) void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
 }
 
 export function commands(deps: CommandDeps): Command[] {

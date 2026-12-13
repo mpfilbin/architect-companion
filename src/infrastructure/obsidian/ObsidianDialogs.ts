@@ -1,5 +1,7 @@
 import type { App } from "obsidian";
+import type { CharacteristicDef } from "../../domain/catalog";
 import type { ConfirmOptions, Dialogs } from "../../kernel/ports/Dialogs";
+import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { confirmAction } from "../../ui/modals/ConfirmModal";
 
 /** The `Dialogs` port as Obsidian modals. The modal classes move here as the modules that use them migrate. */
@@ -8,5 +10,12 @@ export class ObsidianDialogs implements Dialogs {
 
   confirm(options: ConfirmOptions): Promise<boolean> {
     return confirmAction(this.app, options);
+  }
+
+  pickCharacteristic(available: CharacteristicDef[]): Promise<string | null> {
+    return new Promise((resolve) => {
+      // The first answer wins: choosing resolves the id, and the close that follows resolves nothing more.
+      new AddCharacteristicModal(this.app, available, (catalogId) => resolve(catalogId), () => resolve(null)).open();
+    });
   }
 }

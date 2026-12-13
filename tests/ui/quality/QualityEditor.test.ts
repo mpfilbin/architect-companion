@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import QualityEditor from "../../../src/ui/quality/QualityEditor.svelte";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -18,10 +21,12 @@ async function setup() {
   const env = makeApp();
   await seedProject(env.vault, "P");
   await env.vault.seed(FILE, `${JSON.stringify({ items: [newQualityItem("performance", "q1")], tradeoffs: [] }, null, 2)}\n`);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "q1", onclose: vi.fn() };
-  return { env, props, target: render(QualityEditor, props) };
+  return { env, props, notifier, dialogs, target: render(QualityEditor, props, uiPortsContext({ notifier, dialogs })) };
 }
 
 describe("The quality characteristic editor", () => {
@@ -56,8 +61,7 @@ describe("The quality characteristic editor", () => {
     });
 
     it("says it was saved", async () => {
-      await saved();
-      expect(notices).toContain("Characteristic saved");
+      expect((await saved()).notifier.messages).toContain("Characteristic saved");
     });
   });
 
@@ -65,7 +69,6 @@ describe("The quality characteristic editor", () => {
     const removed = async () => {
       const loaded = await setup();
       click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
-      await settingNamed("Remove").buttons[1].click();
       await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
       return loaded;
     };
@@ -76,6 +79,28 @@ describe("The quality characteristic editor", () => {
 
     it("deletes the characteristic", async () => {
       expect(JSON.parse((await removed()).env.vault.text(FILE)!).items).toEqual([]);
+    });
+  });
+
+  describe("when it is removed and declined", () => {
+    const declined = async () => {
+      const loaded = await setup();
+      loaded.dialogs.confirmAnswer = false;
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      await vi.waitFor(() => expect(loaded.dialogs.confirmations).toHaveLength(1));
+      return loaded;
+    };
+
+    it("asks first", async () => {
+      expect((await declined()).dialogs.confirmations[0]).toMatchObject({ title: "Remove this characteristic?", confirmText: "Remove" });
+    });
+
+    it("keeps the characteristic", async () => {
+      expect(JSON.parse((await declined()).env.vault.text(FILE)!).items).toHaveLength(1);
+    });
+
+    it("keeps the editor open", async () => {
+      expect((await declined()).props.onclose).not.toHaveBeenCalled();
     });
   });
 

@@ -7,7 +7,10 @@ import { newQualityItem } from "../../../src/domain/quality";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import QualityModule from "../../../src/ui/quality/QualityModule.svelte";
 import TradeoffCard from "../../../src/ui/quality/TradeoffCard.svelte";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -52,7 +55,7 @@ async function setupInModule(tradeoffs: object[] = []) {
   const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
   const host = { app: env.app, plugin: { settings: { collapsedTradeoffs: [] }, saveSettings: vi.fn(async () => {}) }, setProject: vi.fn(), persist: vi.fn() };
-  const target = render(QualityModule, { host, project, item: null, tab: "tradeoffs", onroute: vi.fn(), onopenadr: vi.fn() });
+  const target = render(QualityModule, { host, project, item: null, tab: "tradeoffs", onroute: vi.fn(), onopenadr: vi.fn() }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), settings: host.plugin as never }));
   const card = [...target.querySelectorAll(".ac-tradeoff")].find((c) => c.textContent?.includes("Performance vs Security"))!;
   return { env, project, text: card.querySelector<HTMLTextAreaElement>("textarea")! };
 }

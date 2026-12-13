@@ -17,7 +17,7 @@ import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
 import { NewFolderModal } from "../../src/ui/modals/NewFolderModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
-import { AddCharacteristicModal } from "../../src/ui/quality/AddCharacteristicModal";
+import { AddCharacteristicModal } from "../../src/infrastructure/obsidian/AddCharacteristicModal";
 import { ExportReportModal } from "../../src/ui/report/ExportReportModal";
 import { chooseImportMode } from "../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
