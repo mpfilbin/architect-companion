@@ -1,4 +1,3 @@
-import { Notice } from "obsidian";
 import { get, writable, type Writable } from "svelte/store";
 import type { ProjectStore } from "../../storage/ProjectStore";
 import type { NavigationGuard } from "../navigation-guard";
@@ -27,6 +26,8 @@ export interface AutosaveFileOptions {
   /** An extra navigation-guard condition besides an open conflict. */
   holdsUnsaved?: () => boolean;
   guard?: NavigationGuard;
+  /** Tells the user something, such as that edits were dropped. */
+  notify: (message: string) => void;
   delay: number;
 }
 
@@ -133,7 +134,7 @@ export class AutosaveFile {
       // It may have been renamed or moved, not deleted; say so if that costs the user what they just typed.
       const unsaved = this.options.draft() !== get(this.loaded);
       this.autosave.cancel();
-      new Notice(unsaved ? `${this.options.goneMessage}. If it was renamed or moved, your latest edits were not saved.` : this.options.goneMessage);
+      this.options.notify(unsaved ? `${this.options.goneMessage}. If it was renamed or moved, your latest edits were not saved.` : this.options.goneMessage);
       this.close();
       return;
     }
@@ -175,7 +176,7 @@ export class AutosaveFile {
         this.autosave.cancel();
         this.conflict.set(disk);
         // Once unmounted there is no conflict banner, so say the last edits were dropped.
-        if (this.stopped) new Notice(`Your last edits to ${this.options.title} weren't saved because the file changed on disk.`);
+        if (this.stopped) this.options.notify(`Your last edits to ${this.options.title} weren't saved because the file changed on disk.`);
         return;
       }
       const text = this.options.draft();

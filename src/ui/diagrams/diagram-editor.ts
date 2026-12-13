@@ -23,7 +23,7 @@ export class DiagramEditorModel {
   readonly dirty: Readable<boolean>;
   private readonly file: AutosaveFile;
 
-  constructor(private readonly options: { project: ProjectState; doc: DiagramDoc; onclose: () => void; guard?: NavigationGuard; delay?: number }) {
+  constructor(private readonly options: { project: ProjectState; doc: DiagramDoc; onclose: () => void; guard?: NavigationGuard; notify: (message: string) => void; delay?: number }) {
     const { doc } = options;
     this.source = writable(normalizeLineEndings(doc.source));
     this.file = new AutosaveFile({
@@ -41,6 +41,7 @@ export class DiagramEditorModel {
       goneMessage: GONE,
       onclose: options.onclose,
       guard: options.guard,
+      notify: options.notify,
       delay: options.delay ?? DIAGRAM_SAVE_DELAY,
     });
     this.loaded = this.file.loaded;

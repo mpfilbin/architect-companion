@@ -22,7 +22,7 @@ async function setup(beforeWrite?: () => Promise<boolean>) {
     read: async (store) => (await store.readDiagram("a.d2")).source,
     write: async (store, text) => (await store.saveDiagramSource("a.d2", text)).source,
     remove: (store) => store.deleteDiagram("a.d2"),
-    apply, goneMessage: "Gone", onclose, beforeWrite, delay: 100,
+    apply, goneMessage: "Gone", onclose, beforeWrite, notify: (message) => notices.push(message), delay: 100,
   });
   file.start();
   return { env, project, file, apply, onclose, setDraft: (t: string) => (draft = t) };

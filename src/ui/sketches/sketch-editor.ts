@@ -76,6 +76,7 @@ export class SketchEditorModel {
       // must ask first rather than prompt from an editor that is gone.
       holdsUnsaved: () => get(this.blocked) || (this.protectedFile && this.hasPending),
       guard: options.guard,
+      notify: options.notify,
       delay: options.delay ?? SKETCH_SAVE_DELAY,
     });
     this.conflict = this.file.conflict;

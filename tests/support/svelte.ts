@@ -1,5 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach } from "vitest";
+import { ICONS } from "../../src/ui/ports";
+import { RecordingIcons } from "./doubles/RecordingIcons";
 
 const mounted: { component: object; target: HTMLElement }[] = [];
 
@@ -10,7 +12,9 @@ export function render<P extends Record<string, unknown>>(
   context?: Map<unknown, unknown>
 ): HTMLElement {
   const target = document.body.appendChild(document.createElement("div"));
-  mounted.push({ component: mount(Component, { target, props, context } as never), target });
+  // Icons only decorate, but some tests assert on them: every screen rendered here draws into a RecordingIcons.
+  const withIcons = new Map<unknown, unknown>([[ICONS, new RecordingIcons()], ...(context ?? [])]);
+  mounted.push({ component: mount(Component, { target, props, context: withIcons } as never), target });
   // mount() leaves effects (actions, bindings) queued; run them so the DOM is final.
   flushSync();
   return target;

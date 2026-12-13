@@ -1,6 +1,7 @@
 import { getContext } from "svelte";
 import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
+import type { Icons } from "../kernel/ports/Icons";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
 import type { SketchCanvases } from "../kernel/ports/SketchCanvas";
@@ -32,6 +33,8 @@ export interface UiPorts {
   settingsPage?: SettingsPage;
   /** Makes sketch canvases. Optional for the same reason. */
   sketchCanvases?: SketchCanvases;
+  /** Draws icons and tooltips. Optional: a screen without it shows no icons. */
+  icons?: Icons;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -45,6 +48,8 @@ const SOURCE_EDITORS = Symbol("ac-source-editors");
 const RENDERER = Symbol("ac-renderer");
 const SETTINGS_PAGE = Symbol("ac-settings-page");
 const SKETCH_CANVASES = Symbol("ac-sketch-canvases");
+/** The context key of the icons port: tests that render a component alone provide icons under it. */
+export const ICONS = Symbol("ac-icons");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -58,6 +63,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.renderer) context.set(RENDERER, ports.renderer);
   if (ports.settingsPage) context.set(SETTINGS_PAGE, ports.settingsPage);
   if (ports.sketchCanvases) context.set(SKETCH_CANVASES, ports.sketchCanvases);
+  if (ports.icons) context.set(ICONS, ports.icons);
   return context;
 }
 
@@ -120,4 +126,12 @@ export function useSettingsPage(): SettingsPage {
 /** Makes sketch canvases. Call during component setup. */
 export function useSketchCanvases(): SketchCanvases {
   return provided<SketchCanvases>(SKETCH_CANVASES, "sketch canvases");
+}
+
+/** Does nothing: what a screen gets for its icons when none were provided. Icons only decorate. */
+const NO_ICONS: Icons = { setIcon: () => {}, setTooltip: () => {} };
+
+/** Draws icons and tooltips. Call during component setup. Without the port, icons are simply not drawn. */
+export function useIcons(): Icons {
+  return getContext<Icons | undefined>(ICONS) ?? NO_ICONS;
 }

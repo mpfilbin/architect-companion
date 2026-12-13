@@ -1,4 +1,4 @@
-import { setIcon, setTooltip } from "obsidian";
+import type { Icons } from "../../kernel/ports/Icons";
 
 /**
  * Appends a (?) icon that shows `text` in Obsidian's tooltip on hover. By default it is keyboard-focusable and
@@ -8,11 +8,11 @@ import { setIcon, setTooltip } from "obsidian";
  * life cycle..."), and add a Tab stop per field. There the icon is `described`: hidden from assistive technology
  * and not a Tab stop, with the text given to the field as its description (see `describeField`).
  */
-export function addHelpIcon(parent: HTMLElement, text: string, described = false): HTMLElement {
+export function addHelpIcon(icons: Icons, parent: HTMLElement, text: string, described = false): HTMLElement {
   const icon = parent.ownerDocument.createElement("span");
   icon.className = "ac-help-icon";
-  setIcon(icon, "help-circle");
-  setTooltip(icon, text, { placement: "top" });
+  icons.setIcon(icon, "help-circle");
+  icons.setTooltip(icon, text);
   if (described) {
     icon.setAttribute("aria-hidden", "true");
   } else {
