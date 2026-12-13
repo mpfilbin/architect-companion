@@ -10,7 +10,7 @@
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
-  import type { SketchIsland } from "./react/mountSketch";
+  import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import { SKETCH_REPLACE_MESSAGE, SketchEditorModel } from "./sketch-editor";
   import SketchHost from "./SketchHost.svelte";
   import StencilPanel from "./StencilPanel.svelte";
@@ -162,7 +162,6 @@
 
   <div class="ac-sketch-canvas" ondragovercapture={allowStencilDrop} ondropcapture={dropStencil} role="presentation">
     <SketchHost
-      app={host.app}
       snapshot={doc.snapshot}
       licenseKey={host.plugin.settings.tldrawLicenseKey}
       onchange={(snapshot) => model.changed(snapshot)}

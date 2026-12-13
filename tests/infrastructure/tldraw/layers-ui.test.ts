@@ -31,8 +31,8 @@ vi.mock("tldraw", async () => {
   };
 });
 
-import { LayersButton, LayersPanel, LayersProvider, SketchContextMenu } from "../../../src/ui/sketches/react/Layers";
-import { controllerFor } from "../../../src/ui/sketches/react/layer-controller";
+import { LayersButton, LayersPanel, LayersProvider, SketchContextMenu } from "../../../src/infrastructure/tldraw/Layers";
+import { controllerFor } from "../../../src/infrastructure/tldraw/layer-controller";
 
 interface Shape {
   id: string;

@@ -10,7 +10,7 @@
   import Icon from "../components/Icon.svelte";
   import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
-  import type { SketchIsland } from "./react/mountSketch";
+  import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import { chooseImportMode } from "./ImportModeModal";
   import { StencilGroupModal } from "./StencilGroupModal";
   import { StencilNameModal } from "./StencilNameModal";

@@ -10,7 +10,7 @@ import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 const canvas = vi.hoisted(() => ({ changed: null as ((snapshot: unknown) => void) | null }));
-vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
+vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({
   mountSketch: (_el: unknown, options: { onChange: (snapshot: unknown) => void }) => {
     canvas.changed = options.onChange;
     return { update: vi.fn(), exportSvg: vi.fn(), exportPng: vi.fn(), unmount: vi.fn() };

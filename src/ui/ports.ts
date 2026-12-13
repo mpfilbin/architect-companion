@@ -3,6 +3,7 @@ import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
+import type { SketchCanvases } from "../kernel/ports/SketchCanvas";
 import type { SettingsPage } from "../kernel/ports/SettingsPage";
 import type { SourceEditors } from "../kernel/ports/SourceEditors";
 import type { ReportExporter } from "../kernel/ports/ReportExporter";
@@ -29,6 +30,8 @@ export interface UiPorts {
   renderer?: DiagramRenderer;
   /** Opens the plugin's settings page. Optional for the same reason. */
   settingsPage?: SettingsPage;
+  /** Makes sketch canvases. Optional for the same reason. */
+  sketchCanvases?: SketchCanvases;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -41,6 +44,7 @@ const REPORTS = Symbol("ac-reports");
 const SOURCE_EDITORS = Symbol("ac-source-editors");
 const RENDERER = Symbol("ac-renderer");
 const SETTINGS_PAGE = Symbol("ac-settings-page");
+const SKETCH_CANVASES = Symbol("ac-sketch-canvases");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -53,6 +57,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.sourceEditors) context.set(SOURCE_EDITORS, ports.sourceEditors);
   if (ports.renderer) context.set(RENDERER, ports.renderer);
   if (ports.settingsPage) context.set(SETTINGS_PAGE, ports.settingsPage);
+  if (ports.sketchCanvases) context.set(SKETCH_CANVASES, ports.sketchCanvases);
   return context;
 }
 
@@ -110,4 +115,9 @@ export function useDiagramRenderer(): DiagramRenderer {
 /** Opens the plugin's settings page. Call during component setup. */
 export function useSettingsPage(): SettingsPage {
   return provided<SettingsPage>(SETTINGS_PAGE, "settings page");
+}
+
+/** Makes sketch canvases. Call during component setup. */
+export function useSketchCanvases(): SketchCanvases {
+  return provided<SketchCanvases>(SKETCH_CANVASES, "sketch canvases");
 }

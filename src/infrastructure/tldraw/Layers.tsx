@@ -12,7 +12,7 @@ import {
   type Editor,
   type TLUiContextMenuProps,
 } from "tldraw";
-import { BASE_LAYER_ID, type SketchLayer } from "../../../domain/sketch-layers";
+import { BASE_LAYER_ID, type SketchLayer } from "../../domain/sketch-layers";
 import { controllerFor, type LayerShape } from "./layer-controller";
 
 interface Layers {

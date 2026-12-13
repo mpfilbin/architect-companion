@@ -72,11 +72,11 @@ vi.mock("tldraw", async () => {
     toRichText: (s: string) => s,
   };
 });
-vi.mock("../../../src/ui/sketches/react/assets", () => ({ TLDRAW_ASSET_URLS: {} }));
-vi.mock("../../../src/ui/sketches/react/tldraw-css-text", () => ({ TLDRAW_CSS: "" }));
+vi.mock("../../../src/infrastructure/tldraw/assets", () => ({ TLDRAW_ASSET_URLS: {} }));
+vi.mock("../../../src/infrastructure/tldraw/tldraw-css-text", () => ({ TLDRAW_CSS: "" }));
 
 import { isValidStencilContent } from "../../../src/domain/stencils";
-import { mountSketch } from "../../../src/ui/sketches/react/mountSketch";
+import { mountSketch } from "../../../src/infrastructure/tldraw/mountSketch";
 
 type Options = Partial<Parameters<typeof mountSketch>[1]>;
 

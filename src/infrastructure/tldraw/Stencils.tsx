@@ -1,9 +1,9 @@
+import type { MountStencilPanel } from "../../kernel/ports/SketchCanvas";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { DefaultToolbar, DefaultToolbarContent, TldrawUiToolbarButton, useEditor, useValue } from "tldraw";
 import { LayersButton, LayersContext } from "./Layers";
 
-/** Fills an element inside the editor with the stencil panel, which is not React; returns its teardown. */
-export type MountStencilPanel = (el: HTMLElement) => () => void;
+export type { MountStencilPanel };
 
 interface Stencils {
   open: boolean;

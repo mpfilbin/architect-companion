@@ -15,7 +15,7 @@ vi.mock("tldraw", async () => {
   };
 });
 
-import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "../../../src/ui/sketches/react/Stencils";
+import { StencilsPanel, StencilsProvider, StencilsToolbar, type MountStencilPanel } from "../../../src/infrastructure/tldraw/Stencils";
 
 /** An editor with the stencils parts in it, which cleans up after the test that made it. */
 function setup() {

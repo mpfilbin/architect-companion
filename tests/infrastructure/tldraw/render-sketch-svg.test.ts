@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const PNG = new Uint8Array([137, 80, 78, 71]).buffer;
 const hoisted = vi.hoisted(() => ({ behaviour: { loadError: false, mounts: 0, lastProps: {} as Record<string, unknown>, island: undefined as unknown } }));
-vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
+vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({
   mountSketch: (_el: HTMLElement, props: { onLoadError(): void }) => {
     const { behaviour } = hoisted;
     behaviour.mounts += 1;
@@ -13,7 +13,7 @@ vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
   },
 }));
 
-import { renderSketchPng, renderSketchSvg } from "../../../src/ui/sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../../../src/infrastructure/tldraw/render-sketch-svg";
 
 type Island = { whenReady: ReturnType<typeof vi.fn>; exportSvg: ReturnType<typeof vi.fn>; exportPng: ReturnType<typeof vi.fn>; unmount: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
 

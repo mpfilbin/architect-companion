@@ -1,5 +1,5 @@
 import { getIndices, type Editor, type TLAssetId, type TLShape, type TLShapeId } from "tldraw";
-import { shapeLabel, type ShapeLabel } from "../../../domain/sketch-shape-label";
+import { shapeLabel, type ShapeLabel } from "../../domain/sketch-shape-label";
 import {
   BASE_LAYER_ID,
   addLayer,
@@ -16,7 +16,7 @@ import {
   toggleLayerHidden,
   withLayers,
   type SketchLayer,
-} from "../../../domain/sketch-layers";
+} from "../../domain/sketch-layers";
 
 const isPageId = (id: string): boolean => id.startsWith("page:");
 

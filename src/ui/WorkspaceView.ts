@@ -240,7 +240,7 @@ export class WorkspaceView extends ItemView {
     };
     this.component = mount(Workspace, {
       target: this.contentEl,
-      context: uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() } }),
+      context: uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, sketchCanvases: this.plugin.sketchCanvases, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() } }),
       props: {
         host,
         project: this.project,

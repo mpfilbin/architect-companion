@@ -3,6 +3,7 @@ import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialo
 import { ObsidianFileOpener } from "../../src/infrastructure/obsidian/ObsidianFileOpener";
 import { ObsidianMarkdownPreview } from "../../src/infrastructure/obsidian/ObsidianMarkdownPreview";
 import { ObsidianSourceEditors } from "../../src/infrastructure/obsidian/ObsidianSourceEditors";
+import { TldrawSketchCanvases } from "../../src/infrastructure/tldraw/TldrawSketchCanvases";
 import { uiPortsContext } from "../../src/ui/ports";
 import type { ArchitectCompanionPluginLike } from "../../src/plugin-contract";
 import type { makeApp } from "./vault";
@@ -19,6 +20,7 @@ export function realUiPorts(env: ReturnType<typeof makeApp>, plugin?: Partial<Pi
     menus: new ObsidianContextMenus(),
     markdown: new ObsidianMarkdownPreview(env.app),
     sourceEditors: new ObsidianSourceEditors(env.app),
+    sketchCanvases: new TldrawSketchCanvases(env.app),
     ...(plugin ? { renderer: plugin as never, settings: plugin as never, settingsPage: { open: () => plugin.openSettings?.() } } : {}),
   });
 }

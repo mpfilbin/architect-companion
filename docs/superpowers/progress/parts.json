@@ -2,7 +2,11 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": null,
+  "inProgress": {
+    "title": "Sketches, part 1 (canvas behind a port)",
+    "module": "sketches",
+    "version": "0.51.34"
+  },
   "phases": [
     {
       "id": 0,
@@ -426,7 +430,10 @@
     {
       "phase": 4,
       "part": 13,
-      "modules": ["report", "overview"],
+      "modules": [
+        "report",
+        "overview"
+      ],
       "pr": 92,
       "version": "0.51.30",
       "date": "2026-12-13",

@@ -7,7 +7,7 @@ import { resolveSaveOutside, type SaveOutside } from "../services/save-outside";
 import { confirmAction } from "../ui/modals/ConfirmModal";
 import { saveOutsideVault } from "../ui/modals/export-destination";
 import { openInNewTab } from "../ui/obsidian-actions";
-import { renderSketchPng, renderSketchSvg } from "../ui/sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../infrastructure/tldraw/render-sketch-svg";
 import type { ProjectState } from "../ui/state";
 import { ExportReportModal } from "../infrastructure/obsidian/ExportReportModal";
 

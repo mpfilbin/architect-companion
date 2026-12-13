@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("tldraw", () => ({ getIndices: (n: number) => Array.from({ length: n }, (_, i) => `a${i + 1}`) }));
 
 import { BASE_LAYER_ID } from "../../../src/domain/sketch-layers";
-import { LayerController, controllerFor, layerVisibility } from "../../../src/ui/sketches/react/layer-controller";
+import { LayerController, controllerFor, layerVisibility } from "../../../src/infrastructure/tldraw/layer-controller";
 
 type Source = "user" | "remote";
 interface FakeShape {

@@ -18,8 +18,8 @@ import {
   type TLUser,
   type TLUserStore,
 } from "tldraw";
-import { sanitizeSketchRecord } from "../../../domain/sketches";
-import { applySnapshot as applyToStore, resolveInlineAsset } from "../apply-snapshot";
+import { sanitizeSketchRecord } from "../../domain/sketches";
+import { applySnapshot as applyToStore, resolveInlineAsset } from "./apply-snapshot";
 import { TLDRAW_ASSET_URLS } from "./assets";
 import { LayersPanel, LayersProvider, SketchContextMenu } from "./Layers";
 import { controllerFor, layerVisibility } from "./layer-controller";

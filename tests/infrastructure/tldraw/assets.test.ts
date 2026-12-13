@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { TLDRAW_ASSET_URLS } from "../../../src/ui/sketches/react/assets";
+import { TLDRAW_ASSET_URLS } from "../../../src/infrastructure/tldraw/assets";
 
 function urls(value: unknown): string[] {
   if (typeof value === "string") return [value];

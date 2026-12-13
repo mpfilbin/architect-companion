@@ -13,7 +13,7 @@ vi.mock("tldraw", async () => {
   };
 });
 
-import { SketchMainMenu, SketchMenuProvider, type SketchMenuActions } from "../../../src/ui/sketches/react/SketchMenu";
+import { SketchMainMenu, SketchMenuProvider, type SketchMenuActions } from "../../../src/infrastructure/tldraw/SketchMenu";
 
 describe("The sketch's menu", () => {
   let el: HTMLDivElement;

@@ -13,7 +13,7 @@ import { ProjectState } from "../../src/ui/state";
 import { click, render } from "../support/svelte";
 import { makeApp, seedProject } from "../support/vault";
 
-vi.mock("../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+vi.mock("../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
 
 beforeEach(() => resetObsidianStandIn());
 

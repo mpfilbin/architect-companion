@@ -13,7 +13,7 @@ import { makeApp, seedProject } from "../support/vault";
 import { MODULE_IDS } from "../../src/ui/host";
 import { isModuleEnabled } from "../../src/ui/modules";
 
-vi.mock("../../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+vi.mock("../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
 
 beforeEach(() => resetObsidianStandIn());
 
@@ -33,6 +33,7 @@ function plugin(env: { ports: any; notifier: any }) {
     menus: new RecordingContextMenus(),
     reports: new RecordingReportExporter(),
     sourceEditors: {} as never,
+    sketchCanvases: {} as never,
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,

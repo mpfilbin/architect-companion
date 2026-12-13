@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { applySnapshot, resolveInlineAsset, type SnapshotStore } from "../../../src/ui/sketches/apply-snapshot";
+import { applySnapshot, resolveInlineAsset, type SnapshotStore } from "../../../src/infrastructure/tldraw/apply-snapshot";
 
 function fakeStore(records: { id: string; typeName: string }[]) {
   let merging = false;

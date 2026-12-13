@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { SketchContextMenu } from "../../../src/ui/sketches/react/Layers";
-import { componentsFor } from "../../../src/ui/sketches/react/SketchCanvas";
-import { SketchMainMenu } from "../../../src/ui/sketches/react/SketchMenu";
+import { SketchContextMenu } from "../../../src/infrastructure/tldraw/Layers";
+import { componentsFor } from "../../../src/infrastructure/tldraw/SketchCanvas";
+import { SketchMainMenu } from "../../../src/infrastructure/tldraw/SketchMenu";
 
 const menu = { onExport: () => {}, onDelete: () => {} };
 const stencilPanel = () => () => {};

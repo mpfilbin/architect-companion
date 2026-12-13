@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const json = (path: string) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"));
 
 /**
- * The bundled asset map (src/ui/sketches/react/assets.ts) comes from @tldraw/assets and overrides tldraw's
+ * The bundled asset map (src/infrastructure/tldraw/assets.ts) comes from @tldraw/assets and overrides tldraw's
  * CDN defaults key by key, so a tldraw release with an asset @tldraw/assets lacks would fall back to the
  * CDN (C-15). Both packages must move together, at one exact version.
  */

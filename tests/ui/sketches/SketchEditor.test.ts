@@ -8,6 +8,7 @@ import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";
 import { click, render, unmountAll } from "../../support/svelte";
 import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 type IslandProps = {
@@ -32,7 +33,7 @@ function freshIsland() {
     unmount: vi.fn(),
   };
 }
-vi.mock("../../../src/ui/sketches/react/mountSketch", () => ({
+vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({
   mountSketch: (_el: HTMLElement, p: unknown) => {
     mocked.props = p;
     return mocked.island;
@@ -61,7 +62,7 @@ async function setup(initial = "{}\n", options: { licenseKey?: string; save?: ((
   const stencils = new StencilStore(new InMemoryFileSystem(), () => "Stencils");
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: options.licenseKey ?? "" }, stencils }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
-  const target = render(SketchEditor, { host, project, doc, onclose });
+  const target = render(SketchEditor, { host, project, doc, onclose }, realUiPorts(env));
   return { env, target, onclose, project, stencils, island, props: mocked.props as IslandProps };
 }
 
