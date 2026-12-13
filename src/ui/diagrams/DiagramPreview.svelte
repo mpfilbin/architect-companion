@@ -6,8 +6,8 @@
   import { svgToDataUrl } from "../../domain/report";
   import { checkMermaid, mermaidMarkdown } from "../../services/mermaid";
   import { useContextMenus, useDiagramRenderer, useMarkdownPreview, useSettingsPage } from "../ports";
-  import { containedSize } from "./pan-zoom";
   import ZoomableImage from "./ZoomableImage.svelte";
+  import ZoomableMermaid from "./ZoomableMermaid.svelte";
 
   let {
     type,
@@ -33,6 +33,7 @@
 
   const PREVIEW_DELAY = 700;
   let mermaidEl = $state<HTMLDivElement | null>(null);
+  let zoomable = $state<{ fit: () => void } | null>(null);
   let imageUrl = $state<string | null>(null);
   let error = $state<string | null>(null);
   /** The line `error` is about, when it says. */
@@ -113,7 +114,7 @@
         mermaidEl.replaceChildren(...Array.from(scratch.childNodes));
         releaseDrawing = released;
         released = null;
-        fitMermaid();
+        zoomable?.fit();
         clearError();
       } else {
         const svg = await renderer.kroki.svg(kind, text);
@@ -129,36 +130,6 @@
       if (mine === ticket) rendering = false;
     }
   }
-
-  /**
-   * Sizes the rendered Mermaid diagram to fill its room, uncropped, from its own viewBox. Left to CSS percentages,
-   * its size followed the pane's height but not its width; explicit sizes follow both.
-   */
-  function fitMermaid(): void {
-    const box = mermaidEl;
-    const svg = box?.querySelector<SVGSVGElement>(".mermaid > svg") ?? box?.querySelector<SVGSVGElement>("svg");
-    const view = svg?.viewBox?.baseVal;
-    if (!box || !svg || !view || !(view.width > 0 && view.height > 0)) return;
-    const size = containedSize(view.width / view.height, { width: box.clientWidth, height: box.clientHeight });
-    if (!(size.width > 0 && size.height > 0)) return;
-    svg.style.setProperty("width", `${Math.floor(size.width)}px`, "important");
-    svg.style.setProperty("height", `${Math.floor(size.height)}px`, "important");
-  }
-
-  // Refit when the pane is resized and when the diagram is (re)drawn, which Obsidian may finish after rendering.
-  $effect(() => {
-    const box = mermaidEl;
-    if (!box) return;
-    fitMermaid();
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fitMermaid);
-    resize?.observe(box);
-    const redraw = typeof MutationObserver === "undefined" ? null : new MutationObserver(fitMermaid);
-    redraw?.observe(box, { childList: true, subtree: true });
-    return () => {
-      resize?.disconnect();
-      redraw?.disconnect();
-    };
-  });
 
   /** Right-click on a drawn diagram: copy it as an image or as SVG. Over nothing drawn, the usual menu. */
   function previewMenu(event: MouseEvent): void {
@@ -222,8 +193,7 @@
           >{/if}</div>
     {/if}
     {#if isMermaid}
-      <!-- Obsidian's own Mermaid zoom and pan stay the only ones (see the 2026-12-03 diagram preview design). -->
-      <div class="ac-mermaid" bind:this={mermaidEl}></div>
+      <ZoomableMermaid bind:this={zoomable} bind:el={mermaidEl} />
     {:else if imageUrl}
       {#key imageUrl}<ZoomableImage src={imageUrl} alt="Rendered diagram" />{/key}
     {/if}

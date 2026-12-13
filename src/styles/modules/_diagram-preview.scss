@@ -30,7 +30,7 @@
 // The last good drawing stays under an error, faded, so a slip while typing does not blank the preview.
 
 .ac-diagram-preview.has-error .ac-zoom,
-.ac-diagram-preview.has-error .ac-mermaid {
+.ac-diagram-preview.has-error .ac-mermaid-zoom .ac-mermaid {
   opacity: 0.35;
 }
 
@@ -59,7 +59,8 @@ button.ac-goto-line {
 
 // Zoom and pan for Kroki images (ZoomableImage.svelte). Fitted, the view scrolls; zoomed, the image is moved.
 
-.ac-zoom {
+.ac-zoom,
+.ac-mermaid-zoom {
   position: relative;
   @include column;
   flex: 1;
@@ -124,4 +125,30 @@ button.ac-goto-line {
 .ac-kroki-off {
   @include column(var(--size-4-2));
   align-items: flex-start;
+}
+
+// Mermaid has our own zoom and pan, the same as a Kroki image's; Obsidian's, which shows only for a diagram wider than
+// the pane, would sit on top of ours.
+
+.ac-mermaid-zoom .pele-zoom {
+  display: none;
+}
+
+.ac-mermaid:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: -2px;
+}
+
+.ac-mermaid.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  .mermaid {
+    position: relative;
+  }
 }

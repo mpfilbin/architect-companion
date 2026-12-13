@@ -80,7 +80,8 @@ const phases = data.phases.map((phase) => {
     status,
   };
 });
-const moduleDone = new Map(measured.filter((part) => part.module).map((part) => [part.module, part]));
+// A part names its module, or `modules` when it moved several at once (the Overview went with the Report).
+const moduleDone = new Map(measured.flatMap((part) => (part.modules ?? (part.module ? [part.module] : [])).map((id) => [id, part])));
 const modules = data.modules.map((module) => {
   if (module.clean) return { name: module.name, status: "migrated", version: "already clean" };
   const part = moduleDone.get(module.id);

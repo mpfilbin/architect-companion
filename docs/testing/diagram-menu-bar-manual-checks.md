@@ -15,7 +15,7 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
   - Choose **below**: the diagram moves to the top and the source editor to the bottom, each about half the height, with the source's text, cursor and undo history kept as they were.
   - Choose **beside**: the source goes back to the left of the diagram.
   - Open another diagram, and another project, and restart Obsidian: the choice is still the one you made.
-  - The diagram preview, zoom (Kroki) and Mermaid's own zoom still fill their half in both layouts, and a long source or a tall diagram scrolls inside its own half.
+  - The diagram preview, zoom (Kroki and Mermaid) still fill their half in both layouts, and a long source or a tall diagram scrolls inside its own half.
   - Try it in a narrow window, and with the file list collapsed.
 - [ ] **9. Resizing.** Between the source and the diagram there is a thin divider (a line that turns the accent colour on hover or focus, with a resize cursor).
   - Drag it: the source and the diagram trade room as you go, in both **beside** (left and right) and **below** (up and down) layouts. It stops before either side disappears (about 15% at the least).
@@ -25,7 +25,7 @@ Build and install into a test vault, reload the plugin, and open a diagram in **
 - [ ] **10. The diagram fills its room.** (Zooming a Kroki diagram for the first time keeps it centred: a tall diagram in a wide pane grows from its middle and does not jump to the left edge, and a wide one does not jump to the top.) For a Mermaid diagram and for a Kroki one (PlantUML, Graphviz …):
   - while you drag the divider, the rendered diagram grows and shrinks with its space, staying in proportion and uncropped, and a small diagram is enlarged to fill it;
   - after zooming a Kroki diagram (buttons, double-click, ⌘/Ctrl-scroll), resizing resets it to fitted; zoom and pan still work from there, and the zoom buttons and the reset button behave as before;
-  - Mermaid's own zoom and pan controls still work and are not cut off.
+  - Mermaid's zoom and pan controls (the plugin's own, the same as Kroki's, at any diagram size) show and work, and are not cut off.
   Try a tall diagram and a wide one in both layouts.
 
 ## Source editor and errors
