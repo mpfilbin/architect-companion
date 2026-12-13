@@ -4,6 +4,7 @@ import { resetObsidianStandIn, settingNamed } from "obsidian";
 import { ObsidianWorkspaceNavigator } from "../../src/composition/WorkspaceNavigator";
 import { NavigationGuard } from "../../src/ui/navigation-guard";
 import { WorkspaceView } from "../../src/ui/WorkspaceView";
+import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
 import { makeApp } from "../support/vault";
 
 vi.mock("../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
@@ -13,7 +14,7 @@ function navigatorWithUnsavedEdits() {
   const leaf = { setViewState: vi.fn(async () => {}) };
   const guard = new NavigationGuard();
   guard.register(() => true);
-  env.workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: env.app, project: { store: { root: "P" } } });
+  env.workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: env.app, plugin: { dialogs: new ObsidianDialogs(env.app) }, project: { store: { root: "P" } } });
   return { navigator: new ObsidianWorkspaceNavigator(env.app, env.notifier), leaf };
 }
 

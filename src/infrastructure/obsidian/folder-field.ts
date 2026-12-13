@@ -1,7 +1,7 @@
 import { Setting } from "obsidian";
 import { folderLabel } from "../../domain/folders";
-import type { FieldHelpKey } from "../field-help";
-import { fieldHelp } from "./help";
+import type { FieldHelpKey } from "../../ui/field-help";
+import { fieldHelp } from "./field-help";
 
 export interface FolderField {
   name: string;

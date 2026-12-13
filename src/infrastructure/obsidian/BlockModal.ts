@@ -1,7 +1,8 @@
 import { Setting, type App, type ButtonComponent, type DropdownComponent } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
+import { FormModal } from "./FormModal";
 import { markRequired } from "../../ui/components/required";
-import { addHelpIcon, fieldHelp } from "../../ui/components/help";
+import { addHelpIcon } from "../../ui/components/help";
+import { fieldHelp } from "./field-help";
 import { FIELD_HELP } from "../../ui/field-help";
 import { BUSINESS_BLOCK_KINDS, blockKindGroups, blockNeedsChange, businessKindGroups } from "../../domain/architecture";
 import { BLOCK_DOMAINS, BLOCK_STATES } from "../../domain/gaps";

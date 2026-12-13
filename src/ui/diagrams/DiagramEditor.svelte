@@ -10,7 +10,8 @@
   import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
   import type { WorkspaceHost } from "../host";
-  import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
+  import type { ExportDestination } from "../../kernel/ports/Dialogs";
+  import { saveOutsideVault } from "../save-outside-vault";
   import { useDialogs, useDiagramRenderer, useNotifier, useSettings } from "../ports";
   import MenuBar from "../components/MenuBar.svelte";
   import type { MenuSpec } from "../components/menu-bar";
@@ -174,7 +175,7 @@
       notifier.notify(errorText(error));
       return false;
     }
-    if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
+    if (outside) return saveOutsideVault(saveOutside, { name: relative, data }, notifier);
     const result = await project.run((store) => store.writeExport(relative, data));
     if (result.ok) notifier.notify("Diagram exported");
     return result.ok;

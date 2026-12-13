@@ -1,5 +1,4 @@
-import { setIcon, setTooltip, type Setting } from "obsidian";
-import { FIELD_HELP, type FieldHelpKey } from "../field-help";
+import { setIcon, setTooltip } from "obsidian";
 
 /**
  * Appends a (?) icon that shows `text` in Obsidian's tooltip on hover. By default it is keyboard-focusable and
@@ -25,13 +24,6 @@ export function addHelpIcon(parent: HTMLElement, text: string, described = false
   icon.addEventListener("click", (event) => event.preventDefault());
   parent.appendChild(icon);
   return icon;
-}
-
-/** Marks an Obsidian Setting row as a form field: a bold name followed by a (?) help icon. Call after setName. */
-export function fieldHelp(setting: Setting, key: FieldHelpKey): Setting {
-  setting.settingEl.classList.add("ac-setting-field");
-  addHelpIcon(setting.nameEl, FIELD_HELP[key]);
-  return setting;
 }
 
 /**

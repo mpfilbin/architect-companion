@@ -6,7 +6,7 @@ import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
 import { uiPortsContext } from "./ports";
 import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
-import { confirmDiscard } from "./modals/ConfirmModal";
+import { confirmDiscard } from "./confirm-discard";
 import { isModuleEnabled } from "./modules";
 import { NavigationGuard } from "./navigation-guard";
 import { ProjectState } from "./state";
@@ -144,7 +144,7 @@ export class WorkspaceView extends ItemView {
 
   /** Asks before anything replaces this view's content while an editor has unsaved changes. */
   async confirmLeave(): Promise<boolean> {
-    const proceed = await this.guard.confirm(() => confirmDiscard(this.app));
+    const proceed = await this.guard.confirm(() => confirmDiscard(this.plugin.dialogs));
     this.leaveApproved = proceed;
     return proceed;
   }

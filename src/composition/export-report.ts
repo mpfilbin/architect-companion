@@ -4,8 +4,8 @@ import type { DiagramRenderer, SettingsStore } from "../plugin-contract";
 import { resolveBrowserWindow, type BrowserWindowCtor } from "../services/pdf";
 import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../services/report-export";
 import { resolveSaveOutside, type SaveOutside } from "../services/save-outside";
-import { confirmAction } from "../ui/modals/ConfirmModal";
-import { saveOutsideVault } from "../ui/modals/export-destination";
+import { confirmAction } from "../infrastructure/obsidian/ConfirmModal";
+import { saveOutsideVault } from "../ui/save-outside-vault";
 import { openInNewTab } from "../ui/obsidian-actions";
 import { renderSketchPng, renderSketchSvg } from "../infrastructure/tldraw/render-sketch-svg";
 import type { ProjectState } from "../ui/state";
@@ -42,7 +42,7 @@ export function openExportReport(
             ? buildReportPdf({ ...input, store, BrowserWindow, app, tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) })
             : buildPortableReport({ ...input, store, app, tldrawSvg: (snapshot) => renderSketchSvg(snapshot, undefined, licenseKey), tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) }),
         );
-        return built.ok ? saveOutsideVault(saveOutside, { name: relative, data: built.value }) : false;
+        return built.ok ? saveOutsideVault(saveOutside, { name: relative, data: built.value }, project.notifier) : false;
       }
       // The PDF rasterizes tldraw sketches (print layout can reflow their text); the note embeds SVG assets.
       const result = await project.run((store) =>

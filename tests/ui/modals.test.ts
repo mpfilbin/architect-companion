@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { ConfirmModal, confirmAction, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
-import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
+import { ConfirmModal, confirmAction } from "../../src/infrastructure/obsidian/ConfirmModal";
+import { ExportFormatModal } from "../../src/infrastructure/obsidian/ExportFormatModal";
 import { EditDetailsModal } from "../../src/infrastructure/obsidian/EditDetailsModal";
-import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
-import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
-import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
+import { FolderSuggestModal } from "../../src/infrastructure/obsidian/FolderSuggestModal";
+import { InitProjectModal } from "../../src/infrastructure/obsidian/InitProjectModal";
+import { NewProjectModal } from "../../src/infrastructure/obsidian/NewProjectModal";
 import { projectMaker } from "../support/projects";
 import { makeApp } from "../support/vault";
 
@@ -146,32 +146,6 @@ describe("The confirmation dialog", () => {
       await confirm();
       expect(modal.isOpen).toBe(false);
     });
-  });
-});
-
-describe("Confirming a discard", () => {
-  const asked = () => confirmDiscard(makeApp().app);
-
-  it("is titled Discard unsaved changes?", () => {
-    asked();
-    expect(modals.at(-1)!.titleEl.textContent).toBe("Discard unsaved changes?");
-  });
-
-  it("says the edits have not been saved", () => {
-    asked();
-    expect(modals.at(-1)!.contentEl.textContent).toContain("Your edits to this item have not been saved.");
-  });
-
-  it("resolves true on Discard", async () => {
-    const answer = asked();
-    await settingNamed("Discard").buttons[1].click();
-    expect(await answer).toBe(true);
-  });
-
-  it("resolves false on Cancel", async () => {
-    const answer = asked();
-    await settingNamed("Discard").buttons[0].click();
-    expect(await answer).toBe(false);
   });
 });
 

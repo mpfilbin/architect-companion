@@ -1,9 +1,9 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
+import { FormModal } from "./FormModal";
 import { markRequired } from "../../ui/components/required";
 import type { Transition } from "../../domain/types";
 import type { TransitionDialogOptions } from "../../kernel/ports/Dialogs";
-import { fieldHelp } from "../../ui/components/help";
+import { fieldHelp } from "./field-help";
 
 export type TransitionModalOptions = TransitionDialogOptions;
 

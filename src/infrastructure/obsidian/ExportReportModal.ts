@@ -1,7 +1,8 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../../ui/modals/FormModal";
-import { fieldHelp } from "../../ui/components/help";
-import { addDestinationSetting, type ExportDestination } from "../../ui/modals/export-destination";
+import { FormModal } from "./FormModal";
+import { fieldHelp } from "./field-help";
+import type { ExportDestination } from "../../kernel/ports/Dialogs";
+import { addDestinationSetting } from "./destination-setting";
 
 export type ReportExportFormat = "md" | "pdf";
 

@@ -6,11 +6,10 @@
   import type { ProjectRef } from "../domain/project-ref";
   import Icon from "./components/Icon.svelte";
   import type { WorkspaceHost } from "./host";
-  import { FolderSuggestModal } from "./modals/FolderSuggestModal";
-  import { InitProjectModal } from "./modals/InitProjectModal";
-  import { NewProjectModal } from "./modals/NewProjectModal";
+  import { useDialogs } from "./ports";
 
   let { host }: { host: WorkspaceHost } = $props();
+  const dialogs = useDialogs();
 
   // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   let recents = $state(host.plugin.settings.recentProjects.slice());
@@ -25,13 +24,11 @@
   }
 
   function newProject(): void {
-    new NewProjectModal(host.app, (parent, name, description) => host.plugin.createProject(parent, name, description), (root) => host.setProject(root)).open();
+    dialogs.newProject({ create: (parent, name, description) => host.plugin.createProject(parent, name, description), onCreated: (root) => host.setProject(root) });
   }
 
   function initFolder(): void {
-    new FolderSuggestModal(host.app, (folder) => {
-      new InitProjectModal(host.app, folder.path, (path, name, description) => host.plugin.initializeProject(path, name, description), (root) => host.setProject(root)).open();
-    }).open();
+    dialogs.initProject({ initialize: (path, name, description) => host.plugin.initializeProject(path, name, description), onCreated: (root) => host.setProject(root) });
   }
 
   async function forget(path: string): Promise<void> {

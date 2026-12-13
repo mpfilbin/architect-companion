@@ -19,6 +19,8 @@ import type {
   RenameFolderDialogOptions,
   RenameItemDialogOptions,
   TransitionDialogOptions,
+  NewProjectDialogOptions,
+  InitProjectDialogOptions,
 } from "../../../src/kernel/ports/Dialogs";
 
 /** A `Dialogs` that answers as the test says, and keeps what it was asked. */
@@ -34,6 +36,18 @@ export class StubDialogs implements Dialogs {
   async pickCharacteristic(available: CharacteristicDef[]): Promise<string | null> {
     this.characteristicRequests.push(available);
     return this.characteristicAnswer;
+  }
+
+  /** The project dialogs opened so far; a test calls `create` / `initialize` on one as the user pressing its button. */
+  readonly newProjectForms: NewProjectDialogOptions[] = [];
+  readonly initProjectForms: InitProjectDialogOptions[] = [];
+
+  newProject(options: NewProjectDialogOptions): void {
+    this.newProjectForms.push(options);
+  }
+
+  initProject(options: InitProjectDialogOptions): void {
+    this.initProjectForms.push(options);
   }
 
   /** The transition forms opened so far; a test calls `onsubmit` on one as the user pressing its button. */

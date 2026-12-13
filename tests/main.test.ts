@@ -8,7 +8,7 @@ import ArchitectCompanionPlugin from "../src/main";
 import { trustKrokiHost } from "../src/services/kroki-trust";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 import { NavigationGuard } from "../src/ui/navigation-guard";
-import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
+import { InitProjectModal } from "../src/infrastructure/obsidian/InitProjectModal";
 import { AddCharacteristicModal } from "../src/infrastructure/obsidian/AddCharacteristicModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
@@ -434,7 +434,7 @@ describe("The Architect Companion plugin", () => {
         const leaf = { setViewState: vi.fn(async () => {}) };
         const guard = new NavigationGuard();
         guard.register(() => true);
-        workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: plugin.app, project: { store: { root: "P" } } });
+        workspace.activeView = Object.assign(Object.create(WorkspaceView.prototype), { leaf, guard, app: plugin.app, plugin: { dialogs: plugin.dialogs }, project: { store: { root: "P" } } });
         command(plugin, "new-risk").callback();
         await vi.waitFor(() => expect(() => settingNamed("Discard")).not.toThrow());
         await settingNamed("Discard").buttons[0].click(); // Cancel

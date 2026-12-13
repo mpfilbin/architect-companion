@@ -9,8 +9,8 @@ import { normalizePath } from "../kernel/normalize-path";
 import type { DiagramRenderer, ProjectRegistry, SettingsStore } from "../plugin-contract";
 import { PROJECT_FILES } from "../storage/paths";
 import type { Route } from "../ui/host";
-import { InitProjectModal } from "../ui/modals/InitProjectModal";
-import { ProjectSuggestModal } from "../ui/modals/ProjectSuggestModal";
+import { InitProjectModal } from "../infrastructure/obsidian/InitProjectModal";
+import { ProjectSuggestModal } from "../infrastructure/obsidian/ProjectSuggestModal";
 import { openExportReport } from "./export-report";
 import type { WorkspaceNavigator } from "./WorkspaceNavigator";
 

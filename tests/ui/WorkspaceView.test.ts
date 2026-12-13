@@ -3,7 +3,7 @@
 import { RecordingReportExporter } from "../support/doubles/RecordingReportExporter";
 import { RecordingContextMenus } from "../support/doubles/RecordingContextMenus";
 import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
-import { StubDialogs } from "../support/doubles/StubDialogs";
+import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
@@ -17,7 +17,7 @@ vi.mock("../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.
 
 beforeEach(() => resetObsidianStandIn());
 
-function plugin(env: { ports: any; notifier: any }) {
+function plugin(env: { ports: any; notifier: any; app: any }) {
   const registry = new StoreRegistry(env.ports);
   return {
     settings: { recentProjects: [] as any[] },
@@ -28,7 +28,7 @@ function plugin(env: { ports: any; notifier: any }) {
     openProject: vi.fn(async () => {}),
     findProjects: vi.fn(async () => []),
     notifier: env.notifier,
-    dialogs: new StubDialogs(),
+    dialogs: new ObsidianDialogs(env.app),
     files: new RecordingFileOpener(),
     menus: new RecordingContextMenus(),
     reports: new RecordingReportExporter(),

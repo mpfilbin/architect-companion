@@ -42,8 +42,3 @@ export function confirmAction(app: App, options: { title: string; message: strin
     new ConfirmModal(app, options, () => resolve(true), () => resolve(false)).open();
   });
 }
-
-/** Asks before navigation discards an editor's unsaved changes. Resolves true to discard. */
-export function confirmDiscard(app: App): Promise<boolean> {
-  return confirmAction(app, { title: "Discard unsaved changes?", message: "Your edits to this item have not been saved.", confirmText: "Discard" });
-}
