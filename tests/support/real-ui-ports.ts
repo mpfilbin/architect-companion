@@ -1,0 +1,11 @@
+import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
+import { uiPortsContext } from "../../src/ui/ports";
+import type { makeApp } from "./vault";
+
+/**
+ * A mount context whose dialogs are the real Obsidian ones over the fake app, for the tests that drive a dialog
+ * through the screen that opens it. A test of a screen alone uses `StubDialogs` instead.
+ */
+export function realUiPorts(env: ReturnType<typeof makeApp>): Map<unknown, unknown> {
+  return uiPortsContext({ notifier: env.notifier, dialogs: new ObsidianDialogs(env.app) });
+}

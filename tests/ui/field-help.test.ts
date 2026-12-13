@@ -6,7 +6,7 @@ import { CHARACTERISTICS } from "../../src/domain/catalog";
 import { newBlock } from "../../src/domain/architecture";
 import { blankTransition } from "../../src/domain/roadmap";
 import { TransitionModal } from "../../src/infrastructure/obsidian/TransitionModal";
-import { BlockModal } from "../../src/ui/architecture/BlockModal";
+import { BlockModal } from "../../src/infrastructure/obsidian/BlockModal";
 import { addHelpIcon, fieldHelp } from "../../src/ui/components/help";
 import { ExportDiagramModal } from "../../src/ui/diagrams/ExportDiagramModal";
 import { NewDiagramModal } from "../../src/ui/diagrams/NewDiagramModal";

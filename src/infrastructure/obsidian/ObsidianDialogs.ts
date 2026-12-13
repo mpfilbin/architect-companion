@@ -1,7 +1,8 @@
 import type { App } from "obsidian";
 import type { CharacteristicDef } from "../../domain/catalog";
-import type { ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../kernel/ports/Dialogs";
+import type { BlockDialogOptions, ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
+import { BlockModal } from "./BlockModal";
 import { TransitionModal } from "./TransitionModal";
 import { confirmAction } from "../../ui/modals/ConfirmModal";
 
@@ -22,5 +23,9 @@ export class ObsidianDialogs implements Dialogs {
 
   editTransition(options: TransitionDialogOptions): void {
     new TransitionModal(this.app, options).open();
+  }
+
+  editBlock(options: BlockDialogOptions): void {
+    new BlockModal(this.app, options).open();
   }
 }

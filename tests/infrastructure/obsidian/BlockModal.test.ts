@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createdSettings, modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { BUSINESS_BLOCK_KINDS, COMMON_BLOCK_KINDS, blockKindGroups, businessKindGroups, newBlock } from "../../../src/domain/architecture";
-import { BlockModal } from "../../../src/ui/architecture/BlockModal";
+import { BlockModal } from "../../../src/infrastructure/obsidian/BlockModal";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());

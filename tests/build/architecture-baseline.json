@@ -30,7 +30,6 @@
   "platform: settings-tab.ts -> obsidian",
   "platform: ui/Welcome.svelte -> obsidian",
   "platform: ui/WorkspaceView.ts -> obsidian",
-  "platform: ui/architecture/BlockModal.ts -> obsidian",
   "platform: ui/components/FileList.svelte -> obsidian",
   "platform: ui/components/Icon.svelte -> obsidian",
   "platform: ui/components/MenuBar.svelte -> obsidian",
