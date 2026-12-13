@@ -16,7 +16,7 @@ import { NewProjectModal } from "../../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../../src/infrastructure/obsidian/AddCharacteristicModal";
 import { ExportReportModal } from "../../../src/ui/report/ExportReportModal";
-import { TransitionModal } from "../../../src/ui/roadmap/TransitionModal";
+import { TransitionModal } from "../../../src/infrastructure/obsidian/TransitionModal";
 import { chooseImportMode } from "../../../src/ui/sketches/ImportModeModal";
 import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";
 import { StencilGroupModal } from "../../../src/ui/sketches/StencilGroupModal";

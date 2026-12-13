@@ -78,8 +78,6 @@
   "platform: ui/obsidian-actions.ts -> obsidian",
   "platform: ui/report/ExportReportModal.ts -> obsidian",
   "platform: ui/report/export-report.ts -> obsidian",
-  "platform: ui/roadmap/TransitionModal.ts -> obsidian",
-  "platform: ui/roadmap/WorkPackageEditor.svelte -> obsidian",
   "platform: ui/sketches/ImportModeModal.ts -> obsidian",
   "platform: ui/sketches/NewSketchModal.ts -> obsidian",
   "platform: ui/sketches/SketchEditor.svelte -> obsidian",

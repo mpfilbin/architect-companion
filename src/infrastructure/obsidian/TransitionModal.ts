@@ -1,14 +1,11 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { markRequired } from "../components/required";
+import { FormModal } from "../../ui/modals/FormModal";
+import { markRequired } from "../../ui/components/required";
 import type { Transition } from "../../domain/types";
-import { fieldHelp } from "../components/help";
+import type { TransitionDialogOptions } from "../../kernel/ports/Dialogs";
+import { fieldHelp } from "../../ui/components/help";
 
-export interface TransitionModalOptions {
-  mode: "add" | "edit";
-  transition: Transition;
-  onsubmit: (transition: Transition) => Promise<boolean>;
-}
+export type TransitionModalOptions = TransitionDialogOptions;
 
 /** The dialog for a transition architecture: a stage on the way to the target. */
 export class TransitionModal extends FormModal {

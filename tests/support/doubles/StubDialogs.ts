@@ -1,5 +1,5 @@
 import type { CharacteristicDef } from "../../../src/domain/catalog";
-import type { ConfirmOptions, Dialogs } from "../../../src/kernel/ports/Dialogs";
+import type { ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../../src/kernel/ports/Dialogs";
 
 /** A `Dialogs` that answers as the test says, and keeps what it was asked. */
 export class StubDialogs implements Dialogs {
@@ -14,6 +14,13 @@ export class StubDialogs implements Dialogs {
   async pickCharacteristic(available: CharacteristicDef[]): Promise<string | null> {
     this.characteristicRequests.push(available);
     return this.characteristicAnswer;
+  }
+
+  /** The transition forms opened so far; a test calls `onsubmit` on one as the user pressing its button. */
+  readonly transitionForms: TransitionDialogOptions[] = [];
+
+  editTransition(options: TransitionDialogOptions): void {
+    this.transitionForms.push(options);
   }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {
