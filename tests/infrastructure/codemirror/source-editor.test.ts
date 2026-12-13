@@ -4,7 +4,8 @@ import { undo } from "@codemirror/commands";
 import { foldable, foldCode } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { createSourceEditor, type SourceEditor } from "../../../src/ui/diagrams/source-editor";
+import type { SourceEditor } from "../../../src/kernel/ports/SourceEditors";
+import { createSourceEditor } from "../../../src/infrastructure/codemirror/source-editor";
 
 /** An editor on `text`, which is torn down after the test that made it. */
 function mount(text: string, type = "mermaid", options: { claimKeys?: Parameters<typeof createSourceEditor>[1]["claimKeys"] } = {}) {

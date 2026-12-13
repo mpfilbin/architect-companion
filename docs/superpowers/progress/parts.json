@@ -3,9 +3,9 @@
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
   "inProgress": {
-    "title": "Overview and Report (the export flow behind a ReportExporter port)",
-    "module": "report",
-    "version": "0.51.30"
+    "title": "Diagrams, part 1 (the source editor behind a port)",
+    "module": "diagrams",
+    "version": "0.51.31"
   },
   "phases": [
     {
@@ -426,6 +426,18 @@
       "what": "The new-note and link dialogs moved behind Dialogs, and a MarkdownPreview port now renders Markdown, follows its links and watches the file. The note preview no longer reaches into the workspace.",
       "impact": "Notes no longer imports the platform at all. The Markdown preview port is the one the report and overview modules will reuse.",
       "tests": 7081
+    },
+    {
+      "phase": 4,
+      "part": 13,
+      "module": "report",
+      "pr": 92,
+      "version": "0.51.30",
+      "date": "2026-12-13",
+      "title": "Overview and Report",
+      "what": "The report export flow moved into the composition root behind a ReportExporter port, so the Overview just asks for it to start. The project-details dialog moved behind Dialogs.",
+      "impact": "Six boundary violations gone, including the report's three direct reaches into services. Overview and Report no longer touch the platform.",
+      "tests": 7085
     }
   ]
 }

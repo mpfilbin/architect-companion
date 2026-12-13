@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { App, type Scope } from "obsidian";
-import { obsidianKeys } from "../../../src/ui/diagrams/claim-keys";
+import { obsidianKeys } from "../../../src/infrastructure/obsidian/claim-keys";
 
 type PressableScope = Scope & { parent?: Scope; press(key: string, event: KeyboardEvent, modifiers?: string[]): unknown };
 

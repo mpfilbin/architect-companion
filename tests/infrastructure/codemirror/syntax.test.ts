@@ -1,7 +1,7 @@
 import { StringStream } from "@codemirror/language";
 import { describe, expect, it } from "vitest";
 import { DIAGRAM_TYPES } from "../../../src/domain/catalog";
-import { diagramSyntax } from "../../../src/ui/diagrams/syntax";
+import { diagramSyntax } from "../../../src/infrastructure/codemirror/syntax";
 
 /** Runs a parser over the lines and returns the non-blank [text, token] pairs. */
 function tokens(type: string, source: string): [string, string | null][] {
