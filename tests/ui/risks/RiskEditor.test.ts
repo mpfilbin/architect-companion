@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { notices, resetObsidianStandIn } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import RiskEditor from "../../../src/ui/risks/RiskEditor.svelte";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -13,13 +16,17 @@ beforeEach(() => resetObsidianStandIn());
 
 const FILE = "P/risks/risks.json";
 
-async function setup() {
+async function setup(id = "", existing: object[] = []) {
   const env = makeApp();
   await seedProject(env.vault, "P");
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  if (existing.length) await env.vault.seed(FILE, JSON.stringify({ items: existing }));
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await project.reload();
-  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id: "", onclose: vi.fn(), onsaved: vi.fn() };
-  return { env, props, target: render(RiskEditor, props) };
+  const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() }, project, id, onclose: vi.fn(), onsaved: vi.fn() };
+  const context = () => uiPortsContext({ notifier, dialogs });
+  return { env, props, notifier, dialogs, context, target: render(RiskEditor, props, context()) };
 }
 
 function choose(target: HTMLElement, name: string, value: string): void {
@@ -131,15 +138,14 @@ describe("The risk editor", () => {
     });
 
     it("says it was saved", async () => {
-      await savedRisk();
-      expect(notices).toContain("Risk saved");
+      expect((await savedRisk()).notifier.messages).toContain("Risk saved");
     });
   });
 
   describe("when two new risks are opened from the same snapshot and both saved", () => {
     it("gives them different ids", async () => {
-      const { env, props } = await setup();
-      const second = render(RiskEditor, { ...props, onsaved: vi.fn() });
+      const { env, props, context } = await setup();
+      const second = render(RiskEditor, { ...props, onsaved: vi.fn() }, context());
       const first = document.body.firstElementChild as HTMLElement;
       typeName(first, "First");
       typeName(second, "Second");
@@ -148,6 +154,47 @@ describe("The risk editor", () => {
       click(second.querySelector<HTMLButtonElement>(".ac-save")!);
       await vi.waitFor(() => expect(saved(env)).toHaveLength(2));
       expect(saved(env).map((r) => [r.id, r.name])).toEqual([["RSK-001", "First"], ["RSK-002", "Second"]]);
+    });
+  });
+
+  describe("when it is deleted", () => {
+    const risk = () => ({ id: "RSK-001", name: "Vendor lock-in" });
+    const clickDelete = async (answer: boolean) => {
+      const loaded = await setup("RSK-001", [risk()]);
+      loaded.dialogs.confirmAnswer = answer;
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      await vi.waitFor(() => expect(loaded.dialogs.confirmations).toHaveLength(1));
+      return loaded;
+    };
+
+    it("asks first", async () => {
+      expect((await clickDelete(true)).dialogs.confirmations[0]).toMatchObject({ title: "Delete this risk?", confirmText: "Delete" });
+    });
+
+    it("removes the risk once confirmed", async () => {
+      const loaded = await clickDelete(true);
+      await vi.waitFor(() => expect(saved(loaded.env)).toEqual([]));
+    });
+
+    it("closes the editor once confirmed", async () => {
+      const loaded = await clickDelete(true);
+      await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
+    });
+
+    it("keeps the risk when declined", async () => {
+      expect(saved((await clickDelete(false)).env)).toHaveLength(1);
+    });
+
+    it("keeps the editor open when declined", async () => {
+      expect((await clickDelete(false)).props.onclose).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when opened on a missing risk", () => {
+    it("says it no longer exists", async () => {
+      const { props, notifier } = await setup("RSK-404");
+      await vi.waitFor(() => expect(props.onclose).toHaveBeenCalled());
+      expect(notifier.messages).toContain("That risk no longer exists");
     });
   });
 });
