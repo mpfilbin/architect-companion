@@ -2,7 +2,6 @@
 <script lang="ts">
   import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { qualifyRequirement } from "../../domain/checks";
@@ -18,7 +17,7 @@
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
+  import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let {
@@ -37,6 +36,8 @@
     onsaved: (id: string) => void;
   } = $props();
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
   // svelte-ignore state_referenced_locally -- the editor is remounted per item via {#key}
   const current = project.current;
   // svelte-ignore state_referenced_locally -- one-time read at mount; the editor is remounted per item
@@ -62,7 +63,7 @@
   onMount(() => {
     // svelte-ignore state_referenced_locally -- checked once at mount
     if (id && !initial) {
-      new Notice("That requirement no longer exists");
+      notifier.notify("That requirement no longer exists");
       editor.close();
       return;
     }
@@ -81,14 +82,11 @@
     if (saved && wasNew) onsaved(saved.id);
   }
 
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     const target = get(editor.loaded);
     if (!target) return;
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this requirement?", message: `${target.id} will be removed from requirements.json.`, confirmText: "Delete" },
-      () => void editor.remove((store, loaded) => store.deleteRequirement(loaded.id)),
-    ).open();
+    const confirmed = await dialogs.confirm({ title: "Delete this requirement?", message: `${target.id} will be removed from requirements.json.`, confirmText: "Delete" });
+    if (confirmed) void editor.remove((store, loaded) => store.deleteRequirement(loaded.id));
   }
 
   function setLinked(event: Event): void {
