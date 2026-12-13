@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ConfirmModal, confirmAction, confirmDiscard } from "../../src/ui/modals/ConfirmModal";
 import { ExportFormatModal } from "../../src/ui/modals/ExportFormatModal";
-import { EditDetailsModal } from "../../src/ui/modals/EditDetailsModal";
+import { EditDetailsModal } from "../../src/infrastructure/obsidian/EditDetailsModal";
 import { FolderSuggestModal } from "../../src/ui/modals/FolderSuggestModal";
 import { InitProjectModal } from "../../src/ui/modals/InitProjectModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";

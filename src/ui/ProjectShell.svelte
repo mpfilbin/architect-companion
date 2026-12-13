@@ -79,7 +79,7 @@
       {/each}
     {/if}
     {#if route.module === "overview"}
-      <Overview {host} {project} onnavigate={(module, item = null, tab = null) => go(module, item, tab)} />
+      <Overview {project} onnavigate={(module, item = null, tab = null) => go(module, item, tab)} />
     {:else if route.module === "adm"}
       <AdmModule {project} onnavigate={(module, item, tab) => go(module, item, tab)} />
     {:else if route.module === "vision"}

@@ -1,24 +1,24 @@
 <script lang="ts">
   import { projectHealth } from "../../domain/health";
   import StatusBadge from "../components/StatusBadge.svelte";
-  import type { ModuleId, WorkspaceHost } from "../host";
-  import { EditDetailsModal } from "../modals/EditDetailsModal";
+  import type { ModuleId } from "../host";
   import { isModuleEnabled } from "../modules";
   import { healthRoute } from "../references";
-  import { openExportReport } from "../report/export-report";
+  import { useDialogs, useReportExporter, useSettings } from "../ports";
   import type { ProjectState } from "../state";
   import { buildTiles } from "./tiles";
 
   let {
-    host,
     project,
     onnavigate,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     onnavigate: (module: ModuleId, item?: string | null, tab?: string | null) => void;
   } = $props();
 
+  const dialogs = useDialogs();
+  const reports = useReportExporter();
+  const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let view = $derived($current);
@@ -28,12 +28,15 @@
 
   function editDetails(): void {
     if (!view) return;
-    new EditDetailsModal(host.app, view.snapshot.meta, async (name, description) => {
-      const result = await project.run((store) => store.updateMeta(name, description));
-      if (!result.ok) return false;
-      await host.plugin.rememberProject(project.store.root, result.value.name);
-      return true;
-    }).open();
+    dialogs.editDetails({
+      current: view.snapshot.meta,
+      onsubmit: async (name, description) => {
+        const result = await project.run((store) => store.updateMeta(name, description));
+        if (!result.ok) return false;
+        await settings.rememberProject(project.store.root, result.value.name);
+        return true;
+      },
+    });
   }
 </script>
 
@@ -42,7 +45,7 @@
     <h2>{view.summary.name}</h2>
     <span class="ac-muted">{view.summary.description || "Project overview"}</span>
     <span class="ac-spacer"></span>
-    <button class="ac-export-report" onclick={() => openExportReport(host.app, host.plugin, project)}>Export report</button>
+    <button class="ac-export-report" onclick={() => reports.open()}>Export report</button>
     <button class="ac-edit-details" onclick={editDetails}>Edit details</button>
   </div>
 

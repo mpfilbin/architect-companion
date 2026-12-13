@@ -24,6 +24,13 @@ export interface Dialogs {
   newNote(options: NewNoteDialogOptions): void;
   /** Lets the user search `files` and choose a vault note to link. Does nothing more when it is dismissed. */
   linkNote(options: LinkNoteDialogOptions): void;
+  /** Asks for the project's name and description. It stays open while `onsubmit` resolves false. */
+  editDetails(options: ProjectDetailsDialogOptions): void;
+}
+
+export interface ProjectDetailsDialogOptions {
+  current: { name: string; description: string };
+  onsubmit: (name: string, description: string) => Promise<boolean>;
 }
 
 export interface NewNoteDialogOptions {

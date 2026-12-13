@@ -41,4 +41,19 @@ describe("The Obsidian note dialogs", () => {
       expect(onchoose).toHaveBeenCalledWith(file("Team/Retro.md"));
     });
   });
+
+  describe("when asked for the project's details", () => {
+    it("starts from the current name and description", () => {
+      dialogs().editDetails({ current: { name: "Payments", description: "Money" }, onsubmit: vi.fn(async () => true) });
+      expect([settingNamed("Name").texts[0].value, settingNamed("Description").textAreas[0].value]).toEqual(["Payments", "Money"]);
+    });
+
+    it("hands back what was typed", async () => {
+      const onsubmit = vi.fn(async () => true);
+      dialogs().editDetails({ current: { name: "Payments", description: "" }, onsubmit });
+      settingNamed("Name").texts[0].change("Ledger");
+      await settingNamed("Save").buttons[0].click();
+      expect(onsubmit).toHaveBeenCalledWith("Ledger", "");
+    });
+  });
 });

@@ -1,15 +1,15 @@
 import { Notice, type App } from "obsidian";
 import { get } from "svelte/store";
-import type { DiagramRenderer, SettingsStore } from "../../plugin-contract";
-import { resolveBrowserWindow, type BrowserWindowCtor } from "../../services/pdf";
-import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../services/report-export";
-import { resolveSaveOutside, type SaveOutside } from "../../services/save-outside";
-import { confirmAction } from "../modals/ConfirmModal";
-import { saveOutsideVault } from "../modals/export-destination";
-import { openInNewTab } from "../obsidian-actions";
-import { renderSketchPng, renderSketchSvg } from "../sketches/react/render-sketch-svg";
-import type { ProjectState } from "../state";
-import { ExportReportModal } from "./ExportReportModal";
+import type { DiagramRenderer, SettingsStore } from "../plugin-contract";
+import { resolveBrowserWindow, type BrowserWindowCtor } from "../services/pdf";
+import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../services/report-export";
+import { resolveSaveOutside, type SaveOutside } from "../services/save-outside";
+import { confirmAction } from "../ui/modals/ConfirmModal";
+import { saveOutsideVault } from "../ui/modals/export-destination";
+import { openInNewTab } from "../ui/obsidian-actions";
+import { renderSketchPng, renderSketchSvg } from "../ui/sketches/react/render-sketch-svg";
+import type { ProjectState } from "../ui/state";
+import { ExportReportModal } from "../infrastructure/obsidian/ExportReportModal";
 
 /** "Export report": format modal → replace confirmation → write → open the note (or report where the PDF went). */
 export function openExportReport(

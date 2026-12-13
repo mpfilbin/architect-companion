@@ -11,7 +11,7 @@ import { PROJECT_FILES } from "../storage/paths";
 import type { Route } from "../ui/host";
 import { InitProjectModal } from "../ui/modals/InitProjectModal";
 import { ProjectSuggestModal } from "../ui/modals/ProjectSuggestModal";
-import { openExportReport } from "../ui/report/export-report";
+import { openExportReport } from "./export-report";
 import type { WorkspaceNavigator } from "./WorkspaceNavigator";
 
 export interface Command {

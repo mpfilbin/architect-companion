@@ -1,7 +1,7 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "./FormModal";
-import { markRequired } from "../components/required";
-import { fieldHelp } from "../components/help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { markRequired } from "../../ui/components/required";
+import { fieldHelp } from "../../ui/components/help";
 
 export class EditDetailsModal extends FormModal {
   private name: string;

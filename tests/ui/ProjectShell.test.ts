@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { uiPortsContext } from "../../src/ui/ports";
+import { RecordingReportExporter } from "../support/doubles/RecordingReportExporter";
 import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { StubDialogs } from "../support/doubles/StubDialogs";
@@ -29,7 +30,7 @@ async function open(route: Route, files: Record<string, string> = {}, options: {
     app: env.app, plugin: options.plugin ?? {}, setProject: vi.fn(), persist: vi.fn(),
     guard: new NavigationGuard(), confirmLeave: vi.fn(async () => options.proceed ?? true),
   };
-  return { host, project, target: render(ProjectShell, { host, project, initialRoute: route }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), files: new RecordingFileOpener() })) };
+  return { host, project, target: render(ProjectShell, { host, project, initialRoute: route }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), files: new RecordingFileOpener(), reports: new RecordingReportExporter(), settings: (options.plugin ?? { rememberProject: async () => {} }) as never })) };
 }
 const overview = (files?: Record<string, string>, options?: Parameters<typeof open>[2]) => open({ module: "overview", item: null, tab: null }, files, options);
 
