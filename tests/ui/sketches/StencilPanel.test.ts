@@ -8,6 +8,7 @@ import StencilPanel from "../../../src/ui/sketches/StencilPanel.svelte";
 import { pickFiles } from "../../../src/services/stencil-import";
 import { click, render } from "../../support/svelte";
 import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp } from "../../support/vault";
 
 vi.mock("../../../src/services/stencil-import", async (importOriginal) => ({ ...(await importOriginal<object>()), pickFiles: vi.fn() }));
@@ -34,7 +35,7 @@ async function setup(options: { groups?: Record<string, NewStencil[]>; island?: 
   const store = new StencilStore(files, () => "Stencils");
   for (const [name, items] of Object.entries(options.groups ?? DEFAULT_GROUPS)) await store.addItems(name, items);
   const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) } : options.island;
-  const target = render(StencilPanel, { app: env.app, store, island, hasSelection: options.hasSelection ?? false });
+  const target = render(StencilPanel, { store, island, hasSelection: options.hasSelection ?? false }, realUiPorts(env));
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
   return { env, files, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
 }
@@ -738,7 +739,7 @@ async function setupWithFile(text: string) {
   const files = new InMemoryFileSystem().seed("Stencils/odd.stencils.json", text);
   const store = new StencilStore(files, () => "Stencils");
   const island = { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) };
-  const target = render(StencilPanel, { app: env.app, store, island, hasSelection: false });
+  const target = render(StencilPanel, { store, island, hasSelection: false }, realUiPorts(env));
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
   return { env, files, store, island, target };
 }

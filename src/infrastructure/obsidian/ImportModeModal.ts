@@ -1,10 +1,8 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { fieldHelp } from "../components/help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { fieldHelp } from "../../ui/components/help";
 
-/** The mode a library import suggests: one or the other. */
-export type SuggestedMode = "pictures" | "shapes";
-export type ImportMode = SuggestedMode | "both";
+import type { StencilImportMode as ImportMode, StencilImportOptions, SuggestedStencilMode as SuggestedMode } from "../../kernel/ports/Dialogs";
 
 class ImportModeModal extends FormModal {
   private mode: ImportMode;
@@ -12,7 +10,7 @@ class ImportModeModal extends FormModal {
 
   constructor(
     app: App,
-    private readonly options: { suggestion: { mode: SuggestedMode; reason: string }; shapesAvailable: boolean },
+    private readonly options: StencilImportOptions,
     private readonly done: (mode: ImportMode | null) => void,
   ) {
     super(app);
@@ -50,6 +48,6 @@ class ImportModeModal extends FormModal {
 }
 
 /** Asks how to import a library. Resolves null when the dialog is closed without importing. */
-export function chooseImportMode(app: App, options: { suggestion: { mode: SuggestedMode; reason: string }; shapesAvailable: boolean }): Promise<ImportMode | null> {
+export function chooseImportMode(app: App, options: StencilImportOptions): Promise<ImportMode | null> {
   return new Promise((resolve) => new ImportModeModal(app, options, resolve).open());
 }

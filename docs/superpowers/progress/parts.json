@@ -3,9 +3,9 @@
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
   "inProgress": {
-    "title": "Sketches, part 1 (canvas behind a port)",
+    "title": "Sketches, part 2 (modals, editor and stencil panel)",
     "module": "sketches",
-    "version": "0.51.34"
+    "version": "0.51.35"
   },
   "phases": [
     {
@@ -465,6 +465,17 @@
       "what": "The new-diagram and export dialogs moved behind Dialogs, the preview draws Mermaid and shows its copy menu through the Markdown preview and context-menu ports, and the editor takes its notices, confirmations, settings and Kroki client from context.",
       "impact": "Diagrams no longer touches the platform; only its direct reaches into services remain, which Phase 5 turns into interfaces.",
       "tests": 7115
+    },
+    {
+      "phase": 4,
+      "part": 16,
+      "pr": 96,
+      "version": "0.51.34",
+      "date": "2026-12-13",
+      "title": "Sketches, part 1: the canvas",
+      "what": "The tldraw and React island moved out of the UI into infrastructure behind a SketchCanvases port, with an adapter that follows Obsidian's theme. The sketch host asks the port for a canvas instead of mounting tldraw itself.",
+      "impact": "Fifteen boundary violations gone, and React and tldraw are now confined to one infrastructure folder. The sketch modals and editor screen are what is left of Sketches.",
+      "tests": 7143
     }
   ]
 }

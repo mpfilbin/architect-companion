@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Notice, type App } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { errorText } from "../../domain/errors";
   import { readLibraryItems } from "../../domain/excalidraw-library";
@@ -8,14 +7,14 @@
   import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
   import type { NewStencil, StencilStore } from "../../storage/StencilStore";
   import Icon from "../components/Icon.svelte";
-  import { confirmAction } from "../modals/ConfirmModal";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
-  import { chooseImportMode } from "./ImportModeModal";
-  import { StencilGroupModal } from "./StencilGroupModal";
-  import { StencilNameModal } from "./StencilNameModal";
+  import { useDialogs, useNotifier } from "../ports";
 
-  let { app, store, island, hasSelection }: { app: App; store: StencilStore; island: SketchIsland | null; hasSelection: boolean } = $props();
+  let { store, island, hasSelection }: { store: StencilStore; island: SketchIsland | null; hasSelection: boolean } = $props();
+
+  const dialogs = useDialogs();
+  const notifier = useNotifier();
 
   /** A group with more stencils than this starts collapsed. */
   const BIG_GROUP = 100;
@@ -42,7 +41,7 @@
     } catch (error) {
       if (mine !== ticket) return;
       groups = [];
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
     }
   }
 
@@ -53,7 +52,7 @@
       await refresh();
       return true;
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
       return false;
     }
   }
@@ -63,7 +62,7 @@
   }
 
   async function place(item: StencilItem): Promise<void> {
-    if (!(await placeStencil(island, item))) new Notice("Could not place that stencil.");
+    if (!(await placeStencil(island, item))) notifier.notify("Could not place that stencil.");
   }
 
   function dragStart(event: DragEvent, group: StencilGroup, item: StencilItem): void {
@@ -73,28 +72,28 @@
   }
 
   function renameItem(group: StencilGroup, item: StencilItem): void {
-    new StencilNameModal(app, {
+    dialogs.nameStencil({
       title: "Rename stencil",
       label: "Name",
       value: item.name,
       submitText: "Rename",
       onsubmit: (name) => run(() => store.renameItem(group.name, item.id, name)),
-    }).open();
+    });
   }
 
   function renameGroup(group: StencilGroup): void {
-    new StencilNameModal(app, {
+    dialogs.nameStencil({
       title: "Rename group",
       label: "Name",
       value: group.name,
       submitText: "Rename",
       onsubmit: (name) => run(() => store.renameGroup(group.name, name)),
-    }).open();
+    });
   }
 
   async function deleteGroup(group: StencilGroup): Promise<void> {
     const count = group.items.length;
-    const confirmed = await confirmAction(app, {
+    const confirmed = await dialogs.confirm({
       title: "Delete this group?",
       message: `“${group.name}” and its ${count} ${count === 1 ? "stencil" : "stencils"} will be deleted.`,
       confirmText: "Delete",
@@ -112,7 +111,7 @@
       // Read once: the suggestion and the import both use the same parsed library.
       const library = readLibraryItems(await readLibraryFile(file));
       const suggestion = suggestImportMode(library);
-      const mode = await chooseImportMode(app, { suggestion, shapesAvailable: island !== null && island.isReady() });
+      const mode = await dialogs.chooseStencilImportMode({ suggestion, shapesAvailable: island !== null && island.isReady() });
       if (mode === null) return;
       // The editor can go away while the dialog is open.
       if (mode !== "pictures" && !(island !== null && island.isReady())) throw new Error("The sketch editor is not ready. Try again in a moment.");
@@ -129,7 +128,7 @@
       }
       const group = cleanName(file.name.replace(/\.[^.]*$/, "").slice(0, MAX_NAME_LENGTH)) ?? "Imported library";
       if (await store.hasGroup(group)) {
-        const replace = await confirmAction(app, {
+        const replace = await dialogs.confirm({
           title: "Replace this group?",
           message: `A group named “${group}” already exists. Importing replaces it and everything in it.`,
           confirmText: "Replace",
@@ -145,9 +144,9 @@
         if (pairs > 0) versions = " (pictures and editable shapes)";
         else versions = items[0]?.kind === "shapes" ? " (editable shapes only; pictures could not be built)" : " (pictures only; editable shapes could not be built)";
       }
-      new Notice(skipped > 0 ? `Imported ${imported} of ${plural(total, "stencil", "stencils")} into ${group}${versions}; ${skipped} skipped` : `Imported ${plural(imported, "stencil", "stencils")} into ${group}${versions}`);
+      notifier.notify(skipped > 0 ? `Imported ${imported} of ${plural(total, "stencil", "stencils")} into ${group}${versions}; ${skipped} skipped` : `Imported ${plural(imported, "stencil", "stencils")} into ${group}${versions}`);
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
     }
   }
 
@@ -158,10 +157,10 @@
     try {
       const { items, skipped } = await importSvgFiles(files);
       if (items.length === 0) {
-        new Notice(`None of those files could be added: ${skipped.map((entry) => `${entry.name} is ${entry.reason}`).join("; ")}`);
+        notifier.notify(`None of those files could be added: ${skipped.map((entry) => `${entry.name} is ${entry.reason}`).join("; ")}`);
         return;
       }
-      new StencilGroupModal(app, {
+      dialogs.pickStencilGroup({
         title: "Add SVG files",
         groups: (groups ?? []).map((group) => group.name),
         defaultGroup: DEFAULT_SVG_GROUP,
@@ -169,12 +168,12 @@
         submitText: "Add",
         onsubmit: async ({ group }) => {
           const done = await run(async () => void (await store.addItems(group, items)));
-          if (done) new Notice(`Added ${plural(items.length, "SVG file", "SVG files")} to ${group}${skipped.length > 0 ? `; ${skipped.length} skipped` : ""}`);
+          if (done) notifier.notify(`Added ${plural(items.length, "SVG file", "SVG files")} to ${group}${skipped.length > 0 ? `; ${skipped.length} skipped` : ""}`);
           return done;
         },
-      }).open();
+      });
     } catch (error) {
-      new Notice(errorText(error));
+      notifier.notify(errorText(error));
     }
   }
 
@@ -183,10 +182,10 @@
     if (!island) return;
     const selection = await island.captureSelection();
     if (!selection) {
-      new Notice("Select something on the canvas first.");
+      notifier.notify("Select something on the canvas first.");
       return;
     }
-    new StencilGroupModal(app, {
+    dialogs.pickStencilGroup({
       title: "Save as stencil",
       groups: (groups ?? []).map((group) => group.name),
       defaultGroup: MY_STENCILS,
@@ -194,10 +193,10 @@
       submitText: "Save",
       onsubmit: async ({ group, name }) => {
         const done = await run(async () => void (await store.addItems(group, [{ name, kind: "shapes", ...selection }])));
-        if (done) new Notice(`Saved “${name.trim()}” to ${group}`);
+        if (done) notifier.notify(`Saved “${name.trim()}” to ${group}`);
         return done;
       },
-    }).open();
+    });
   }
 
   onMount(() => {

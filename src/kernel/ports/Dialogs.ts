@@ -30,6 +30,56 @@ export interface Dialogs {
   newDiagram(options: NewDiagramDialogOptions): void;
   /** Asks which format to export a diagram in, and where to save it. It stays open while `onsubmit` resolves false. */
   exportDiagram(options: ExportDiagramDialogOptions): void;
+  /** Asks for the name of a new sketch and the folder it goes in. It stays open while `onsubmit` resolves false. */
+  newSketch(options: NewSketchDialogOptions): void;
+  /** Asks which format to export a sketch in, and where to save it. It stays open while `onsubmit` resolves false. */
+  exportSketch(options: ExportSketchDialogOptions): void;
+  /** Asks how to import a stencil library. Resolves null when the dialog is closed without importing. */
+  chooseStencilImportMode(options: StencilImportOptions): Promise<StencilImportMode | null>;
+  /** Asks for one name, to rename a stencil or a group. It stays open while `onsubmit` resolves false. */
+  nameStencil(options: StencilNameDialogOptions): void;
+  /** Asks for a stencil group (typed or chosen) and, when `askName`, a name. It stays open while `onsubmit` resolves false. */
+  pickStencilGroup(options: StencilGroupDialogOptions): void;
+}
+
+export interface NewSketchDialogOptions {
+  folders: string[];
+  /** The folder offered to begin with ("" for the top level). */
+  folder: string;
+  onsubmit: (title: string, folder: string) => Promise<boolean>;
+}
+
+export interface ExportSketchDialogOptions {
+  /** Whether saving outside the vault can work here, which adds the "Save to" choice. */
+  saveOutside: boolean;
+  onsubmit: (format: DiagramExportFormat, destination: ExportDestination) => Promise<boolean>;
+}
+
+/** What a library import suggests: one or the other. */
+export type SuggestedStencilMode = "pictures" | "shapes";
+export type StencilImportMode = SuggestedStencilMode | "both";
+
+export interface StencilImportOptions {
+  suggestion: { mode: SuggestedStencilMode; reason: string };
+  /** Whether editable shapes can be made now, which needs the sketch editor to be ready. */
+  shapesAvailable: boolean;
+}
+
+export interface StencilNameDialogOptions {
+  title: string;
+  label: string;
+  value: string;
+  submitText: string;
+  onsubmit: (name: string) => Promise<boolean>;
+}
+
+export interface StencilGroupDialogOptions {
+  title: string;
+  groups: string[];
+  defaultGroup: string;
+  askName: boolean;
+  submitText: string;
+  onsubmit: (result: { group: string; name: string }) => Promise<boolean>;
 }
 
 export interface NewDiagramDialogOptions {

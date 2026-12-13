@@ -5,6 +5,12 @@ import type {
   Dialogs,
   LinkNoteDialogOptions,
   ExportDiagramDialogOptions,
+  ExportSketchDialogOptions,
+  NewSketchDialogOptions,
+  StencilGroupDialogOptions,
+  StencilImportMode,
+  StencilImportOptions,
+  StencilNameDialogOptions,
   MoveItemDialogOptions,
   NewDiagramDialogOptions,
   NewNoteDialogOptions,
@@ -92,6 +98,35 @@ export class StubDialogs implements Dialogs {
 
   exportDiagram(options: ExportDiagramDialogOptions): void {
     this.exportDiagramForms.push(options);
+  }
+
+  readonly newSketchForms: NewSketchDialogOptions[] = [];
+  readonly exportSketchForms: ExportSketchDialogOptions[] = [];
+  readonly stencilNameForms: StencilNameDialogOptions[] = [];
+  readonly stencilGroupForms: StencilGroupDialogOptions[] = [];
+  /** What the user picks when asked how to import a library; null is closing the dialog. */
+  importModeAnswer: StencilImportMode | null = "pictures";
+  readonly importModeRequests: StencilImportOptions[] = [];
+
+  newSketch(options: NewSketchDialogOptions): void {
+    this.newSketchForms.push(options);
+  }
+
+  exportSketch(options: ExportSketchDialogOptions): void {
+    this.exportSketchForms.push(options);
+  }
+
+  async chooseStencilImportMode(options: StencilImportOptions): Promise<StencilImportMode | null> {
+    this.importModeRequests.push(options);
+    return this.importModeAnswer;
+  }
+
+  nameStencil(options: StencilNameDialogOptions): void {
+    this.stencilNameForms.push(options);
+  }
+
+  pickStencilGroup(options: StencilGroupDialogOptions): void {
+    this.stencilGroupForms.push(options);
   }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {
