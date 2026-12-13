@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { blankStakeholder } from "../../../src/domain/stakeholders";
 import { blankVision } from "../../../src/domain/vision";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { navigationContext } from "../../../src/ui/navigation";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import StakeholderEditor from "../../../src/ui/vision/StakeholderEditor.svelte";
 import VisionModule from "../../../src/ui/vision/VisionModule.svelte";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -25,11 +28,14 @@ async function project(files: { stakeholders?: unknown[]; vision?: object } = {}
   if (files.stakeholders) await env.vault.seed(STAKEHOLDERS, JSON.stringify({ items: files.stakeholders }));
   if (files.vision) await env.vault.seed(VISION, JSON.stringify(files.vision));
   await env.vault.seed("P/requirements/requirements.json", JSON.stringify({ items: [{ id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured", acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const read = (path: string) => JSON.parse(env.vault.text(path)!);
-  return { env, state, host, read };
+  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
+  return { env, state, host, read, notifier, dialogs, context };
 }
 
 function typeInto(target: HTMLElement, selector: string, value: string): void {
@@ -56,7 +62,7 @@ describe("The vision module", () => {
   const mountModule = async (files = {}, tab: string | null = null, item: string | null = null) => {
     const env = await project(files);
     const onroute = vi.fn();
-    const target = render(VisionModule, { host: env.host, project: env.state, item, tab, onroute });
+    const target = render(VisionModule, { host: env.host, project: env.state, item, tab, onroute }, env.context());
     return { ...env, onroute, target };
   };
   const names = (target: HTMLElement) => [...target.querySelectorAll("tbody tr")].map((row) => row.querySelector(".ac-link")!.textContent);
@@ -208,7 +214,7 @@ describe("The vision module", () => {
 describe("The vision and scope tab", () => {
   const mountTab = async (files = {}) => {
     const env = await project(files);
-    const target = render(VisionModule, { host: env.host, project: env.state, item: null, tab: "vision", onroute: vi.fn() });
+    const target = render(VisionModule, { host: env.host, project: env.state, item: null, tab: "vision", onroute: vi.fn() }, env.context());
     const button = (selector: string) => target.querySelector<HTMLButtonElement>(selector)!;
     return {
       ...env,
@@ -301,7 +307,7 @@ describe("The vision and scope tab", () => {
       click(world.target.querySelector<HTMLButtonElement>('button[aria-label="Add in-scope item"]')!);
       typeInto(world.target, "input[name=inScope]", "Finance systems");
       click(world.save());
-      await vi.waitFor(() => expect(notices).toContain("Vision saved"));
+      await vi.waitFor(() => expect(world.notifier.messages).toContain("Vision saved"));
       flushSync();
       return world;
     };
@@ -352,8 +358,7 @@ describe("The vision and scope tab", () => {
       });
 
       it("says nothing was saved", async () => {
-        await unchanged();
-        expect(notices).not.toContain("Vision saved");
+        expect((await unchanged()).notifier.messages).not.toContain("Vision saved");
       });
     });
 
@@ -522,7 +527,7 @@ describe("The stakeholder editor", () => {
   async function editor(id: string, items: unknown[] = [stakeholder({ id: "STK-001" })], navigate = vi.fn()) {
     const env = await project({ stakeholders: items });
     const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
-    const target = render(StakeholderEditor, props, navigationContext(navigate));
+    const target = render(StakeholderEditor, props, env.context(navigationContext(navigate)));
     return { ...env, props, target, navigate, save: () => target.querySelector<HTMLButtonElement>(".ac-save")! };
   }
 
@@ -554,8 +559,7 @@ describe("The stakeholder editor", () => {
       });
 
       it("says it was saved", async () => {
-        await saved();
-        expect(notices).toContain("Stakeholder saved");
+        expect((await saved()).notifier.messages).toContain("Stakeholder saved");
       });
     });
   });
@@ -632,14 +636,12 @@ describe("The stakeholder editor", () => {
     };
 
     it("asks first", async () => {
-      await asked();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this stakeholder?");
+      expect((await asked()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this stakeholder?", confirmText: "Delete" });
     });
 
     describe("and confirmed", () => {
       const deleted = async () => {
         const world = await asked();
-        await settingNamed("Delete").buttons[1].click();
         await vi.waitFor(() => expect(world.props.onclose).toHaveBeenCalled());
         return world;
       };
@@ -650,6 +652,24 @@ describe("The stakeholder editor", () => {
 
       it("removes it", async () => {
         expect((await deleted()).read(STAKEHOLDERS).items).toEqual([]);
+      });
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const world = await editor("STK-001");
+        world.dialogs.confirmAnswer = false;
+        click(world.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+        await vi.waitFor(() => expect(world.dialogs.confirmations).toHaveLength(1));
+        return world;
+      };
+
+      it("keeps it", async () => {
+        expect((await declined()).read(STAKEHOLDERS).items).toHaveLength(1);
+      });
+
+      it("keeps the editor open", async () => {
+        expect((await declined()).props.onclose).not.toHaveBeenCalled();
       });
     });
   });
