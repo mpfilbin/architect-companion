@@ -36,7 +36,6 @@
   "platform: ui/components/autosave-file.ts -> obsidian",
   "platform: ui/components/folder-field.ts -> obsidian",
   "platform: ui/components/help.ts -> obsidian",
-  "platform: ui/decisions/DecisionEditor.svelte -> obsidian",
   "platform: ui/diagrams/DiagramEditor.svelte -> obsidian",
   "platform: ui/diagrams/DiagramList.svelte -> obsidian",
   "platform: ui/diagrams/DiagramPreview.svelte -> obsidian",

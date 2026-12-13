@@ -1,16 +1,14 @@
 <script lang="ts">
   import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { ADR_SECTIONS, ADR_STATUSES, blankAdr, today } from "../../domain/adr";
   import { referencesTo } from "../../domain/traceability";
   import type { Adr } from "../../domain/types";
   import type { ModuleId, WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
   import { isModuleEnabled } from "../modules";
-  import { openInNewTab, revealInExplorer } from "../obsidian-actions";
+  import { useDialogs, useFileOpener, useNotifier } from "../ports";
   import { referenceTarget } from "../references";
   import type { ProjectState } from "../state";
   import { cloneAdr, parseTags, sameAdr, syncFromDisk, tagsText } from "./editor-model";
@@ -31,6 +29,9 @@
     onnavigate?: (module: ModuleId, item: string | null, tab?: string | null) => void;
   } = $props();
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
+  const files = useFileOpener();
   // svelte-ignore state_referenced_locally -- the editor is remounted per file via {#key}
   const current = project.current;
   // svelte-ignore state_referenced_locally -- the editor is remounted per file via {#key}
@@ -85,7 +86,7 @@
 
   onMount(() => {
     if (fileName && !initial) {
-      new Notice("That decision no longer exists");
+      notifier.notify("That decision no longer exists");
       close();
     }
   });
@@ -95,7 +96,7 @@
     const onDisk = view.snapshot.adrs.find((adr) => adr.fileName === loaded!.fileName);
     const result = syncFromDisk({ loaded, draft }, onDisk);
     if (result.kind === "gone") {
-      new Notice("That decision no longer exists");
+      notifier.notify("That decision no longer exists");
       close();
     } else if (result.kind === "replace") {
       setFromDisk(result.adr);
@@ -132,7 +133,7 @@
       saving = false;
     }
     if (!saved) return;
-    new Notice("Decision saved");
+    notifier.notify("Decision saved");
     if (wasNew) onsaved(saved.fileName);
   }
 
@@ -145,30 +146,25 @@
     if (conflict) setFromDisk(conflict);
   }
 
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     if (!loaded) return;
     const target = loaded;
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this decision?", message: `${target.id} ${target.title} will be removed from the project folder.`, confirmText: "Delete" },
-      () => {
-        deleting = true;
-        void project.run((store) => store.deleteAdr(target.fileName)).then((result) => {
-          if (result.ok) close();
-          else deleting = false;
-        });
-      },
-    ).open();
+    const confirmed = await dialogs.confirm({ title: "Delete this decision?", message: `${target.id} ${target.title} will be removed from the project folder.`, confirmText: "Delete" });
+    if (!confirmed) return;
+    deleting = true;
+    const result = await project.run((store) => store.deleteAdr(target.fileName));
+    if (result.ok) close();
+    else deleting = false;
   }
 
   function openNote(): void {
     const file = loaded ? project.store.adrFile(loaded.fileName) : null;
-    if (file) void openInNewTab(host.app, file);
+    if (file) void files.openInNewTab(file);
   }
 
   function reveal(): void {
     const file = loaded ? project.store.adrFile(loaded.fileName) : null;
-    if (file && !revealInExplorer(host.app, file)) new Notice("The file explorer is not available");
+    if (file && !files.revealInExplorer(file)) notifier.notify("The file explorer is not available");
   }
 
   const navigate = useNavigation();

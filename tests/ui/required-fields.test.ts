@@ -17,6 +17,7 @@ import { NewFolderModal } from "../../src/ui/modals/NewFolderModal";
 import { NewProjectModal } from "../../src/ui/modals/NewProjectModal";
 import { navigationContext } from "../../src/ui/navigation";
 import { uiPortsContext } from "../../src/ui/ports";
+import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { StubDialogs } from "../support/doubles/StubDialogs";
 import { NewNoteModal } from "../../src/ui/notes/NewNoteModal";
@@ -71,7 +72,7 @@ describe("The required fields in the editors", () => {
 
   const opened = async (component: unknown, extra: Record<string, unknown>) => {
     const { state: current, host } = await project();
-    return render(component as never, { host, project: current, onclose: vi.fn(), onsaved: vi.fn(), ...extra }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs() }, navigationContext(vi.fn())));
+    return render(component as never, { host, project: current, onclose: vi.fn(), onsaved: vi.fn(), ...extra }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), files: new RecordingFileOpener() }, navigationContext(vi.fn())));
   };
   const fieldRows = editors.flatMap(({ label, component, props, fields }) => fields.map((selector) => [label, selector, component, props] as const));
 
@@ -125,7 +126,7 @@ describe("The required fields in the editors", () => {
       const { env, state: current, host } = await project();
       await env.vault.seed("P/principles/principles.json", JSON.stringify({ items: [{ id: "PRN-001", name: "Buy before build", statement: "Prefer products." }] }));
       await current.reload();
-      return render(PrincipleEditor, { host, project: current, id: "PRN-001", onclose: vi.fn(), onsaved: vi.fn() }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs() }, navigationContext(vi.fn())));
+      return render(PrincipleEditor, { host, project: current, id: "PRN-001", onclose: vi.fn(), onsaved: vi.fn() }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), files: new RecordingFileOpener() }, navigationContext(vi.fn())));
     };
 
     it.each(["input[name=name]", "textarea[name=statement]"])("shows %s plain", async (selector) => {

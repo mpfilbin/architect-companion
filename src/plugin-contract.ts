@@ -2,6 +2,7 @@ import type { ArchitectCompanionSettings } from "./settings";
 import type { KrokiClient } from "./services/kroki";
 import type { ProjectRef } from "./domain/project-ref";
 import type { Dialogs } from "./kernel/ports/Dialogs";
+import type { FileOpener } from "./kernel/ports/FileOpener";
 import type { Notifier } from "./kernel/ports/Notifier";
 import type { ProjectStore } from "./storage/ProjectStore";
 import type { StencilStore } from "./storage/StencilStore";
@@ -49,6 +50,8 @@ export interface ArchitectCompanionPluginLike extends SettingsStore, ProjectRegi
   notifier: Notifier;
   /** Asks the user to confirm. */
   dialogs: Dialogs;
+  /** Shows a vault file in a tab or the file explorer. */
+  files: FileOpener;
   /** Opens Obsidian's settings on this plugin's tab. */
   openSettings(): void;
 }
