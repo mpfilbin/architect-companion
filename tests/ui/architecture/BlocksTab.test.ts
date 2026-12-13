@@ -5,6 +5,7 @@ import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import BlocksTab from "../../../src/ui/architecture/BlocksTab.svelte";
 import { ProjectState } from "../../../src/ui/state";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
@@ -19,9 +20,8 @@ async function setup(blocks: unknown[] = []) {
   await env.vault.seed(FILE, `${JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks }, null, 2)}\n`);
   const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  const props = { host, project, blocks: get(project.current)!.snapshot.architecture.blocks, kinds: ["Tier", "Layer"] };
-  return { env, project, target: render(BlocksTab, props), read: () => JSON.parse(env.vault.text(FILE)!).blocks };
+  const props = { project, blocks: get(project.current)!.snapshot.architecture.blocks, kinds: ["Tier", "Layer"] };
+  return { env, project, target: render(BlocksTab, props, realUiPorts(env)), read: () => JSON.parse(env.vault.text(FILE)!).blocks };
 }
 
 const addBlock = (target: HTMLElement) => click(target.querySelector<HTMLButtonElement>(".ac-add-block")!);

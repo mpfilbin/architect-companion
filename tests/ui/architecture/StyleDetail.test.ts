@@ -8,6 +8,7 @@ import { ProjectStore } from "../../../src/storage/ProjectStore";
 import ArchitectureModule from "../../../src/ui/architecture/ArchitectureModule.svelte";
 import StyleDetail from "../../../src/ui/architecture/StyleDetail.svelte";
 import { ProjectState } from "../../../src/ui/state";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { click, render, unmountAll } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -163,8 +164,7 @@ describe("The style detail", () => {
         unmountAll();
         env.vault.poke(FILE, `${JSON.stringify({ primaryStyleId: "microservices", integrationPattern: "", blocks: [] }, null, 2)}\n`);
         await project.reload();
-        const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-        const target = render(ArchitectureModule, { host, project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() });
+        const target = render(ArchitectureModule, { project, tab: null, onroute: vi.fn(), onopenadr: vi.fn() }, realUiPorts(env));
         const original = project.store.setIntegrationPattern.bind(project.store);
         let release = () => {};
         const gate = new Promise<void>((resolve) => (release = resolve));

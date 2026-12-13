@@ -4,7 +4,7 @@ import { modals, notices, resetObsidianStandIn, settingNamed, Setting, type App 
 import { newBlock } from "../../../src/domain/architecture";
 import { CHARACTERISTICS } from "../../../src/domain/catalog";
 import { blankTransition } from "../../../src/domain/roadmap";
-import { BlockModal } from "../../../src/ui/architecture/BlockModal";
+import { BlockModal } from "../../../src/infrastructure/obsidian/BlockModal";
 import { NewDiagramModal } from "../../../src/ui/diagrams/NewDiagramModal";
 import { ConfirmModal } from "../../../src/ui/modals/ConfirmModal";
 import { EditDetailsModal } from "../../../src/ui/modals/EditDetailsModal";

@@ -3,13 +3,13 @@
   import { BLOCK_STATES, domainLabel, stateLabel, stateTone, viewBlocks, type BlockView } from "../../domain/gaps";
   import { packagesCovering } from "../../domain/roadmap";
   import type { BuildingBlock } from "../../domain/types";
-  import type { WorkspaceHost } from "../host";
-  import { confirmAction } from "../modals/ConfirmModal";
+  import { useDialogs } from "../ports";
   import type { ProjectState } from "../state";
   import { addBlock, editBlock } from "./block-editor";
 
-  let { host, project, blocks, kinds }: { host: WorkspaceHost; project: ProjectState; blocks: BuildingBlock[]; kinds: string[] } =
+  let { project, blocks, kinds }: { project: ProjectState; blocks: BuildingBlock[]; kinds: string[] } =
     $props();
+  const dialogs = useDialogs();
 
   const VIEWS: { id: BlockView; label: string }[] = [
     { id: "all", label: "All" },
@@ -38,7 +38,7 @@
       covering > 0 ? `${times(covering, "work package covers", "work packages cover")} it and will point at a missing block` : "",
     ].filter(Boolean);
     const message = `${block.name || "This block"} is removed, with its responsibility, technology and dependencies.${effects.length ? ` ${effects.join("; ")}.` : ""} This cannot be undone.`;
-    if (!(await confirmAction(host.app, { title: `Remove ${block.name || "block"}?`, message, confirmText: "Remove" }))) return;
+    if (!(await dialogs.confirm({ title: `Remove ${block.name || "block"}?`, message, confirmText: "Remove" }))) return;
     await project.run((store) => store.removeBlock(block.id));
   }
 </script>
@@ -54,7 +54,7 @@
   <button class="ac-block-help-toggle" aria-expanded={helpOpen} aria-controls="ac-block-help" onclick={() => (helpOpen = !helpOpen)}>
     {helpOpen ? "Hide help" : "What are building blocks?"}
   </button>
-  <button class="mod-cta ac-add-block" onclick={() => addBlock(host, project, kinds)}>Add block</button>
+  <button class="mod-cta ac-add-block" onclick={() => addBlock(dialogs, project, kinds)}>Add block</button>
 </div>
 {#if helpOpen}
 <section class="ac-block-help" id="ac-block-help" aria-labelledby="ac-block-help-title">
@@ -104,7 +104,7 @@
           </span>
           {#if block.responsibility}<span class="ac-muted">{block.responsibility}</span>{/if}
         </span>
-        <button class="ac-edit-block" onclick={() => editBlock(host, project, blocks, kinds, block)}>Edit</button>
+        <button class="ac-edit-block" onclick={() => editBlock(dialogs, project, blocks, kinds, block)}>Edit</button>
         <button class="ac-remove-block" onclick={() => remove(block)}>Remove</button>
       </li>
     {/each}

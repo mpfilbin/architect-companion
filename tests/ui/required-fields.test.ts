@@ -6,7 +6,7 @@ import { newBlock } from "../../src/domain/architecture";
 import { CHARACTERISTICS } from "../../src/domain/catalog";
 import { blankTransition } from "../../src/domain/roadmap";
 import { ProjectStore } from "../../src/storage/ProjectStore";
-import { BlockModal } from "../../src/ui/architecture/BlockModal";
+import { BlockModal } from "../../src/infrastructure/obsidian/BlockModal";
 import { NewDiagramModal } from "../../src/ui/diagrams/NewDiagramModal";
 import DecisionEditor from "../../src/ui/decisions/DecisionEditor.svelte";
 import ChangeEditor from "../../src/ui/governance/ChangeEditor.svelte";

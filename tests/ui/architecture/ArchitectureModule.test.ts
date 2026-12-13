@@ -5,6 +5,7 @@ import { styleById } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import ArchitectureModule from "../../../src/ui/architecture/ArchitectureModule.svelte";
 import { ProjectState } from "../../../src/ui/state";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 
@@ -19,9 +20,8 @@ async function setup(tab: string | null, primary = "") {
   );
   const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const onroute = vi.fn();
-  const target = render(ArchitectureModule, { host, project, tab, onroute, onopenadr: vi.fn() });
+  const target = render(ArchitectureModule, { project, tab, onroute, onopenadr: vi.fn() }, realUiPorts(env));
   return { env, target, onroute };
 }
 

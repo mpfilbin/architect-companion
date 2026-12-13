@@ -3,7 +3,6 @@
   import { ORDERED_STYLES } from "../../domain/architecture";
   import { styleById } from "../../domain/catalog";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import BlocksTab from "./BlocksTab.svelte";
   import CompareTab from "./CompareTab.svelte";
@@ -12,13 +11,11 @@
   import StyleList from "./StyleList.svelte";
 
   let {
-    host,
     project,
     tab,
     onroute,
     onopenadr,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     tab: string | null;
     onroute: (item: string | null, tab: string | null) => void;
@@ -58,9 +55,9 @@
       {/key}
     </div>
   {:else if active === "blocks"}
-    <BlocksTab {host} {project} blocks={doc.blocks} kinds={blockKinds} />
+    <BlocksTab {project} blocks={doc.blocks} kinds={blockKinds} />
   {:else if active === "gaps"}
-    <GapTab {host} {project} {doc} kinds={blockKinds} />
+    <GapTab {project} {doc} kinds={blockKinds} />
   {:else}
     <CompareTab {doc} {items} />
   {/if}

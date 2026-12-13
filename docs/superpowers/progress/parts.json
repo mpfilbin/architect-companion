@@ -2,103 +2,381 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": null,
+  "inProgress": {
+    "title": "Architecture (the building block form behind Dialogs.editBlock)",
+    "module": "architecture",
+    "version": "0.51.26"
+  },
   "phases": [
-    { "id": 0, "name": "Guardrails", "status": "done", "planned": 2, "goal": "Fail the build on any new dependency-rule violation, and record the existing ones so the debt can only shrink." },
-    { "id": 1, "name": "Platform ports and adapters", "status": "done", "planned": 3, "goal": "Put the vault and notices behind ports, so storage no longer imports Obsidian and can be tested with fakes." },
-    { "id": 2, "name": "Composition root", "status": "done", "planned": 2, "goal": "Build everything in one place; main.ts becomes the plugin lifecycle plus one-line delegations." },
-    { "id": 3, "name": "Split ProjectStore", "status": "done", "planned": 9, "goal": "Break the 1,650-line store into one repository per aggregate, behind a facade that keeps callers working." },
-    { "id": 4, "name": "UI on interfaces", "status": "current", "planned": 15, "estimate": true, "goal": "One PR per module: screens read their ports from context and stop importing Obsidian; the facade and the host shim go last." },
-    { "id": 5, "name": "Services behind interfaces", "status": "pending", "planned": 5, "estimate": true, "goal": "Kroki, PDF, save-outside and the tldraw sketch services become interfaces with adapters." },
-    { "id": 6, "name": "Domain-first layout", "status": "pending", "planned": 14, "estimate": true, "goal": "Reorganise the folders by module so each owns its model, repository and screens." },
-    { "id": 7, "name": "Close out", "status": "pending", "planned": 1, "goal": "Empty the baseline, so the architecture test has no exceptions left." }
+    {
+      "id": 0,
+      "name": "Guardrails",
+      "status": "done",
+      "planned": 2,
+      "goal": "Fail the build on any new dependency-rule violation, and record the existing ones so the debt can only shrink."
+    },
+    {
+      "id": 1,
+      "name": "Platform ports and adapters",
+      "status": "done",
+      "planned": 3,
+      "goal": "Put the vault and notices behind ports, so storage no longer imports Obsidian and can be tested with fakes."
+    },
+    {
+      "id": 2,
+      "name": "Composition root",
+      "status": "done",
+      "planned": 2,
+      "goal": "Build everything in one place; main.ts becomes the plugin lifecycle plus one-line delegations."
+    },
+    {
+      "id": 3,
+      "name": "Split ProjectStore",
+      "status": "done",
+      "planned": 9,
+      "goal": "Break the 1,650-line store into one repository per aggregate, behind a facade that keeps callers working."
+    },
+    {
+      "id": 4,
+      "name": "UI on interfaces",
+      "status": "current",
+      "planned": 15,
+      "estimate": true,
+      "goal": "One PR per module: screens read their ports from context and stop importing Obsidian; the facade and the host shim go last."
+    },
+    {
+      "id": 5,
+      "name": "Services behind interfaces",
+      "status": "pending",
+      "planned": 5,
+      "estimate": true,
+      "goal": "Kroki, PDF, save-outside and the tldraw sketch services become interfaces with adapters."
+    },
+    {
+      "id": 6,
+      "name": "Domain-first layout",
+      "status": "pending",
+      "planned": 14,
+      "estimate": true,
+      "goal": "Reorganise the folders by module so each owns its model, repository and screens."
+    },
+    {
+      "id": 7,
+      "name": "Close out",
+      "status": "pending",
+      "planned": 1,
+      "goal": "Empty the baseline, so the architecture test has no exceptions left."
+    }
   ],
   "modules": [
-    { "id": "principles", "name": "Principles" },
-    { "id": "requirements", "name": "Requirements" },
-    { "id": "risks", "name": "Risks" },
-    { "id": "quality", "name": "Quality" },
-    { "id": "vision", "name": "Vision and stakeholders" },
-    { "id": "roadmap", "name": "Roadmap" },
-    { "id": "governance", "name": "Governance" },
-    { "id": "architecture", "name": "Architecture" },
-    { "id": "adm", "name": "ADM" },
-    { "id": "decisions", "name": "Decisions" },
-    { "id": "diagrams", "name": "Diagrams" },
-    { "id": "sketches", "name": "Sketches" },
-    { "id": "notes", "name": "Notes" },
-    { "id": "report", "name": "Report" },
-    { "id": "overview", "name": "Overview" }
+    {
+      "id": "principles",
+      "name": "Principles"
+    },
+    {
+      "id": "requirements",
+      "name": "Requirements"
+    },
+    {
+      "id": "risks",
+      "name": "Risks"
+    },
+    {
+      "id": "quality",
+      "name": "Quality"
+    },
+    {
+      "id": "vision",
+      "name": "Vision and stakeholders"
+    },
+    {
+      "id": "roadmap",
+      "name": "Roadmap"
+    },
+    {
+      "id": "governance",
+      "name": "Governance"
+    },
+    {
+      "id": "architecture",
+      "name": "Architecture"
+    },
+    {
+      "id": "adm",
+      "name": "ADM"
+    },
+    {
+      "id": "decisions",
+      "name": "Decisions"
+    },
+    {
+      "id": "diagrams",
+      "name": "Diagrams"
+    },
+    {
+      "id": "sketches",
+      "name": "Sketches"
+    },
+    {
+      "id": "notes",
+      "name": "Notes"
+    },
+    {
+      "id": "report",
+      "name": "Report"
+    },
+    {
+      "id": "overview",
+      "name": "Overview"
+    }
   ],
   "parts": [
-    { "phase": 0, "part": "plan", "pr": 61, "version": "0.51.3", "date": "2026-12-11", "title": "Plan the migration",
+    {
+      "phase": 0,
+      "part": "plan",
+      "pr": 61,
+      "version": "0.51.3",
+      "date": "2026-12-11",
+      "title": "Plan the migration",
       "what": "Wrote the migration plan: the target architecture, six design decisions, the constraints that must survive, and eight phases split into small behavior-preserving PRs.",
-      "impact": "Every later step has a stated goal and exit check. No code changed." },
-    { "phase": 0, "part": 1, "pr": 62, "version": "0.51.4", "date": "2026-12-11", "title": "Guard the dependency rules",
+      "impact": "Every later step has a stated goal and exit check. No code changed."
+    },
+    {
+      "phase": 0,
+      "part": 1,
+      "pr": 62,
+      "version": "0.51.4",
+      "date": "2026-12-11",
+      "title": "Guard the dependency rules",
       "what": "An architecture test classifies every source file into a zone (entry, infrastructure, legacy adapter, pure, ports, app) and checks what each may import. Existing violations are recorded in a baseline.",
-      "impact": "Any new violation, or a fixed one left in the baseline, fails CI. The 123 known violations can only go down." },
-    { "phase": 1, "part": 1, "pr": 63, "version": "0.51.5", "date": "2026-12-11", "title": "Put the vault behind a FileSystem port",
+      "impact": "Any new violation, or a fixed one left in the baseline, fails CI. The 123 known violations can only go down."
+    },
+    {
+      "phase": 1,
+      "part": 1,
+      "pr": 63,
+      "version": "0.51.5",
+      "date": "2026-12-11",
+      "title": "Put the vault behind a FileSystem port",
       "what": "A types-only FileSystem port, an Obsidian adapter, an in-memory fake and one contract suite that both implementations pass.",
-      "impact": "File access can be tested without Obsidian, and the two implementations are proven to behave the same." },
-    { "phase": 1, "part": 2, "pr": 64, "version": "0.51.6", "date": "2026-12-11", "title": "Move ProjectStore onto the vault ports",
+      "impact": "File access can be tested without Obsidian, and the two implementations are proven to behave the same."
+    },
+    {
+      "phase": 1,
+      "part": 2,
+      "pr": 64,
+      "version": "0.51.6",
+      "date": "2026-12-11",
+      "title": "Move ProjectStore onto the vault ports",
       "what": "FileSystem, LinkResolver, FrontMatterEditor and Yaml ports, bundled as a Vault. ProjectStore and the stencil store use them instead of the Obsidian API.",
-      "impact": "Nothing in src/storage imports obsidian any more, so storage no longer depends on the platform." },
-    { "phase": 1, "part": 3, "pr": 65, "version": "0.51.7", "date": "2026-12-12", "title": "Report failed actions through a Notifier port",
+      "impact": "Nothing in src/storage imports obsidian any more, so storage no longer depends on the platform."
+    },
+    {
+      "phase": 1,
+      "part": 3,
+      "pr": 65,
+      "version": "0.51.7",
+      "date": "2026-12-12",
+      "title": "Report failed actions through a Notifier port",
       "what": "A Notifier port with an Obsidian adapter and a recording test double; ProjectState takes one.",
-      "impact": "UI state can be tested by reading what the user would have been told." },
-    { "phase": 2, "part": 1, "pr": 66, "version": "0.51.8", "date": "2026-12-12", "title": "Add a composition root",
+      "impact": "UI state can be tested by reading what the user would have been told."
+    },
+    {
+      "phase": 2,
+      "part": 1,
+      "pr": 66,
+      "version": "0.51.8",
+      "date": "2026-12-12",
+      "title": "Add a composition root",
       "what": "compose() builds the adapters, Kroki client, stencils and store registry. Commands, workspace navigation and settings moved out of main.ts into src/composition/.",
-      "impact": "Construction lives in one testable place; main.ts is the lifecycle plus one-line delegations." },
-    { "phase": 2, "part": 2, "pr": 67, "version": "0.51.9", "date": "2026-12-12", "title": "Narrow the plugin contract",
+      "impact": "Construction lives in one testable place; main.ts is the lifecycle plus one-line delegations."
+    },
+    {
+      "phase": 2,
+      "part": 2,
+      "pr": 67,
+      "version": "0.51.9",
+      "date": "2026-12-12",
+      "title": "Narrow the plugin contract",
       "what": "Settings load in the composition root. The plugin contract is split into SettingsStore, ProjectRegistry, StencilLibrary and DiagramRenderer.",
-      "impact": "Commands, the settings tab and the report export depend on the one narrow interface they use, not the whole plugin." },
-    { "phase": 3, "part": 1, "pr": 68, "version": "0.51.10", "date": "2026-12-12", "title": "Extract ProjectCore",
+      "impact": "Commands, the settings tab and the report export depend on the one narrow interface they use, not the whole plugin."
+    },
+    {
+      "phase": 3,
+      "part": 1,
+      "pr": 68,
+      "version": "0.51.10",
+      "date": "2026-12-12",
+      "title": "Extract ProjectCore",
       "what": "The store's shared internals (the write queue, JSON read and update, retired ids, format checks, meta) moved into ProjectCore.",
-      "impact": "One base every repository builds on, and one write queue still serializes every save." },
-    { "phase": 3, "part": 2, "pr": 69, "version": "0.51.11", "date": "2026-12-12", "title": "Save JSON lists through a CollectionRepository",
+      "impact": "One base every repository builds on, and one write queue still serializes every save."
+    },
+    {
+      "phase": 3,
+      "part": 2,
+      "pr": 69,
+      "version": "0.51.11",
+      "date": "2026-12-12",
+      "title": "Save JSON lists through a CollectionRepository",
       "what": "Saving, deleting, moving and numbering the nine JSON lists (principles, requirements, risks, stakeholders, reviews, change requests, work packages, transitions, quality items) goes through one repository driven by a spec per list.",
-      "impact": "Dozens of near-duplicate methods became one tested class; adding a list is now a spec, not new code." },
-    { "phase": 3, "part": 3, "pr": 70, "version": "0.51.12", "date": "2026-12-12", "title": "Put the document aggregates behind repositories",
+      "impact": "Dozens of near-duplicate methods became one tested class; adding a list is now a spec, not new code."
+    },
+    {
+      "phase": 3,
+      "part": 3,
+      "pr": 70,
+      "version": "0.51.12",
+      "date": "2026-12-12",
+      "title": "Put the document aggregates behind repositories",
       "what": "DocumentRepository (vision), QualityRepository (characteristics and trade-offs) and ArchitectureRepository (styles, integration pattern, blocks).",
-      "impact": "Each aggregate owns its rules and can be tested alone against the in-memory file system." },
-    { "phase": 3, "part": 4, "pr": 71, "version": "0.51.13", "date": "2026-12-12", "title": "Move decisions into a DecisionRepository",
+      "impact": "Each aggregate owns its rules and can be tested alone against the in-memory file system."
+    },
+    {
+      "phase": 3,
+      "part": 4,
+      "pr": 71,
+      "version": "0.51.13",
+      "date": "2026-12-12",
+      "title": "Move decisions into a DecisionRepository",
       "what": "ADR files, number allocation, and the supersede and release rules, over ProjectCore and the Yaml port.",
-      "impact": "The per-file Markdown storage is isolated from the JSON aggregates, with its own tests." },
-    { "phase": 3, "part": 5, "pr": 72, "version": "0.51.14", "date": "2026-12-12", "title": "Move folders, diagrams and sketches out",
+      "impact": "The per-file Markdown storage is isolated from the JSON aggregates, with its own tests."
+    },
+    {
+      "phase": 3,
+      "part": 5,
+      "pr": 72,
+      "version": "0.51.14",
+      "date": "2026-12-12",
+      "title": "Move folders, diagrams and sketches out",
       "what": "FolderCatalog (folders, renaming and moving items), DiagramRepository and SketchRepository.",
-      "impact": "The shared folder operations exist once, and diagrams and sketches no longer live inside the store." },
-    { "phase": 3, "part": "6a", "pr": 73, "version": "0.51.15", "date": "2026-12-12", "title": "Move the notes index into NotesIndexFile",
+      "impact": "The shared folder operations exist once, and diagrams and sketches no longer live inside the store."
+    },
+    {
+      "phase": 3,
+      "part": "6a",
+      "pr": 73,
+      "version": "0.51.15",
+      "date": "2026-12-12",
+      "title": "Move the notes index into NotesIndexFile",
       "what": "Reading, matching and resolving the notes index, following moved notes, and dropping report entries.",
-      "impact": "The most entangled slice is now a unit with its own tests." },
-    { "phase": 3, "part": "6b", "pr": 75, "version": "0.51.16", "date": "2026-12-12", "title": "Move the notes into a NoteRepository",
+      "impact": "The most entangled slice is now a unit with its own tests."
+    },
+    {
+      "phase": 3,
+      "part": "6b",
+      "pr": 75,
+      "version": "0.51.16",
+      "date": "2026-12-12",
+      "title": "Move the notes into a NoteRepository",
       "what": "NoteFiles and NoteRepository: creating, reading, linking, unlinking and deleting notes.",
-      "impact": "Notes no longer live in ProjectStore, and the folder catalog reaches them through a small interface.", "tests": 6908 },
-    { "phase": 3, "part": 7, "pr": 77, "version": "0.51.17", "date": "2026-12-12", "title": "Move report inclusion and exports",
+      "impact": "Notes no longer live in ProjectStore, and the folder catalog reaches them through a small interface.",
+      "tests": 6908
+    },
+    {
+      "phase": 3,
+      "part": 7,
+      "pr": 77,
+      "version": "0.51.17",
+      "date": "2026-12-12",
+      "title": "Move report inclusion and exports",
       "what": "ReportRepository (which diagrams, sketches and notes are in the report, and the export files) and export-paths.ts, the allow-list of places an export may be written.",
-      "impact": "The security-relevant export allow-list is its own small, directly tested file. The threat model's citations were updated to match.", "tests": 6940 },
-    { "phase": 3, "part": 8, "pr": 79, "version": "0.51.18", "date": "2026-12-12", "title": "Read a project through a ProjectReader port",
+      "impact": "The security-relevant export allow-list is its own small, directly tested file. The threat model's citations were updated to match.",
+      "tests": 6940
+    },
+    {
+      "phase": 3,
+      "part": 8,
+      "pr": 79,
+      "version": "0.51.18",
+      "date": "2026-12-12",
+      "title": "Read a project through a ProjectReader port",
       "what": "A read-only ProjectReader port (root, loadAll, problems, watch), implemented by ProjectStore. ProjectState reads and watches through it.",
-      "impact": "The UI's read side no longer needs the store class, and tests can pass a stub reader.", "tests": 6946 },
-    { "phase": 4, "part": 1, "module": "principles", "pr": 81, "version": "0.51.19", "date": "2026-12-13", "title": "Principles, and the UI foundation",
+      "impact": "The UI's read side no longer needs the store class, and tests can pass a stub reader.",
+      "tests": 6946
+    },
+    {
+      "phase": 4,
+      "part": 1,
+      "module": "principles",
+      "pr": 81,
+      "version": "0.51.19",
+      "date": "2026-12-13",
+      "title": "Principles, and the UI foundation",
       "what": "A Dialogs port and a Svelte context for the notifier and dialogs. The principle editor stops importing Obsidian; the shared item editor notifies through the project state.",
-      "impact": "The pattern every later module reuses. It also took Obsidian out of the shared item editor, which every module's editor uses.", "tests": 6955 },
-    { "phase": 4, "part": 2, "module": "requirements", "pr": 82, "version": "0.51.20", "date": "2026-12-13", "title": "Requirements",
+      "impact": "The pattern every later module reuses. It also took Obsidian out of the shared item editor, which every module's editor uses.",
+      "tests": 6955
+    },
+    {
+      "phase": 4,
+      "part": 2,
+      "module": "requirements",
+      "pr": 82,
+      "version": "0.51.20",
+      "date": "2026-12-13",
+      "title": "Requirements",
       "what": "The requirement editor reads its confirm dialog and notices from context.",
-      "impact": "Another module with no Obsidian import; the delete-declined path is now tested.", "tests": 6957 },
-    { "phase": 4, "part": 3, "module": "risks", "pr": 83, "version": "0.51.21", "date": "2026-12-13", "title": "Risks",
+      "impact": "Another module with no Obsidian import; the delete-declined path is now tested.",
+      "tests": 6957
+    },
+    {
+      "phase": 4,
+      "part": 3,
+      "module": "risks",
+      "pr": 83,
+      "version": "0.51.21",
+      "date": "2026-12-13",
+      "title": "Risks",
       "what": "The risk editor reads its confirm dialog and notices from context.",
-      "impact": "Deleting a risk and opening a missing one had no tests; both do now.", "tests": 6963 },
-    { "phase": 4, "part": 4, "module": "quality", "pr": 84, "version": "0.51.22", "date": "2026-12-13", "title": "Quality",
+      "impact": "Deleting a risk and opening a missing one had no tests; both do now.",
+      "tests": 6963
+    },
+    {
+      "phase": 4,
+      "part": 4,
+      "module": "quality",
+      "pr": 84,
+      "version": "0.51.22",
+      "date": "2026-12-13",
+      "title": "Quality",
       "what": "The characteristic search dialog and its dropdown moved into infrastructure/obsidian behind Dialogs.pickCharacteristic. Settings come from context.",
-      "impact": "Four violations gone in one PR, and the first Obsidian-specific dialog moved behind a port.", "tests": 6969 },
-    { "phase": 4, "part": 5, "module": "vision", "pr": 85, "version": "0.51.23", "date": "2026-12-13", "title": "Vision and stakeholders",
+      "impact": "Four violations gone in one PR, and the first Obsidian-specific dialog moved behind a port.",
+      "tests": 6969
+    },
+    {
+      "phase": 4,
+      "part": 5,
+      "module": "vision",
+      "pr": 85,
+      "version": "0.51.23",
+      "date": "2026-12-13",
+      "title": "Vision and stakeholders",
       "what": "The stakeholder editor reads its confirm dialog and notices from context.",
-      "impact": "A small, mechanical step using the existing pattern.", "tests": 6971 },
-    { "phase": 4, "part": 6, "module": "roadmap", "pr": 86, "version": "0.51.24", "date": "2026-12-13", "title": "Roadmap",
+      "impact": "A small, mechanical step using the existing pattern.",
+      "tests": 6971
+    },
+    {
+      "phase": 4,
+      "part": 6,
+      "module": "roadmap",
+      "pr": 86,
+      "version": "0.51.24",
+      "date": "2026-12-13",
+      "title": "Roadmap",
       "what": "The transition form moved into infrastructure/obsidian behind Dialogs.editTransition; the work package editor reads its dialogs from context.",
-      "impact": "Form dialogs now have a port shape (a form that stays open while saving fails) for the modules still to come.", "tests": 6983 },
-    { "phase": 4, "part": 7, "module": "governance", "pr": 87, "version": "0.51.25", "date": "2026-12-13", "title": "Governance",
+      "impact": "Form dialogs now have a port shape (a form that stays open while saving fails) for the modules still to come.",
+      "tests": 6983
+    },
+    {
+      "phase": 4,
+      "part": 7,
+      "module": "governance",
+      "pr": 87,
+      "version": "0.51.25",
+      "date": "2026-12-13",
+      "title": "Governance",
       "what": "The review and change-request editors read their confirm dialog and notices from context.",
-      "impact": "Two more editors free of Obsidian, with their delete-declined paths tested.", "tests": 6987 }
+      "impact": "Two more editors free of Obsidian, with their delete-declined paths tested.",
+      "tests": 6987
+    }
   ]
 }

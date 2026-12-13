@@ -1,19 +1,14 @@
 import { Setting, type App, type ButtonComponent, type DropdownComponent } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { markRequired } from "../components/required";
-import { addHelpIcon, fieldHelp } from "../components/help";
-import { FIELD_HELP } from "../field-help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { markRequired } from "../../ui/components/required";
+import { addHelpIcon, fieldHelp } from "../../ui/components/help";
+import { FIELD_HELP } from "../../ui/field-help";
 import { BUSINESS_BLOCK_KINDS, blockKindGroups, blockNeedsChange, businessKindGroups } from "../../domain/architecture";
 import { BLOCK_DOMAINS, BLOCK_STATES } from "../../domain/gaps";
 import type { BlockDomain, BlockState, BuildingBlock } from "../../domain/types";
+import type { BlockDialogOptions } from "../../kernel/ports/Dialogs";
 
-export interface BlockModalOptions {
-  mode: "add" | "edit";
-  block: BuildingBlock;
-  kinds: string[];
-  others: BuildingBlock[];
-  onsubmit: (block: BuildingBlock) => Promise<boolean>;
-}
+export type BlockModalOptions = BlockDialogOptions;
 
 /** A divider option between the style's kinds and the common kinds; disabled, so it cannot be chosen. */
 const KIND_DIVIDER = "__divider__";

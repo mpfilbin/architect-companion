@@ -4,12 +4,13 @@
   import { ORDERED_STYLES } from "../../domain/architecture";
   import type { ArchitectureDoc, BuildingBlock } from "../../domain/types";
   import FieldLabel from "../components/FieldLabel.svelte";
-  import type { WorkspaceHost } from "../host";
+  import { useDialogs } from "../ports";
   import type { ProjectState } from "../state";
   import { packagesCovering } from "../../domain/roadmap";
   import { editBlock } from "./block-editor";
 
-  let { host, project, doc, kinds }: { host: WorkspaceHost; project: ProjectState; doc: ArchitectureDoc; kinds: string[] } = $props();
+  let { project, doc, kinds }: { project: ProjectState; doc: ArchitectureDoc; kinds: string[] } = $props();
+  const dialogs = useDialogs();
 
   // svelte-ignore state_referenced_locally -- the tab is remounted when the project changes
   const current = project.current;
@@ -23,7 +24,7 @@
     void project.run((store) => store.setBaselineStyle(value));
   }
 
-  const open = (block: BuildingBlock) => editBlock(host, project, doc.blocks, kinds, block);
+  const open = (block: BuildingBlock) => editBlock(dialogs, project, doc.blocks, kinds, block);
 </script>
 
 <div class="ac-gap-styles">
