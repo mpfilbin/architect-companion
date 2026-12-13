@@ -3,13 +3,13 @@
   import { doneCount, liveCount, roadmapColumns, statusLabel, statusTone } from "../../domain/roadmap";
   import { architectureEnds, transitionProgress } from "../../domain/transformation";
   import type { Transition, WorkPackage } from "../../domain/types";
-  import type { WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
+  import { useDialogs } from "../ports";
   import type { ProjectState } from "../state";
   import { editTransition } from "./transition-editor";
   import TransformationMatrix from "./TransformationMatrix.svelte";
 
-  let { host, project, onopen }: { host: WorkspaceHost; project: ProjectState; onopen: (id: string) => void } = $props();
+  let { project, onopen }: { project: ProjectState; onopen: (id: string) => void } = $props();
+  const dialogs = useDialogs();
 
   // svelte-ignore state_referenced_locally -- the tab is remounted when the project changes
   const current = project.current;
@@ -38,12 +38,13 @@
     void project.run((store) => store.moveTransition(transition.id, index + by));
   }
 
-  function remove(transition: Transition): void {
+  async function remove(transition: Transition): Promise<void> {
     const count = roadmap.workPackages.filter((item) => item.transitionId === transition.id).length;
     const message = count
       ? `${transition.name} will be removed, and its ${count} ${count === 1 ? "work package" : "work packages"} will become unscheduled.`
       : `${transition.name} will be removed.`;
-    new ConfirmModal(host.app, { title: "Remove this transition?", message, confirmText: "Remove" }, () => void project.run((store) => store.deleteTransition(transition.id))).open();
+    const confirmed = await dialogs.confirm({ title: "Remove this transition?", message, confirmText: "Remove" });
+    if (confirmed) void project.run((store) => store.deleteTransition(transition.id));
   }
 </script>
 
@@ -96,7 +97,7 @@
             </div>
           {/if}
           <div class="ac-roadmap-tools">
-            <button class="ac-edit-transition" aria-label="Edit {transition.name}" onclick={() => editTransition(host, project, transition)}>Edit</button>
+            <button class="ac-edit-transition" aria-label="Edit {transition.name}" onclick={() => editTransition(dialogs, project, transition)}>Edit</button>
             <button class="ac-move-earlier" aria-label="Move {transition.name} earlier" disabled={index === 0} onclick={() => move(transition, -1)}>←</button>
             <button class="ac-move-later" aria-label="Move {transition.name} later" disabled={index === staged.length - 1} onclick={() => move(transition, 1)}>→</button>
             <button class="ac-remove-transition" aria-label="Remove {transition.name}" onclick={() => remove(transition)}>Remove</button>

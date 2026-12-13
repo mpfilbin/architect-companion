@@ -24,7 +24,7 @@ import PrincipleEditor from "../../src/ui/principles/PrincipleEditor.svelte";
 import { AddCharacteristicModal } from "../../src/infrastructure/obsidian/AddCharacteristicModal";
 import RequirementEditor from "../../src/ui/requirements/RequirementEditor.svelte";
 import RiskEditor from "../../src/ui/risks/RiskEditor.svelte";
-import { TransitionModal } from "../../src/ui/roadmap/TransitionModal";
+import { TransitionModal } from "../../src/infrastructure/obsidian/TransitionModal";
 import WorkPackageEditor from "../../src/ui/roadmap/WorkPackageEditor.svelte";
 import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
 import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";

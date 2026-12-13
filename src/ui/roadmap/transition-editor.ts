@@ -1,21 +1,20 @@
 import { blankTransition } from "../../domain/roadmap";
 import type { Transition } from "../../domain/types";
-import type { WorkspaceHost } from "../host";
+import type { Dialogs } from "../../kernel/ports/Dialogs";
 import type { ProjectState } from "../state";
-import { TransitionModal } from "./TransitionModal";
 
-export function addTransition(host: WorkspaceHost, project: ProjectState, existing: Transition[]): void {
-  new TransitionModal(host.app, {
+export function addTransition(dialogs: Dialogs, project: ProjectState, existing: Transition[]): void {
+  dialogs.editTransition({
     mode: "add",
     transition: blankTransition(existing),
     onsubmit: async (transition) => (await project.run((store) => store.upsertTransition(transition, { isNew: true }))).ok,
-  }).open();
+  });
 }
 
-export function editTransition(host: WorkspaceHost, project: ProjectState, transition: Transition): void {
-  new TransitionModal(host.app, {
+export function editTransition(dialogs: Dialogs, project: ProjectState, transition: Transition): void {
+  dialogs.editTransition({
     mode: "edit",
     transition,
     onsubmit: async (next) => (await project.run((store) => store.upsertTransition(next))).ok,
-  }).open();
+  });
 }

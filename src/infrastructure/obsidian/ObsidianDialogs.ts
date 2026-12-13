@@ -1,7 +1,8 @@
 import type { App } from "obsidian";
 import type { CharacteristicDef } from "../../domain/catalog";
-import type { ConfirmOptions, Dialogs } from "../../kernel/ports/Dialogs";
+import type { ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../kernel/ports/Dialogs";
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
+import { TransitionModal } from "./TransitionModal";
 import { confirmAction } from "../../ui/modals/ConfirmModal";
 
 /** The `Dialogs` port as Obsidian modals. The modal classes move here as the modules that use them migrate. */
@@ -17,5 +18,9 @@ export class ObsidianDialogs implements Dialogs {
       // The first answer wins: choosing resolves the id, and the close that follows resolves nothing more.
       new AddCharacteristicModal(this.app, available, (catalogId) => resolve(catalogId), () => resolve(null)).open();
     });
+  }
+
+  editTransition(options: TransitionDialogOptions): void {
+    new TransitionModal(this.app, options).open();
   }
 }

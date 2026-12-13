@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { blankTransition, blankWorkPackage } from "../../../src/domain/roadmap";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { navigationContext } from "../../../src/ui/navigation";
 import RoadmapModule from "../../../src/ui/roadmap/RoadmapModule.svelte";
 import WorkPackageEditor from "../../../src/ui/roadmap/WorkPackageEditor.svelte";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { expectFieldsHelped } from "../../support/field-help";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
@@ -33,10 +36,13 @@ async function project(files: Files = {}) {
   }
   await env.vault.seed("P/architecture/system.json", JSON.stringify({ primaryStyleId: "microservices", baselineStyleId: "layered", integrationPattern: "", blocks: files.blocks ?? [] }));
   await env.vault.seed("P/requirements/requirements.json", JSON.stringify({ items: [{ id: "REQ-001", statement: "Export CSV", type: "functional", priority: "must", source: "", status: "captured", acceptanceCriteria: "", linkedCharacteristics: [], adrIds: [], notes: "" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  return { env, state, host, read: () => JSON.parse(env.vault.text(ROADMAP)!) };
+  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
+  return { env, state, host, notifier, dialogs, context, read: () => JSON.parse(env.vault.text(ROADMAP)!) };
 }
 
 function typeInto(target: HTMLElement, selector: string, value: string): void {
@@ -57,7 +63,7 @@ describe("The roadmap module", () => {
   const mountModule = async (files: Files = {}, tab: string | null = null, item: string | null = null) => {
     const env = await project(files);
     const onroute = vi.fn();
-    const target = render(RoadmapModule, { host: env.host, project: env.state, item, tab, onroute });
+    const target = render(RoadmapModule, { host: env.host, project: env.state, item, tab, onroute }, env.context());
     return { ...env, onroute, target };
   };
 
@@ -362,57 +368,36 @@ describe("The roadmap module", () => {
     });
   });
 
-  describe("when a transition is added from the dialog", () => {
-    const added = async () => {
+  describe("when a transition is added", () => {
+    const opened = async () => {
       const world = await mountModule({ transitions: [stage()] });
       click(world.target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
-      const title = modals.at(-1)!.titleEl.textContent;
-      settingNamed("Name").texts[0].change("Data moved");
-      settingNamed("Timing").texts[0].change("Q3 2027");
-      settingNamed("Description").textAreas[0].change("The data is in the new store");
-      await settingNamed("Add").buttons[0].click();
-      await vi.waitFor(() => expect(world.read().transitions).toHaveLength(2));
-      return { ...world, title };
+      return { ...world, form: world.dialogs.transitionForms[0] };
     };
 
-    it("is titled Add transition", async () => {
-      expect((await added()).title).toBe("Add transition");
+    it("opens the form in add mode", async () => {
+      expect((await opened()).form.mode).toBe("add");
     });
 
-    it("is added at the end", async () => {
-      expect((await added()).read().transitions.map((t: { name: string }) => t.name)).toEqual(["Orders split out", "Data moved"]);
+    it("starts from a blank transition numbered after the existing ones", async () => {
+      expect((await opened()).form.transition).toMatchObject({ id: "TR-002", name: "" });
     });
 
-    it("keeps what was entered", async () => {
-      expect((await added()).read().transitions[1]).toMatchObject({ id: "TR-002", timing: "Q3 2027", description: "The data is in the new store" });
+    it("adds what the form submits, at the end", async () => {
+      const { form, read } = await opened();
+      await form.onsubmit({ ...form.transition, name: "Data moved", timing: "Q3 2027" });
+      expect(read().transitions.map((t: { name: string }) => t.name)).toEqual(["Orders split out", "Data moved"]);
     });
 
-    it("closes the dialog", async () => {
-      await added();
-      expect(modals.at(-1)!.isOpen).toBe(false);
+    it("tells the form it worked", async () => {
+      const { form } = await opened();
+      expect(await form.onsubmit({ ...form.transition, name: "Data moved" })).toBe(true);
     });
 
-    it("shows its column", async () => {
-      const { target } = await added();
-      await vi.waitFor(() => expect(target.querySelectorAll(".ac-roadmap-column")).toHaveLength(2));
-    });
-  });
-
-  describe("when a transition is added without a name", () => {
-    const unnamed = async () => {
-      const { target } = await mountModule();
-      click(target.querySelector<HTMLButtonElement>(".ac-add-transition")!);
-      await settingNamed("Add").buttons[0].click();
-    };
-
-    it("says why", async () => {
-      await unnamed();
-      expect(notices).toContain("Transition name is required");
-    });
-
-    it("keeps the dialog open", async () => {
-      await unnamed();
-      expect(modals.at(-1)!.isOpen).toBe(true);
+    it("tells the form when it did not work", async () => {
+      const { form, read } = await opened();
+      expect(await form.onsubmit({ ...form.transition, name: "" })).toBe(false);
+      expect(read().transitions).toHaveLength(1);
     });
   });
 
@@ -420,24 +405,21 @@ describe("The roadmap module", () => {
     const opened = async () => {
       const world = await mountModule({ transitions: [stage()] });
       click(world.target.querySelector<HTMLButtonElement>(".ac-edit-transition")!);
-      return world;
+      return { ...world, form: world.dialogs.transitionForms[0] };
     };
 
-    it("is titled Edit transition", async () => {
-      await opened();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Edit transition");
+    it("opens the form in edit mode", async () => {
+      expect((await opened()).form.mode).toBe("edit");
     });
 
-    it("starts from its name", async () => {
-      await opened();
-      expect(settingNamed("Name").texts[0].getValue()).toBe("Orders split out");
+    it("starts from the transition", async () => {
+      expect((await opened()).form.transition).toMatchObject({ id: "TR-001", name: "Orders split out" });
     });
 
-    it("saves the new name", async () => {
-      const { read } = await opened();
-      settingNamed("Name").texts[0].change("Orders apart");
-      await settingNamed("Save").buttons[0].click();
-      await vi.waitFor(() => expect(read().transitions[0].name).toBe("Orders apart"));
+    it("saves what the form submits", async () => {
+      const { form, read } = await opened();
+      await form.onsubmit({ ...form.transition, name: "Orders apart" });
+      expect(read().transitions[0].name).toBe("Orders apart");
     });
   });
 
@@ -480,14 +462,30 @@ describe("The roadmap module", () => {
     };
 
     it("asks first", async () => {
-      await asked();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Remove this transition?");
+      expect((await asked()).dialogs.confirmations[0]).toMatchObject({ title: "Remove this transition?", confirmText: "Remove" });
+    });
+
+    it("says how many work packages become unscheduled", async () => {
+      expect((await asked()).dialogs.confirmations[0].message).toBe("Orders split out will be removed, and its 1 work package will become unscheduled.");
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const world = await mountModule({ transitions: [stage()] });
+        world.dialogs.confirmAnswer = false;
+        click(world.target.querySelector<HTMLButtonElement>(".ac-remove-transition")!);
+        await vi.waitFor(() => expect(world.dialogs.confirmations).toHaveLength(1));
+        return world;
+      };
+
+      it("keeps it", async () => {
+        expect((await declined()).read().transitions).toHaveLength(1);
+      });
     });
 
     describe("and confirmed", () => {
       const removed = async () => {
         const world = await asked();
-        await settingNamed("Remove").buttons[1].click();
         await vi.waitFor(() => expect(world.read().transitions).toEqual([]));
         return world;
       };
@@ -512,7 +510,7 @@ describe("The work packages tab", () => {
   const mountTab = async (files: Files = {}) => {
     const env = await project(files);
     const onroute = vi.fn();
-    const target = render(RoadmapModule, { host: env.host, project: env.state, item: null, tab: "packages", onroute });
+    const target = render(RoadmapModule, { host: env.host, project: env.state, item: null, tab: "packages", onroute }, env.context());
     return { ...env, onroute, target };
   };
   const rows = (target: HTMLElement) => [...target.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent?.replace(/\s+/g, " ").trim()));
@@ -600,7 +598,7 @@ describe("The work package editor", () => {
   async function editor(id: string, files: Files = {}, navigate = vi.fn()) {
     const env = await project({ blocks, transitions: [stage({ id: "TR-001", name: "One" }), stage({ id: "TR-002", name: "Two" })], workPackages: [pack()], ...files });
     const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
-    const target = render(WorkPackageEditor, props, navigationContext(navigate));
+    const target = render(WorkPackageEditor, props, env.context(navigationContext(navigate)));
     return { ...env, props, target, navigate, save: () => target.querySelector<HTMLButtonElement>(".ac-save")! };
   }
   const toggleList = (target: HTMLElement, index: number) => [...target.querySelectorAll(".ac-toggle-list")][index];
@@ -636,8 +634,7 @@ describe("The work package editor", () => {
       });
 
       it("says it was saved", async () => {
-        await saved();
-        expect(notices).toContain("Work package saved");
+        expect((await saved()).notifier.messages).toContain("Work package saved");
       });
     });
   });
@@ -731,14 +728,12 @@ describe("The work package editor", () => {
     };
 
     it("asks first", async () => {
-      await asked();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this work package?");
+      expect((await asked()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this work package?", confirmText: "Delete" });
     });
 
     describe("and confirmed", () => {
       const deleted = async () => {
         const world = await asked();
-        await settingNamed("Delete").buttons[1].click();
         await vi.waitFor(() => expect(world.props.onclose).toHaveBeenCalled());
         return world;
       };
@@ -749,6 +744,24 @@ describe("The work package editor", () => {
 
       it("removes it", async () => {
         expect((await deleted()).read().workPackages).toEqual([]);
+      });
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const world = await editor("WP-001");
+        world.dialogs.confirmAnswer = false;
+        click(world.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+        await vi.waitFor(() => expect(world.dialogs.confirmations).toHaveLength(1));
+        return world;
+      };
+
+      it("keeps it", async () => {
+        expect((await declined()).read().workPackages).toHaveLength(1);
+      });
+
+      it("keeps the editor open", async () => {
+        expect((await declined()).props.onclose).not.toHaveBeenCalled();
       });
     });
   });

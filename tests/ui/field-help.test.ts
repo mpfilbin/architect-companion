@@ -5,7 +5,7 @@ import { ADR_SECTIONS } from "../../src/domain/adr";
 import { CHARACTERISTICS } from "../../src/domain/catalog";
 import { newBlock } from "../../src/domain/architecture";
 import { blankTransition } from "../../src/domain/roadmap";
-import { TransitionModal } from "../../src/ui/roadmap/TransitionModal";
+import { TransitionModal } from "../../src/infrastructure/obsidian/TransitionModal";
 import { BlockModal } from "../../src/ui/architecture/BlockModal";
 import { addHelpIcon, fieldHelp } from "../../src/ui/components/help";
 import { ExportDiagramModal } from "../../src/ui/diagrams/ExportDiagramModal";

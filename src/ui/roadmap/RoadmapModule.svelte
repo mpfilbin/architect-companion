@@ -6,6 +6,7 @@
   import RoadmapTab from "./RoadmapTab.svelte";
   import WorkPackageEditor from "./WorkPackageEditor.svelte";
   import WorkPackagesTab from "./WorkPackagesTab.svelte";
+  import { useDialogs } from "../ports";
   import { addTransition } from "./transition-editor";
 
   let {
@@ -21,6 +22,8 @@
     tab: string | null;
     onroute: (item: string | null, tab: string | null) => void;
   } = $props();
+
+  const dialogs = useDialogs();
 
   const TABS = [
     { id: "roadmap", label: "Roadmap" },
@@ -42,14 +45,14 @@
     <h2>Roadmap</h2>
     <span class="ac-muted">{roadmapSubtitle(roadmap)}</span>
     <span class="ac-spacer"></span>
-    {#if active === "roadmap"}<button class="ac-add-transition" onclick={() => addTransition(host, project, roadmap.transitions)}>Add transition</button>{/if}
+    {#if active === "roadmap"}<button class="ac-add-transition" onclick={() => addTransition(dialogs, project, roadmap.transitions)}>Add transition</button>{/if}
     <button class="mod-cta ac-add" onclick={() => onroute("", active)}>Add work package</button>
   </div>
   <Tabs tabs={TABS} {active} onselect={(id) => onroute(null, id)}>
   {#if active === "packages"}
     <WorkPackagesTab {project} onopen={(id) => onroute(id, "packages")} />
   {:else}
-    <RoadmapTab {host} {project} onopen={(id) => onroute(id, "roadmap")} />
+    <RoadmapTab {project} onopen={(id) => onroute(id, "roadmap")} />
   {/if}
   </Tabs>
 {/if}
