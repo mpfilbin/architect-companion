@@ -46,6 +46,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     return this.built.markdown;
   }
 
+  get sourceEditors() {
+    return this.built.sourceEditors;
+  }
+
   /** Built once the plugin has loaded, since it works with the plugin itself. */
   reports!: ReportExporter;
 

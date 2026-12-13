@@ -3,6 +3,7 @@ import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
+import type { SourceEditors } from "../kernel/ports/SourceEditors";
 import type { ReportExporter } from "../kernel/ports/ReportExporter";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { SettingsStore } from "../plugin-contract";
@@ -21,6 +22,8 @@ export interface UiPorts {
   markdown?: MarkdownPreview;
   /** Starts the report export. Optional for the same reason. */
   reports?: ReportExporter;
+  /** Makes diagram source editors. Optional for the same reason. */
+  sourceEditors?: SourceEditors;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -30,6 +33,7 @@ const FILES = Symbol("ac-files");
 const MENUS = Symbol("ac-menus");
 const MARKDOWN = Symbol("ac-markdown");
 const REPORTS = Symbol("ac-reports");
+const SOURCE_EDITORS = Symbol("ac-source-editors");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -39,6 +43,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.menus) context.set(MENUS, ports.menus);
   if (ports.markdown) context.set(MARKDOWN, ports.markdown);
   if (ports.reports) context.set(REPORTS, ports.reports);
+  if (ports.sourceEditors) context.set(SOURCE_EDITORS, ports.sourceEditors);
   return context;
 }
 
@@ -81,4 +86,9 @@ export function useMarkdownPreview(): MarkdownPreview {
 /** Starts the report export. Call during component setup. */
 export function useReportExporter(): ReportExporter {
   return provided<ReportExporter>(REPORTS, "report exporter");
+}
+
+/** Makes diagram source editors. Call during component setup. */
+export function useSourceEditors(): SourceEditors {
+  return provided<SourceEditors>(SOURCE_EDITORS, "source editors");
 }

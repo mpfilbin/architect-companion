@@ -2,7 +2,7 @@
 import { CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
-import { diagramCompletions } from "../../../src/ui/diagrams/completions";
+import { diagramCompletions } from "../../../src/infrastructure/codemirror/completions";
 
 /** Asks for completions at the end of `text`, where the cursor is as it is typed. */
 function complete(type: string, text: string, explicit = false): CompletionResult | null {

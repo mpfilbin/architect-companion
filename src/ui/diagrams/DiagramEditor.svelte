@@ -268,7 +268,7 @@
   style="--ac-source-fr: {share}fr; --ac-preview-fr: {rest}fr"
   bind:this={area}
 >
-  <SourceEditor bind:this={sourceEditor} app={host.app} text={$source} type={doc.type} reloads={$reloads} onchange={(text) => model.edit(text)} />
+  <SourceEditor bind:this={sourceEditor} text={$source} type={doc.type} reloads={$reloads} onchange={(text) => model.edit(text)} />
   <!-- A window splitter: a focusable separator that the arrow keys move. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div

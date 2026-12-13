@@ -18,7 +18,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { normalizeLineEndings } from "../../domain/diagrams";
-import type { ClaimKeys } from "./claim-keys";
+import type { ClaimKeys, SourceEditor } from "../../kernel/ports/SourceEditors";
 import { diagramCompletions } from "./completions";
 import { diagramComments, diagramSyntax } from "./syntax";
 
@@ -202,21 +202,6 @@ const tab = (view: EditorView): boolean => {
   view.dispatch(view.state.replaceSelection("  "), { scrollIntoView: true, userEvent: "input" });
   return true;
 };
-
-export interface SourceEditor {
-  /**
-   * Replaces the text without reporting it as an edit; does nothing when the text is unchanged. A change that is
-   * undoable (the default, as for Format) can be undone with the keyboard; a `fresh` one (a reload from disk)
-   * starts the history again, because undoing back past a reload would bring back text the file no longer holds
-   * and save it over the newer file.
-   */
-  setText(text: string, options?: { fresh?: boolean }): void;
-  /** Marks the line a diagram error is about (counted from 1); null clears it. A line the text does not have is not marked. */
-  markErrorLine(line: number | null): void;
-  /** Puts the cursor at the start of a line (counted from 1), scrolled into view, and focuses the editor. */
-  goToLine(line: number): void;
-  destroy(): void;
-}
 
 export function createSourceEditor(
   parent: HTMLElement,

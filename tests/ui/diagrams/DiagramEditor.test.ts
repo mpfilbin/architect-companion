@@ -12,6 +12,7 @@ import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
 import { stubCanvas } from "../../support/canvas";
 import { click, render } from "../../support/svelte";
+import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp, seedProject } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());
@@ -37,7 +38,7 @@ async function setup(file = "flow.puml", source = SOURCE, layout: "beside" | "be
   const plugin = { kroki: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request), openSettings: vi.fn(), settings: { diagramEditorLayout: layout, diagramEditorSplit: { beside: split.beside ?? 0.5, below: split.below ?? 0.5 } }, saveSettings: vi.fn(async () => {}) };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn() };
   const onclose = vi.fn();
-  const target = render(DiagramEditor, { host, project, doc, onclose });
+  const target = render(DiagramEditor, { host, project, doc, onclose }, realUiPorts(env));
   return { env, project, target, onclose, request, plugin };
 }
 type World = Awaited<ReturnType<typeof setup>>;

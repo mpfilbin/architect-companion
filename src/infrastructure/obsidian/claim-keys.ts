@@ -1,14 +1,7 @@
 import { Scope, type App, type Modifier } from "obsidian";
+import type { ClaimKeys } from "../../kernel/ports/SourceEditors";
 
-/** A key the source editor handles itself while it has focus. */
-export interface ClaimedKey {
-  modifiers: Modifier[];
-  key: string;
-  run(): void;
-}
-
-/** Claims keys for as long as it is asked to; the function it returns gives them back. */
-export type ClaimKeys = (keys: ClaimedKey[]) => () => void;
+export type { ClaimedKey, ClaimKeys } from "../../kernel/ports/SourceEditors";
 
 /**
  * Takes keys ahead of Obsidian's hotkeys. ⌘/Ctrl-F and ⌘/Ctrl-/ are Obsidian's "Search current file" and "Toggle
@@ -20,7 +13,7 @@ export function obsidianKeys(app: App): ClaimKeys {
   return (keys) => {
     const scope = new Scope(app.scope);
     for (const key of keys) {
-      scope.register(key.modifiers, key.key, () => {
+      scope.register(key.modifiers as Modifier[], key.key, () => {
         key.run();
         return false;
       });

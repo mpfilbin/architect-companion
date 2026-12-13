@@ -32,6 +32,7 @@ function plugin(env: { ports: any; notifier: any }) {
     files: new RecordingFileOpener(),
     menus: new RecordingContextMenus(),
     reports: new RecordingReportExporter(),
+    sourceEditors: {} as never,
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,

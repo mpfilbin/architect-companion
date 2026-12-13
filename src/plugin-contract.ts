@@ -4,6 +4,7 @@ import type { ProjectRef } from "./domain/project-ref";
 import type { Dialogs } from "./kernel/ports/Dialogs";
 import type { ContextMenus } from "./kernel/ports/ContextMenus";
 import type { MarkdownPreview } from "./kernel/ports/MarkdownPreview";
+import type { SourceEditors } from "./kernel/ports/SourceEditors";
 import type { FileOpener } from "./kernel/ports/FileOpener";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import type { Notifier } from "./kernel/ports/Notifier";
@@ -59,6 +60,8 @@ export interface ArchitectCompanionPluginLike extends SettingsStore, ProjectRegi
   menus: ContextMenus;
   /** Renders Markdown and follows its links. */
   markdown: MarkdownPreview;
+  /** Makes diagram source editors. */
+  sourceEditors: SourceEditors;
   /** Starts the report export. */
   reports: ReportExporter;
   /** Opens Obsidian's settings on this plugin's tab. */
