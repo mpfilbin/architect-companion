@@ -2,11 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": {
-    "title": "Diagrams, part 2 (dialogs, preview and editor chrome)",
-    "module": "diagrams",
-    "version": "0.51.32"
-  },
+  "inProgress": null,
   "phases": [
     {
       "id": 0,
@@ -40,7 +36,7 @@
       "id": 4,
       "name": "UI on interfaces",
       "status": "current",
-      "planned": 15,
+      "planned": 20,
       "estimate": true,
       "goal": "One PR per module: screens read their ports from context and stop importing Obsidian; the facade and the host shim go last."
     },
@@ -430,7 +426,7 @@
     {
       "phase": 4,
       "part": 13,
-      "module": "report",
+      "modules": ["report", "overview"],
       "pr": 92,
       "version": "0.51.30",
       "date": "2026-12-13",
@@ -450,6 +446,18 @@
       "what": "The CodeMirror source editor moved out of the UI into infrastructure behind a SourceEditors port, with its syntax, completions and Obsidian key claims. The editor screen asks the port for an editor instead of building one.",
       "impact": "Twelve boundary violations gone in one step, the largest single drop so far, and no UI file imports CodeMirror any more. Diagrams is about half migrated.",
       "tests": 7097
+    },
+    {
+      "phase": 4,
+      "part": 15,
+      "module": "diagrams",
+      "pr": 94,
+      "version": "0.51.32",
+      "date": "2026-12-13",
+      "title": "Diagrams, part 2: dialogs, preview and editor",
+      "what": "The new-diagram and export dialogs moved behind Dialogs, the preview draws Mermaid and shows its copy menu through the Markdown preview and context-menu ports, and the editor takes its notices, confirmations, settings and Kroki client from context.",
+      "impact": "Diagrams no longer touches the platform; only its direct reaches into services remain, which Phase 5 turns into interfaces.",
+      "tests": 7115
     }
   ]
 }
