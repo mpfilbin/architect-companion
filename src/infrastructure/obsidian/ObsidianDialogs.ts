@@ -4,8 +4,10 @@ import type {
   BlockDialogOptions,
   ConfirmOptions,
   Dialogs,
+  ExportDiagramDialogOptions,
   LinkNoteDialogOptions,
   MoveItemDialogOptions,
+  NewDiagramDialogOptions,
   NewNoteDialogOptions,
   ProjectDetailsDialogOptions,
   NewFolderDialogOptions,
@@ -16,6 +18,8 @@ import type {
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
 import { EditDetailsModal } from "./EditDetailsModal";
+import { ExportDiagramModal } from "./ExportDiagramModal";
+import { NewDiagramModal } from "./NewDiagramModal";
 import { LinkNoteModal } from "./LinkNoteModal";
 import { MoveItemModal } from "./MoveItemModal";
 import { NewFolderModal } from "./NewFolderModal";
@@ -75,5 +79,13 @@ export class ObsidianDialogs implements Dialogs {
 
   editDetails(options: ProjectDetailsDialogOptions): void {
     new EditDetailsModal(this.app, options.current, options.onsubmit).open();
+  }
+
+  newDiagram(options: NewDiagramDialogOptions): void {
+    new NewDiagramModal(this.app, options.onsubmit, { folders: options.folders, folder: options.folder }).open();
+  }
+
+  exportDiagram(options: ExportDiagramDialogOptions): void {
+    new ExportDiagramModal(this.app, options.type, options.onsubmit, options.saveOutside).open();
   }
 }

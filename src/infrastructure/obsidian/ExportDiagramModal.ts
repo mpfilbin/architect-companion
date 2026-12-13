@@ -1,7 +1,7 @@
 import type { App } from "obsidian";
 import type { DiagramFormat } from "../../services/diagram-export";
-import type { ExportDestination } from "../modals/export-destination";
-import { ExportFormatModal } from "../modals/ExportFormatModal";
+import type { ExportDestination } from "../../ui/modals/export-destination";
+import { ExportFormatModal } from "../../ui/modals/ExportFormatModal";
 
 /** The first format is the preselected one. */
 const MERMAID_FORMATS: { id: DiagramFormat; label: string }[] = [

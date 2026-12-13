@@ -5,7 +5,7 @@ import { newBlock } from "../../../src/domain/architecture";
 import { CHARACTERISTICS } from "../../../src/domain/catalog";
 import { blankTransition } from "../../../src/domain/roadmap";
 import { BlockModal } from "../../../src/infrastructure/obsidian/BlockModal";
-import { NewDiagramModal } from "../../../src/ui/diagrams/NewDiagramModal";
+import { NewDiagramModal } from "../../../src/infrastructure/obsidian/NewDiagramModal";
 import { ConfirmModal } from "../../../src/ui/modals/ConfirmModal";
 import { EditDetailsModal } from "../../../src/infrastructure/obsidian/EditDetailsModal";
 import { ExportFormatModal } from "../../../src/ui/modals/ExportFormatModal";

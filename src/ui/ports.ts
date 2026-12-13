@@ -3,10 +3,11 @@ import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
+import type { SettingsPage } from "../kernel/ports/SettingsPage";
 import type { SourceEditors } from "../kernel/ports/SourceEditors";
 import type { ReportExporter } from "../kernel/ports/ReportExporter";
 import type { Notifier } from "../kernel/ports/Notifier";
-import type { SettingsStore } from "../plugin-contract";
+import type { DiagramRenderer, SettingsStore } from "../plugin-contract";
 
 /** What the screens may ask of the platform. Each screen reads only what it needs, through the accessors below. */
 export interface UiPorts {
@@ -24,6 +25,10 @@ export interface UiPorts {
   reports?: ReportExporter;
   /** Makes diagram source editors. Optional for the same reason. */
   sourceEditors?: SourceEditors;
+  /** Draws diagrams through Kroki. Optional for the same reason. */
+  renderer?: DiagramRenderer;
+  /** Opens the plugin's settings page. Optional for the same reason. */
+  settingsPage?: SettingsPage;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -34,6 +39,8 @@ const MENUS = Symbol("ac-menus");
 const MARKDOWN = Symbol("ac-markdown");
 const REPORTS = Symbol("ac-reports");
 const SOURCE_EDITORS = Symbol("ac-source-editors");
+const RENDERER = Symbol("ac-renderer");
+const SETTINGS_PAGE = Symbol("ac-settings-page");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -44,6 +51,8 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.markdown) context.set(MARKDOWN, ports.markdown);
   if (ports.reports) context.set(REPORTS, ports.reports);
   if (ports.sourceEditors) context.set(SOURCE_EDITORS, ports.sourceEditors);
+  if (ports.renderer) context.set(RENDERER, ports.renderer);
+  if (ports.settingsPage) context.set(SETTINGS_PAGE, ports.settingsPage);
   return context;
 }
 
@@ -91,4 +100,14 @@ export function useReportExporter(): ReportExporter {
 /** Makes diagram source editors. Call during component setup. */
 export function useSourceEditors(): SourceEditors {
   return provided<SourceEditors>(SOURCE_EDITORS, "source editors");
+}
+
+/** Draws diagrams through Kroki. Call during component setup. */
+export function useDiagramRenderer(): DiagramRenderer {
+  return provided<DiagramRenderer>(RENDERER, "diagram renderer");
+}
+
+/** Opens the plugin's settings page. Call during component setup. */
+export function useSettingsPage(): SettingsPage {
+  return provided<SettingsPage>(SETTINGS_PAGE, "settings page");
 }
