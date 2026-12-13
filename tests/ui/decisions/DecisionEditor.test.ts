@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import DecisionEditor from "../../../src/ui/decisions/DecisionEditor.svelte";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingFileOpener } from "../../support/doubles/RecordingFileOpener";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
 import { expectFieldsHelped } from "../../support/field-help";
@@ -22,11 +26,14 @@ async function setup(fileName: string, extra: Seed = {}, propsExtra: object = {}
   await seedProject(env.vault, "P");
   await env.vault.seed(KAFKA, ADR);
   for (const [path, text] of Object.entries(extra)) await env.vault.seed(path, text);
-  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const files = new RecordingFileOpener();
+  const project = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await project.reload();
   const props = { host: { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard() }, project, fileName, onclose: vi.fn(), onsaved: vi.fn(), ...propsExtra };
-  const target = render(DecisionEditor, props, context);
-  return { env, project, props, target };
+  const target = render(DecisionEditor, props, uiPortsContext({ notifier, dialogs, files }, context));
+  return { env, project, props, target, notifier, dialogs, files };
 }
 
 function type(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
@@ -68,8 +75,7 @@ describe("The decision editor", () => {
     });
 
     it("says it was saved", async () => {
-      await created();
-      expect(notices).toContain("Decision saved");
+      expect((await created()).notifier.messages).toContain("Decision saved");
     });
 
     it("has no unsaved changes untouched", async () => {
@@ -110,8 +116,7 @@ describe("The decision editor", () => {
       });
 
       it("says so once", async () => {
-        await twice();
-        expect(notices).toEqual(["Decision saved"]);
+        expect((await twice()).notifier.messages).toEqual(["Decision saved"]);
       });
     });
   });
@@ -133,9 +138,22 @@ describe("The decision editor", () => {
     });
 
     it("opens the note in a new tab", async () => {
-      const { env, target } = await setup("0001-use-kafka.md");
+      const { files, target } = await setup("0001-use-kafka.md");
       click(target.querySelector<HTMLButtonElement>(".ac-open-note")!);
-      await vi.waitFor(() => expect(env.workspace.leaves.at(-1).viewState).toEqual({ file: KAFKA }));
+      await vi.waitFor(() => expect(files.opened).toEqual([KAFKA]));
+    });
+
+    it("reveals the note in the file explorer", async () => {
+      const { files, target } = await setup("0001-use-kafka.md");
+      click(target.querySelector<HTMLButtonElement>(".ac-reveal")!);
+      expect(files.revealed).toEqual([KAFKA]);
+    });
+
+    it("says so when the file explorer is not available", async () => {
+      const { files, notifier, target } = await setup("0001-use-kafka.md");
+      files.explorerAvailable = false;
+      click(target.querySelector<HTMLButtonElement>(".ac-reveal")!);
+      expect(notifier.messages).toContain("The file explorer is not available");
     });
   });
 
@@ -172,7 +190,7 @@ describe("The decision editor", () => {
         const loaded = await setup("0001-use-kafka.md");
         type(field.tags(loaded.target), "a, b");
         click(field.save(loaded.target));
-        await vi.waitFor(() => expect(notices).toContain("Decision saved"));
+        await vi.waitFor(() => expect(loaded.notifier.messages).toContain("Decision saved"));
         return loaded;
       };
 
@@ -208,7 +226,7 @@ describe("The decision editor", () => {
         click(field.save(loaded.target));
         type(context, "Saved context, and more typed during the save");
         release();
-        await vi.waitFor(() => expect(notices).toContain("Decision saved"));
+        await vi.waitFor(() => expect(loaded.notifier.messages).toContain("Decision saved"));
         return { ...loaded, context };
       };
 
@@ -288,8 +306,7 @@ describe("The decision editor", () => {
     };
 
     it("says the decision no longer exists", async () => {
-      await deleted();
-      expect(notices).toContain("That decision no longer exists");
+      expect((await deleted()).notifier.messages).toContain("That decision no longer exists");
     });
 
     it("closes", async () => {
@@ -309,14 +326,12 @@ describe("The decision editor", () => {
       const loaded = await setup("0001-use-kafka.md");
       type(field.tags(loaded.target), "data");
       click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
-      const asked = modals.length;
-      await settingNamed("Delete").buttons[1].click();
       await vi.waitFor(() => expect(loaded.props.onclose).toHaveBeenCalled());
-      return { ...loaded, asked };
+      return loaded;
     };
 
     it("asks first", async () => {
-      expect((await deleted()).asked).toBe(1);
+      expect((await deleted()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this decision?", confirmText: "Delete" });
     });
 
     it("closes", async () => {
@@ -328,12 +343,29 @@ describe("The decision editor", () => {
     });
 
     it("does not say it no longer exists", async () => {
-      await deleted();
-      expect(notices).not.toContain("That decision no longer exists");
+      expect((await deleted()).notifier.messages).not.toContain("That decision no longer exists");
     });
 
     it("reports no unsaved changes", async () => {
       expect((await deleted()).props.host.guard.hasUnsavedChanges()).toBe(false);
+    });
+  });
+
+  describe("when it is deleted and declined", () => {
+    const declined = async () => {
+      const loaded = await setup("0001-use-kafka.md");
+      loaded.dialogs.confirmAnswer = false;
+      click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+      await vi.waitFor(() => expect(loaded.dialogs.confirmations).toHaveLength(1));
+      return loaded;
+    };
+
+    it("keeps the file", async () => {
+      expect((await declined()).env.vault.getFileByPath(KAFKA)).not.toBeNull();
+    });
+
+    it("keeps the editor open", async () => {
+      expect((await declined()).props.onclose).not.toHaveBeenCalled();
     });
   });
 
@@ -343,14 +375,12 @@ describe("The decision editor", () => {
       // Remove the file behind the store's back so deleteAdr fails with "That decision no longer exists".
       await loaded.env.vault.delete(loaded.env.vault.getFileByPath(KAFKA)!);
       click(loaded.target.querySelector<HTMLButtonElement>(".ac-delete")!);
-      await settingNamed("Delete").buttons[1].click();
-      await vi.waitFor(() => expect(notices).toContain("That decision no longer exists"));
+      await vi.waitFor(() => expect(loaded.notifier.messages).toContain("That decision no longer exists"));
       return loaded;
     };
 
     it("says why", async () => {
-      await failed();
-      expect(notices).toContain("That decision no longer exists");
+      expect((await failed()).notifier.messages).toContain("That decision no longer exists");
     });
 
     it("stays open", async () => {

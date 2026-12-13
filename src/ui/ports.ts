@@ -1,5 +1,6 @@
 import { getContext } from "svelte";
 import type { Dialogs } from "../kernel/ports/Dialogs";
+import type { FileOpener } from "../kernel/ports/FileOpener";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { SettingsStore } from "../plugin-contract";
 
@@ -9,16 +10,20 @@ export interface UiPorts {
   dialogs: Dialogs;
   /** The plugin's settings. Optional so a screen that never reads them can be rendered without. */
   settings?: SettingsStore;
+  /** Shows a vault file in a tab or the file explorer. Optional for the same reason. */
+  files?: FileOpener;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
 const DIALOGS = Symbol("ac-dialogs");
 const SETTINGS = Symbol("ac-settings");
+const FILES = Symbol("ac-files");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
   const context = new Map([...extra, [NOTIFIER, ports.notifier], [DIALOGS, ports.dialogs]]);
   if (ports.settings) context.set(SETTINGS, ports.settings);
+  if (ports.files) context.set(FILES, ports.files);
   return context;
 }
 
@@ -41,4 +46,9 @@ export function useDialogs(): Dialogs {
 /** Reads and saves the plugin's settings. Call during component setup. */
 export function useSettings(): SettingsStore {
   return provided<SettingsStore>(SETTINGS, "settings");
+}
+
+/** Opens a vault file in a tab or reveals it in the file explorer. Call during component setup. */
+export function useFileOpener(): FileOpener {
+  return provided<FileOpener>(FILES, "file opener");
 }
