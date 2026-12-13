@@ -1,19 +1,25 @@
 import { getContext } from "svelte";
 import type { Dialogs } from "../kernel/ports/Dialogs";
 import type { Notifier } from "../kernel/ports/Notifier";
+import type { SettingsStore } from "../plugin-contract";
 
 /** What the screens may ask of the platform. Each screen reads only what it needs, through the accessors below. */
 export interface UiPorts {
   notifier: Notifier;
   dialogs: Dialogs;
+  /** The plugin's settings. Optional so a screen that never reads them can be rendered without. */
+  settings?: SettingsStore;
 }
 
 const NOTIFIER = Symbol("ac-notifier");
 const DIALOGS = Symbol("ac-dialogs");
+const SETTINGS = Symbol("ac-settings");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
-  return new Map([...extra, [NOTIFIER, ports.notifier], [DIALOGS, ports.dialogs]]);
+  const context = new Map([...extra, [NOTIFIER, ports.notifier], [DIALOGS, ports.dialogs]]);
+  if (ports.settings) context.set(SETTINGS, ports.settings);
+  return context;
 }
 
 function provided<T>(key: symbol, name: string): T {
@@ -30,4 +36,9 @@ export function useNotifier(): Notifier {
 /** Asks the user to confirm. Call during component setup. */
 export function useDialogs(): Dialogs {
   return provided<Dialogs>(DIALOGS, "dialogs");
+}
+
+/** Reads and saves the plugin's settings. Call during component setup. */
+export function useSettings(): SettingsStore {
+  return provided<SettingsStore>(SETTINGS, "settings");
 }

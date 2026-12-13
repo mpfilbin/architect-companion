@@ -9,7 +9,7 @@ import { trustKrokiHost } from "../src/services/kroki-trust";
 import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 import { NavigationGuard } from "../src/ui/navigation-guard";
 import { InitProjectModal } from "../src/ui/modals/InitProjectModal";
-import { AddCharacteristicModal } from "../src/ui/quality/AddCharacteristicModal";
+import { AddCharacteristicModal } from "../src/infrastructure/obsidian/AddCharacteristicModal";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
 
@@ -476,12 +476,14 @@ describe("The Architect Companion plugin", () => {
       it("adds the chosen one through the re-rendered project", async () => {
         const { modal, fresh } = await opened();
         modal.onadd("security");
-        expect(fresh.run).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(fresh.run).toHaveBeenCalledTimes(1));
       });
 
       it("does not use the stale project", async () => {
         const { modal, stale } = await opened();
         modal.onadd("security");
+        await vi.waitFor(() => expect(stale.run).not.toHaveBeenCalled());
+        await Promise.resolve();
         expect(stale.run).not.toHaveBeenCalled();
       });
     });

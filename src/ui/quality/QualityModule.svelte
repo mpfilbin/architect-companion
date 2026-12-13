@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { Notice } from "obsidian";
   import { tick } from "svelte";
   import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
   import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../domain/quality";
   import { errorText } from "../../domain/errors";
   import type { WorkspaceHost } from "../host";
+  import { useDialogs, useNotifier, useSettings } from "../ports";
   import type { ProjectState } from "../state";
   import Tabs from "../components/Tabs.svelte";
-  import { AddCharacteristicModal } from "./AddCharacteristicModal";
   import QualityEditor from "./QualityEditor.svelte";
   import TradeoffCard from "./TradeoffCard.svelte";
 
@@ -32,6 +31,9 @@
     { id: "tradeoffs", label: "Trade-offs" },
   ];
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
+  const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let active = $derived(tab && TABS.some((t) => t.id === tab) ? tab : "attributes");
@@ -43,14 +45,14 @@
 
   // Seeded from the saved list; the settings object is not reactive, so the open state is tracked here too.
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
-  let collapsed = $state([...host.plugin.settings.collapsedTradeoffs]);
+  let collapsed = $state([...settings.settings.collapsedTradeoffs]);
 
   function setOpen(key: string, open: boolean): void {
     const next = withTradeoffCollapsed(collapsed, key, !open);
     if (next === collapsed) return;
     collapsed = next;
-    host.plugin.settings.collapsedTradeoffs = next;
-    host.plugin.saveSettings().catch((error) => new Notice(`Could not save the setting: ${errorText(error)}`));
+    settings.settings.collapsedTradeoffs = next;
+    settings.saveSettings().catch((error) => notifier.notify(`Could not save the setting: ${errorText(error)}`));
   }
 
   // Ranking: the list order is the rank. A row is dragged by the row itself or moved with Alt+Up / Alt+Down on its handle.
@@ -117,10 +119,9 @@
     void move(id, index + (event.key === "ArrowDown" ? 1 : -1), true);
   }
 
-  export function openAdd(): void {
-    new AddCharacteristicModal(host.app, available, (catalogId) => {
-      void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
-    }).open();
+  export async function openAdd(): Promise<void> {
+    const catalogId = await dialogs.pickCharacteristic(available);
+    if (catalogId) void project.run((store) => store.upsertQualityItem(newQualityItem(catalogId, crypto.randomUUID())));
   }
 </script>
 

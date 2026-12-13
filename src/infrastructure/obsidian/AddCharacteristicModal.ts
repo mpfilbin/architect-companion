@@ -1,7 +1,7 @@
 import { Setting, type App, type ButtonComponent, type SearchComponent } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { markRequired } from "../components/required";
-import { fieldHelp } from "../components/help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { markRequired } from "../../ui/components/required";
+import { fieldHelp } from "../../ui/components/help";
 import type { CharacteristicDef } from "../../domain/catalog";
 import { searchCharacteristics } from "../../domain/quality";
 import { CharacteristicSuggest } from "./CharacteristicSuggest";
@@ -12,7 +12,12 @@ export class AddCharacteristicModal extends FormModal {
   private suggest: CharacteristicSuggest | null = null;
 
   /** `available` is listed alphabetically so a long catalog is easy to scan. */
-  constructor(app: App, available: CharacteristicDef[], private readonly onadd: (catalogId: string) => void) {
+  constructor(
+    app: App,
+    available: CharacteristicDef[],
+    private readonly onadd: (catalogId: string) => void,
+    private readonly ondismiss: () => void = () => {},
+  ) {
     super(app);
     this.available = [...available].sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -50,8 +55,9 @@ export class AddCharacteristicModal extends FormModal {
         .onClick(() => {
           const def = chosen();
           if (!def) return;
-          this.close();
+          // Before closing: closing without a choice is what tells the caller the box was dismissed.
           this.onadd(def.id);
+          this.close();
         });
     });
     const suggest = new CharacteristicSuggest(this.app, search.inputEl, this.available);
@@ -82,5 +88,6 @@ export class AddCharacteristicModal extends FormModal {
     this.suggest?.close();
     this.suggest = null;
     this.contentEl.empty();
+    this.ondismiss();
   }
 }
