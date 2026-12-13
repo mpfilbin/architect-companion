@@ -5,6 +5,12 @@ import type {
   ConfirmOptions,
   Dialogs,
   ExportDiagramDialogOptions,
+  ExportSketchDialogOptions,
+  NewSketchDialogOptions,
+  StencilGroupDialogOptions,
+  StencilImportMode,
+  StencilImportOptions,
+  StencilNameDialogOptions,
   LinkNoteDialogOptions,
   MoveItemDialogOptions,
   NewDiagramDialogOptions,
@@ -18,6 +24,11 @@ import type {
 import { AddCharacteristicModal } from "./AddCharacteristicModal";
 import { BlockModal } from "./BlockModal";
 import { EditDetailsModal } from "./EditDetailsModal";
+import { ExportSketchModal } from "./ExportSketchModal";
+import { chooseImportMode } from "./ImportModeModal";
+import { NewSketchModal } from "./NewSketchModal";
+import { StencilGroupModal } from "./StencilGroupModal";
+import { StencilNameModal } from "./StencilNameModal";
 import { ExportDiagramModal } from "./ExportDiagramModal";
 import { NewDiagramModal } from "./NewDiagramModal";
 import { LinkNoteModal } from "./LinkNoteModal";
@@ -87,5 +98,25 @@ export class ObsidianDialogs implements Dialogs {
 
   exportDiagram(options: ExportDiagramDialogOptions): void {
     new ExportDiagramModal(this.app, options.type, options.onsubmit, options.saveOutside).open();
+  }
+
+  newSketch(options: NewSketchDialogOptions): void {
+    new NewSketchModal(this.app, options.onsubmit, { folders: options.folders, folder: options.folder }).open();
+  }
+
+  exportSketch(options: ExportSketchDialogOptions): void {
+    new ExportSketchModal(this.app, options.onsubmit, options.saveOutside).open();
+  }
+
+  chooseStencilImportMode(options: StencilImportOptions): Promise<StencilImportMode | null> {
+    return chooseImportMode(this.app, options);
+  }
+
+  nameStencil(options: StencilNameDialogOptions): void {
+    new StencilNameModal(this.app, options).open();
+  }
+
+  pickStencilGroup(options: StencilGroupDialogOptions): void {
+    new StencilGroupModal(this.app, options).open();
   }
 }

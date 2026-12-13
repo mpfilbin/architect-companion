@@ -28,7 +28,7 @@ async function setup(initial = "{}\n", confirm: boolean | "throws" = true) {
     return confirm;
   });
   const guard = new NavigationGuard();
-  const model = new SketchEditorModel({ project, doc, onclose, onreload, confirmReplace, guard });
+  const model = new SketchEditorModel({ project, doc, onclose, onreload, confirmReplace, guard, notify: (message) => env.notifier.notify(message) });
   model.start();
   return { env, project, model, onreload, onclose, confirmReplace, guard };
 }

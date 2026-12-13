@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn, settingNamed } from "obsidian";
-import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";
+import { NewSketchModal } from "../../../src/infrastructure/obsidian/NewSketchModal";
 import { makeApp } from "../../support/vault";
 
 beforeEach(() => resetObsidianStandIn());

@@ -1,4 +1,3 @@
-import { Notice } from "obsidian";
 import { get, writable, type Writable } from "svelte/store";
 import { parseSketch, serializeSketch, type SketchDoc } from "../../domain/sketches";
 import { AutosaveFile } from "../components/autosave-file";
@@ -16,6 +15,8 @@ export interface SketchEditorOptions {
   onclose: () => void;
   onreload: (snapshot: unknown | null) => void;
   confirmReplace: () => Promise<boolean>;
+  /** Tells the user something briefly. */
+  notify: (message: string) => void;
   guard?: NavigationGuard;
   delay?: number;
 }
@@ -92,7 +93,7 @@ export class SketchEditorModel {
     // The guard already asked before leaving with unconfirmed edits: drop them instead of asking to replace.
     // Closing the tab or unloading the plugin skips the guard, so say what was dropped.
     if (this.protectedFile) {
-      if (this.hasPending) new Notice(`Your edits to ${this.options.doc.title} weren't saved because the sketch file couldn't be read.`);
+      if (this.hasPending) this.options.notify(`Your edits to ${this.options.doc.title} weren't saved because the sketch file couldn't be read.`);
       this.file.cancel();
     }
     this.file.stop();

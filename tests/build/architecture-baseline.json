@@ -39,12 +39,5 @@
   "platform: ui/modals/NewProjectModal.ts -> obsidian",
   "platform: ui/modals/ProjectSuggestModal.ts -> obsidian",
   "platform: ui/modals/export-destination.ts -> obsidian",
-  "platform: ui/obsidian-actions.ts -> obsidian",
-  "platform: ui/sketches/ImportModeModal.ts -> obsidian",
-  "platform: ui/sketches/NewSketchModal.ts -> obsidian",
-  "platform: ui/sketches/SketchEditor.svelte -> obsidian",
-  "platform: ui/sketches/StencilGroupModal.ts -> obsidian",
-  "platform: ui/sketches/StencilNameModal.ts -> obsidian",
-  "platform: ui/sketches/StencilPanel.svelte -> obsidian",
-  "platform: ui/sketches/sketch-editor.ts -> obsidian"
+  "platform: ui/obsidian-actions.ts -> obsidian"
 ]

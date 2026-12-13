@@ -27,9 +27,9 @@ import RequirementEditor from "../../src/ui/requirements/RequirementEditor.svelt
 import RiskEditor from "../../src/ui/risks/RiskEditor.svelte";
 import { TransitionModal } from "../../src/infrastructure/obsidian/TransitionModal";
 import WorkPackageEditor from "../../src/ui/roadmap/WorkPackageEditor.svelte";
-import { NewSketchModal } from "../../src/ui/sketches/NewSketchModal";
-import { StencilGroupModal } from "../../src/ui/sketches/StencilGroupModal";
-import { StencilNameModal } from "../../src/ui/sketches/StencilNameModal";
+import { NewSketchModal } from "../../src/infrastructure/obsidian/NewSketchModal";
+import { StencilGroupModal } from "../../src/infrastructure/obsidian/StencilGroupModal";
+import { StencilNameModal } from "../../src/infrastructure/obsidian/StencilNameModal";
 import { ProjectState } from "../../src/ui/state";
 import { ArchitectCompanionSettingTab } from "../../src/settings-tab";
 import StakeholderEditor from "../../src/ui/vision/StakeholderEditor.svelte";

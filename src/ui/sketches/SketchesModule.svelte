@@ -8,7 +8,6 @@
   import { isInReport } from "../../domain/report-inclusion";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
-  import { NewSketchModal } from "./NewSketchModal";
   import SketchEditor from "./SketchEditor.svelte";
 
   let { host, project, item, onroute }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
@@ -63,15 +62,15 @@
   }
 
   function openNew(folder = ""): void {
-    new NewSketchModal(
-      host.app,
-      async (title, chosen) => {
+    ui.dialogs.newSketch({
+      folders: project.store.listFolders("sketches"),
+      folder,
+      onsubmit: async (title, chosen) => {
         const result = await project.run((store) => store.createSketch(title, chosen));
         if (result.ok) onroute(result.value.fileName);
         return result.ok;
       },
-      { folders: project.store.listFolders("sketches"), folder },
-    ).open();
+    });
   }
 
   onMount(() => {

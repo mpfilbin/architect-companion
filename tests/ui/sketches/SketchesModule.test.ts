@@ -32,7 +32,7 @@ async function setup(item: string | null, files: Record<string, string> = SKETCH
   await project.reload();
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
-  return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }, realUiPorts(env)) };
+  return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }, realUiPorts(env, host.plugin as never)) };
 }
 
 const folder = (target: HTMLElement, name: string) => target.querySelector<HTMLElement>(`.ac-folder[aria-label='${name}']`);

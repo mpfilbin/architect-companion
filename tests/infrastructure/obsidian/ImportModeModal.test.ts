@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, modals, resetObsidianStandIn, settingNamed } from "obsidian";
-import { chooseImportMode } from "../../../src/ui/sketches/ImportModeModal";
+import { chooseImportMode } from "../../../src/infrastructure/obsidian/ImportModeModal";
 
 beforeEach(() => resetObsidianStandIn());
 

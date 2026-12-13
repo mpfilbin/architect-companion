@@ -1,23 +1,25 @@
 <script lang="ts">
-  import { Notice } from "obsidian";
-  import { mount, onDestroy, onMount, unmount } from "svelte";
+  import { getAllContexts, mount, onDestroy, onMount, unmount } from "svelte";
   import { errorText } from "../../domain/errors";
   import type { SketchDoc } from "../../domain/sketches";
+  import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
+  import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";
+  import { useDialogs, useNotifier, useSettings } from "../ports";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal, confirmAction } from "../modals/ConfirmModal";
-  import { saveOutsideVault, type ExportDestination } from "../modals/export-destination";
-  import { ExportFormatModal } from "../modals/ExportFormatModal";
+  import { saveOutsideVault } from "../modals/export-destination";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
-  import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import { SKETCH_REPLACE_MESSAGE, SketchEditorModel } from "./sketch-editor";
   import SketchHost from "./SketchHost.svelte";
   import StencilPanel from "./StencilPanel.svelte";
 
-  type SketchFormat = "svg" | "png" | "png-transparent";
-
   let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: SketchDoc; onclose: () => void } = $props();
+
+  const dialogs = useDialogs();
+  const notifier = useNotifier();
+  const settings = useSettings();
+  const contexts = getAllContexts();
 
   let island = $state.raw<SketchIsland | null>(null);
   let hasSelection = $state(false);
@@ -29,23 +31,24 @@
     onclose,
     guard: host.guard,
     onreload: (snapshot) => island?.update({ snapshot }),
-    confirmReplace: () => confirmAction(host.app, { title: "Replace this sketch?", message: SKETCH_REPLACE_MESSAGE, confirmText: "Replace" }),
+    confirmReplace: () => dialogs.confirm({ title: "Replace this sketch?", message: SKETCH_REPLACE_MESSAGE, confirmText: "Replace" }),
+    notify: (message) => notifier.notify(message),
   });
   const { conflict, problem, blocked } = model;
 
   onMount(() => model.start());
   onDestroy(() => model.stop());
 
-  const SUFFIX: Record<SketchFormat, string> = { svg: ".svg", png: ".png", "png-transparent": ".transparent.png" };
+  const SUFFIX: Record<DiagramExportFormat, string> = { svg: ".svg", png: ".png", "png-transparent": ".transparent.png" };
 
   const saveOutside = resolveSaveOutside();
 
-  async function exportAs(format: SketchFormat, destination: ExportDestination): Promise<boolean> {
+  async function exportAs(format: DiagramExportFormat, destination: ExportDestination): Promise<boolean> {
     if (!island) return false;
     const relative = `sketches/exports/${doc.fileName}${SUFFIX[format]}`;
     const outside = destination === "outside" && saveOutside !== null;
     if (!outside && project.store.exportExists(relative)) {
-      const replace = await confirmAction(host.app, { title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
+      const replace = await dialogs.confirm({ title: "Replace the existing export?", message: `${relative} already exists.`, confirmText: "Replace" });
       if (!replace) return false;
     }
     let data: string | ArrayBuffer | null;
@@ -53,16 +56,16 @@
       data = format === "svg" ? await island.exportSvg() : await island.exportPng(format === "png-transparent");
     } catch (error) {
       // tldraw can fail on a very large drawing or a missing font; say so, and keep the dialog open to try again.
-      new Notice(`Could not export the sketch: ${errorText(error)}`);
+      notifier.notify(`Could not export the sketch: ${errorText(error)}`);
       return false;
     }
     if (data === null) {
-      new Notice("Draw something before exporting.");
+      notifier.notify("Draw something before exporting.");
       return false;
     }
     if (outside) return saveOutsideVault(saveOutside, { name: relative, data });
     const result = await project.run((store) => store.writeExport(relative, data));
-    if (result.ok) new Notice("Sketch exported");
+    if (result.ok) notifier.notify("Sketch exported");
     return result.ok;
   }
 
@@ -70,8 +73,8 @@
   function mountStencilPanel(target: HTMLElement): () => void {
     const panel = mount(StencilPanel, {
       target,
+      context: contexts,
       props: {
-        app: host.app,
         store: host.plugin.stencils,
         get island() {
           return island;
@@ -101,7 +104,7 @@
     if (typeof reference !== "object" || reference === null) return;
     const { group, id } = reference as { group?: unknown; id?: unknown };
     const found = (await host.plugin.stencils.groups()).find((entry) => entry.name === group)?.items.find((entry) => entry.id === id);
-    if (found && !(await placeStencil(island, found, { x: event.clientX, y: event.clientY }))) new Notice("Could not place that stencil.");
+    if (found && !(await placeStencil(island, found, { x: event.clientX, y: event.clientY }))) notifier.notify("Could not place that stencil.");
   }
 
   function allowStencilDrop(event: DragEvent): void {
@@ -112,25 +115,12 @@
   }
 
   function openExport(): void {
-    new ExportFormatModal<SketchFormat>(host.app, {
-      title: "Export sketch",
-      help: "sketch.format",
-      formats: [
-        { id: "svg", label: "SVG (vector)" },
-        { id: "png", label: "PNG (white background)" },
-        { id: "png-transparent", label: "PNG (transparent)" },
-      ],
-      saveOutside: saveOutside !== null,
-      onsubmit: exportAs,
-    }).open();
+    dialogs.exportSketch({ saveOutside: saveOutside !== null, onsubmit: exportAs });
   }
 
-  function confirmDelete(): void {
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this sketch?", message: "The sketch file will be removed from the project folder.", confirmText: "Delete" },
-      () => void model.remove(),
-    ).open();
+  async function confirmDelete(): Promise<void> {
+    const confirmed = await dialogs.confirm({ title: "Delete this sketch?", message: "The sketch file will be removed from the project folder.", confirmText: "Delete" });
+    if (confirmed) await model.remove();
   }
 </script>
 
@@ -163,7 +153,7 @@
   <div class="ac-sketch-canvas" ondragovercapture={allowStencilDrop} ondropcapture={dropStencil} role="presentation">
     <SketchHost
       snapshot={doc.snapshot}
-      licenseKey={host.plugin.settings.tldrawLicenseKey}
+      licenseKey={settings.settings.tldrawLicenseKey}
       onchange={(snapshot) => model.changed(snapshot)}
       onloaderror={() => model.loadFailed()}
       onready={(ready) => (island = ready)}

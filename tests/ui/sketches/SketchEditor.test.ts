@@ -62,7 +62,7 @@ async function setup(initial = "{}\n", options: { licenseKey?: string; save?: ((
   const stencils = new StencilStore(new InMemoryFileSystem(), () => "Stencils");
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: options.licenseKey ?? "" }, stencils }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
-  const target = render(SketchEditor, { host, project, doc, onclose }, realUiPorts(env));
+  const target = render(SketchEditor, { host, project, doc, onclose }, realUiPorts(env, host.plugin as never));
   return { env, target, onclose, project, stencils, island, props: mocked.props as IslandProps };
 }
 

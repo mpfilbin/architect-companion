@@ -1,8 +1,8 @@
 import { Setting, type App } from "obsidian";
-import { FormModal } from "../modals/FormModal";
-import { markRequired } from "../components/required";
-import { addFolderField } from "../components/folder-field";
-import { fieldHelp } from "../components/help";
+import { FormModal } from "../../ui/modals/FormModal";
+import { markRequired } from "../../ui/components/required";
+import { addFolderField } from "../../ui/components/folder-field";
+import { fieldHelp } from "../../ui/components/help";
 
 export class NewSketchModal extends FormModal {
   private title = "";

@@ -17,10 +17,10 @@ import { NewNoteModal } from "../../../src/infrastructure/obsidian/NewNoteModal"
 import { AddCharacteristicModal } from "../../../src/infrastructure/obsidian/AddCharacteristicModal";
 import { ExportReportModal } from "../../../src/infrastructure/obsidian/ExportReportModal";
 import { TransitionModal } from "../../../src/infrastructure/obsidian/TransitionModal";
-import { chooseImportMode } from "../../../src/ui/sketches/ImportModeModal";
-import { NewSketchModal } from "../../../src/ui/sketches/NewSketchModal";
-import { StencilGroupModal } from "../../../src/ui/sketches/StencilGroupModal";
-import { StencilNameModal } from "../../../src/ui/sketches/StencilNameModal";
+import { chooseImportMode } from "../../../src/infrastructure/obsidian/ImportModeModal";
+import { NewSketchModal } from "../../../src/infrastructure/obsidian/NewSketchModal";
+import { StencilGroupModal } from "../../../src/infrastructure/obsidian/StencilGroupModal";
+import { StencilNameModal } from "../../../src/infrastructure/obsidian/StencilNameModal";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 import { projectMaker } from "../../support/projects";
 import { makeApp } from "../../support/vault";
