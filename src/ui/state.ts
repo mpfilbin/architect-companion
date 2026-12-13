@@ -29,7 +29,7 @@ export class ProjectState {
    */
   constructor(
     readonly store: ProjectStore,
-    private readonly notifier: Notifier,
+    readonly notifier: Notifier,
     private readonly reader: ProjectReader = store,
   ) {}
 

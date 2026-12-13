@@ -1,4 +1,3 @@
-import { Notice } from "obsidian";
 import { derived, get, writable, type Readable, type Writable } from "svelte/store";
 import type { ProjectStore } from "../../storage/ProjectStore";
 import type { NavigationGuard } from "../navigation-guard";
@@ -83,10 +82,10 @@ export class ItemEditor<T> {
       if (result.kind === "gone" && view.problems.length > 0) {
         // A data file that could not be read is not a deleted item: its content is on disk, and the edits are the
         // user's only copy. Keep the form; the file shows again once it is fixed.
-        if (!this.toldUnreadable) new Notice("A data file could not be read, so this item is not shown. Your edits are kept.");
+        if (!this.toldUnreadable) this.options.project.notifier.notify("A data file could not be read, so this item is not shown. Your edits are kept.");
         this.toldUnreadable = true;
       } else if (result.kind === "gone") {
-        new Notice(this.options.goneMessage);
+        this.options.project.notifier.notify(this.options.goneMessage);
         this.close();
       } else if (result.kind === "replace") {
         this.setFromDisk(result.value);
@@ -143,7 +142,7 @@ export class ItemEditor<T> {
         return value;
       });
       if (!result.ok) return undefined;
-      new Notice(savedMessage);
+      this.options.project.notifier.notify(savedMessage);
       return result.value;
     } finally {
       this.saving.set(false);

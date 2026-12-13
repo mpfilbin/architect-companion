@@ -1,5 +1,6 @@
 // tests/ui/WorkspaceView.test.ts
 // @vitest-environment jsdom
+import { StubDialogs } from "../support/doubles/StubDialogs";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
@@ -24,6 +25,7 @@ function plugin(env: { ports: any; notifier: any }) {
     openProject: vi.fn(async () => {}),
     findProjects: vi.fn(async () => []),
     notifier: env.notifier,
+    dialogs: new StubDialogs(),
     acquireStore: (path: string) => registry.acquire(path),
     releaseStore: (store: any) => registry.release(store),
     registry,
