@@ -1,6 +1,5 @@
 <script lang="ts">
   import FieldLabel from "../components/FieldLabel.svelte";
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { warningsFor } from "../../domain/risk-rules";
@@ -11,7 +10,7 @@
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
+  import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
   import ImpactBadge from "./ImpactBadge.svelte";
 
@@ -26,6 +25,8 @@
   const opts = <T extends string>(list: { id: T; label: string; detail?: string }[]) =>
     list.map((entry) => ({ id: entry.id, label: entry.label, detail: entry.detail }));
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
   // svelte-ignore state_referenced_locally -- the editor is remounted per item via {#key}
   const current = project.current;
   // svelte-ignore state_referenced_locally -- one-time read at mount
@@ -50,7 +51,7 @@
   onMount(() => {
     // svelte-ignore state_referenced_locally -- checked once at mount
     if (id && !initial) {
-      new Notice("That risk no longer exists");
+      notifier.notify("That risk no longer exists");
       editor.close();
       return;
     }
@@ -64,14 +65,11 @@
     if (saved && wasNew) onsaved(saved.id);
   }
 
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     const target = get(editor.loaded);
     if (!target) return;
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this risk?", message: `${target.id} will be removed from the risk register.`, confirmText: "Delete" },
-      () => void editor.remove((store, loaded) => store.deleteRisk(loaded.id)),
-    ).open();
+    const confirmed = await dialogs.confirm({ title: "Delete this risk?", message: `${target.id} will be removed from the risk register.`, confirmText: "Delete" });
+    if (confirmed) void editor.remove((store, loaded) => store.deleteRisk(loaded.id));
   }
 </script>
 
