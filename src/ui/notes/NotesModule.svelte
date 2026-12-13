@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useDialogs } from "../ports";
   import { onMount } from "svelte";
   import { accepts } from "../components/required";
   import { isUnder } from "../../domain/folders";
@@ -6,7 +7,6 @@
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
-  import { MoveItemModal } from "../modals/MoveItemModal";
   import { LinkNoteModal } from "./LinkNoteModal";
   import { NewNoteModal } from "./NewNoteModal";
   import NotePreview from "./NotePreview.svelte";
@@ -21,6 +21,7 @@
   }: { host: WorkspaceHost; project: ProjectState; item: string | null; tab: string | null; onroute: (item: string | null, tab: string | null) => void } =
     $props();
 
+  const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let notes = $state<NoteInfo[]>([]);
@@ -59,7 +60,7 @@
   const under = (path: string): string => path.slice(prefix.length);
   const vaultPath = (name: string): string => prefix + name;
   const opening = () => ({
-    host,
+    ui,
     project,
     active: () => (item !== null && item.startsWith(prefix) ? under(item) : null),
     setMoving: (name: string | null) => (moving = name === null ? null : vaultPath(name)),
@@ -93,7 +94,7 @@
   }
 
   function moveNoteTo(name: string): void {
-    new MoveItemModal(host.app, { title: "Move note", fileName: name, folders, onsubmit: (folder) => move(name, folder) }).open();
+    ui.dialogs.moveItem({ title: "Move note", fileName: name, folders, onsubmit: (folder) => move(name, folder) });
   }
 
   function deleteNote(name: string): void {
@@ -153,7 +154,7 @@
     active={item}
     onopen={(key) => onroute(key, null)}
     onnew={openNew}
-    onnewfolder={(parent) => openNewFolder(host, project, "notes", parent)}
+    onnewfolder={(parent) => openNewFolder(ui.dialogs, project, "notes", parent)}
     onlink={() => void openLink()}
     onrenamefolder={renameFolder}
     onrenameitem={renameNote}
@@ -161,7 +162,6 @@
     ondeletefolder={deleteNoteFolder}
     onmove={move}
     onreport={(path, include) => void project.run((store) => store.setInReport(path, include))}
-    app={host.app}
   />
   <div class="ac-note-main">
     {#if selected && selected.path !== moving}

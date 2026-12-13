@@ -1,3 +1,4 @@
+import { ObsidianContextMenus } from "../../src/infrastructure/obsidian/ObsidianContextMenus";
 import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
 import { ObsidianFileOpener } from "../../src/infrastructure/obsidian/ObsidianFileOpener";
 import { uiPortsContext } from "../../src/ui/ports";
@@ -8,5 +9,5 @@ import type { makeApp } from "./vault";
  * through the screen that opens it. A test of a screen alone uses `StubDialogs` instead.
  */
 export function realUiPorts(env: ReturnType<typeof makeApp>): Map<unknown, unknown> {
-  return uiPortsContext({ notifier: env.notifier, dialogs: new ObsidianDialogs(env.app), files: new ObsidianFileOpener(env.app) });
+  return uiPortsContext({ notifier: env.notifier, dialogs: new ObsidianDialogs(env.app), files: new ObsidianFileOpener(env.app), menus: new ObsidianContextMenus() });
 }

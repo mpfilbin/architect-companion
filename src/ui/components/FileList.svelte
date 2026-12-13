@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { Menu, type App } from "obsidian";
   import { untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
-  import { MoveItemModal } from "../modals/MoveItemModal";
+  import { useContextMenus, useDialogs } from "../ports";
   import Icon from "./Icon.svelte";
+
+  const menus = useContextMenus();
+  const dialogs = useDialogs();
 
   type Item = { fileName: string; title: string; detail?: string; badge?: string; /** In the report: the icon wears a green check. */ included?: boolean };
 
@@ -27,7 +29,6 @@
     ondeletefolder,
     onmove,
     onreport,
-    app,
     forceOpen = false,
     actions,
     toolbar,
@@ -62,7 +63,6 @@
     /** Putting an item in the report, or taking it out; right-click an item for this. The list shows which are in. */
     onreport?: (fileName: string, include: boolean) => void;
     /** With `onmove`, gives each item a "Move to…" entry in its menu: moving without dragging, for the keyboard. */
-    app?: App;
     /** Shows every folder open, whatever was closed: for a list narrowed by a search. */
     forceOpen?: boolean;
     /** Extra icon buttons in the header, before the collapse button. */
@@ -96,15 +96,7 @@
     if (available.length === 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const menu = new Menu();
-    for (const entry of available) {
-      menu.addItem((item) => {
-        item.setTitle(entry.label).setIcon(entry.icon);
-        if (entry.warning) item.setWarning(true);
-        item.onClick(() => entry.run?.());
-      });
-    }
-    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+    menus.show({ x: event.clientX, y: event.clientY }, available);
   }
 
   function itemMenu(event: MouseEvent, fileName: string, included: boolean): void {
@@ -115,13 +107,13 @@
         run: () => onreport(fileName, !included),
       },
       { label: "Rename…", icon: "pencil", run: onrenameitem && (() => onrenameitem(fileName)) },
-      { label: "Move to…", icon: "folder-input", run: app && onmove && folders.length > 0 ? () => moveTo(app, fileName) : undefined },
+      { label: "Move to…", icon: "folder-input", run: onmove && folders.length > 0 ? () => moveTo(fileName) : undefined },
       { label: `Delete ${noun}…`, icon: "trash-2", warning: true, run: ondeleteitem && (() => ondeleteitem(fileName)) },
     ]);
   }
 
-  function moveTo(host: App, fileName: string): void {
-    new MoveItemModal(host, {
+  function moveTo(fileName: string): void {
+    dialogs.moveItem({
       title: `Move ${noun}`,
       fileName,
       folders,
@@ -129,7 +121,7 @@
         revealFolder(closed, folder);
         onmove?.(fileName, folder);
       },
-    }).open();
+    });
   }
 
   function folderMenu(event: MouseEvent, folder: string): void {

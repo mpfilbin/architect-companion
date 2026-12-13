@@ -1,30 +1,32 @@
 import { tick } from "svelte";
 import { baseName, folderLabel, folderOf, isUnder, renamedPath, revealFolder } from "../../domain/folders";
 import type { FolderModule, ProjectStore } from "../../storage/ProjectStore";
-import type { WorkspaceHost } from "../host";
-import { confirmAction } from "../modals/ConfirmModal";
-import { NewFolderModal } from "../modals/NewFolderModal";
-import { RenameFolderModal } from "../modals/RenameFolderModal";
-import { RenameItemModal } from "../modals/RenameItemModal";
+import type { Dialogs } from "../../kernel/ports/Dialogs";
 import type { ProjectState } from "../state";
 
+/** What the folder actions need from the screen showing them: the dialogs, and asking before leaving an unsaved editor. */
+export interface FolderUi {
+  dialogs: Dialogs;
+  /** Asks, if an editor holds something it can't save, whether to leave it. */
+  confirmLeave: () => Promise<boolean>;
+}
+
 /** The New folder dialog, inside `parent` to begin with ("" for the top level). The folder it goes in is opened. */
-export function openNewFolder(host: WorkspaceHost, project: ProjectState, module: FolderModule, parent = ""): void {
-  new NewFolderModal(
-    host.app,
-    project.store.listFolders(module),
-    async (chosen, name) => {
+export function openNewFolder(dialogs: Dialogs, project: ProjectState, module: FolderModule, parent = ""): void {
+  dialogs.newFolder({
+    folders: project.store.listFolders(module),
+    parent,
+    exportsReserved: module !== "notes",
+    onsubmit: async (chosen, name) => {
       const result = await project.run((store) => store.createFolder(module, chosen, name));
       if (result.ok) revealFolder(project.closedFolders[module], chosen);
       return result.ok;
     },
-    module !== "notes",
-    parent,
-  ).open();
+  });
 }
 
 export interface MoveRequest {
-  host: WorkspaceHost;
+  ui: FolderUi;
   project: ProjectState;
   fileName: string;
   folder: string;
@@ -43,12 +45,12 @@ export interface MoveRequest {
  * routed to the new path.
  */
 export async function moveToFolder(request: MoveRequest): Promise<void> {
-  const { host, project, fileName, folder } = request;
+  const { ui, project, fileName, folder } = request;
   if (folderOf(fileName) === folder) return;
   const open = request.active() === fileName;
   if (open) {
     // Only asks when the editor holds something it can't save, such as an unresolved disk conflict.
-    if (!(await host.confirmLeave())) return;
+    if (!(await ui.confirmLeave())) return;
     request.setMoving(fileName);
     await tick();
   }
@@ -60,7 +62,7 @@ export async function moveToFolder(request: MoveRequest): Promise<void> {
 }
 
 export interface RenameFolderRequest {
-  host: WorkspaceHost;
+  ui: FolderUi;
   project: ProjectState;
   module: FolderModule;
   folder: string;
@@ -77,13 +79,13 @@ export interface RenameFolderRequest {
  * module is routed to the item's new path. Folders shown closed stay closed under their new names.
  */
 export function openRenameFolder(request: RenameFolderRequest): void {
-  const { host, project, module, folder } = request;
-  new RenameFolderModal(host.app, folder, async (name) => {
+  const { ui, project, module, folder } = request;
+  ui.dialogs.renameFolder({ folder, exportsReserved: module !== "notes", onsubmit: async (name) => {
     if (name.trim() === baseName(folder)) return true;
     const openItem = request.active();
     const inside = openItem !== null && renamedPath(openItem, folder, "") !== openItem;
     if (inside) {
-      if (!(await host.confirmLeave())) return false;
+      if (!(await ui.confirmLeave())) return false;
       request.setMoving(openItem);
       await tick();
     }
@@ -103,7 +105,7 @@ export function openRenameFolder(request: RenameFolderRequest): void {
       else request.setMoving(null);
     }
     return result.ok;
-  }, module !== "notes").open();
+  } });
 }
 
 /** What a module's items are called. */
@@ -111,7 +113,7 @@ export type ItemNoun = "diagram" | "sketch" | "note";
 
 /** What renaming or deleting an item or a folder needs to know about the module showing it. */
 interface OpenItemRequest {
-  host: WorkspaceHost;
+  ui: FolderUi;
   project: ProjectState;
   /** The item the module has open now. */
   active: () => string | null;
@@ -128,7 +130,7 @@ interface OpenItemRequest {
 async function releaseOpenItem(request: OpenItemRequest, affected: (path: string) => boolean, ask: boolean): Promise<string | null | false> {
   const openItem = request.active();
   const inside = openItem !== null && affected(openItem);
-  if (inside && ask && !(await request.host.confirmLeave())) return false;
+  if (inside && ask && !(await request.ui.confirmLeave())) return false;
   if (inside) {
     request.setMoving(openItem);
     await tick();
@@ -149,8 +151,8 @@ export interface RenameItemRequest extends OpenItemRequest {
 
 /** Asks for a new name for a diagram or sketch and renames it. The open one stays open, routed to its new path. */
 export function openRenameItem(request: RenameItemRequest): void {
-  const { host, project, fileName } = request;
-  new RenameItemModal(host.app, request.noun, request.title, async (title) => {
+  const { ui, project, fileName } = request;
+  ui.dialogs.renameItem({ noun: request.noun, title: request.title, isValid: request.isValid, onsubmit: async (title) => {
     // Nothing to do, and the open editor is left alone.
     if (title.trim() === request.title.trim()) return true;
     const open = await releaseOpenItem(request, (path) => path === fileName, true);
@@ -161,7 +163,7 @@ export function openRenameItem(request: RenameItemRequest): void {
       else request.setMoving(null);
     }
     return result.ok;
-  }, request.isValid).open();
+  } });
 }
 
 export interface DeleteItemRequest extends OpenItemRequest {
@@ -173,8 +175,8 @@ export interface DeleteItemRequest extends OpenItemRequest {
 
 /** Asks, then deletes a diagram or sketch. If it is open, the module goes back to its list. */
 export async function deleteItem(request: DeleteItemRequest): Promise<void> {
-  const { host, project, noun, fileName } = request;
-  const sure = await confirmAction(host.app, {
+  const { ui, project, noun, fileName } = request;
+  const sure = await ui.dialogs.confirm({
     title: `Delete this ${noun}?`,
     message: `"${request.title}" will be removed from the project folder.`,
     confirmText: "Delete",
@@ -197,13 +199,13 @@ export interface DeleteFolderRequest extends OpenItemRequest {
 
 /** Asks, then deletes a folder with everything in it. If the open item is inside, the module goes back to its list. */
 export async function deleteFolder(request: DeleteFolderRequest): Promise<void> {
-  const { host, project, module, folder, noun, count } = request;
+  const { ui, project, module, folder, noun, count } = request;
   const plural = `${noun}${noun === "sketch" ? "es" : "s"}`;
   // The folder goes with everything in it, not only what the list shows.
   const others = Math.max(0, project.store.folderFileCount(module, folder) - count);
   const parts = [count > 0 ? `${count} ${count === 1 ? noun : plural}` : "", others > 0 ? `${others} other file${others === 1 ? "" : "s"}` : ""].filter(Boolean);
   const what = parts.length === 0 ? "It is empty." : `Its ${parts.join(" and ")}, and any folders inside it, will be deleted too.`;
-  const sure = await confirmAction(host.app, {
+  const sure = await ui.dialogs.confirm({
     title: `Delete ${folderLabel(folder)}?`,
     message: `The folder will be removed from the project folder. ${what}`,
     confirmText: "Delete",

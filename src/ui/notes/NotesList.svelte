@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Menu, type App } from "obsidian";
   import type { SvelteSet } from "svelte/reactivity";
   import { folderOf } from "../../domain/folders";
   import { filterNotes, type MissingNote, type NoteInfo } from "../../domain/notes";
   import FileList from "../components/FileList.svelte";
   import Icon from "../components/Icon.svelte";
+  import { useContextMenus } from "../ports";
 
   let {
     notes,
@@ -23,7 +23,6 @@
     ondeletefolder,
     onmove,
     onreport,
-    app,
   }: {
     notes: NoteInfo[];
     missing: MissingNote[];
@@ -47,8 +46,8 @@
     onmove: (fileName: string, folder: string) => void;
     /** Putting a note in the report or taking it out, given its vault path. */
     onreport: (path: string, include: boolean) => void;
-    app?: App;
   } = $props();
+  const menus = useContextMenus();
   let query = $state("");
   let searching = $derived(query.trim() !== "");
   let project = $derived(filterNotes(notes.filter((n) => n.source === "project"), query));
@@ -61,14 +60,13 @@
   function linkedMenu(event: MouseEvent, note: NoteInfo): void {
     event.preventDefault();
     event.stopPropagation();
-    const menu = new Menu();
-    menu.addItem((entry) =>
-      entry
-        .setTitle(note.inReport ? "Remove from report" : "Include in report")
-        .setIcon(note.inReport ? "file-minus" : "file-check")
-        .onClick(() => onreport(note.path, !note.inReport)),
-    );
-    menu.showAtPosition({ x: event.clientX, y: event.clientY });
+    menus.show({ x: event.clientX, y: event.clientY }, [
+      {
+        label: note.inReport ? "Remove from report" : "Include in report",
+        icon: note.inReport ? "file-minus" : "file-check",
+        run: () => onreport(note.path, !note.inReport),
+      },
+    ]);
   }
   /** While searching, only the folders that hold a match. */
   let shown = $derived.by(() => {
@@ -134,7 +132,6 @@
   {ondeletefolder}
   {onmove}
   onreport={(fileName, include) => onreport(prefix + fileName, include)}
-  {app}
   actions={linkButton}
   toolbar={search}
   footer={others}

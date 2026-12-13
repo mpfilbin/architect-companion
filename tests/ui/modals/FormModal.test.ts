@@ -11,7 +11,7 @@ import { EditDetailsModal } from "../../../src/ui/modals/EditDetailsModal";
 import { ExportFormatModal } from "../../../src/ui/modals/ExportFormatModal";
 import { FormModal } from "../../../src/ui/modals/FormModal";
 import { InitProjectModal } from "../../../src/ui/modals/InitProjectModal";
-import { NewFolderModal } from "../../../src/ui/modals/NewFolderModal";
+import { NewFolderModal } from "../../../src/infrastructure/obsidian/NewFolderModal";
 import { NewProjectModal } from "../../../src/ui/modals/NewProjectModal";
 import { NewNoteModal } from "../../../src/ui/notes/NewNoteModal";
 import { AddCharacteristicModal } from "../../../src/infrastructure/obsidian/AddCharacteristicModal";

@@ -1,5 +1,14 @@
 import type { CharacteristicDef } from "../../../src/domain/catalog";
-import type { BlockDialogOptions, ConfirmOptions, Dialogs, TransitionDialogOptions } from "../../../src/kernel/ports/Dialogs";
+import type {
+  BlockDialogOptions,
+  ConfirmOptions,
+  Dialogs,
+  MoveItemDialogOptions,
+  NewFolderDialogOptions,
+  RenameFolderDialogOptions,
+  RenameItemDialogOptions,
+  TransitionDialogOptions,
+} from "../../../src/kernel/ports/Dialogs";
 
 /** A `Dialogs` that answers as the test says, and keeps what it was asked. */
 export class StubDialogs implements Dialogs {
@@ -28,6 +37,28 @@ export class StubDialogs implements Dialogs {
 
   editBlock(options: BlockDialogOptions): void {
     this.blockForms.push(options);
+  }
+
+  /** The folder dialogs opened so far; a test calls `onsubmit` on one as the user pressing its button. */
+  readonly moveForms: MoveItemDialogOptions[] = [];
+  readonly newFolderForms: NewFolderDialogOptions[] = [];
+  readonly renameFolderForms: RenameFolderDialogOptions[] = [];
+  readonly renameItemForms: RenameItemDialogOptions[] = [];
+
+  moveItem(options: MoveItemDialogOptions): void {
+    this.moveForms.push(options);
+  }
+
+  newFolder(options: NewFolderDialogOptions): void {
+    this.newFolderForms.push(options);
+  }
+
+  renameFolder(options: RenameFolderDialogOptions): void {
+    this.renameFolderForms.push(options);
+  }
+
+  renameItem(options: RenameItemDialogOptions): void {
+    this.renameItemForms.push(options);
   }
 
   async confirm(options: ConfirmOptions): Promise<boolean> {
