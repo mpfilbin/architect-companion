@@ -153,6 +153,14 @@ describe("Zooming a Mermaid diagram", () => {
       expect(transform()).toBe("");
     });
 
+    it("pans with a plain wheel or a swipe once zoomed", () => {
+      const { wheel, button, transform } = setup();
+      button("in").click();
+      flushSync();
+      expect(wheel({ deltaX: 30, deltaY: -10 }).defaultPrevented).toBe(true);
+      expect(transform()).toBe("translate(-155px, 22.5px) scale(1.5)");
+    });
+
     it("zooms with a control-wheel, and leaves a plain wheel to scroll", () => {
       const { wheel, transform } = setup();
       expect(wheel({ deltaY: -10 }).defaultPrevented).toBe(false);

@@ -97,7 +97,13 @@
   }
 
   function onwheel(event: WheelEvent): void {
-    if (!event.ctrlKey && !event.metaKey) return;
+    // Zoomed in, a plain wheel or a trackpad swipe pans; fitted, it is left to scroll the page.
+    if (!event.ctrlKey && !event.metaKey) {
+      if (!view) return;
+      event.preventDefault();
+      move(-event.deltaX, -event.deltaY);
+      return;
+    }
     event.preventDefault();
     zoom(2 ** (Math.min(Math.max(-event.deltaY, -24), 24) * 0.02), pointAt(event));
   }
