@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { blankChangeRequest } from "../../../src/domain/change-requests";
 import { blankReview } from "../../../src/domain/reviews";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
@@ -9,7 +9,10 @@ import GovernanceModule from "../../../src/ui/governance/GovernanceModule.svelte
 import ChangeEditor from "../../../src/ui/governance/ChangeEditor.svelte";
 import ReviewEditor from "../../../src/ui/governance/ReviewEditor.svelte";
 import { navigationContext } from "../../../src/ui/navigation";
+import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
+import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
+import { StubDialogs } from "../../support/doubles/StubDialogs";
 import { expectFieldsHelped } from "../../support/field-help";
 import { click, render } from "../../support/svelte";
 import { makeApp, seedProject } from "../../support/vault";
@@ -29,12 +32,15 @@ async function project(items: unknown[], changes: unknown[] = []) {
   await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Accept the old queue"\n---\n');
   await env.vault.seed("P/roadmap/roadmap.json", JSON.stringify({ transitions: [], workPackages: [{ id: "WP-001", name: "Split orders", status: "done" }] }));
   await env.vault.seed("P/architecture/system.json", JSON.stringify({ primaryStyleId: "", integrationPattern: "", blocks: [{ id: "b1", name: "Orders", kind: "Service" }] }));
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
+  const notifier = new RecordingNotifier();
+  const dialogs = new StubDialogs();
+  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
   await state.reload();
   const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
   const saved = () => JSON.parse(env.vault.text(FILE)!).items;
   const savedChanges = () => JSON.parse(env.vault.text(CHANGES)!).items;
-  return { env, state, host, saved, savedChanges };
+  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
+  return { env, state, host, saved, savedChanges, notifier, dialogs, context };
 }
 
 /** A form's helpers: type into a field, choose in a select, and find Save. */
@@ -59,14 +65,14 @@ function formHelpers(target: HTMLElement) {
 async function editor(id: string, items: unknown[] = [existing], navigate = vi.fn()) {
   const env = await project(items);
   const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
-  const target = render(ReviewEditor, props, navigationContext(navigate));
+  const target = render(ReviewEditor, props, env.context(navigationContext(navigate)));
   return { ...env, props, target, ...formHelpers(target), navigate };
 }
 
 async function module(tab: string | null, items: unknown[] = [], changes: unknown[] = [], item: string | null = null) {
   const env = await project(items, changes);
   const onroute = vi.fn();
-  const target = render(GovernanceModule, { host: env.host, project: env.state, item, tab, onroute });
+  const target = render(GovernanceModule, { host: env.host, project: env.state, item, tab, onroute }, env.context());
   return { ...env, onroute, target };
 }
 const invalid = (el: Element) => [el.classList.contains("ac-invalid"), el.getAttribute("aria-invalid")];
@@ -167,8 +173,7 @@ describe("The review editor", () => {
       });
 
       it("says it was saved", async () => {
-        await saved();
-        expect(notices).toContain("Review saved");
+        expect((await saved()).notifier.messages).toContain("Review saved");
       });
     });
   });
@@ -398,14 +403,30 @@ describe("The review editor", () => {
     };
 
     it("asks first", async () => {
-      await asked();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this review?");
+      expect((await asked()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this review?", confirmText: "Delete" });
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const world = await editor("REV-001");
+        world.dialogs.confirmAnswer = false;
+        click(world.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+        await vi.waitFor(() => expect(world.dialogs.confirmations).toHaveLength(1));
+        return world;
+      };
+
+      it("keeps it", async () => {
+        expect((await declined()).saved()).toHaveLength(1);
+      });
+
+      it("keeps the editor open", async () => {
+        expect((await declined()).props.onclose).not.toHaveBeenCalled();
+      });
     });
 
     describe("and confirmed", () => {
       const deleted = async () => {
         const world = await asked();
-        await settingNamed("Delete").buttons[1].click();
         await vi.waitFor(() => expect(world.props.onclose).toHaveBeenCalled());
         return world;
       };
@@ -531,7 +552,7 @@ describe("The change request editor", () => {
   async function changeEditor(id: string, changes: unknown[] = [request], navigate = vi.fn()) {
     const env = await project([{ ...existing, name: "Payments split" }], changes);
     const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
-    const target = render(ChangeEditor, props, navigationContext(navigate));
+    const target = render(ChangeEditor, props, env.context(navigationContext(navigate)));
     return { ...env, props, target, ...formHelpers(target), navigate };
   }
 
@@ -562,8 +583,7 @@ describe("The change request editor", () => {
       });
 
       it("says it was saved", async () => {
-        await saved();
-        expect(notices).toContain("Change request saved");
+        expect((await saved()).notifier.messages).toContain("Change request saved");
       });
     });
   });
@@ -698,14 +718,30 @@ describe("The change request editor", () => {
     };
 
     it("asks first", async () => {
-      await asked();
-      expect(modals.at(-1)!.titleEl.textContent).toBe("Delete this change request?");
+      expect((await asked()).dialogs.confirmations[0]).toMatchObject({ title: "Delete this change request?", confirmText: "Delete" });
+    });
+
+    describe("and declined", () => {
+      const declined = async () => {
+        const world = await changeEditor("CHG-001");
+        world.dialogs.confirmAnswer = false;
+        click(world.target.querySelector<HTMLButtonElement>(".ac-delete")!);
+        await vi.waitFor(() => expect(world.dialogs.confirmations).toHaveLength(1));
+        return world;
+      };
+
+      it("keeps it", async () => {
+        expect((await declined()).savedChanges()).toHaveLength(1);
+      });
+
+      it("keeps the editor open", async () => {
+        expect((await declined()).props.onclose).not.toHaveBeenCalled();
+      });
     });
 
     describe("and confirmed", () => {
       const deleted = async () => {
         const world = await asked();
-        await settingNamed("Delete").buttons[1].click();
         await vi.waitFor(() => expect(world.props.onclose).toHaveBeenCalled());
         return world;
       };

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Notice } from "obsidian";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { CHANGE_ASSESSMENTS, CHANGE_STATUSES, blankChangeRequest, isUnassessed } from "../../domain/change-requests";
@@ -11,7 +10,7 @@
   import ToggleListField from "../components/ToggleListField.svelte";
   import { ItemEditor } from "../components/item-editor";
   import type { WorkspaceHost } from "../host";
-  import { ConfirmModal } from "../modals/ConfirmModal";
+  import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let {
@@ -22,6 +21,8 @@
     onsaved,
   }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void; onsaved: (id: string) => void } = $props();
 
+  const notifier = useNotifier();
+  const dialogs = useDialogs();
   // svelte-ignore state_referenced_locally -- the editor is remounted per item via {#key}
   const current = project.current;
   // svelte-ignore state_referenced_locally -- one-time read at mount; the editor is remounted per item
@@ -69,7 +70,7 @@
   onMount(() => {
     // svelte-ignore state_referenced_locally -- checked once at mount
     if (id && !initial) {
-      new Notice("That change request no longer exists");
+      notifier.notify("That change request no longer exists");
       editor.close();
       return;
     }
@@ -83,14 +84,11 @@
     if (saved && wasNew) onsaved(saved.id);
   }
 
-  function confirmDelete(): void {
+  async function confirmDelete(): Promise<void> {
     const target = get(editor.loaded);
     if (!target) return;
-    new ConfirmModal(
-      host.app,
-      { title: "Delete this change request?", message: `${target.id} will be removed from change-requests.json.`, confirmText: "Delete" },
-      () => void editor.remove((store, loaded) => store.deleteChangeRequest(loaded.id)),
-    ).open();
+    const confirmed = await dialogs.confirm({ title: "Delete this change request?", message: `${target.id} will be removed from change-requests.json.`, confirmText: "Delete" });
+    if (confirmed) void editor.remove((store, loaded) => store.deleteChangeRequest(loaded.id));
   }
 </script>
 
