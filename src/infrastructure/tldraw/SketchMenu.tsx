@@ -1,11 +1,8 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { SketchMenuActions } from "../../kernel/ports/SketchCanvas";
 import { DefaultMainMenu, DefaultMainMenuContent, TldrawUiMenuGroup, TldrawUiMenuItem } from "tldraw";
 
-/** What the sketch's menu does that tldraw does not: both open a dialog of the plugin's own. */
-export interface SketchMenuActions {
-  onExport(): void;
-  onDelete(): void;
-}
+export type { SketchMenuActions };
 
 export const SketchMenuContext = createContext<SketchMenuActions | null>(null);
 

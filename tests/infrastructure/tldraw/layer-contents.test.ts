@@ -13,7 +13,7 @@ import {
   type TLShapeId,
 } from "tldraw";
 import { BASE_LAYER_ID } from "../../../src/domain/sketch-layers";
-import { LayerController, layerVisibility } from "../../../src/ui/sketches/react/layer-controller";
+import { LayerController, layerVisibility } from "../../../src/infrastructure/tldraw/layer-controller";
 
 /** tldraw's own editor, so shape text, image names and hidden layers come from tldraw itself. */
 function setup() {

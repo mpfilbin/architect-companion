@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, onTestFinished } from "vitest";
 import { Editor, createShapeId, createTLStore, defaultBindingUtils, defaultShapeUtils, type TLShapeId } from "tldraw";
-import { LayerController } from "../../../src/ui/sketches/react/layer-controller";
+import { LayerController } from "../../../src/infrastructure/tldraw/layer-controller";
 
 /**
  * tldraw's own editor, not a stand-in: tldraw keeps an arrow just above the higher of the shapes it is bound to, and

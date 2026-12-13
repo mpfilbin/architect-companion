@@ -5,6 +5,8 @@ import type { ContextMenus } from "../kernel/ports/ContextMenus";
 import { ObsidianContextMenus } from "../infrastructure/obsidian/ObsidianContextMenus";
 import type { MarkdownPreview } from "../kernel/ports/MarkdownPreview";
 import { ObsidianMarkdownPreview } from "../infrastructure/obsidian/ObsidianMarkdownPreview";
+import type { SketchCanvases } from "../kernel/ports/SketchCanvas";
+import { TldrawSketchCanvases } from "../infrastructure/tldraw/TldrawSketchCanvases";
 import type { SourceEditors } from "../kernel/ports/SourceEditors";
 import { ObsidianSourceEditors } from "../infrastructure/obsidian/ObsidianSourceEditors";
 import type { FileOpener } from "../kernel/ports/FileOpener";
@@ -29,6 +31,7 @@ export interface Composition {
   menus: ContextMenus;
   markdown: MarkdownPreview;
   sourceEditors: SourceEditors;
+  sketchCanvases: SketchCanvases;
   settings: PluginSettings;
   navigator: WorkspaceNavigator;
   /** Kroki is on only when data.json says so and this device has confirmed that server (C-12). */
@@ -52,6 +55,7 @@ export function compose(app: App, dataFile: DataFile): Composition {
     menus: new ObsidianContextMenus(),
     markdown: new ObsidianMarkdownPreview(app),
     sourceEditors: new ObsidianSourceEditors(app),
+    sketchCanvases: new TldrawSketchCanvases(app),
     settings: pluginSettings,
     navigator: new ObsidianWorkspaceNavigator(app, notifier),
     kroki: new KrokiClient(() => ({ url: settings().kroki.url, enabled: settings().kroki.enabled && isKrokiHostTrusted(app, settings().kroki.url) })),

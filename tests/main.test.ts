@@ -14,7 +14,7 @@ import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
 
 // main.ts imports the tldraw island; tests never load real React or tldraw.
-vi.mock("../src/ui/sketches/react/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+vi.mock("../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
 
 const DEFAULT_DATA = { recentProjects: [], kroki: { enabled: false, url: "https://kroki.io" }, tldrawLicenseKey: "", collapsedTradeoffs: [], stencilFolder: "Stencils", diagramEditorLayout: "beside", diagramEditorSplit: { beside: 0.5, below: 0.5 } };
 const NO_PROJECT = "Open an Architect Companion project first";
@@ -197,7 +197,7 @@ describe("The Architect Companion plugin", () => {
   describe("Unloading", () => {
     it("unmounts every sketch island", async () => {
       const { plugin } = await load();
-      const { unmountAllSketches } = await import("../src/ui/sketches/react/mountSketch");
+      const { unmountAllSketches } = await import("../src/infrastructure/tldraw/mountSketch");
       plugin.onunload();
       expect(unmountAllSketches).toHaveBeenCalled();
     });

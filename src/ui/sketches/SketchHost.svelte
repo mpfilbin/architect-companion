@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { App, EventRef } from "obsidian";
   import { onDestroy, onMount } from "svelte";
-  import { mountSketch, type ColorScheme, type SketchIsland } from "./react/mountSketch";
+  import type { MountStencilPanel, SketchIsland, SketchMenuActions } from "../../kernel/ports/SketchCanvas";
+  import { useSketchCanvases } from "../ports";
 
   let {
-    app,
     snapshot,
     licenseKey = "",
     onchange,
@@ -15,7 +14,6 @@
     mountstencilpanel,
     menu,
   }: {
-    app: App;
     snapshot: unknown | null;
     /** The user's tldraw license key; read once, when the editor mounts. */
     licenseKey?: string;
@@ -27,30 +25,24 @@
     /** Called when tldraw hides the editor for want of a valid license key. */
     onlicenseblocked?: () => void;
     /** Fills the editor's stencil panel; without it the editor has no Stencils button. */
-    mountstencilpanel?: (el: HTMLElement) => () => void;
+    mountstencilpanel?: MountStencilPanel;
     /** What the editor's menu offers besides tldraw's own entries: Export and Delete. */
-    menu?: { onExport: () => void; onDelete: () => void };
+    menu?: SketchMenuActions;
   } = $props();
+
+  const canvases = useSketchCanvases();
 
   let el: HTMLDivElement | null = null;
   let island: SketchIsland | null = null;
-  let themeRef: EventRef | null = null;
-
-  function scheme(): ColorScheme {
-    return document.body.classList.contains("theme-dark") ? "dark" : "light";
-  }
 
   onMount(() => {
     if (!el) return;
     // svelte-ignore state_referenced_locally -- the snapshot and key are read once at mount; later reloads go through island.update
-    island = mountSketch(el, { snapshot, licenseKey, colorScheme: scheme(), onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel, menu, layers: true });
+    island = canvases.mount(el, { snapshot, licenseKey, onChange: onchange, onLoadError: onloaderror, onSelectionChange: (has) => onselectionchange?.(has), onLicenseBlocked: () => onlicenseblocked?.(), mountStencilPanel: mountstencilpanel, menu, layers: true });
     onready(island);
-    themeRef = app.workspace.on("css-change", () => island?.update({ colorScheme: scheme() }));
   });
 
   onDestroy(() => {
-    if (themeRef) app.workspace.offref(themeRef);
-    themeRef = null;
     island?.unmount();
     island = null;
   });

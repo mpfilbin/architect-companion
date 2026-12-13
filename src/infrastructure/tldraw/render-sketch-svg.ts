@@ -1,5 +1,6 @@
-import { SKETCH_PNG_PIXEL_RATIO } from "../../../domain/report";
-import { mountSketch, type SketchIsland } from "./mountSketch";
+import { SKETCH_PNG_PIXEL_RATIO } from "../../domain/report";
+import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
+import { mountSketch } from "./mountSketch";
 
 let queue: Promise<unknown> = Promise.resolve();
 

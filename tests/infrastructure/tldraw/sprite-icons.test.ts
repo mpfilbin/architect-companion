@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { splitSpriteIcons } from "../../../src/ui/sketches/react/sprite-icons";
+import { splitSpriteIcons } from "../../../src/infrastructure/tldraw/sprite-icons";
 
 const SPRITE =
   `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none">` +

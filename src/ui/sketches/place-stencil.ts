@@ -1,6 +1,6 @@
 import { base64Utf8 } from "../../domain/encoding";
 import type { StencilItem } from "../../domain/stencils";
-import type { SketchIsland } from "./react/mountSketch";
+import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
 
 /** The drag payload type: JSON `{ group, id }` naming a stencil. */
 export const STENCIL_DRAG_TYPE = "application/x-ac-stencil";

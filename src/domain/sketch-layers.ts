@@ -1,7 +1,7 @@
 /**
  * Layers in a sketch. tldraw has none, so a layer is a name that top-level shapes carry (`shape.meta.layerId`),
  * kept in an ordered list on the page record (`page.meta.layers`, bottom to top). These rules are plain data: the
- * editor glue in ui/sketches/react/layer-controller.ts applies them.
+ * editor glue in infrastructure/tldraw/layer-controller.ts applies them.
  */
 
 /** The layer every sketch has. A shape with no layer, or one that names a layer that is gone, is on it. */

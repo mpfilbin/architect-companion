@@ -17,9 +17,9 @@ vi.mock("../../src/services/report-export", async (importOriginal) => {
   exportNote.mockImplementation(actual.exportReportNote);
   return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote, buildReportPdf: buildPdf, buildPortableReport: buildPortable };
 });
-vi.mock("../../src/ui/sketches/react/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
+vi.mock("../../src/infrastructure/tldraw/render-sketch-svg", () => ({ renderSketchSvg: vi.fn(), renderSketchPng: vi.fn() }));
 
-import { renderSketchPng, renderSketchSvg } from "../../src/ui/sketches/react/render-sketch-svg";
+import { renderSketchPng, renderSketchSvg } from "../../src/infrastructure/tldraw/render-sketch-svg";
 
 beforeEach(() => resetObsidianStandIn());
 

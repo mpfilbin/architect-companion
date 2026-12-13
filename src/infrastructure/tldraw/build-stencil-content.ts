@@ -1,5 +1,5 @@
 import { b64Vecs, createBindingId, createShapeId, getIndices, toRichText, type Editor, type TLContent, type TLShape } from "tldraw";
-import type { ShapesSpec } from "../../../domain/excalidraw-shapes";
+import type { ShapesSpec } from "../../domain/excalidraw-shapes";
 
 const KNOWN_TYPES = new Set(["geo", "text", "arrow", "line", "draw", "group"]);
 

@@ -9,7 +9,7 @@ import { findProjects } from "./storage/discovery";
 import { ProjectStore } from "./storage/ProjectStore";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import { ObsidianReportExporter } from "./composition/ObsidianReportExporter";
-import { unmountAllSketches } from "./ui/sketches/react/mountSketch";
+import { unmountAllSketches } from "./infrastructure/tldraw/mountSketch";
 import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
 
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
@@ -48,6 +48,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
 
   get sourceEditors() {
     return this.built.sourceEditors;
+  }
+
+  get sketchCanvases() {
+    return this.built.sketchCanvases;
   }
 
   /** Built once the plugin has loaded, since it works with the plugin itself. */

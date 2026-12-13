@@ -2,7 +2,7 @@ import { sanitizeSketchSnapshot } from "../../domain/sketches";
 
 /**
  * The part of tldraw's TLStore that applySnapshot uses. Structural, so this file needs no tldraw import and
- * tests can pass a stand-in (tldraw lives only under ./react/).
+ * tests can pass a stand-in (tldraw lives only under infrastructure/tldraw/).
  */
 export interface SnapshotStore {
   /** Changes made inside `fn` reach listeners with source "remote", not "user" (@tldraw/store Store.mergeRemoteChanges). */
