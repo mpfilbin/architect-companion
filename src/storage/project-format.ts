@@ -1,10 +1,11 @@
+import { NOT_A_PROJECT } from "../domain/project-errors";
 import { isRecord } from "../domain/normalize";
 import { parseJsonText } from "../domain/json-text";
 import type { FileSystem } from "../kernel/ports/FileSystem";
 import { SCHEMA_VERSION } from "../domain/types";
 import { PROJECT_FILES } from "./paths";
 
-export const NOT_A_PROJECT = "This folder is not an Architect Companion project";
+export { NOT_A_PROJECT };
 
 export function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;

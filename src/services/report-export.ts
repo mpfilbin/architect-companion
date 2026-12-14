@@ -7,7 +7,7 @@ import { SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportNote, svgToDataU
 import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
-import type { ProjectStore } from "../storage/ProjectStore";
+import type { ProjectData } from "../project/ports/ProjectData";
 import type { KrokiClient } from "./kroki";
 import { mermaidSvg } from "./mermaid";
 import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
@@ -25,13 +25,13 @@ export type TldrawSvg = (snapshot: unknown) => Promise<string | null>;
 export type TldrawPng = (snapshot: unknown) => Promise<ArrayBuffer | null>;
 
 export interface ReportInput {
-  store: ProjectStore;
+  store: ProjectData;
   kroki: KrokiClient;
   snapshot: ProjectSnapshot;
   now?: Date;
 }
 
-async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
+async function diagrams(store: ProjectData): Promise<DiagramDoc[]> {
   const docs: DiagramDoc[] = [];
   for (const info of await store.reportDiagrams()) {
     try {
@@ -45,7 +45,7 @@ async function diagrams(store: ProjectStore): Promise<DiagramDoc[]> {
 }
 
 /** The report's notes for the Markdown note: each one is embedded. */
-async function noteEmbeds(store: ProjectStore): Promise<ReportNote[]> {
+async function noteEmbeds(store: ProjectData): Promise<ReportNote[]> {
   return (await store.reportNotes(REPORT_NOTE)).map((entry) => ({
     title: entry.title,
     missing: entry.missing,
@@ -55,7 +55,7 @@ async function noteEmbeds(store: ProjectStore): Promise<ReportNote[]> {
 }
 
 /** The report's notes for the PDF: converted content, with diagrams, sketches and images rendered. */
-async function renderedNotes(store: ProjectStore, ctx: NoteRenderContext): Promise<ReportNote[]> {
+async function renderedNotes(store: ProjectData, ctx: NoteRenderContext): Promise<ReportNote[]> {
   const notes: ReportNote[] = [];
   for (const entry of await store.reportNotes(REPORT_PDF)) {
     notes.push({
@@ -69,7 +69,7 @@ async function renderedNotes(store: ProjectStore, ctx: NoteRenderContext): Promi
 }
 
 /** A tldraw sketch rendered by `render`, or null when there is no renderer, the file is gone or rendering fails. */
-async function renderTldrawSketch<T>(store: ProjectStore, fileName: string, render: ((snapshot: unknown) => Promise<T | null>) | null): Promise<T | null> {
+async function renderTldrawSketch<T>(store: ProjectData, fileName: string, render: ((snapshot: unknown) => Promise<T | null>) | null): Promise<T | null> {
   if (!render) return null;
   try {
     return await render(parseSketch((await store.readSketch(fileName)).text).snapshot);
@@ -79,7 +79,7 @@ async function renderTldrawSketch<T>(store: ProjectStore, fileName: string, rend
 }
 
 /** The Sketches section for the Markdown note: each sketch is rendered to report-assets/<fileName>.svg and embedded (Obsidian can't render a .tldr embed). */
-async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+async function sketchEmbeds(store: ProjectData, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
     let embed: string | null = null;
@@ -100,7 +100,7 @@ async function sketchEmbeds(store: ProjectStore, tldrawSvg: TldrawSvg | null): P
 }
 
 /** The Sketches section for the PDF: each sketch as a data-URL PNG (see TldrawPng), or a placeholder. */
-async function renderedSketches(store: ProjectStore, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
+async function renderedSketches(store: ProjectData, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
     const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
@@ -226,7 +226,7 @@ export async function exportReportPdf(input: ReportInput & { BrowserWindow: Brow
 }
 
 /** The Sketches section for a portable Markdown file: each sketch as a data-URL SVG, or a placeholder. */
-async function inlineSketches(store: ProjectStore, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+async function inlineSketches(store: ProjectData, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
     const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);

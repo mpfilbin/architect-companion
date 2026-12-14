@@ -3,7 +3,8 @@ import { mount, unmount } from "svelte";
 import { get } from "svelte/store";
 import { errorText } from "../domain/errors";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
-import { NOT_A_PROJECT, type ProjectStore } from "../storage/ProjectStore";
+import { NOT_A_PROJECT } from "../domain/project-errors";
+import type { ProjectData } from "../project/ports/ProjectData";
 import { uiPortsContext } from "./ports";
 import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
 import { confirmDiscard } from "./confirm-discard";
@@ -165,7 +166,7 @@ export class WorkspaceView extends ItemView {
     const token = ++this.renderToken;
     let project: ProjectState | null = null;
     let stopWatching: (() => void) | null = null;
-    let acquired: ProjectStore | null = null;
+    let acquired: ProjectData | null = null;
     let failure: unknown = null;
     let root = "";
     const path = this.viewState.projectPath;

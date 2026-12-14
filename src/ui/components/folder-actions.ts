@@ -1,6 +1,6 @@
 import { tick } from "svelte";
 import { baseName, folderLabel, folderOf, isUnder, renamedPath, revealFolder } from "../../domain/folders";
-import type { FolderModule, ProjectStore } from "../../storage/ProjectStore";
+import type { FolderModule, ProjectData } from "../../project/ports/ProjectData";
 import type { Dialogs } from "../../kernel/ports/Dialogs";
 import type { ProjectState } from "../state";
 
@@ -33,7 +33,7 @@ export interface MoveRequest {
   /** The item the module has open now. */
   active: () => string | null;
   /** Moves the file and resolves to its new path. */
-  move: (store: ProjectStore) => Promise<string>;
+  move: (store: ProjectData) => Promise<string>;
   /** Takes the editor for this path off the screen while its file moves; null puts it back. */
   setMoving: (fileName: string | null) => void;
   onroute: (item: string) => void;
@@ -146,7 +146,7 @@ export interface RenameItemRequest extends OpenItemRequest {
   /** Whether a typed name can be used; by default, anything not blank. */
   isValid?: (value: string) => boolean;
   /** Renames the file and resolves to its new path. */
-  rename: (store: ProjectStore, title: string) => Promise<string>;
+  rename: (store: ProjectData, title: string) => Promise<string>;
 }
 
 /** Asks for a new name for a diagram or sketch and renames it. The open one stays open, routed to its new path. */
@@ -170,7 +170,7 @@ export interface DeleteItemRequest extends OpenItemRequest {
   noun: ItemNoun;
   fileName: string;
   title: string;
-  remove: (store: ProjectStore) => Promise<void>;
+  remove: (store: ProjectData) => Promise<void>;
 }
 
 /** Asks, then deletes a diagram or sketch. If it is open, the module goes back to its list. */
