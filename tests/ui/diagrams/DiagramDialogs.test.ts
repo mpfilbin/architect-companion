@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { menus, resetObsidianStandIn } from "obsidian";
+import { resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
@@ -38,10 +38,11 @@ async function world(file = "flow.puml", source = SOURCE) {
   };
   const dialogs = new StubDialogs();
   const notifier = new RecordingNotifier();
+  const menus = new RecordingContextMenus();
   const context = uiPortsContext({
     notifier,
     dialogs,
-    menus: new RecordingContextMenus(),
+    menus,
     markdown: new RecordingMarkdownPreview(),
     sourceEditors: new RecordingSourceEditors(),
     renderer: plugin as never,
@@ -49,7 +50,7 @@ async function world(file = "flow.puml", source = SOURCE) {
     settingsPage: { open: vi.fn() },
   });
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
-  return { env, project, plugin, dialogs, notifier, context, host };
+  return { env, project, plugin, dialogs, notifier, menus, context, host };
 }
 
 async function editor(file = "flow.puml", source = SOURCE) {
@@ -59,7 +60,7 @@ async function editor(file = "flow.puml", source = SOURCE) {
   const target = render(DiagramEditor, { host: w.host, project: w.project, doc, onclose }, w.context);
   const choose = (entry: string) => {
     click(target.querySelector<HTMLButtonElement>(".ac-menu-diagram")!);
-    menus.at(-1)!.choose(entry);
+    w.menus.choose(entry);
   };
   return { ...w, target, onclose, choose };
 }

@@ -25,10 +25,6 @@
   "platform: settings-tab.ts -> obsidian",
   "platform: ui/Welcome.svelte -> obsidian",
   "platform: ui/WorkspaceView.ts -> obsidian",
-  "platform: ui/components/Icon.svelte -> obsidian",
-  "platform: ui/components/MenuBar.svelte -> obsidian",
-  "platform: ui/components/autosave-file.ts -> obsidian",
-  "platform: ui/components/help.ts -> obsidian",
   "platform: ui/host.ts -> obsidian",
   "platform: ui/obsidian-actions.ts -> obsidian"
 ]

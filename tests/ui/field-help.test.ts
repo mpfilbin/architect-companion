@@ -14,6 +14,7 @@ import { NewDiagramModal } from "../../src/infrastructure/obsidian/NewDiagramMod
 import { FIELD_HELP } from "../../src/ui/field-help";
 import { EditDetailsModal } from "../../src/infrastructure/obsidian/EditDetailsModal";
 import { ExportFormatModal } from "../../src/infrastructure/obsidian/ExportFormatModal";
+import { RecordingIcons } from "../support/doubles/RecordingIcons";
 import { InitProjectModal } from "../../src/infrastructure/obsidian/InitProjectModal";
 import { NewFolderModal } from "../../src/infrastructure/obsidian/NewFolderModal";
 import { NewProjectModal } from "../../src/infrastructure/obsidian/NewProjectModal";
@@ -53,7 +54,7 @@ describe("The field help texts", () => {
 
 describe("A help icon", () => {
   it("is a focusable (?) with the text as tooltip and accessible name", () => {
-    expectHelpIcon(addHelpIcon(document.createElement("div"), "What this field collects."));
+    expectHelpIcon(addHelpIcon(new RecordingIcons(), document.createElement("div"), "What this field collects."));
   });
 
   describe("when it is clicked inside a label", () => {
@@ -64,7 +65,7 @@ describe("A help icon", () => {
       input.addEventListener("click", onclick);
       label.append(input);
       const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-      addHelpIcon(label, "Help.").dispatchEvent(event);
+      addHelpIcon(new RecordingIcons(), label, "Help.").dispatchEvent(event);
       return { event, onclick };
     };
 

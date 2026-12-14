@@ -29,7 +29,7 @@
   const renderer = useDiagramRenderer();
   const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
-  const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard });
+  const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard, notify: (message) => notifier.notify(message) });
   const { source, conflict, reloads } = model;
 
   /** How long a success message stays; warnings and errors stay until the source changes. */

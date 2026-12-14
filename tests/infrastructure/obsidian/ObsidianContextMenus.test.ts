@@ -38,4 +38,38 @@ describe("The Obsidian context menus", () => {
       expect([rename.mock.calls.length, remove.mock.calls.length]).toEqual([0, 1]);
     });
   });
+
+  describe("when shown a menu bar's menu", () => {
+    const shown = (onhide?: () => void) => {
+      new ObsidianContextMenus().show({ x: 0, y: 0 }, [
+        { label: "Rename…", run: vi.fn() },
+        "separator",
+        { label: "Sort", checked: true, run: vi.fn() },
+        { label: "Export", disabled: true, run: vi.fn() },
+      ], onhide);
+      return menus.at(-1)!;
+    };
+
+    it("draws a line for a separator", () => {
+      expect(shown().items.map((item) => item.separator)).toEqual([false, true, false, false]);
+    });
+
+    it("ticks a checked entry and leaves the rest alone", () => {
+      expect(shown().items.filter((item) => !item.separator).map((item) => item.checked)).toEqual([null, true, null]);
+    });
+
+    it("greys out a disabled entry", () => {
+      expect(shown().items.filter((item) => !item.separator).map((item) => item.disabled)).toEqual([false, false, true]);
+    });
+
+    it("leaves out the icon of an entry without one", () => {
+      expect(shown().items[0].icon).toBe("");
+    });
+
+    it("tells when the menu goes away", () => {
+      const onhide = vi.fn();
+      shown(onhide).hide();
+      expect(onhide).toHaveBeenCalledTimes(1);
+    });
+  });
 });

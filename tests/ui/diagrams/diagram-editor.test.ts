@@ -18,7 +18,7 @@ async function setup(initial = "graph TD\n") {
   const doc = await project.store.readDiagram("flow.mmd");
   const onclose = vi.fn();
   const guard = new NavigationGuard();
-  const model = new DiagramEditorModel({ project, doc, onclose, guard });
+  const model = new DiagramEditorModel({ project, doc, onclose, guard, notify: (message) => notices.push(message) });
   model.start();
   return { env, project, model, onclose, guard };
 }

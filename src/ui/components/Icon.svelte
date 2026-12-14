@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { setIcon } from "obsidian";
+  import { useIcons } from "../ports";
 
   let { name, label = "" }: { name: string; label?: string } = $props();
+  const icons = useIcons();
   let el: HTMLSpanElement;
 
   $effect(() => {
     el.replaceChildren();
-    setIcon(el, name);
+    icons.setIcon(el, name);
   });
 </script>
 

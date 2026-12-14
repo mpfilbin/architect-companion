@@ -1,6 +1,7 @@
 import { Setting, type App, type ButtonComponent, type DropdownComponent } from "obsidian";
 import { FormModal } from "./FormModal";
 import { markRequired } from "../../ui/components/required";
+import { obsidianIcons } from "./ObsidianIcons";
 import { addHelpIcon } from "../../ui/components/help";
 import { fieldHelp } from "./field-help";
 import { FIELD_HELP } from "../../ui/field-help";
@@ -122,7 +123,7 @@ export class BlockModal extends FormModal {
       showTechnology();
       if (others.length > 0) {
         const heading = contentEl.createEl("h4", { text: "Depends on", cls: "ac-field-label" });
-        addHelpIcon(heading, FIELD_HELP["block.dependsOn"]);
+        addHelpIcon(obsidianIcons, heading, FIELD_HELP["block.dependsOn"]);
         for (const other of others) {
           new Setting(contentEl)
             .setName(other.name)

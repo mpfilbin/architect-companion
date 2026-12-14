@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { mount } from "svelte";
 import { describe, expect, it } from "vitest";
-import { useDialogs, useNotifier, uiPortsContext } from "../../src/ui/ports";
+import { useDialogs, useIcons, useNotifier, uiPortsContext } from "../../src/ui/ports";
 import Probe from "../support/PortsProbe.svelte";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { StubDialogs } from "../support/doubles/StubDialogs";
+import { RecordingIcons } from "../support/doubles/RecordingIcons";
 import { render } from "../support/svelte";
 
 describe("The ports a screen reads from its context", () => {
@@ -22,9 +24,26 @@ describe("The ports a screen reads from its context", () => {
       expect(seen).toEqual([dialogs]);
     });
 
+    it("gives the icons", () => {
+      const icons = new RecordingIcons();
+      const seen: unknown[] = [];
+      render(Probe, { read: () => seen.push(useIcons()) }, uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs(), icons }));
+      expect(seen).toEqual([icons]);
+    });
+
     it("keeps what else the context carried", () => {
       const extra = new Map<unknown, unknown>([["k", "v"]]);
       expect(uiPortsContext({ notifier: new RecordingNotifier(), dialogs: new StubDialogs() }, extra).get("k")).toBe("v");
+    });
+  });
+
+  describe("when no icons were provided", () => {
+    it("gives icons that draw nothing, since icons only decorate", () => {
+      const seen: { setIcon: (el: HTMLElement, name: string) => void }[] = [];
+      mount(Probe, { target: document.body, props: { read: () => seen.push(useIcons()) } });
+      const el = document.createElement("span");
+      seen[0].setIcon(el, "folder");
+      expect(el.hasAttribute("data-icon")).toBe(false);
     });
   });
 

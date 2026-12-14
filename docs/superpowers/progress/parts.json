@@ -484,6 +484,17 @@
       "what": "The sketch modals moved to infrastructure behind five new Dialogs methods, with a new export modal. The sketches list, editor and stencil panel now notify, confirm and read settings through ports.",
       "impact": "Seven boundary violations gone (48 to 41). Sketches is migrated apart from the save-outside and stencil store dependencies, which wait for Phase 5.",
       "tests": 7160
+    },
+    {
+      "phase": 4,
+      "part": 18,
+      "pr": 98,
+      "version": "0.51.36",
+      "date": "2026-12-13",
+      "title": "Shared modals and form helpers",
+      "what": "The confirm, form, export-format, folder and project modals moved out of the UI into infrastructure, along with the form-row helpers. Welcome starts a project through two new dialogs, and the discard and Kroki confirmations go through the dialogs port.",
+      "impact": "Nine boundary violations gone (41 to 32), and the UI's modals folder is empty. Icons, menus and the help icon are what is left of the shared components.",
+      "tests": 7170
     }
   ]
 }

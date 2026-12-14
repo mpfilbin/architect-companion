@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { Menu } from "obsidian";
   import type { Snippet } from "svelte";
+  import type { ContextMenuItem } from "../../kernel/ports/ContextMenus";
+  import { useContextMenus } from "../ports";
   import Icon from "./Icon.svelte";
   import type { MenuSpec } from "./menu-bar";
 
   /** `children` goes at the right end of the bar, for a status. */
   let { label, menus, children }: { label: string; menus: MenuSpec[]; children?: Snippet } = $props();
+  const contextMenus = useContextMenus();
   /** The menu that is open, if any. */
   let openId = $state<string | null>(null);
   let bar: HTMLElement;
@@ -19,28 +21,13 @@
   const REOPEN_GUARD_MS = 200;
 
   function open(spec: MenuSpec, button: HTMLElement): void {
-    const menu = new Menu();
-    for (const entry of spec.entries) {
-      if (entry === "separator") {
-        menu.addSeparator();
-        continue;
-      }
-      menu.addItem((item) => {
-        item.setTitle(entry.label);
-        if (entry.icon) item.setIcon(entry.icon);
-        if (entry.warning) item.setWarning(true);
-        if (entry.disabled) item.setDisabled(true);
-        if (entry.checked !== undefined) item.setChecked(entry.checked);
-        item.onClick(() => entry.onselect());
-      });
-    }
+    const entries: ContextMenuItem[] = spec.entries.map((entry) => (entry === "separator" ? entry : { ...entry, run: entry.onselect }));
     openId = spec.id;
-    menu.onHide(() => {
+    const box = button.getBoundingClientRect();
+    contextMenus.show({ x: box.left, y: box.bottom }, entries, () => {
       hidden = { id: spec.id, at: Date.now() };
       if (openId === spec.id) openId = null;
     });
-    const box = button.getBoundingClientRect();
-    menu.showAtPosition({ x: box.left, y: box.bottom });
   }
 
   /** Left, right, Home and End move between the menus; Down opens the one in focus. */
