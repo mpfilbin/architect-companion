@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { diagramExport, diagramExportPath } from "../../src/services/diagram-export";
-import { KrokiClient } from "../../src/services/kroki";
-import { stubCanvas } from "../support/canvas";
+import { diagramExportPath } from "../../../src/domain/diagrams";
+import { diagramExport } from "../../../src/infrastructure/obsidian/diagram-export";
+import { KrokiClient } from "../../../src/services/kroki";
+import { stubCanvas } from "../../support/canvas";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 const krokiOn = () => {

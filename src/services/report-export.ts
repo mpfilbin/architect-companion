@@ -9,7 +9,7 @@ import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectData } from "../project/ports/ProjectData";
 import type { Kroki } from "../kernel/ports/Kroki";
-import { mermaidSvg } from "./mermaid";
+import { mermaidSvg } from "../infrastructure/obsidian/mermaid";
 import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
 import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
 

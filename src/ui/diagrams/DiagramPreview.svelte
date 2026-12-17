@@ -4,8 +4,8 @@
   import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import { svgToDataUrl } from "../../domain/report";
-  import { checkMermaid, mermaidMarkdown } from "../../services/mermaid";
-  import { useContextMenus, useDiagramRenderer, useMarkdownPreview, useSettingsPage } from "../ports";
+  import { mermaidMarkdown } from "../../domain/markdown";
+  import { useContextMenus, useDiagramRenderer, useDiagramTools, useMarkdownPreview, useSettingsPage } from "../ports";
   import ZoomableImage from "./ZoomableImage.svelte";
   import ZoomableMermaid from "./ZoomableMermaid.svelte";
 
@@ -27,6 +27,7 @@
   } = $props();
 
   const renderer = useDiagramRenderer();
+  const tools = useDiagramTools();
   const menus = useContextMenus();
   const markdownPreview = useMarkdownPreview();
   const settingsPage = useSettingsPage();
@@ -101,7 +102,8 @@
       if (kind === "mermaid") {
         // Checked first: Obsidian draws its own error box in place of a diagram that does not parse, and that box would
         // replace the last good drawing and say nothing of which line is wrong.
-        await checkMermaid(text);
+        const checked = await tools.check("mermaid", text);
+        if (checked.status === "invalid") throw new Error(checked.message);
         if (mine !== ticket) return;
         const scratch = root.ownerDocument.createElement("div");
         released = await markdownPreview.render(mermaidMarkdown(text), scratch, "");

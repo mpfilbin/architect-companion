@@ -6,16 +6,15 @@
   import { errorLine } from "../../domain/diagram-errors";
   import { errorText } from "../../domain/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
-  import { copyDiagram, type CopyFormat } from "../../services/diagram-copy";
-  import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
+  import type { CopyFormat, DiagramFormat } from "../../kernel/ports/DiagramTools";
+  import { diagramExportPath } from "../../domain/diagrams";
   import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
   import type { ExportDestination } from "../../kernel/ports/Dialogs";
   import { saveOutsideVault } from "../save-outside-vault";
-  import { useDialogs, useDiagramRenderer, useNotifier, useSettings } from "../ports";
+  import { useDialogs, useDiagramRenderer, useDiagramTools, useNotifier, useSaveOutside, useSettings } from "../ports";
   import MenuBar from "../components/MenuBar.svelte";
   import type { MenuSpec } from "../components/menu-bar";
-  import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import DiagramPreview from "./DiagramPreview.svelte";
   import { DiagramEditorModel } from "./diagram-editor";
@@ -28,6 +27,7 @@
   const dialogs = useDialogs();
   const notifier = useNotifier();
   const renderer = useDiagramRenderer();
+  const tools = useDiagramTools();
   const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
   const model = new DiagramEditorModel({ project, doc, onclose, guard: workspace.guard, notify: (message) => notifier.notify(message) });
@@ -59,7 +59,7 @@
     checking = true;
     outcome = null;
     try {
-      const result = await validateDiagram(renderer.kroki, doc.type, text);
+      const result = await validateDiagram(tools, doc.type, text);
       // The result describes the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
       outcome = result;
@@ -78,7 +78,7 @@
     checking = true;
     outcome = null;
     try {
-      const result = await formatSource(renderer.kroki, doc.type, text);
+      const result = await formatSource(tools, doc.type, text);
       // The result is for the text that was checked: drop it if the user has typed since.
       if (destroyed || get(model.source) !== text) return;
       if (result.text !== text) model.edit(result.text);
@@ -159,7 +159,7 @@
     rememberSplit();
   }
 
-  const saveOutside = resolveSaveOutside();
+  const saveOutside = useSaveOutside();
 
   async function exportAs(format: DiagramFormat, destination: ExportDestination): Promise<boolean> {
     model.flush();
@@ -171,7 +171,7 @@
     }
     let data: ArrayBuffer | string;
     try {
-      data = await diagramExport(renderer.kroki, doc.type, $source, format);
+      data = await tools.export(doc.type, $source, format);
     } catch (error) {
       notifier.notify(errorText(error));
       return false;
@@ -188,7 +188,7 @@
       // The clipboard of the window the editor is in: Chromium lets only a focused document write to it, so a diagram
       // in a pop-out window must not use the main window's.
       const clipboard = (area?.ownerDocument.defaultView ?? window).navigator.clipboard;
-      await copyDiagram(renderer.kroki, doc.type, get(model.source), format, clipboard);
+      await tools.copy(doc.type, get(model.source), format, clipboard);
       notifier.notify(format === "png" ? "Diagram copied as an image" : "Diagram copied as SVG");
     } catch (error) {
       notifier.notify(`Could not copy the diagram: ${errorText(error)}`);

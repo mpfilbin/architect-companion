@@ -37,7 +37,7 @@ describe("Reaching the network (C-12)", () => {
 
 describe("Reaching Electron and Node (C-13, C-19)", () => {
   it("requires modules only for the PDF export and the Save dialog", () => {
-    expect(filesWith(/\.require\b/)).toEqual(["services/pdf.ts", "services/save-outside.ts"]);
+    expect(filesWith(/\.require\b/)).toEqual(["infrastructure/obsidian/external-saver.ts", "services/pdf.ts"]);
   });
 
   it("imports none of them directly", () => {

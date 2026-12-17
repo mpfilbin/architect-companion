@@ -1,11 +1,7 @@
 import { MarkdownRenderer, loadMermaid, type App, type Component } from "obsidian";
-import { fence } from "../domain/markdown";
+import { mermaidMarkdown } from "../../domain/markdown";
 
-/** A fenced mermaid block that the source cannot close early. */
-export function mermaidMarkdown(source: string): string {
-  const marks = fence(source);
-  return `${marks}mermaid\n${source}\n${marks}`;
-}
+export { mermaidMarkdown };
 
 /** Local Mermaid preview via Obsidian's renderer (same look and theme as notes; no HTML sink of our own). */
 export async function renderMermaidPreview(app: App, source: string, el: HTMLElement, owner: Component): Promise<void> {

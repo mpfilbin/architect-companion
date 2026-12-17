@@ -4,10 +4,10 @@ import { resetObsidianStandIn } from "obsidian";
 import { KrokiClient } from "../../../src/services/kroki";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
-vi.mock("../../../src/services/save-outside", async (importOriginal) => ({ ...(await importOriginal<object>()), resolveSaveOutside: () => outside.save }));
 import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";
 import DiagramsModule from "../../../src/ui/diagrams/DiagramsModule.svelte";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
+import { ObsidianDiagramTools } from "../../../src/infrastructure/obsidian/ObsidianDiagramTools";
 import { uiPortsContext } from "../../../src/ui/ports";
 import { ProjectState } from "../../../src/ui/state";
 import { RecordingContextMenus } from "../../support/doubles/RecordingContextMenus";
@@ -48,6 +48,8 @@ async function world(file = "flow.puml", source = SOURCE) {
     renderer: plugin as never,
     settings: plugin as never,
     settingsPage: { open: vi.fn() },
+    diagramTools: new ObsidianDiagramTools(plugin.kroki),
+    externalSaver: outside.save as never,
   });
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   return { env, project, plugin, dialogs, notifier, menus, context, host };

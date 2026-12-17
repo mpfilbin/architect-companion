@@ -128,10 +128,10 @@ button.ac-goto-line {
 }
 
 // Mermaid has our own zoom and pan, the same as a Kroki image's; Obsidian's, which shows only for a diagram wider than
-// the pane, would sit on top of ours.
+// the pane, would sit on top of ours. Its control sets `display: flex` inline (Obsidian 1.16), so only !important wins.
 
 .ac-mermaid-zoom .pele-zoom {
-  display: none;
+  display: none !important;
 }
 
 .ac-mermaid:focus-visible {

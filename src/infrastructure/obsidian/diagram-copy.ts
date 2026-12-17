@@ -1,14 +1,7 @@
-import type { Kroki } from "../kernel/ports/Kroki";
+import type { CopyFormat, DiagramClipboard } from "../../kernel/ports/DiagramTools";
+import type { Kroki } from "../../kernel/ports/Kroki";
 import { mermaidSvg } from "./mermaid";
-import { svgToPng } from "./rasterize";
-
-export type CopyFormat = "png" | "svg";
-
-/** The clipboard calls used; Electron's (Chromium's) navigator.clipboard has both. */
-export interface DiagramClipboard {
-  write(items: ClipboardItem[]): Promise<void>;
-  writeText(text: string): Promise<void>;
-}
+import { svgToPng } from "../../services/rasterize";
 
 /**
  * Puts a diagram on the clipboard: as a PNG image, to paste into chat, mail or slides, or as SVG markup (text), to

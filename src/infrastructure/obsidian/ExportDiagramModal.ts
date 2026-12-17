@@ -1,5 +1,5 @@
 import type { App } from "obsidian";
-import type { DiagramFormat } from "../../services/diagram-export";
+import type { DiagramFormat } from "../../kernel/ports/DiagramTools";
 import type { ExportDestination } from "../../kernel/ports/Dialogs";
 import { ExportFormatModal } from "./ExportFormatModal";
 

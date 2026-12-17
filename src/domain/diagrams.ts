@@ -83,3 +83,10 @@ export function normalizeLineEndings(text: string): string {
 export function withTrailingNewline(text: string): string {
   return text.endsWith("\n") ? text : `${text}\n`;
 }
+
+const EXPORT_SUFFIX = { svg: ".svg", png: ".png", "png-transparent": ".transparent.png" } as const;
+
+/** Where a diagram's export is written inside the project. */
+export function diagramExportPath(fileName: string, format: keyof typeof EXPORT_SUFFIX): string {
+  return `diagrams/exports/${fileName}${EXPORT_SUFFIX[format]}`;
+}

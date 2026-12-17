@@ -5,9 +5,8 @@
   import type { SketchDoc } from "../../domain/sketches";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";
-  import { useDialogs, useNotifier, useSettings, useStencils } from "../ports";
+  import { useDialogs, useNotifier, useSettings, useSaveOutside, useStencils } from "../ports";
   import { saveOutsideVault } from "../save-outside-vault";
-  import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
   import { placeStencil, STENCIL_DRAG_TYPE } from "./place-stencil";
   import { SKETCH_REPLACE_MESSAGE, SketchEditorModel } from "./sketch-editor";
@@ -43,7 +42,7 @@
 
   const SUFFIX: Record<DiagramExportFormat, string> = { svg: ".svg", png: ".png", "png-transparent": ".transparent.png" };
 
-  const saveOutside = resolveSaveOutside();
+  const saveOutside = useSaveOutside();
 
   async function exportAs(format: DiagramExportFormat, destination: ExportDestination): Promise<boolean> {
     if (!island) return false;

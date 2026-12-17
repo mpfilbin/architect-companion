@@ -22,3 +22,9 @@ export function escapeHeadings(text: string): string {
     })
     .join("\n");
 }
+
+/** A fenced mermaid block that the source cannot close early. */
+export function mermaidMarkdown(source: string): string {
+  const marks = fence(source);
+  return `${marks}mermaid\n${source}\n${marks}`;
+}
