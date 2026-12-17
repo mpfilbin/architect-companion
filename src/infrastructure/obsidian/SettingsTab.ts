@@ -1,11 +1,11 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
-import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "./domain/kroki-url";
-import { normalizeStencilFolder } from "./domain/stencils";
-import { isKrokiHostTrusted, trustKrokiHost } from "./services/kroki-trust";
-import { MAX_LICENSE_KEY_LENGTH } from "./settings";
-import { accepts, markRequired } from "./ui/components/required";
-import type { Dialogs } from "./kernel/ports/Dialogs";
-import type { DiagramRenderer, SettingsStore } from "./plugin-contract";
+import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "../../domain/kroki-url";
+import { normalizeStencilFolder } from "../../domain/stencils";
+import { isKrokiHostTrusted, trustKrokiHost } from "../../services/kroki-trust";
+import { MAX_LICENSE_KEY_LENGTH } from "../../settings";
+import { accepts, markRequired } from "../../ui/components/required";
+import type { Dialogs } from "../../kernel/ports/Dialogs";
+import type { DiagramRenderer, SettingsStore } from "../../plugin-contract";
 
 type ArchitectCompanionPluginInstance = Plugin & SettingsStore & DiagramRenderer & { dialogs: Dialogs };
 

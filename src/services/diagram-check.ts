@@ -1,5 +1,6 @@
 import { errorText } from "../domain/errors";
-import { KrokiRejection, type KrokiClient } from "./kroki";
+import type { Kroki } from "../kernel/ports/Kroki";
+import { KrokiRejection } from "./kroki";
 import { checkMermaid } from "./mermaid";
 
 /** Whether a diagram source is valid. "unchecked" means nothing here could decide. */
@@ -26,7 +27,7 @@ function structureError(type: string, source: string): string | null {
  * Mermaid is parsed locally. Other types are checked by rendering them on the Kroki server, so only while Kroki
  * is enabled; with it off, JSON and XML types get a structure check and the rest stay unchecked.
  */
-export async function checkDiagram(kroki: KrokiClient, type: string, source: string): Promise<DiagramCheck> {
+export async function checkDiagram(kroki: Kroki, type: string, source: string): Promise<DiagramCheck> {
   if (!source.trim()) return { status: "invalid", message: "Diagram source is empty" };
   if (type === "mermaid") {
     try {

@@ -1,5 +1,5 @@
 import type { ArchitectCompanionSettings } from "./settings";
-import type { KrokiClient } from "./services/kroki";
+import type { Kroki } from "./kernel/ports/Kroki";
 import type { ProjectRef } from "./domain/project-ref";
 import type { Dialogs } from "./kernel/ports/Dialogs";
 import type { ContextMenus } from "./kernel/ports/ContextMenus";
@@ -11,7 +11,7 @@ import type { FileOpener } from "./kernel/ports/FileOpener";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import type { Notifier } from "./kernel/ports/Notifier";
 import type { ProjectData } from "./project/ports/ProjectData";
-import type { StencilStore } from "./storage/StencilStore";
+import type { Stencils } from "./kernel/ports/Stencils";
 
 /** The plugin's settings and the recent-projects list kept in them. */
 export interface SettingsStore {
@@ -41,12 +41,12 @@ export interface ProjectRegistry {
 
 /** The vault-wide stencil library. */
 export interface StencilLibrary {
-  stencils: StencilStore;
+  stencils: Stencils;
 }
 
 /** Turns diagram source into pictures. */
 export interface DiagramRenderer {
-  kroki: KrokiClient;
+  kroki: Kroki;
 }
 
 /**

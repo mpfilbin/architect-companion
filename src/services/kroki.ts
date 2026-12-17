@@ -1,5 +1,6 @@
 import { requestUrl } from "obsidian";
 import { isDiagramType } from "../domain/diagrams";
+import type { Kroki } from "../kernel/ports/Kroki";
 import type { KrokiSettings } from "../settings";
 
 export interface KrokiResponse {
@@ -36,7 +37,7 @@ const obsidianRequest: KrokiRequest = async (param) => {
  * The only network client in the plugin (C-12). Sends diagram source to the user's Kroki server, and only
  * while Kroki is enabled. Responses are returned as text/bytes; callers show SVG only as <img> data URLs.
  */
-export class KrokiClient {
+export class KrokiClient implements Kroki {
   private readonly cache = new Map<string, string>();
 
   constructor(private readonly settings: () => KrokiSettings, private readonly request: KrokiRequest = obsidianRequest) {}

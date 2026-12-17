@@ -3,7 +3,7 @@ import { addFolderMenuItem, commands, type CommandDeps } from "./composition/com
 import { compose, type Composition } from "./composition/compose";
 import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import type { ArchitectCompanionSettings } from "./settings";
-import { ArchitectCompanionSettingTab } from "./settings-tab";
+import { ArchitectCompanionSettingTab } from "./infrastructure/obsidian/SettingsTab";
 import type { ProjectRef } from "./domain/project-ref";
 import { findProjects, isProject } from "./storage/discovery";
 import type { ProjectData } from "./project/ports/ProjectData";

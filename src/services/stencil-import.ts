@@ -2,7 +2,7 @@ import { overBytes } from "../domain/encoding";
 import { LIBRARY_LIMITS, NothingDrawableError, convertExcalidrawLibrary, readLibraryItems, type LibrarySource } from "../domain/excalidraw-library";
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
-import type { NewStencil } from "../storage/StencilStore";
+import type { NewStencil } from "../kernel/ports/Stencils";
 import { svgSize } from "./rasterize";
 
 export type NewPicture = NewStencil & { kind: "picture" };
