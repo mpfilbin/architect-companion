@@ -35,16 +35,15 @@
     {
       "id": 4,
       "name": "UI on interfaces",
-      "status": "current",
-      "planned": 20,
-      "estimate": true,
+      "status": "done",
+      "planned": 22,
       "goal": "One PR per module: screens read their ports from context and stop importing Obsidian; the facade and the host shim go last."
     },
     {
       "id": 5,
       "name": "Services behind interfaces",
-      "status": "pending",
-      "planned": 5,
+      "status": "current",
+      "planned": 6,
       "estimate": true,
       "goal": "Kroki, PDF, save-outside and the tldraw sketch services become interfaces with adapters."
     },
@@ -62,69 +61,6 @@
       "status": "pending",
       "planned": 1,
       "goal": "Empty the baseline, so the architecture test has no exceptions left."
-    }
-  ],
-  "modules": [
-    {
-      "id": "principles",
-      "name": "Principles"
-    },
-    {
-      "id": "requirements",
-      "name": "Requirements"
-    },
-    {
-      "id": "risks",
-      "name": "Risks"
-    },
-    {
-      "id": "quality",
-      "name": "Quality"
-    },
-    {
-      "id": "vision",
-      "name": "Vision and stakeholders"
-    },
-    {
-      "id": "roadmap",
-      "name": "Roadmap"
-    },
-    {
-      "id": "governance",
-      "name": "Governance"
-    },
-    {
-      "id": "architecture",
-      "name": "Architecture"
-    },
-    {
-      "id": "adm",
-      "name": "ADM",
-      "clean": true
-    },
-    {
-      "id": "decisions",
-      "name": "Decisions"
-    },
-    {
-      "id": "diagrams",
-      "name": "Diagrams"
-    },
-    {
-      "id": "sketches",
-      "name": "Sketches"
-    },
-    {
-      "id": "notes",
-      "name": "Notes"
-    },
-    {
-      "id": "report",
-      "name": "Report"
-    },
-    {
-      "id": "overview",
-      "name": "Overview"
     }
   ],
   "parts": [
@@ -539,6 +475,69 @@
       "what": "Screens no longer receive a host object. The tab's navigation guard, leave confirmation, project switching and route saving come from a workspace context, and the project registry and stencil library are ports.",
       "impact": "The last cross-cutting shim in the UI is gone. Twenty-four new end-to-end specs check every guarded editor asks before discarding edits.",
       "tests": 7182
+    },
+    {
+      "phase": 4,
+      "part": 23,
+      "pr": 104,
+      "version": "0.51.42",
+      "date": "2026-12-17",
+      "title": "Settings tab and the Kroki and stencil ports",
+      "what": "The settings tab moved into infrastructure. The plugin contract now names a Kroki port and a stencil library port instead of the concrete classes, and the sketch panel and diagram services use them.",
+      "impact": "Six boundary violations gone (17 to 11); what is left is the services layer in Phase 5. A new end-to-end spec opens the settings tab in Obsidian.",
+      "tests": 7182
+    },
+    {
+      "phase": 5,
+      "part": 24,
+      "pr": 105,
+      "version": "0.51.44",
+      "date": "2026-12-17",
+      "title": "Diagram tools and the save dialog",
+      "what": "Checking, exporting and copying a diagram, and saving a file outside the vault, are now ports. The Mermaid, Kroki-facing and Electron save code moved into the Obsidian adapter layer, and the screens ask for them from context.",
+      "impact": "Eight boundary violations gone (11 to 3). Also fixes Obsidian's own Mermaid zoom control showing under ours.",
+      "tests": 7183,
+      "areas": [
+        "diagram-tools",
+        "save-outside"
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": "diagram-tools",
+      "name": "Diagram tools",
+      "what": "Check, export and copy a diagram; Mermaid rendering"
+    },
+    {
+      "id": "save-outside",
+      "name": "Save outside the vault",
+      "what": "The system Save dialog and Node file write"
+    },
+    {
+      "id": "kroki",
+      "name": "Kroki client",
+      "what": "The only network client, its cache, limits and host trust"
+    },
+    {
+      "id": "report",
+      "name": "Report export and PDF",
+      "what": "Report orchestration, note rendering and the PDF window"
+    },
+    {
+      "id": "rasterize",
+      "name": "Rasterizer",
+      "what": "SVG to PNG for exports and reports"
+    },
+    {
+      "id": "stencils",
+      "name": "Stencil import",
+      "what": "Reading stencil files into the library"
+    },
+    {
+      "id": "tldraw-css",
+      "name": "Sketch styles",
+      "what": "The tldraw CSS the report embeds"
     }
   ]
 }

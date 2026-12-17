@@ -7,8 +7,8 @@ merged PR by `build.mjs`, so it cannot drift from the code.
 ## After each merged part
 
 1. Add an entry to `parts` in `parts.json` (phase, part, PR number, version, date, title, `what`, `impact`, and
-   `tests` if known). Set `module` for a Phase 4 module. Update `phases[].status` when a phase starts or ends.
-2. Set `inProgress` (`{ "title": "...", "module": "architecture" }`) when starting the next part, or `null`.
+   `tests` if known). Set `areas` for a Phase 5 service area. Update `phases[].status` when a phase starts or ends.
+2. Set `inProgress` (`{ "title": "...", "area": "kroki" }`) when starting the next part, or `null`.
 3. Build and present, in the IDE's files folder (`air-ide whoami` names it):
 
 ```sh

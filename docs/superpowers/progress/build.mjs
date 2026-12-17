@@ -69,7 +69,7 @@ const remaining = {};
 for (const entry of JSON.parse(readFileSync(join(root, BASELINE), "utf8"))) remaining[areaOf(entry)] = (remaining[areaOf(entry)] ?? 0) + 1;
 const remainingList = Object.entries(remaining).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 
-// Phases and modules.
+// Phases and Phase 5 service areas.
 const doneByPhase = (id) => measured.filter((part) => part.phase === id).length;
 const phases = data.phases.map((phase) => {
   const done = doneByPhase(phase.id);
@@ -80,15 +80,14 @@ const phases = data.phases.map((phase) => {
     status,
   };
 });
-// A part names its module, or `modules` when it moved several at once (the Overview went with the Report).
-const moduleDone = new Map(measured.flatMap((part) => (part.modules ?? (part.module ? [part.module] : [])).map((id) => [id, part])));
-const modules = data.modules.map((module) => {
-  if (module.clean) return { name: module.name, status: "migrated", version: "already clean" };
-  const part = moduleDone.get(module.id);
-  const active = data.inProgress?.module === module.id;
-  return { name: module.name, status: part ? "migrated" : active ? "in progress" : "waiting", version: part ? part.version : active ? data.inProgress.version ?? "" : "" };
+// A part names the service areas it moved behind ports (`areas`); Phase 4's `module` fields are history.
+const areaDone = new Map(measured.flatMap((part) => (part.areas ?? []).map((id) => [id, part])));
+const areas = data.areas.map((area) => {
+  const part = areaDone.get(area.id);
+  const active = data.inProgress?.area === area.id;
+  return { name: area.name, what: area.what, status: part ? "moved" : active ? "in progress" : "waiting", version: part ? part.version : active ? data.inProgress.version ?? "" : "" };
 });
-const migrated = modules.filter((module) => module.status === "migrated").length;
+const migrated = areas.filter((area) => area.status === "moved").length;
 
 const planned = data.phases.reduce((sum, phase) => sum + phase.planned, 0);
 const current = data.phases.find((phase) => phase.status === "current");
@@ -97,7 +96,7 @@ const dropped = before.violations - latest.m.violations;
 
 const model = {
   tab: 0,
-  headline: `Phase ${current.id} of ${data.phases.length - 1} in progress: ${migrated} of ${data.modules.length} UI modules migrated. Boundary violations are down from ${before.violations} to ${latest.m.violations}.`,
+  headline: `Phase ${current.id} of ${data.phases.length - 1} in progress: ${migrated} of ${data.areas.length} service areas moved behind ports. Boundary violations are down from ${before.violations} to ${latest.m.violations}.`,
   headlineDetail: data.inProgress ? `Now: ${data.inProgress.title}.` : `Latest: ${latest.title} (${latest.version}, PR #${latest.pr}).`,
   metrics: {
     phases: `${phasesDone} of ${data.phases.length}`,
@@ -114,7 +113,7 @@ const model = {
   },
   progress: Math.round((measured.length / planned) * 100),
   phases,
-  modules,
+  areas,
   charts: {
     versions: [`start`, ...measured.filter((p) => p.m.violations !== null).map((p) => p.version)],
     violations: [before.violations, ...measured.filter((p) => p.m.violations !== null).map((p) => p.m.violations)],
@@ -150,19 +149,20 @@ const components = [
   component("m_tests", "Metric", { label: "Tests", value: path("/metrics/tests"), caption: path("/metrics/version") }),
   component("tabs", "Tabs", { value: path("/tab"), tabs: [{ title: "Progress", child: "tab_progress" }, { title: "Architecture", child: "tab_arch" }, { title: "Changes", child: "tab_changes" }] }),
 
-  component("tab_progress", "Column", { gap: "md", children: ["overall", "phase_card", "module_card"] }),
+  component("tab_progress", "Column", { gap: "md", children: ["overall", "phase_card", "area_card"] }),
   component("overall", "ProgressCircle", { value: path("/progress"), max: 100, tone: "info", size: "md", title: "Overall", caption: "Merged parts of the planned total (later phases are estimates)" }),
   component("phase_card", "Card", { title: "Phases", child: "phase_steps" }),
   component("phase_steps", "Steps", { items: path("/phases"), orientation: "vertical" }),
-  component("module_card", "Card", { title: "Phase 4: UI modules", child: "module_table" }),
-  component("module_table", "Table", {
+  component("area_card", "Card", { title: "Phase 5: services", description: "Each area moves behind a port, with its adapter in infrastructure.", child: "area_table" }),
+  component("area_table", "Table", {
     pageSize: 15,
     columns: [
-      { field: "name", label: "Module" },
-      { field: "status", label: "State", badges: { migrated: "success", "in progress": "info", waiting: "neutral" } },
+      { field: "name", label: "Area" },
+      { field: "what", label: "What moves" },
+      { field: "status", label: "State", badges: { moved: "success", "in progress": "info", waiting: "neutral" } },
       { field: "version", label: "Version" },
     ],
-    rows: path("/modules"),
+    rows: path("/areas"),
     rowKey: "name",
   }),
 
