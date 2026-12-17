@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { ObsidianDialogs } from "../src/infrastructure/obsidian/ObsidianDialogs";
-import { KrokiClient } from "../src/services/kroki";
-import { isKrokiHostTrusted, trustKrokiHost } from "../src/services/kroki-trust";
-import { MAX_LICENSE_KEY_LENGTH } from "../src/settings";
-import { ArchitectCompanionSettingTab } from "../src/settings-tab";
+import { ObsidianDialogs } from "../../../src/infrastructure/obsidian/ObsidianDialogs";
+import { KrokiClient } from "../../../src/services/kroki";
+import { isKrokiHostTrusted, trustKrokiHost } from "../../../src/services/kroki-trust";
+import { MAX_LICENSE_KEY_LENGTH } from "../../../src/settings";
+import { ArchitectCompanionSettingTab } from "../../../src/infrastructure/obsidian/SettingsTab";
 
 const KROKI_TOGGLE = "Render non-Mermaid diagrams with Kroki";
 const NEW_HOST = "https://kroki.example.com";

@@ -1,4 +1,4 @@
-import type { KrokiClient } from "./kroki";
+import type { Kroki } from "../kernel/ports/Kroki";
 import { mermaidSvg } from "./mermaid";
 import { svgToPng } from "./rasterize";
 
@@ -17,7 +17,7 @@ export interface DiagramClipboard {
  * Excalidraw). The SVG comes from Mermaid locally, or from Kroki, which refuses while it is off.
  */
 export async function copyDiagram(
-  kroki: KrokiClient,
+  kroki: Kroki,
   type: string,
   source: string,
   format: CopyFormat,

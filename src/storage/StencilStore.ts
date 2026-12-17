@@ -22,12 +22,10 @@ import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import { pathTaken } from "./path-taken";
 import { overBytes } from "../domain/encoding";
+import type { NewStencil, Stencils } from "../kernel/ports/Stencils";
 
-/** `pair` links the picture and the shapes item that are two versions of one library item. */
-export type NewStencil = { name: string; pair?: string } & (
-  | { kind: "picture"; svg: string; width: number; height: number }
-  | { kind: "shapes"; content: unknown; thumbnail: string; width: number; height: number }
-);
+export type { NewStencil };
+
 
 const NAME_MESSAGE = "Enter a name of 80 characters or fewer";
 const TOO_LARGE = "That stencil is too large to save";
@@ -64,7 +62,7 @@ async function ensureFolder(files: FileSystem, path: string): Promise<void> {
  * The vault-wide stencil library: one `<slug>.stencils.json` file per group, in the folder the settings name.
  * The only writer of that folder. Files that are not valid stencil files are ignored and never overwritten.
  */
-export class StencilStore {
+export class StencilStore implements Stencils {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(

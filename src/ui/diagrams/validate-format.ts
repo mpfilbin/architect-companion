@@ -1,6 +1,6 @@
 import { canFormatDiagram, formatDiagram } from "../../domain/format";
 import { checkDiagram } from "../../services/diagram-check";
-import type { KrokiClient } from "../../services/kroki";
+import type { Kroki } from "../../kernel/ports/Kroki";
 
 export interface DiagramToolResult {
   tone: "green" | "orange" | "red";
@@ -10,7 +10,7 @@ export interface DiagramToolResult {
 }
 
 /** Checks that a diagram source is valid. It never changes the source. */
-export async function validateDiagram(kroki: KrokiClient, type: string, source: string): Promise<DiagramToolResult> {
+export async function validateDiagram(kroki: Kroki, type: string, source: string): Promise<DiagramToolResult> {
   const check = await checkDiagram(kroki, type, source);
   if (check.status === "invalid") return { tone: "red", message: `Not valid:\n${check.message}`, text: source };
   if (check.status === "unchecked") return { tone: "orange", message: `Not validated: ${check.reason}`, text: source };
@@ -22,7 +22,7 @@ export async function validateDiagram(kroki: KrokiClient, type: string, source: 
  * cannot be told (Kroki off). But where the source is known to be valid, the new layout is checked too, and kept
  * only if it still is: layout must never break a diagram that works.
  */
-export async function formatSource(kroki: KrokiClient, type: string, source: string): Promise<DiagramToolResult> {
+export async function formatSource(kroki: Kroki, type: string, source: string): Promise<DiagramToolResult> {
   if (!canFormatDiagram(type)) return { tone: "orange", message: "This diagram type is not reformatted.", text: source };
   const formatted = formatDiagram(type, source);
   if (formatted === source) return { tone: "green", message: "Already formatted.", text: source };

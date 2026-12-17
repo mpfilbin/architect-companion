@@ -8,7 +8,7 @@ import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectData } from "../project/ports/ProjectData";
-import type { KrokiClient } from "./kroki";
+import type { Kroki } from "../kernel/ports/Kroki";
 import { mermaidSvg } from "./mermaid";
 import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
 import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
@@ -26,7 +26,7 @@ export type TldrawPng = (snapshot: unknown) => Promise<ArrayBuffer | null>;
 
 export interface ReportInput {
   store: ProjectData;
-  kroki: KrokiClient;
+  kroki: Kroki;
   snapshot: ProjectSnapshot;
   now?: Date;
 }
@@ -119,7 +119,7 @@ function noteFile(file: TFile): NoteFile {
  * The vault and renderers behind a note's embeds. `readText`/`readBinary` only receive files `resolve` returned;
  * if one vanished in between, the error becomes a placeholder in `renderNoteBlocks`.
  */
-function renderContext(app: App, kroki: KrokiClient, tldrawPng: TldrawPng | null): NoteRenderContext {
+function renderContext(app: App, kroki: Kroki, tldrawPng: TldrawPng | null): NoteRenderContext {
   const fileAt = (path: string) => app.vault.getFileByPath(path);
   return {
     resolve(target, sourcePath) {

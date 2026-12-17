@@ -1,5 +1,5 @@
 import { mermaidSvg } from "./mermaid";
-import type { KrokiClient } from "./kroki";
+import type { Kroki } from "../kernel/ports/Kroki";
 import { svgToPng } from "./rasterize";
 
 /** "png" is opaque for Mermaid; "png-transparent" is only offered for Mermaid. */
@@ -12,7 +12,7 @@ export function diagramExportPath(fileName: string, format: DiagramFormat): stri
 }
 
 /** Export bytes for one diagram: Mermaid locally, everything else through Kroki (which refuses while off). */
-export async function diagramExport(kroki: KrokiClient, type: string, source: string, format: DiagramFormat): Promise<ArrayBuffer | string> {
+export async function diagramExport(kroki: Kroki, type: string, source: string, format: DiagramFormat): Promise<ArrayBuffer | string> {
   if (type === "mermaid") {
     const svg = await mermaidSvg(source);
     if (format === "svg") return svg;

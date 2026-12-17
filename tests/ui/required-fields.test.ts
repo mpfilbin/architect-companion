@@ -31,7 +31,7 @@ import { NewSketchModal } from "../../src/infrastructure/obsidian/NewSketchModal
 import { StencilGroupModal } from "../../src/infrastructure/obsidian/StencilGroupModal";
 import { StencilNameModal } from "../../src/infrastructure/obsidian/StencilNameModal";
 import { ProjectState } from "../../src/ui/state";
-import { ArchitectCompanionSettingTab } from "../../src/settings-tab";
+import { ArchitectCompanionSettingTab } from "../../src/infrastructure/obsidian/SettingsTab";
 import StakeholderEditor from "../../src/ui/vision/StakeholderEditor.svelte";
 import { render } from "../support/svelte";
 import { makeApp, seedProject } from "../support/vault";

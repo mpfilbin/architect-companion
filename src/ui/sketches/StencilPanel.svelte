@@ -5,13 +5,13 @@
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
   import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
   import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
-  import type { NewStencil, StencilStore } from "../../storage/StencilStore";
+  import type { NewStencil, Stencils } from "../../kernel/ports/Stencils";
   import Icon from "../components/Icon.svelte";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import { useDialogs, useNotifier } from "../ports";
 
-  let { store, island, hasSelection }: { store: StencilStore; island: SketchIsland | null; hasSelection: boolean } = $props();
+  let { store, island, hasSelection }: { store: Stencils; island: SketchIsland | null; hasSelection: boolean } = $props();
 
   const dialogs = useDialogs();
   const notifier = useNotifier();
