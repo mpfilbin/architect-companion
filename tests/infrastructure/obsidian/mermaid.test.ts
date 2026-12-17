@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, Component, markdownRenders, resetObsidianStandIn } from "obsidian";
-import { mermaidMarkdown, mermaidSvg, renderMermaidPreview } from "../../src/services/mermaid";
+import { mermaidMarkdown, mermaidSvg, renderMermaidPreview } from "../../../src/infrastructure/obsidian/mermaid";
 
 describe("Fencing Mermaid source as Markdown", () => {
   describe("when the source has no backticks", () => {

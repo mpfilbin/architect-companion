@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { mermaidStub } from "obsidian";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ObsidianDiagramTools } from "../../../src/infrastructure/obsidian/ObsidianDiagramTools";
 import { KrokiClient } from "../../../src/services/kroki";
 import { formatSource, validateDiagram } from "../../../src/ui/diagrams/validate-format";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 function kroki(status = 200, text = "", enabled = true) {
   const request = vi.fn(async () => ({ status, text, arrayBuffer: enc("<svg/>") }));
-  return { client: new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), request), request };
+  return { client: new ObsidianDiagramTools(new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), request)), request };
 }
 
 describe("Validating a diagram", () => {
@@ -150,7 +151,7 @@ describe("Formatting diagram source", () => {
         const bad = rejects.includes(String(req.body));
         return { status: bad ? 400 : 200, text: bad ? "syntax error" : "", arrayBuffer: enc("<svg/>") };
       });
-      return { client: new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request as never), request };
+      return { client: new ObsidianDiagramTools(new KrokiClient(() => ({ enabled: true, url: "https://kroki.io" }), request as never)), request };
     }
 
     describe("and the source is valid and its layout too", () => {

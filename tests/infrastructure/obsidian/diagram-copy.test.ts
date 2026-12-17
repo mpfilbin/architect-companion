@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { copyDiagram } from "../../src/services/diagram-copy";
-import { KrokiClient } from "../../src/services/kroki";
-import { stubCanvas } from "../support/canvas";
+import { copyDiagram } from "../../../src/infrastructure/obsidian/diagram-copy";
+import { KrokiClient } from "../../../src/services/kroki";
+import { stubCanvas } from "../../support/canvas";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 

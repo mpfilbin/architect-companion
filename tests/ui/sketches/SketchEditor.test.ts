@@ -39,7 +39,6 @@ vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({
     return mocked.island;
   },
 }));
-vi.mock("../../../src/services/save-outside", async (importOriginal) => ({ ...(await importOriginal<object>()), resolveSaveOutside: () => mocked.save }));
 const { default: SketchEditor } = await import("../../../src/ui/sketches/SketchEditor.svelte");
 
 beforeEach(() => resetObsidianStandIn());
@@ -62,7 +61,7 @@ async function setup(initial = "{}\n", options: { licenseKey?: string; save?: ((
   const stencils = new StencilStore(new InMemoryFileSystem(), () => "Stencils");
   const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: options.licenseKey ?? "" }, stencils }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onclose = vi.fn();
-  const target = render(SketchEditor, { host, project, doc, onclose }, realUiPorts(env, host.plugin as never));
+  const target = render(SketchEditor, { host, project, doc, onclose }, realUiPorts(env, host.plugin as never, undefined, { externalSaver: mocked.save as never }));
   return { env, target, onclose, project, stencils, island, props: mocked.props as IslandProps };
 }
 

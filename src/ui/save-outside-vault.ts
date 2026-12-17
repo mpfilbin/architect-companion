@@ -1,6 +1,6 @@
 import { errorText } from "../domain/errors";
 import type { Notifier } from "../kernel/ports/Notifier";
-import type { SaveFilter, SaveOutside } from "../services/save-outside";
+import type { SaveFilter, SaveOutside } from "../kernel/ports/ExternalSaver";
 
 const FILTERS: Record<string, SaveFilter> = {
   svg: { name: "SVG image", extensions: ["svg"] },

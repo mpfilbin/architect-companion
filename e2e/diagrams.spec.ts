@@ -53,3 +53,30 @@ test.describe("Diagrams", () => {
     await expect.poll(() => vaultFiles(page, "ledger/diagrams/")).toEqual([]);
   });
 });
+
+test.describe("Diagram tools", () => {
+  test.beforeEach(async ({ page }) => {
+    await createProject(page, "Ledger");
+    await goTo(page, "Diagrams");
+    await workspace(page).getByRole("button", { name: "New diagram", exact: true }).click();
+    await dialog(page).getByPlaceholder("Checkout flow").fill("Context");
+    await dialog(page).getByRole("button", { name: "Create" }).click();
+    await expect(workspace(page).getByRole("menubar", { name: "Diagram menu" })).toBeVisible();
+  });
+
+  test("Validate reports on the diagram's source", async ({ page }) => {
+    await workspace(page).locator(".ac-menu-tools").click();
+    await page.locator(".menu").getByText("Validate", { exact: true }).click();
+    // Whatever the diagram type, Validate answers: valid, not valid, or not validated (Kroki is off in this vault).
+    await expect(workspace(page)).toContainText(/Valid\.|Not valid|Not validated/);
+  });
+
+  test("Export… opens its dialog, and Escape closes it without writing a file", async ({ page }) => {
+    await workspace(page).locator(".ac-menu-diagram").click();
+    await page.locator(".menu").getByText("Export…", { exact: true }).click();
+    await expect(dialog(page)).toContainText("Export diagram");
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await vaultFiles(page, "ledger/diagrams/exports/")).toEqual([]);
+  });
+});

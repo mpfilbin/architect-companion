@@ -1,13 +1,5 @@
 [
-  "concrete: ui/diagrams/DiagramEditor.svelte -> services/diagram-copy",
-  "concrete: ui/diagrams/DiagramEditor.svelte -> services/diagram-export",
-  "concrete: ui/diagrams/DiagramEditor.svelte -> services/save-outside",
-  "concrete: ui/diagrams/DiagramPreview.svelte -> services/mermaid",
-  "concrete: ui/diagrams/validate-format.ts -> services/diagram-check",
-  "concrete: ui/save-outside-vault.ts -> services/save-outside",
-  "concrete: ui/sketches/SketchEditor.svelte -> services/save-outside",
   "concrete: ui/sketches/StencilPanel.svelte -> services/stencil-import",
   "platform: services/kroki.ts -> obsidian",
-  "platform: services/mermaid.ts -> obsidian",
   "platform: services/report-export.ts -> obsidian"
 ]

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { resolveSaveOutside, suggestedName } from "../../src/services/save-outside";
+import { resolveSaveOutside, suggestedName } from "../../../src/infrastructure/obsidian/external-saver";
 
 function environment(options: { chosen?: { canceled: boolean; filePath?: string }; writeError?: Error } = {}) {
   const showSaveDialog = vi.fn(async (_options: Record<string, unknown>) => options.chosen ?? { canceled: false, filePath: "/Users/me/out/report.pdf" });

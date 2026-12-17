@@ -1,10 +1,8 @@
-import { errorText } from "../domain/errors";
-import type { Kroki } from "../kernel/ports/Kroki";
-import { KrokiRejection } from "./kroki";
+import { errorText } from "../../domain/errors";
+import type { DiagramCheck } from "../../kernel/ports/DiagramTools";
+import type { Kroki } from "../../kernel/ports/Kroki";
+import { KrokiRejection } from "../../services/kroki";
 import { checkMermaid } from "./mermaid";
-
-/** Whether a diagram source is valid. "unchecked" means nothing here could decide. */
-export type DiagramCheck = { status: "valid" } | { status: "invalid"; message: string } | { status: "unchecked"; reason: string };
 
 /** Structure checks that need no renderer; null when the type has none or it passes. */
 function structureError(type: string, source: string): string | null {
