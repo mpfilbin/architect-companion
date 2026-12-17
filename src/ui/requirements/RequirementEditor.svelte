@@ -1,5 +1,6 @@
 <!-- src/ui/requirements/RequirementEditor.svelte -->
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, onMount } from "svelte";
@@ -16,25 +17,23 @@
   import AdrLinksField from "../components/AdrLinksField.svelte";
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
-  import type { WorkspaceHost } from "../host";
   import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let {
-    host,
     project,
     id,
     seed = null,
     onclose,
     onsaved,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     id: string;
     seed?: { type: RequirementType; notes: string } | null;
     onclose: () => void;
     onsaved: (id: string) => void;
   } = $props();
+  const workspace = useWorkspace();
 
   const notifier = useNotifier();
   const dialogs = useDialogs();
@@ -52,7 +51,7 @@
     find: (view, loaded) => view.snapshot.requirements.items.find((item) => item.id === loaded.id),
     goneMessage: "That requirement no longer exists",
     onclose,
-    guard: host.guard,
+    guard: workspace.guard,
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
 

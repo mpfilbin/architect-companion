@@ -8,7 +8,7 @@ import type { Notifier } from "../kernel/ports/Notifier";
 import { normalizePath } from "../kernel/normalize-path";
 import type { DiagramRenderer, ProjectRegistry, SettingsStore } from "../plugin-contract";
 import { PROJECT_FILES } from "../storage/paths";
-import type { Route } from "../ui/host";
+import type { Route } from "../ui/routes";
 import { InitProjectModal } from "../infrastructure/obsidian/InitProjectModal";
 import { ProjectSuggestModal } from "../infrastructure/obsidian/ProjectSuggestModal";
 import { openExportReport } from "./export-report";

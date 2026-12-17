@@ -2,19 +2,16 @@
   import { changeAssessmentLabel, changeStatusLabel, changeStatusTone, openChangeRequests } from "../../domain/change-requests";
   import { nonCompliant, outcomeTone, reviewOutcomeLabel, reviewStatusLabel } from "../../domain/reviews";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import ChangeEditor from "./ChangeEditor.svelte";
   import ReviewEditor from "./ReviewEditor.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -48,9 +45,9 @@
 {#if item !== null}
   {#key `${active}:${item}`}
     {#if active === "changes"}
-      <ChangeEditor {host} {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
+      <ChangeEditor {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
     {:else}
-      <ReviewEditor {host} {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
+      <ReviewEditor {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
     {/if}
   {/key}
 {:else}

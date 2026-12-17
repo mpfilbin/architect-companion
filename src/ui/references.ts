@@ -1,4 +1,4 @@
-import type { ModuleId } from "./host";
+import type { ModuleId } from "./routes";
 
 const BY_PATH: Record<string, { module: ModuleId; tab: string | null }> = {
   "/architecture": { module: "architecture", tab: null },

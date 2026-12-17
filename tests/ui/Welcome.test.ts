@@ -5,6 +5,8 @@ import Welcome from "../../src/ui/Welcome.svelte";
 import { click, render } from "../support/svelte";
 import { realUiPorts } from "../support/real-ui-ports";
 import { uiPortsContext } from "../../src/ui/ports";
+import { workspaceContext } from "../../src/ui/workspace";
+import { NavigationGuard } from "../../src/ui/navigation-guard";
 import { StubDialogs } from "../support/doubles/StubDialogs";
 import { makeApp, seedProject } from "../support/vault";
 
@@ -16,17 +18,12 @@ describe("The Welcome screen", () => {
       const env = makeApp();
       await seedProject(env.vault, "P", "Payments");
       const setProject = vi.fn();
-      const host = {
-        app: env.app,
-        plugin: {
-          settings: { recentProjects: [{ path: "Gone", name: "Old", openedAt: "x" }, { path: "P", name: "Payments", openedAt: "x" }] },
-          findProjects: async () => [{ path: "P", name: "Payments" }],
-          projectExists: (path: string) => path === "P",
-        },
-        setProject,
-        persist: vi.fn(),
+      const plugin = {
+        settings: { recentProjects: [{ path: "Gone", name: "Old", openedAt: "x" }, { path: "P", name: "Payments", openedAt: "x" }] },
+        findProjects: async () => [{ path: "P", name: "Payments" }],
+        projectExists: (path: string) => path === "P",
       };
-      const target = render(Welcome, { host }, realUiPorts(env));
+      const target = render(Welcome, {}, workspaceContext({ guard: new NavigationGuard(), confirmLeave: async () => true, setProject, persist: vi.fn() }, realUiPorts(env, plugin as never, plugin)));
       await vi.waitFor(() => expect(target.textContent).toContain("Projects in this vault"));
       await vi.waitFor(() => expect(target.querySelectorAll(".ac-project-row")).toHaveLength(3));
       const buttons = [...target.querySelectorAll<HTMLButtonElement>(".ac-project-row > button:first-child")];
@@ -67,7 +64,7 @@ describe("The Welcome screen", () => {
         createProject: vi.fn(async () => "Work/ledger"),
         initializeProject: vi.fn(async () => "Work"),
       };
-      const target = render(Welcome, { host: { app: env.app, plugin, setProject, persist: vi.fn() } }, uiPortsContext({ notifier: env.notifier, dialogs }));
+      const target = render(Welcome, {}, workspaceContext({ guard: new NavigationGuard(), confirmLeave: async () => true, setProject, persist: vi.fn() }, uiPortsContext({ notifier: env.notifier, dialogs, settings: plugin as never, projects: plugin })));
       const button = (text: string) => [...target.querySelectorAll("button")].find((b) => b.textContent === text)!;
       return { dialogs, plugin, setProject, button };
     };

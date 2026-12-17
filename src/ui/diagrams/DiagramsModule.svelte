@@ -1,20 +1,21 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { useDialogs, useDiagramRenderer } from "../ports";
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import { isUnder } from "../../domain/folders";
   import { isInReport } from "../../domain/report-inclusion";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";
   import DiagramList from "./DiagramList.svelte";
 
-  let { host, project, item, onroute }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
+  let { project, item, onroute }: { project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
     $props();
+  const workspace = useWorkspace();
 
   const renderer = useDiagramRenderer();
-  const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
+  const ui = { dialogs: useDialogs(), confirmLeave: () => workspace.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let diagrams = $derived(
@@ -122,7 +123,7 @@
     {#if item && item !== moving}
       {#key item}
         {#await project.store.readDiagram(item) then doc}
-          <DiagramEditor {host} {project} {doc} onclose={() => onroute(null)} />
+          <DiagramEditor {project} {doc} onclose={() => onroute(null)} />
         {:catch}
           <p class="ac-warning">That diagram no longer exists</p>
         {/await}

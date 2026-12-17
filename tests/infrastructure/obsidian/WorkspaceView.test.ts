@@ -10,7 +10,7 @@ import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } fr
 import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../../src/infrastructure/obsidian/WorkspaceView";
 import { StoreRegistry } from "../../../src/storage/StoreRegistry";
 import { makeApp, seedProject } from "../../support/vault";
-import { MODULE_IDS } from "../../../src/ui/host";
+import { MODULE_IDS } from "../../../src/ui/routes";
 import { isModuleEnabled } from "../../../src/ui/modules";
 
 vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));

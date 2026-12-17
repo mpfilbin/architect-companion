@@ -1,6 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach } from "vitest";
 import { ICONS } from "../../src/ui/ports";
+import { workspaceContext, type WorkspaceControls } from "../../src/ui/workspace";
 import { RecordingIcons } from "./doubles/RecordingIcons";
 
 const mounted: { component: object; target: HTMLElement }[] = [];
@@ -14,7 +15,17 @@ export function render<P extends Record<string, unknown>>(
   const target = document.body.appendChild(document.createElement("div"));
   // Icons only decorate, but some tests assert on them: every screen rendered here draws into a RecordingIcons.
   const withIcons = new Map<unknown, unknown>([[ICONS, new RecordingIcons()], ...(context ?? [])]);
-  mounted.push({ component: mount(Component, { target, props, context: withIcons } as never), target });
+  // A test describes the tab it is rendered in as a `host` prop (guard, confirmLeave, setProject, persist); the
+  // screens read those from the workspace context, so it is provided from that. An explicit context wins.
+  const host = props.host as Partial<WorkspaceControls> | undefined;
+  const withWorkspace = host
+    ? workspaceContext(
+        { guard: host.guard as never, confirmLeave: host.confirmLeave ?? (async () => true), setProject: host.setProject ?? (() => {}), persist: host.persist ?? (() => {}) },
+        withIcons,
+      )
+    : withIcons;
+  const merged = new Map<unknown, unknown>([...withWorkspace, ...(context ?? [])]);
+  mounted.push({ component: mount(Component, { target, props, context: merged } as never), target });
   // mount() leaves effects (actions, bindings) queued; run them so the DOM is final.
   flushSync();
   return target;

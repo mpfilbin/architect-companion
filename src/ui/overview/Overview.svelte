@@ -1,7 +1,7 @@
 <script lang="ts">
   import { projectHealth } from "../../domain/health";
   import StatusBadge from "../components/StatusBadge.svelte";
-  import type { ModuleId } from "../host";
+  import type { ModuleId } from "../routes";
   import { isModuleEnabled } from "../modules";
   import { healthRoute } from "../references";
   import { useDialogs, useReportExporter, useSettings } from "../ports";

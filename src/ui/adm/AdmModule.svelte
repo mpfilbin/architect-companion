@@ -2,7 +2,7 @@
   import { ADM_GUIDE, ADM_PHASES } from "../../domain/adm";
   import { admRows, blocksWithoutDomain } from "../../domain/adm-view";
   import AdmCycle from "../components/AdmCycle.svelte";
-  import type { ModuleId } from "../host";
+  import type { ModuleId } from "../routes";
   import type { ProjectState } from "../state";
 
   let { project, onnavigate }: { project: ProjectState; onnavigate: (module: ModuleId, item: null, tab: string | null) => void } = $props();

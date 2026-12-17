@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { useNavigation } from "../navigation";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, onMount } from "svelte";
@@ -6,7 +7,7 @@
   import { ADR_SECTIONS, ADR_STATUSES, blankAdr, today } from "../../domain/adr";
   import { referencesTo } from "../../domain/traceability";
   import type { Adr } from "../../domain/types";
-  import type { ModuleId, WorkspaceHost } from "../host";
+  import type { ModuleId } from "../routes";
   import { isModuleEnabled } from "../modules";
   import { useDialogs, useFileOpener, useNotifier } from "../ports";
   import { referenceTarget } from "../references";
@@ -14,20 +15,19 @@
   import { cloneAdr, parseTags, sameAdr, syncFromDisk, tagsText } from "./editor-model";
 
   let {
-    host,
     project,
     fileName,
     onclose,
     onsaved,
     onnavigate = () => {},
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     fileName: string;
     onclose: () => void;
     onsaved: (fileName: string) => void;
     onnavigate?: (module: ModuleId, item: string | null, tab?: string | null) => void;
   } = $props();
+  const workspace = useWorkspace();
 
   const notifier = useNotifier();
   const dialogs = useDialogs();
@@ -54,8 +54,8 @@
     // The tags as typed matter only when they mean other tags: "a,b" for "a, b" is not a change.
     return !sameAdr(draft, base) || !sameAdr({ ...draft, tags: parseTags(tags) }, { ...draft, tags: base.tags });
   }
-  // svelte-ignore state_referenced_locally -- the host is fixed for the life of the editor
-  const unregister = host.guard?.register(hasUnsavedChanges);
+  // svelte-ignore state_referenced_locally -- the workspace is fixed for the life of the editor
+  const unregister = workspace.guard?.register(hasUnsavedChanges);
   onDestroy(() => unregister?.());
 
   let isNew = $derived(loaded === null);

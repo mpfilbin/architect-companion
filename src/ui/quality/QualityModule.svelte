@@ -3,7 +3,6 @@
   import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
   import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../domain/quality";
   import { errorText } from "../../domain/errors";
-  import type { WorkspaceHost } from "../host";
   import { useDialogs, useNotifier, useSettings } from "../ports";
   import type { ProjectState } from "../state";
   import Tabs from "../components/Tabs.svelte";
@@ -11,14 +10,12 @@
   import TradeoffCard from "./TradeoffCard.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
     onopenadr,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -127,7 +124,7 @@
 
 {#if item}
   {#key item}
-    <QualityEditor {host} {project} id={item} onclose={() => onroute(null, tab)} />
+    <QualityEditor {project} id={item} onclose={() => onroute(null, tab)} />
   {/key}
 {:else}
   <div class="ac-module-header">
