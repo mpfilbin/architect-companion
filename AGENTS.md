@@ -132,6 +132,8 @@ npm test
 npm run build
 ```
 
+`npm run typecheck` also type-checks `e2e/`. The end-to-end tests (`npm run test:e2e`) are not part of CI; run them locally before pushing a change that touches the UI (see `docs/testing/e2e.md`).
+
 There is no linter. `npm run build` type-checks and then bundles with esbuild, and `npm run test:coverage` produces a coverage report if you want one. Do not commit build output (`main.js`, `styles.css`) or `coverage/`.
 
 CI only runs the tests in the runner's default timezone. When a change touches dates, times, or anything derived from `new Date()`, also run the tests in a couple of other zones:
@@ -204,6 +206,10 @@ describe("Dividing two numbers", () => {
 ```
 
 When the setup is costly (a store over an in-memory vault) and the action must run once for several assertions, run it in the block's `beforeEach` or `beforeAll`, keep the result in a `const`/`let` declared inside that `describe`, and give each `it` one assertion on it.
+
+### End-to-end tests
+
+`e2e/` holds Playwright specs that drive the built plugin in a real, isolated Obsidian (`npm run test:e2e`, local only; `docs/testing/e2e.md` explains how it works and how to write one). When a change makes a manual check in `docs/testing/` redundant, replace the check with a spec, and keep what a spec cannot reach (the operating system's dialogs, drag and drop) in the manual list. Specs follow the same style as the unit tests, and assert what the user sees and the files that result, not internals.
 
 ## Documentation to keep in sync
 

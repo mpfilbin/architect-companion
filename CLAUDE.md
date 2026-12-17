@@ -21,3 +21,5 @@ npm run typecheck
 npm run check:svelte
 npm test
 ```
+
+`npm run test:e2e` runs the end-to-end specs in a second, isolated Obsidian (local only, not in CI; see `docs/testing/e2e.md`). Run it before pushing a change that touches the UI.

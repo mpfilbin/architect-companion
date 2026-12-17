@@ -506,6 +506,17 @@
       "what": "Icons and hover tips now come from an Icons port, and the diagram menu bar shows its menus through the context-menu port (which learned separators, ticks and greyed-out entries). Autosave reports dropped edits through the notifier.",
       "impact": "Four boundary violations gone (32 to 28). The shared components no longer import Obsidian.",
       "tests": 7179
+    },
+    {
+      "phase": 4,
+      "part": 20,
+      "pr": 100,
+      "version": "0.51.38",
+      "date": "2026-12-17",
+      "title": "The project behind a port",
+      "what": "Everything the screens do with a project's files now goes through a ProjectData port that ProjectStore implements. Project state, the editors, the folder actions, autosave, the report export and the workspace view name the port, not the storage class.",
+      "impact": "Six boundary violations gone (28 to 22). Only the composition root reaches ProjectStore now.",
+      "tests": 7179
     }
   ]
 }
