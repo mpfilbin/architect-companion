@@ -2,7 +2,6 @@
   "concrete: plugin-contract.ts -> services/kroki",
   "concrete: plugin-contract.ts -> storage/StencilStore",
   "concrete: settings-tab.ts -> services/kroki-trust",
-  "concrete: ui/Welcome.svelte -> storage/paths",
   "concrete: ui/diagrams/DiagramEditor.svelte -> services/diagram-copy",
   "concrete: ui/diagrams/DiagramEditor.svelte -> services/diagram-export",
   "concrete: ui/diagrams/DiagramEditor.svelte -> services/save-outside",
@@ -16,9 +15,5 @@
   "platform: services/kroki.ts -> obsidian",
   "platform: services/mermaid.ts -> obsidian",
   "platform: services/report-export.ts -> obsidian",
-  "platform: settings-tab.ts -> obsidian",
-  "platform: ui/Welcome.svelte -> obsidian",
-  "platform: ui/WorkspaceView.ts -> obsidian",
-  "platform: ui/host.ts -> obsidian",
-  "platform: ui/obsidian-actions.ts -> obsidian"
+  "platform: settings-tab.ts -> obsidian"
 ]

@@ -6,7 +6,7 @@ import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportRep
 import { resolveSaveOutside, type SaveOutside } from "../services/save-outside";
 import { confirmAction } from "../infrastructure/obsidian/ConfirmModal";
 import { saveOutsideVault } from "../ui/save-outside-vault";
-import { openInNewTab } from "../ui/obsidian-actions";
+import { openInNewTab } from "../infrastructure/obsidian/obsidian-actions";
 import { renderSketchPng, renderSketchSvg } from "../infrastructure/tldraw/render-sketch-svg";
 import type { ProjectState } from "../ui/state";
 import { ExportReportModal } from "../infrastructure/obsidian/ExportReportModal";

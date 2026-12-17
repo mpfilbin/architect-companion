@@ -1,19 +1,19 @@
-// tests/ui/WorkspaceView.test.ts
+// tests/infrastructure/obsidian/WorkspaceView.test.ts
 // @vitest-environment jsdom
-import { RecordingReportExporter } from "../support/doubles/RecordingReportExporter";
-import { RecordingContextMenus } from "../support/doubles/RecordingContextMenus";
-import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
-import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
+import { RecordingReportExporter } from "../../support/doubles/RecordingReportExporter";
+import { RecordingContextMenus } from "../../support/doubles/RecordingContextMenus";
+import { RecordingFileOpener } from "../../support/doubles/RecordingFileOpener";
+import { ObsidianDialogs } from "../../../src/infrastructure/obsidian/ObsidianDialogs";
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { WorkspaceLeaf, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
-import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../src/ui/WorkspaceView";
-import { StoreRegistry } from "../../src/storage/StoreRegistry";
-import { makeApp, seedProject } from "../support/vault";
-import { MODULE_IDS } from "../../src/ui/host";
-import { isModuleEnabled } from "../../src/ui/modules";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView, parseViewState } from "../../../src/infrastructure/obsidian/WorkspaceView";
+import { StoreRegistry } from "../../../src/storage/StoreRegistry";
+import { makeApp, seedProject } from "../../support/vault";
+import { MODULE_IDS } from "../../../src/ui/host";
+import { isModuleEnabled } from "../../../src/ui/modules";
 
-vi.mock("../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
+vi.mock("../../../src/infrastructure/tldraw/mountSketch", () => ({ mountSketch: vi.fn(), unmountAllSketches: vi.fn() }));
 
 beforeEach(() => resetObsidianStandIn());
 

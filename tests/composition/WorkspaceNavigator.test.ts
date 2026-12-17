@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn, settingNamed } from "obsidian";
 import { ObsidianWorkspaceNavigator } from "../../src/composition/WorkspaceNavigator";
 import { NavigationGuard } from "../../src/ui/navigation-guard";
-import { WorkspaceView } from "../../src/ui/WorkspaceView";
+import { WorkspaceView } from "../../src/infrastructure/obsidian/WorkspaceView";
 import { ObsidianDialogs } from "../../src/infrastructure/obsidian/ObsidianDialogs";
 import { makeApp } from "../support/vault";
 

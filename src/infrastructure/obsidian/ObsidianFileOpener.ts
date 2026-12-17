@@ -1,6 +1,6 @@
 import type { App } from "obsidian";
 import type { FileOpener } from "../../kernel/ports/FileOpener";
-import { openInNewTab, revealInExplorer } from "../../ui/obsidian-actions";
+import { openInNewTab, revealInExplorer } from "./obsidian-actions";
 
 /** The `FileOpener` port over Obsidian's workspace. The two functions move here when the notes and report modules migrate. */
 export class ObsidianFileOpener implements FileOpener {

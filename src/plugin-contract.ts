@@ -28,6 +28,8 @@ export interface ProjectRegistry {
   createProject(parent: string, name: string, description: string): Promise<string>;
   /** Makes an existing folder a project and resolves to its path. */
   initializeProject(folder: string, name: string, description: string): Promise<string>;
+  /** Whether the folder at `path` is a project (it holds the project file). */
+  projectExists(path: string): boolean;
   /** Every project in the vault, sorted by path. */
   findProjects(): Promise<ProjectRef[]>;
   /** Shows the project in the active workspace tab, or a new one. */

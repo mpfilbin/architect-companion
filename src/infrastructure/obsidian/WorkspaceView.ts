@@ -1,17 +1,17 @@
 import { ItemView, Notice, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { mount, unmount } from "svelte";
 import { get } from "svelte/store";
-import { errorText } from "../domain/errors";
-import type { ArchitectCompanionPluginLike } from "../plugin-contract";
-import { NOT_A_PROJECT } from "../domain/project-errors";
-import type { ProjectData } from "../project/ports/ProjectData";
-import { uiPortsContext } from "./ports";
-import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "./host";
-import { confirmDiscard } from "./confirm-discard";
-import { isModuleEnabled } from "./modules";
-import { NavigationGuard } from "./navigation-guard";
-import { ProjectState } from "./state";
-import Workspace from "./Workspace.svelte";
+import { errorText } from "../../domain/errors";
+import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
+import { NOT_A_PROJECT } from "../../domain/project-errors";
+import type { ProjectData } from "../../project/ports/ProjectData";
+import { uiPortsContext } from "../../ui/ports";
+import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "../../ui/host";
+import { confirmDiscard } from "../../ui/confirm-discard";
+import { isModuleEnabled } from "../../ui/modules";
+import { NavigationGuard } from "../../ui/navigation-guard";
+import { ProjectState } from "../../ui/state";
+import Workspace from "../../ui/Workspace.svelte";
 
 export const VIEW_TYPE_WORKSPACE = "architect-companion-workspace";
 
@@ -219,7 +219,6 @@ export class WorkspaceView extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("ac-root");
     const host: WorkspaceHost = {
-      app: this.app,
       plugin: this.plugin,
       guard: this.guard,
       confirmLeave: () => this.confirmLeave(),

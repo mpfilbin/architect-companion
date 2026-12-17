@@ -173,7 +173,7 @@ As section 4; no further items in Phase 1.
 | Saving never drops note-editor content | `tests/domain/adr.test.ts` "keeps unknown sections, preamble and frontmatter keys" |
 | Unparseable files are never overwritten | `ProjectStore.test.ts` "never overwrites an architect.json it could not parse" |
 | ADR parsing is linear | `tests/domain/adr.test.ts` "parses a 1 MB hostile note in linear time" |
-| Persisted settings and view state are validated | `tests/settings.test.ts`, `tests/ui/WorkspaceView.test.ts` "parseViewState" |
+| Persisted settings and view state are validated | `tests/settings.test.ts`, `tests/infrastructure/obsidian/WorkspaceView.test.ts` "parseViewState" |
 | Duplicate ids in project data or recents do not crash rendering | `DecisionEditor.test.ts` "tolerates duplicate ids in project data", `settings.test.ts` "mergeSettings dedupe" |
 | Supersede never rewrites an unparseable decision | `ProjectStore.test.ts` "does not rewrite a superseded decision whose frontmatter could not be parsed" |
 | Double-clicking Save creates one decision | `DecisionEditor.test.ts` "saves only once when Save is clicked twice" |

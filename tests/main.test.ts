@@ -10,7 +10,7 @@ import { ArchitectCompanionSettingTab } from "../src/settings-tab";
 import { NavigationGuard } from "../src/ui/navigation-guard";
 import { InitProjectModal } from "../src/infrastructure/obsidian/InitProjectModal";
 import { AddCharacteristicModal } from "../src/infrastructure/obsidian/AddCharacteristicModal";
-import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/ui/WorkspaceView";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../src/infrastructure/obsidian/WorkspaceView";
 import { makeApp, seedProject } from "./support/vault";
 
 // main.ts imports the tldraw island; tests never load real React or tldraw.

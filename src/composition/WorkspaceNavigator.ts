@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { Route } from "../ui/host";
 import type { ProjectState } from "../ui/state";
-import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../ui/WorkspaceView";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "../infrastructure/obsidian/WorkspaceView";
 
 /** Where the commands, the ribbon and the folder menu send the user: the workspace tab, a project, a route within it. */
 export interface WorkspaceNavigator {

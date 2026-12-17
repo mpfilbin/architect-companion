@@ -1,4 +1,3 @@
-import type { App } from "obsidian";
 import type { ArchitectCompanionPluginLike } from "../plugin-contract";
 import type { NavigationGuard } from "./navigation-guard";
 
@@ -15,7 +14,6 @@ export interface Route {
 
 /** What Svelte components may ask of the view that hosts them. */
 export interface WorkspaceHost {
-  app: App;
   plugin: ArchitectCompanionPluginLike;
   /** Open editors register here; navigation asks it before discarding unsaved edits. */
   guard: NavigationGuard;

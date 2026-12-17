@@ -21,6 +21,7 @@ describe("The Welcome screen", () => {
         plugin: {
           settings: { recentProjects: [{ path: "Gone", name: "Old", openedAt: "x" }, { path: "P", name: "Payments", openedAt: "x" }] },
           findProjects: async () => [{ path: "P", name: "Payments" }],
+          projectExists: (path: string) => path === "P",
         },
         setProject,
         persist: vi.fn(),
@@ -62,6 +63,7 @@ describe("The Welcome screen", () => {
       const plugin = {
         settings: { recentProjects: [] },
         findProjects: async () => [],
+        projectExists: () => true,
         createProject: vi.fn(async () => "Work/ledger"),
         initializeProject: vi.fn(async () => "Work"),
       };
