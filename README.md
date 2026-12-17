@@ -185,6 +185,7 @@ Uses the Node version in `.nvmrc` (24).
 | `npm run typecheck` | Type-checks only |
 | `npm test` | Runs the Vitest suite |
 | `npm run test:coverage` | Runs tests with a coverage report |
+| `npm run test:e2e` | Runs the end-to-end tests: the built plugin in a second, isolated Obsidian, driven through its UI. Local only; see `docs/testing/e2e.md` |
 | `npm run release -- <major\|minor\|patch>` | Bumps the version everywhere and commits |
 
 Stack: TypeScript, Svelte 5, React 19 and tldraw (Sketches only), Sass, esbuild, Vitest (jsdom).

@@ -6,3 +6,6 @@ main.js
 coverage/
 .claude/settings.local.json
 /styles.css
+/e2e/results/
+/test-results/
+/playwright-report/
