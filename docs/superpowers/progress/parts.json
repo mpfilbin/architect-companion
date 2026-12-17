@@ -517,6 +517,28 @@
       "what": "Everything the screens do with a project's files now goes through a ProjectData port that ProjectStore implements. Project state, the editors, the folder actions, autosave, the report export and the workspace view name the port, not the storage class.",
       "impact": "Six boundary violations gone (28 to 22). Only the composition root reaches ProjectStore now.",
       "tests": 7179
+    },
+    {
+      "phase": 4,
+      "part": 21,
+      "pr": 102,
+      "version": "0.51.40",
+      "date": "2026-12-17",
+      "title": "The workspace view and Obsidian actions",
+      "what": "The Obsidian view that mounts the UI, and the helpers that open and reveal files, moved out of the UI into infrastructure. The host the screens receive no longer carries the Obsidian app; Welcome asks the plugin whether a project folder exists.",
+      "impact": "Five boundary violations gone (22 to 17). First part checked by the end-to-end tests, which gained seven specs for the tab and the Welcome screen.",
+      "tests": 7182
+    },
+    {
+      "phase": 4,
+      "part": 22,
+      "pr": 103,
+      "version": "0.51.41",
+      "date": "2026-12-17",
+      "title": "Replace the workspace host shim",
+      "what": "Screens no longer receive a host object. The tab's navigation guard, leave confirmation, project switching and route saving come from a workspace context, and the project registry and stencil library are ports.",
+      "impact": "The last cross-cutting shim in the UI is gone. Twenty-four new end-to-end specs check every guarded editor asks before discarding edits.",
+      "tests": 7182
     }
   ]
 }
