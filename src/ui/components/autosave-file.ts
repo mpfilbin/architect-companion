@@ -1,5 +1,5 @@
 import { get, writable, type Writable } from "svelte/store";
-import type { ProjectStore } from "../../storage/ProjectStore";
+import type { ProjectData } from "../../project/ports/ProjectData";
 import type { NavigationGuard } from "../navigation-guard";
 import type { ProjectState } from "../state";
 import { Debounced } from "./debounce";
@@ -13,10 +13,10 @@ export interface AutosaveFileOptions {
   /** The normalized text of the editor's current content. */
   draft: () => string;
   /** The normalized disk text; throws when the file is gone. */
-  read: (store: ProjectStore) => Promise<string>;
+  read: (store: ProjectData) => Promise<string>;
   /** Writes the text and returns the normalized text now on disk. */
-  write: (store: ProjectStore, text: string) => Promise<string>;
-  remove: (store: ProjectStore) => Promise<void>;
+  write: (store: ProjectData, text: string) => Promise<string>;
+  remove: (store: ProjectData) => Promise<void>;
   /** Replaces the editor content with disk text. */
   apply: (disk: string) => void;
   goneMessage: string;

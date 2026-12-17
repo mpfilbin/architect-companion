@@ -30,7 +30,7 @@ export class StoreRegistry {
     return entry.promise;
   }
 
-  release(store: ProjectStore): void {
+  release(store: { root: string }): void {
     const entry = this.entries.get(store.root);
     if (!entry) return;
     entry.refs -= 1;

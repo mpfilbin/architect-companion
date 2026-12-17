@@ -6,6 +6,7 @@ import type { ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import type { ProjectRef } from "./domain/project-ref";
 import { findProjects } from "./storage/discovery";
+import type { ProjectData } from "./project/ports/ProjectData";
 import { ProjectStore } from "./storage/ProjectStore";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import { ObsidianReportExporter } from "./composition/ObsidianReportExporter";
@@ -81,11 +82,11 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
     return this.built.navigator.openProject(path);
   }
 
-  acquireStore(path: string): Promise<ProjectStore> {
+  acquireStore(path: string): Promise<ProjectData> {
     return this.built.stores.acquire(path);
   }
 
-  releaseStore(store: ProjectStore): void {
+  releaseStore(store: ProjectData): void {
     this.built.stores.release(store);
   }
 

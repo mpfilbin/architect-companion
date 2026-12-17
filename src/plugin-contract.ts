@@ -10,7 +10,7 @@ import type { SourceEditors } from "./kernel/ports/SourceEditors";
 import type { FileOpener } from "./kernel/ports/FileOpener";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import type { Notifier } from "./kernel/ports/Notifier";
-import type { ProjectStore } from "./storage/ProjectStore";
+import type { ProjectData } from "./project/ports/ProjectData";
 import type { StencilStore } from "./storage/StencilStore";
 
 /** The plugin's settings and the recent-projects list kept in them. */
@@ -33,8 +33,8 @@ export interface ProjectRegistry {
   /** Shows the project in the active workspace tab, or a new one. */
   openProject(path: string): Promise<void>;
   /** A shared store for the project at `path` (one per root). Pair every acquire with a release. */
-  acquireStore(path: string): Promise<ProjectStore>;
-  releaseStore(store: ProjectStore): void;
+  acquireStore(path: string): Promise<ProjectData>;
+  releaseStore(store: ProjectData): void;
 }
 
 /** The vault-wide stencil library. */

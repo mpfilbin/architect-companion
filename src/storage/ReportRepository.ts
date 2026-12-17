@@ -10,15 +10,10 @@ import type { NotesIndexFile } from "./NotesIndexFile";
 import { projectPath } from "./paths";
 import type { ProjectCore } from "./ProjectCore";
 import { ensureFolder } from "./project-format";
+import type { ReportNote } from "../project/ports/ProjectData";
 import type { SketchRepository } from "./SketchRepository";
 
-export interface ReportNote {
-  title: string;
-  missing: boolean;
-  linktext: string;
-  path: string | null;
-  markdown: string;
-}
+export type { ReportNote };
 
 /** What goes into the architecture report: the diagrams, sketches and notes chosen for it, and the files it writes. */
 export class ReportRepository {

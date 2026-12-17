@@ -5,7 +5,7 @@ import { summarize } from "../domain/summary";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { ProjectSnapshot, ProjectSummary } from "../domain/types";
 import type { ProjectProblem, ProjectReader } from "../project/ports/ProjectReader";
-import type { ProjectStore } from "../storage/ProjectStore";
+import type { ProjectData } from "../project/ports/ProjectData";
 
 export interface ProjectView {
   snapshot: ProjectSnapshot;
@@ -28,7 +28,7 @@ export class ProjectState {
    * module has its own writer.
    */
   constructor(
-    readonly store: ProjectStore,
+    readonly store: ProjectData,
     readonly notifier: Notifier,
     private readonly reader: ProjectReader = store,
   ) {}
@@ -66,7 +66,7 @@ export class ProjectState {
   }
 
   /** Runs a store operation; reloads on success. On failure tells the user why and returns { ok: false }. */
-  async run<T>(work: (store: ProjectStore) => Promise<T>): Promise<RunResult<T>> {
+  async run<T>(work: (store: ProjectData) => Promise<T>): Promise<RunResult<T>> {
     try {
       const value = await work(this.store);
       await this.reload();

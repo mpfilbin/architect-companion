@@ -1,5 +1,5 @@
 import { derived, get, writable, type Readable, type Writable } from "svelte/store";
-import type { ProjectStore } from "../../storage/ProjectStore";
+import type { ProjectData } from "../../project/ports/ProjectData";
 import type { NavigationGuard } from "../navigation-guard";
 import type { ProjectState, ProjectView } from "../state";
 
@@ -131,7 +131,7 @@ export class ItemEditor<T> {
     if (conflict) this.setFromDisk(conflict);
   }
 
-  async save(work: (store: ProjectStore, draft: T) => Promise<T>, savedMessage: string): Promise<T | undefined> {
+  async save(work: (store: ProjectData, draft: T) => Promise<T>, savedMessage: string): Promise<T | undefined> {
     if (get(this.saving)) return undefined;
     this.saving.set(true);
     try {
@@ -149,7 +149,7 @@ export class ItemEditor<T> {
     }
   }
 
-  async remove(work: (store: ProjectStore, loaded: T) => Promise<void>): Promise<boolean> {
+  async remove(work: (store: ProjectData, loaded: T) => Promise<void>): Promise<boolean> {
     const loaded = get(this.loaded);
     if (!loaded) return false;
     this.deleting = true;

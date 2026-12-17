@@ -4,11 +4,12 @@ import { isValidFolderPath, folderOf } from "../domain/folders";
 import { keepUnknownFields } from "../domain/preserve";
 import { normalizeMeta } from "../domain/normalize";
 import type { ProjectMeta, ReportSelection } from "../domain/types";
+import type { FolderModule } from "../project/ports/ProjectData";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import { PROJECT_FILES, projectPath } from "./paths";
 import { NEWER_FORMAT, NOT_A_PROJECT, cannotSave, ensureFolder, isNewerFormat, json, parsedOr, shapeProblem, withoutRetired } from "./project-format";
 
-export type FolderModule = "diagrams" | "sketches" | "notes";
+export type { FolderModule };
 
 export interface StoreProblem {
   file: string;
