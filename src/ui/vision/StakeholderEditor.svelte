@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { LEVELS, blankStakeholder, isUnheard } from "../../domain/stakeholders";
@@ -7,17 +8,16 @@
   import FieldLabel from "../components/FieldLabel.svelte";
   import LinksField from "../components/LinksField.svelte";
   import { ItemEditor } from "../components/item-editor";
-  import type { WorkspaceHost } from "../host";
   import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
   let {
-    host,
     project,
     id,
     onclose,
     onsaved,
-  }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void; onsaved: (id: string) => void } = $props();
+  }: { project: ProjectState; id: string; onclose: () => void; onsaved: (id: string) => void } = $props();
+  const workspace = useWorkspace();
 
   const notifier = useNotifier();
   const dialogs = useDialogs();
@@ -35,7 +35,7 @@
     find: (view, loaded) => view.snapshot.stakeholders.items.find((item) => item.id === loaded.id),
     goneMessage: "That stakeholder no longer exists",
     onclose,
-    guard: host.guard,
+    guard: workspace.guard,
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
 

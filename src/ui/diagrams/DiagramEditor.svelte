@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
   import { diagramTypeLabel } from "../../domain/catalog";
@@ -9,7 +10,6 @@
   import { diagramExport, diagramExportPath, type DiagramFormat } from "../../services/diagram-export";
   import { DEFAULT_SHARE, shareAfterKey, shareAtPointer } from "../../domain/diagram-layout";
   import type { DiagramEditorLayout } from "../../settings";
-  import type { WorkspaceHost } from "../host";
   import type { ExportDestination } from "../../kernel/ports/Dialogs";
   import { saveOutsideVault } from "../save-outside-vault";
   import { useDialogs, useDiagramRenderer, useNotifier, useSettings } from "../ports";
@@ -22,14 +22,15 @@
   import SourceEditor from "./SourceEditor.svelte";
   import { formatSource, validateDiagram, type DiagramToolResult } from "./validate-format";
 
-  let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
+  let { project, doc, onclose }: { project: ProjectState; doc: DiagramDoc; onclose: () => void } = $props();
+  const workspace = useWorkspace();
 
   const dialogs = useDialogs();
   const notifier = useNotifier();
   const renderer = useDiagramRenderer();
   const settings = useSettings();
   // svelte-ignore state_referenced_locally -- the editor is remounted per file by its parent
-  const model = new DiagramEditorModel({ project, doc, onclose, guard: host.guard, notify: (message) => notifier.notify(message) });
+  const model = new DiagramEditorModel({ project, doc, onclose, guard: workspace.guard, notify: (message) => notifier.notify(message) });
   const { source, conflict, reloads } = model;
 
   /** How long a success message stays; warnings and errors stay until the source changes. */

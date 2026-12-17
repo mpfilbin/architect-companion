@@ -5,7 +5,8 @@
   import DiagramsModule from "./diagrams/DiagramsModule.svelte";
   import DecisionEditor from "./decisions/DecisionEditor.svelte";
   import DecisionList from "./decisions/DecisionList.svelte";
-  import type { ModuleId, Route, WorkspaceHost } from "./host";
+  import type { ModuleId, Route } from "./routes";
+  import { useWorkspace } from "./workspace";
   import { MODULES } from "./modules";
   import { provideNavigation } from "./navigation";
   import AdmModule from "./adm/AdmModule.svelte";
@@ -21,7 +22,8 @@
   import SketchesModule from "./sketches/SketchesModule.svelte";
   import NotesModule from "./notes/NotesModule.svelte";
 
-  let { host, project, initialRoute }: { host: WorkspaceHost; project: ProjectState; initialRoute: Route } = $props();
+  let { project, initialRoute }: { project: ProjectState; initialRoute: Route } = $props();
+  const workspace = useWorkspace();
 
   // svelte-ignore state_referenced_locally -- Workspace is remounted on every setState, so this prop is fixed for the life of the component
   const current = project.current;
@@ -31,10 +33,10 @@
   let route = $state<Route>({ ...initialRoute });
 
   function go(module: ModuleId, item: string | null = null, tab: string | null = null): void {
-    void host.confirmLeave().then((proceed) => {
+    void workspace.confirmLeave().then((proceed) => {
       if (!proceed) return;
       route = { module, item, tab };
-      host.persist(route);
+      workspace.persist(route);
     });
   }
 
@@ -50,7 +52,7 @@
   <nav class="ac-nav" aria-label="Modules">
     <div class="ac-nav-header">
       <span class="ac-nav-title">{$current?.summary.name ?? ""}</span>
-      <button class="clickable-icon" aria-label="Switch project" onclick={() => host.setProject(null)}>
+      <button class="clickable-icon" aria-label="Switch project" onclick={() => workspace.setProject(null)}>
         <Icon name="folder-open" />
       </button>
     </div>
@@ -83,26 +85,25 @@
     {:else if route.module === "adm"}
       <AdmModule {project} onnavigate={(module, item, tab) => go(module, item, tab)} />
     {:else if route.module === "vision"}
-      <VisionModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("vision", item, tab)} />
+      <VisionModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("vision", item, tab)} />
     {:else if route.module === "principles"}
-      <PrinciplesModule {host} {project} item={route.item} onroute={(item) => go("principles", item)} />
+      <PrinciplesModule {project} item={route.item} onroute={(item) => go("principles", item)} />
     {:else if route.module === "architecture"}
       <ArchitectureModule {project} tab={route.tab} onroute={(item, tab) => go("architecture", item, tab)} onopenadr={(file) => go("decisions", file)} />
     {:else if route.module === "roadmap"}
-      <RoadmapModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("roadmap", item, tab)} />
+      <RoadmapModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("roadmap", item, tab)} />
     {:else if route.module === "governance"}
-      <GovernanceModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("governance", item, tab)} />
+      <GovernanceModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("governance", item, tab)} />
     {:else if route.module === "requirements"}
-      <RequirementsModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
+      <RequirementsModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("requirements", item, tab)} />
     {:else if route.module === "risks"}
-      <RisksModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("risks", item, tab)} />
+      <RisksModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("risks", item, tab)} />
     {:else if route.module === "quality"}
-      <QualityModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("quality", item, tab)} onopenadr={(file) => go("decisions", file)} />
+      <QualityModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("quality", item, tab)} onopenadr={(file) => go("decisions", file)} />
     {:else if route.module === "decisions"}
       {#if route.item !== null}
         {#key route.item}
           <DecisionEditor
-            {host}
             {project}
             fileName={route.item}
             onclose={() => within(null)}
@@ -118,11 +119,11 @@
         />
       {/if}
     {:else if route.module === "diagrams"}
-      <DiagramsModule {host} {project} item={route.item} onroute={(item) => go("diagrams", item)} />
+      <DiagramsModule {project} item={route.item} onroute={(item) => go("diagrams", item)} />
     {:else if route.module === "sketches"}
-      <SketchesModule {host} {project} item={route.item} onroute={(item) => go("sketches", item)} />
+      <SketchesModule {project} item={route.item} onroute={(item) => go("sketches", item)} />
     {:else if route.module === "notes"}
-      <NotesModule {host} {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("notes", item, tab)} />
+      <NotesModule {project} item={route.item} tab={route.tab} onroute={(item, tab) => go("notes", item, tab)} />
     {/if}
   </main>
 </div>

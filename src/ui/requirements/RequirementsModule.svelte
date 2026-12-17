@@ -5,18 +5,15 @@
   import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES, requirementsForQuestion } from "../../domain/requirements";
   import type { RequirementType } from "../../domain/types";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import RequirementEditor from "./RequirementEditor.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -49,7 +46,6 @@
 {#if item !== null}
   {#key item}
     <RequirementEditor
-      {host}
       {project}
       id={item}
       seed={item === "" ? seed : null}

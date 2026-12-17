@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -9,18 +10,17 @@
   import AdrLinksField from "../components/AdrLinksField.svelte";
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
-  import type { WorkspaceHost } from "../host";
   import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
   import ImpactBadge from "./ImpactBadge.svelte";
 
   let {
-    host,
     project,
     id,
     onclose,
     onsaved,
-  }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void; onsaved: (id: string) => void } = $props();
+  }: { project: ProjectState; id: string; onclose: () => void; onsaved: (id: string) => void } = $props();
+  const workspace = useWorkspace();
 
   const opts = <T extends string>(list: { id: T; label: string; detail?: string }[]) =>
     list.map((entry) => ({ id: entry.id, label: entry.label, detail: entry.detail }));
@@ -41,7 +41,7 @@
     find: (view, loaded) => view.snapshot.risks.items.find((item) => item.id === loaded.id),
     goneMessage: "That risk no longer exists",
     onclose,
-    guard: host.guard,
+    guard: workspace.guard,
   });
   const { draft, conflict, saving, dirty, isNew } = editor;
   let warnings = $derived(warningsFor($draft));

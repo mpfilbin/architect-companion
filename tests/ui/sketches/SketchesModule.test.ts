@@ -1,3 +1,5 @@
+import { StencilStore } from "../../../src/storage/StencilStore";
+import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync } from "svelte";
@@ -30,7 +32,7 @@ async function setup(item: string | null, files: Record<string, string> = SKETCH
   for (const [path, text] of Object.entries(files)) await env.vault.seed(path, text);
   const project = new ProjectState(await ProjectStore.open(env.ports, "P"), env.notifier);
   await project.reload();
-  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" } }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
+  const host = { app: env.app, plugin: { settings: { tldrawLicenseKey: "" }, stencils: new StencilStore(new InMemoryFileSystem(), () => "Stencils") }, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
   const onroute = vi.fn();
   return { env, onroute, target: render(SketchesModule, { host, project, item, onroute }, realUiPorts(env, host.plugin as never)) };
 }

@@ -1,15 +1,13 @@
 <script lang="ts">
   import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "../../domain/principles";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import PrincipleEditor from "./PrincipleEditor.svelte";
 
   let {
-    host,
     project,
     item,
     onroute,
-  }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } = $props();
+  }: { project: ProjectState; item: string | null; onroute: (item: string | null) => void } = $props();
 
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
@@ -21,7 +19,7 @@
 
 {#if item !== null}
   {#key item}
-    <PrincipleEditor {host} {project} id={item} onclose={() => onroute(null)} onsaved={(id) => onroute(id)} />
+    <PrincipleEditor {project} id={item} onclose={() => onroute(null)} onsaved={(id) => onroute(id)} />
   {/key}
 {:else}
   <div class="ac-module-header">

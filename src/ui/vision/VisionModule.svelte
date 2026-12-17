@@ -1,20 +1,17 @@
 <script lang="ts">
   import { stakeholderSubtitle } from "../../domain/stakeholders";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import StakeholderEditor from "./StakeholderEditor.svelte";
   import StakeholdersTab from "./StakeholdersTab.svelte";
   import VisionTab from "./VisionTab.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -34,7 +31,7 @@
 
 {#if item !== null}
   {#key item}
-    <StakeholderEditor {host} {project} id={item} onclose={() => onroute(null, "stakeholders")} onsaved={(id) => onroute(id, "stakeholders")} />
+    <StakeholderEditor {project} id={item} onclose={() => onroute(null, "stakeholders")} onsaved={(id) => onroute(id, "stakeholders")} />
   {/key}
 {:else}
   <div class="ac-module-header">
@@ -47,7 +44,7 @@
   {#if active === "stakeholders"}
     <StakeholdersTab {project} onopen={(id) => onroute(id, "stakeholders")} />
   {:else}
-    <VisionTab {host} {project} />
+    <VisionTab {project} />
   {/if}
   </Tabs>
 {/if}

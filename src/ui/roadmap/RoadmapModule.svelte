@@ -1,7 +1,6 @@
 <script lang="ts">
   import { roadmapSubtitle } from "../../domain/roadmap";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import RoadmapTab from "./RoadmapTab.svelte";
   import WorkPackageEditor from "./WorkPackageEditor.svelte";
@@ -10,13 +9,11 @@
   import { addTransition } from "./transition-editor";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -38,7 +35,7 @@
 
 {#if item !== null}
   {#key item}
-    <WorkPackageEditor {host} {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
+    <WorkPackageEditor {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
   {/key}
 {:else}
   <div class="ac-module-header">

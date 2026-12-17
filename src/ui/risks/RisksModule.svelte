@@ -3,7 +3,6 @@
   import { ADM_PHASES } from "../../domain/adm";
   import { EFFECTS, FREQUENCIES, RISK_STATUSES, classificationMeta, isOpen, labelOf, residualClass, sortedRisks } from "../../domain/risks";
   import Tabs from "../components/Tabs.svelte";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import HeatMap from "./HeatMap.svelte";
   import ImpactBadge from "./ImpactBadge.svelte";
@@ -11,13 +10,11 @@
   import RiskEditor from "./RiskEditor.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
   }: {
-    host: WorkspaceHost;
     project: ProjectState;
     item: string | null;
     tab: string | null;
@@ -47,7 +44,7 @@
 
 {#if item !== null}
   {#key item}
-    <RiskEditor {host} {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
+    <RiskEditor {project} id={item} onclose={() => onroute(null, active)} onsaved={(id) => onroute(id, active)} />
   {/key}
 {:else}
   <div class="ac-module-header">

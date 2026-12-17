@@ -4,7 +4,7 @@ import { ObsidianFileOpener } from "../../src/infrastructure/obsidian/ObsidianFi
 import { ObsidianMarkdownPreview } from "../../src/infrastructure/obsidian/ObsidianMarkdownPreview";
 import { ObsidianSourceEditors } from "../../src/infrastructure/obsidian/ObsidianSourceEditors";
 import { TldrawSketchCanvases } from "../../src/infrastructure/tldraw/TldrawSketchCanvases";
-import { uiPortsContext } from "../../src/ui/ports";
+import { uiPortsContext, type UiPorts } from "../../src/ui/ports";
 import type { ArchitectCompanionPluginLike } from "../../src/plugin-contract";
 import type { makeApp } from "./vault";
 
@@ -12,7 +12,7 @@ import type { makeApp } from "./vault";
  * A mount context whose dialogs are the real Obsidian ones over the fake app, for the tests that drive a dialog
  * through the screen that opens it. A test of a screen alone uses `StubDialogs` instead.
  */
-export function realUiPorts(env: ReturnType<typeof makeApp>, plugin?: Partial<Pick<ArchitectCompanionPluginLike, "kroki" | "settings" | "saveSettings" | "openSettings">>): Map<unknown, unknown> {
+export function realUiPorts(env: ReturnType<typeof makeApp>, plugin?: Partial<Pick<ArchitectCompanionPluginLike, "kroki" | "settings" | "saveSettings" | "openSettings" | "stencils">>, projects?: UiPorts["projects"]): Map<unknown, unknown> {
   return uiPortsContext({
     notifier: env.notifier,
     dialogs: new ObsidianDialogs(env.app),
@@ -21,6 +21,7 @@ export function realUiPorts(env: ReturnType<typeof makeApp>, plugin?: Partial<Pi
     markdown: new ObsidianMarkdownPreview(env.app),
     sourceEditors: new ObsidianSourceEditors(env.app),
     sketchCanvases: new TldrawSketchCanvases(env.app),
-    ...(plugin ? { renderer: plugin as never, settings: plugin as never, settingsPage: { open: () => plugin.openSettings?.() } } : {}),
+    ...(projects ? { projects } : {}),
+    ...(plugin ? { renderer: plugin as never, settings: plugin as never, settingsPage: { open: () => plugin.openSettings?.() }, ...(plugin.stencils ? { stencils: plugin.stencils } : {}) } : {}),
   });
 }

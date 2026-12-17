@@ -27,7 +27,7 @@ async function setup() {
   const canvases = new RecordingSketchCanvases();
   const plugin = { settings: { tldrawLicenseKey: "" }, stencils: new StencilStore(new InMemoryFileSystem(), () => "Stencils") };
   const host = { app: env.app, plugin, setProject: vi.fn(), persist: vi.fn(), guard: new NavigationGuard(), confirmLeave: async () => true };
-  const context = uiPortsContext({ notifier: env.notifier, dialogs, settings: plugin as never, menus: new RecordingContextMenus(), sketchCanvases: canvases });
+  const context = uiPortsContext({ notifier: env.notifier, dialogs, settings: plugin as never, stencils: plugin.stencils, menus: new RecordingContextMenus(), sketchCanvases: canvases });
   return { env, project, dialogs, canvases, host, context };
 }
 

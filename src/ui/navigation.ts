@@ -1,5 +1,5 @@
 import { getContext, setContext } from "svelte";
-import type { ModuleId } from "./host";
+import type { ModuleId } from "./routes";
 
 /** Opens a module, optionally at one item. In the project view this is the guarded go(): unsaved edits ask first. */
 export type Navigate = (module: ModuleId, item: string | null) => void;

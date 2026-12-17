@@ -9,7 +9,7 @@ import type { SettingsPage } from "../kernel/ports/SettingsPage";
 import type { SourceEditors } from "../kernel/ports/SourceEditors";
 import type { ReportExporter } from "../kernel/ports/ReportExporter";
 import type { Notifier } from "../kernel/ports/Notifier";
-import type { DiagramRenderer, SettingsStore } from "../plugin-contract";
+import type { DiagramRenderer, ProjectRegistry, SettingsStore, StencilLibrary } from "../plugin-contract";
 
 /** What the screens may ask of the platform. Each screen reads only what it needs, through the accessors below. */
 export interface UiPorts {
@@ -35,6 +35,10 @@ export interface UiPorts {
   sketchCanvases?: SketchCanvases;
   /** Draws icons and tooltips. Optional: a screen without it shows no icons. */
   icons?: Icons;
+  /** Finds, creates and initializes projects. Optional for the same reason as the others. */
+  projects?: Pick<ProjectRegistry, "createProject" | "initializeProject" | "findProjects" | "projectExists">;
+  /** The vault-wide stencil library. Optional for the same reason. */
+  stencils?: StencilLibrary["stencils"];
 }
 
 const NOTIFIER = Symbol("ac-notifier");
@@ -50,6 +54,8 @@ const SETTINGS_PAGE = Symbol("ac-settings-page");
 const SKETCH_CANVASES = Symbol("ac-sketch-canvases");
 /** The context key of the icons port: tests that render a component alone provide icons under it. */
 export const ICONS = Symbol("ac-icons");
+const PROJECTS = Symbol("ac-projects");
+const STENCILS = Symbol("ac-stencils");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -64,6 +70,8 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.settingsPage) context.set(SETTINGS_PAGE, ports.settingsPage);
   if (ports.sketchCanvases) context.set(SKETCH_CANVASES, ports.sketchCanvases);
   if (ports.icons) context.set(ICONS, ports.icons);
+  if (ports.projects) context.set(PROJECTS, ports.projects);
+  if (ports.stencils) context.set(STENCILS, ports.stencils);
   return context;
 }
 
@@ -134,4 +142,14 @@ const NO_ICONS: Icons = { setIcon: () => {}, setTooltip: () => {} };
 /** Draws icons and tooltips. Call during component setup. Without the port, icons are simply not drawn. */
 export function useIcons(): Icons {
   return getContext<Icons | undefined>(ICONS) ?? NO_ICONS;
+}
+
+/** Finds, creates and initializes projects. Call during component setup. */
+export function useProjects(): NonNullable<UiPorts["projects"]> {
+  return provided<NonNullable<UiPorts["projects"]>>(PROJECTS, "projects");
+}
+
+/** The vault-wide stencil library. Call during component setup. */
+export function useStencils(): StencilLibrary["stencils"] {
+  return provided<StencilLibrary["stencils"]>(STENCILS, "stencil library");
 }

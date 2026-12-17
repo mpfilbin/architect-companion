@@ -6,7 +6,8 @@ import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
 import { NOT_A_PROJECT } from "../../domain/project-errors";
 import type { ProjectData } from "../../project/ports/ProjectData";
 import { uiPortsContext } from "../../ui/ports";
-import { MODULE_IDS, type ModuleId, type WorkspaceHost } from "../../ui/host";
+import { MODULE_IDS, type ModuleId } from "../../ui/routes";
+import { workspaceContext, type WorkspaceControls } from "../../ui/workspace";
 import { confirmDiscard } from "../../ui/confirm-discard";
 import { isModuleEnabled } from "../../ui/modules";
 import { NavigationGuard } from "../../ui/navigation-guard";
@@ -218,8 +219,7 @@ export class WorkspaceView extends ItemView {
     this.stopWatching = stopWatching;
     this.contentEl.empty();
     this.contentEl.addClass("ac-root");
-    const host: WorkspaceHost = {
-      plugin: this.plugin,
+    const controls: WorkspaceControls = {
       guard: this.guard,
       confirmLeave: () => this.confirmLeave(),
       setProject: (next) => {
@@ -240,9 +240,8 @@ export class WorkspaceView extends ItemView {
     };
     this.component = mount(Workspace, {
       target: this.contentEl,
-      context: uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, sketchCanvases: this.plugin.sketchCanvases, icons: this.plugin.icons, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() } }),
+      context: workspaceContext(controls, uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, sketchCanvases: this.plugin.sketchCanvases, icons: this.plugin.icons, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() }, projects: this.plugin, stencils: this.plugin.stencils })),
       props: {
-        host,
         project: this.project,
         initialRoute: { module: this.viewState.module, item: this.viewState.item, tab: this.viewState.tab },
       },

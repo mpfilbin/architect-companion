@@ -1,25 +1,25 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { useDialogs } from "../ports";
   import { onMount } from "svelte";
   import { accepts } from "../components/required";
   import { isUnder } from "../../domain/folders";
   import { noteFileName, type MissingNote, type NoteInfo } from "../../domain/notes";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import NotePreview from "./NotePreview.svelte";
   import NotesList from "./NotesList.svelte";
 
   let {
-    host,
     project,
     item,
     tab,
     onroute,
-  }: { host: WorkspaceHost; project: ProjectState; item: string | null; tab: string | null; onroute: (item: string | null, tab: string | null) => void } =
+  }: { project: ProjectState; item: string | null; tab: string | null; onroute: (item: string | null, tab: string | null) => void } =
     $props();
+  const workspace = useWorkspace();
 
-  const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
+  const ui = { dialogs: useDialogs(), confirmLeave: () => workspace.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let notes = $state<NoteInfo[]>([]);

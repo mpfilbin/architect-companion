@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import FieldLabel from "../components/FieldLabel.svelte";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
@@ -7,11 +8,11 @@
   import AdrLinksField from "../components/AdrLinksField.svelte";
   import ChoiceField from "../components/ChoiceField.svelte";
   import { ItemEditor } from "../components/item-editor";
-  import type { WorkspaceHost } from "../host";
   import { useDialogs, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 
-  let { host, project, id, onclose }: { host: WorkspaceHost; project: ProjectState; id: string; onclose: () => void } = $props();
+  let { project, id, onclose }: { project: ProjectState; id: string; onclose: () => void } = $props();
+  const workspace = useWorkspace();
 
   // Scenario fields and labels verbatim from $APP/renderer/views/quality-view.tsx; their help text is in field-help.ts.
   const SCENARIO: { key: "source" | "stimulus" | "environment" | "response" | "measure"; label: string; description?: string; placeholder?: string }[] = [
@@ -37,7 +38,7 @@
     find: (view, loaded) => view.snapshot.quality.items.find((item) => item.id === loaded.id),
     goneMessage: "That characteristic no longer exists",
     onclose,
-    guard: host.guard,
+    guard: workspace.guard,
   });
   const { draft, conflict, saving, dirty } = editor;
   let adrs = $derived($current?.snapshot.adrs ?? []);

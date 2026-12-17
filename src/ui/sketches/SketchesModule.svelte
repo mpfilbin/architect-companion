@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { useDialogs } from "../ports";
   import { onMount } from "svelte";
   import { isValidSketchPath } from "../../domain/sketches";
@@ -6,14 +7,14 @@
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import { isUnder } from "../../domain/folders";
   import { isInReport } from "../../domain/report-inclusion";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import SketchEditor from "./SketchEditor.svelte";
 
-  let { host, project, item, onroute }: { host: WorkspaceHost; project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
+  let { project, item, onroute }: { project: ProjectState; item: string | null; onroute: (item: string | null) => void } =
     $props();
+  const workspace = useWorkspace();
 
-  const ui = { dialogs: useDialogs(), confirmLeave: () => host.confirmLeave() };
+  const ui = { dialogs: useDialogs(), confirmLeave: () => workspace.confirmLeave() };
   // svelte-ignore state_referenced_locally -- the component is remounted when the project changes
   const current = project.current;
   let sketches = $derived(
@@ -107,7 +108,7 @@
     {#if item && item !== moving}
       {#key item}
         {#await project.store.readSketch(item) then doc}
-          <SketchEditor {host} {project} {doc} onclose={() => onroute(null)} />
+          <SketchEditor {project} {doc} onclose={() => onroute(null)} />
         {:catch}
           <p class="ac-warning">{isValidSketchPath(item) ? "That sketch no longer exists" : "Only .tldr sketches can be opened here."}</p>
         {/await}

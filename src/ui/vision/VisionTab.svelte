@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { onDestroy, onMount } from "svelte";
   import { today } from "../../domain/adr";
   import { VISION_STATUSES, blankVision, hasVisionContent, visionNeedsApprover } from "../../domain/vision";
@@ -7,12 +8,12 @@
   import FieldLabel from "../components/FieldLabel.svelte";
   import ListField from "../components/ListField.svelte";
   import { ItemEditor } from "../components/item-editor";
-  import type { WorkspaceHost } from "../host";
   import type { ProjectState } from "../state";
   import VisionView from "./VisionView.svelte";
   import { get } from "svelte/store";
 
-  let { host, project }: { host: WorkspaceHost; project: ProjectState } = $props();
+  let { project }: { project: ProjectState } = $props();
+  const workspace = useWorkspace();
 
   // svelte-ignore state_referenced_locally -- the tab is remounted when the project changes
   const current = project.current;
@@ -24,7 +25,7 @@
     find: (view) => view.snapshot.vision,
     goneMessage: "The vision no longer exists",
     onclose: () => {},
-    guard: host.guard,
+    guard: workspace.guard,
   });
   const { draft, conflict, saving, dirty } = editor;
   let needsApprover = $derived(visionNeedsApprover($draft));

@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { useWorkspace } from "../workspace";
   import { getAllContexts, mount, onDestroy, onMount, unmount } from "svelte";
   import { errorText } from "../../domain/errors";
   import type { SketchDoc } from "../../domain/sketches";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";
-  import { useDialogs, useNotifier, useSettings } from "../ports";
-  import type { WorkspaceHost } from "../host";
+  import { useDialogs, useNotifier, useSettings, useStencils } from "../ports";
   import { saveOutsideVault } from "../save-outside-vault";
   import { resolveSaveOutside } from "../../services/save-outside";
   import type { ProjectState } from "../state";
@@ -14,9 +14,11 @@
   import SketchHost from "./SketchHost.svelte";
   import StencilPanel from "./StencilPanel.svelte";
 
-  let { host, project, doc, onclose }: { host: WorkspaceHost; project: ProjectState; doc: SketchDoc; onclose: () => void } = $props();
+  let { project, doc, onclose }: { project: ProjectState; doc: SketchDoc; onclose: () => void } = $props();
+  const workspace = useWorkspace();
 
   const dialogs = useDialogs();
+  const stencils = useStencils();
   const notifier = useNotifier();
   const settings = useSettings();
   const contexts = getAllContexts();
@@ -29,7 +31,7 @@
     project,
     doc,
     onclose,
-    guard: host.guard,
+    guard: workspace.guard,
     onreload: (snapshot) => island?.update({ snapshot }),
     confirmReplace: () => dialogs.confirm({ title: "Replace this sketch?", message: SKETCH_REPLACE_MESSAGE, confirmText: "Replace" }),
     notify: (message) => notifier.notify(message),
@@ -75,7 +77,7 @@
       target,
       context: contexts,
       props: {
-        store: host.plugin.stencils,
+        store: stencils,
         get island() {
           return island;
         },
@@ -103,7 +105,7 @@
     }
     if (typeof reference !== "object" || reference === null) return;
     const { group, id } = reference as { group?: unknown; id?: unknown };
-    const found = (await host.plugin.stencils.groups()).find((entry) => entry.name === group)?.items.find((entry) => entry.id === id);
+    const found = (await stencils.groups()).find((entry) => entry.name === group)?.items.find((entry) => entry.id === id);
     if (found && !(await placeStencil(island, found, { x: event.clientX, y: event.clientY }))) notifier.notify("Could not place that stencil.");
   }
 
