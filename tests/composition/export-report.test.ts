@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
-import { KrokiClient } from "../../src/services/kroki";
+import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
 import { openExportReport } from "../../src/composition/export-report";
 import { ProjectState } from "../../src/ui/state";
 import { makeApp, seedProject } from "../support/vault";

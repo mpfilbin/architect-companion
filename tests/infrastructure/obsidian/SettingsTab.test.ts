@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ObsidianDialogs } from "../../../src/infrastructure/obsidian/ObsidianDialogs";
-import { KrokiClient } from "../../../src/services/kroki";
-import { isKrokiHostTrusted, trustKrokiHost } from "../../../src/services/kroki-trust";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
+import { isKrokiHostTrusted, trustKrokiHost } from "../../../src/infrastructure/obsidian/kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "../../../src/settings";
 import { ArchitectCompanionSettingTab } from "../../../src/infrastructure/obsidian/SettingsTab";
 

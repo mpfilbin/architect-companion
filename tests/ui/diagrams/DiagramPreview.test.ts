@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { flushSync, mount } from "svelte";
 import { Component, MarkdownRenderer, markdownRenders, menus, mermaidStub, resetObsidianStandIn } from "obsidian";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 import DiagramPreview from "../../../src/ui/diagrams/DiagramPreview.svelte";
 import PreviewHarness from "./PreviewHarness.svelte";
 import { realUiPorts } from "../../support/real-ui-ports";

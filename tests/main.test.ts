@@ -5,7 +5,7 @@ import { writable } from "svelte/store";
 import { CHARACTERISTICS } from "../src/domain/catalog";
 import { newQualityItem } from "../src/domain/quality";
 import ArchitectCompanionPlugin from "../src/main";
-import { trustKrokiHost } from "../src/services/kroki-trust";
+import { trustKrokiHost } from "../src/infrastructure/obsidian/kroki-trust";
 import { ArchitectCompanionSettingTab } from "../src/infrastructure/obsidian/SettingsTab";
 import { NavigationGuard } from "../src/ui/navigation-guard";
 import { InitProjectModal } from "../src/infrastructure/obsidian/InitProjectModal";

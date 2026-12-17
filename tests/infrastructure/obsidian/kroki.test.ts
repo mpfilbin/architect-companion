@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KrokiClient, type KrokiRequest } from "../../src/services/kroki";
+import { KrokiClient, type KrokiRequest } from "../../../src/infrastructure/obsidian/kroki";
 
 const enc = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 const ok = (body: string) => ({ status: 200, text: body, arrayBuffer: enc(body) });

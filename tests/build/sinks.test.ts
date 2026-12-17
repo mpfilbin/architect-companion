@@ -27,7 +27,7 @@ function filesWith(pattern: RegExp): string[] {
 
 describe("Reaching the network (C-12)", () => {
   it("uses requestUrl only in the Kroki client", () => {
-    expect(filesWith(/\brequestUrl\b/)).toEqual(["services/kroki.ts"]);
+    expect(filesWith(/\brequestUrl\b/)).toEqual(["infrastructure/obsidian/kroki.ts"]);
   });
 
   it.each([/\bfetch\(/, /\bXMLHttpRequest\b/, /\bWebSocket\b/, /\bEventSource\b/, /\bsendBeacon\b/, /\bwindow\.open\(/])("never uses %s", (pattern) => {

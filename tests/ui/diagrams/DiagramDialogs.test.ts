@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
 const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
 import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";

@@ -5,7 +5,7 @@ import { EditorView } from "@codemirror/view";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { menus, mermaidStub, modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 const outside = vi.hoisted(() => ({ save: null as null | ((request: unknown) => Promise<unknown>) }));
 import DiagramEditor from "../../../src/ui/diagrams/DiagramEditor.svelte";
 import { ProjectState } from "../../../src/ui/state";
