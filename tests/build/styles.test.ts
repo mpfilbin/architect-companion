@@ -32,6 +32,10 @@ describe("Compiling the stylesheets", () => {
     it("keeps the partials' scope comments, so styles.css explains itself", () => {
       expect(css()).toContain("Scope: The notes list with its search");
     });
+
+    it("hides Obsidian's own Mermaid zoom control even though it sets display inline", () => {
+      expect(css()).toMatch(/\.ac-mermaid-zoom \.pele-zoom \{\s*display: none !important;/);
+    });
   });
 
   describe("when compiled for production", () => {
