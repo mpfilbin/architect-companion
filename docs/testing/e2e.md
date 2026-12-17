@@ -54,6 +54,7 @@ test("a new diagram is saved in the project", async ({ page }) => {
 | `projects.spec.ts` | Creating a project; making a folder a project; the name being required |
 | `unsaved-changes.spec.ts` | The "Discard unsaved changes?" prompt: asking, cancelling, discarding |
 | `diagrams.spec.ts` | Creating a diagram; the Diagram menu (opening, closing, the Down arrow, the button toggling); deleting with its confirmation |
+| `workspace.spec.ts` | The tab's title and remembered place; switching project away from unsaved edits; the Welcome screen listing projects and marking a missing folder |
 | `sketches.spec.ts` | Creating a sketch and the drawing canvas mounting |
 
 Not covered yet, and still manual (`docs/testing/*-manual-checks.md`): exports (the Save dialog is the operating system's), the Kroki settings and its confirmation, stencils, report export, the Mermaid zoom and pan, and drag and drop.

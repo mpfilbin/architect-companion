@@ -1,8 +1,14 @@
 import type { ProjectRef } from "../domain/project-ref";
 import { parseJsonText } from "../domain/json-text";
+import { normalizePath } from "../kernel/normalize-path";
 import type { FileSystem } from "../kernel/ports/FileSystem";
 import { PROJECT_FILES } from "./paths";
 
+
+/** Whether the folder at `path` holds a project file. */
+export function isProject(files: FileSystem, path: string): boolean {
+  return files.file(normalizePath(`${path}/${PROJECT_FILES.meta}`)) !== null;
+}
 
 /** Every vault folder (not the vault root) that contains architect.json, sorted by path. */
 export async function findProjects(files: FileSystem): Promise<ProjectRef[]> {

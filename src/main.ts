@@ -5,13 +5,13 @@ import type { ArchitectCompanionPluginLike } from "./plugin-contract";
 import type { ArchitectCompanionSettings } from "./settings";
 import { ArchitectCompanionSettingTab } from "./settings-tab";
 import type { ProjectRef } from "./domain/project-ref";
-import { findProjects } from "./storage/discovery";
+import { findProjects, isProject } from "./storage/discovery";
 import type { ProjectData } from "./project/ports/ProjectData";
 import { ProjectStore } from "./storage/ProjectStore";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
 import { ObsidianReportExporter } from "./composition/ObsidianReportExporter";
 import { unmountAllSketches } from "./infrastructure/tldraw/mountSketch";
-import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./ui/WorkspaceView";
+import { VIEW_TYPE_WORKSPACE, WorkspaceView } from "./infrastructure/obsidian/WorkspaceView";
 
 export default class ArchitectCompanionPlugin extends Plugin implements ArchitectCompanionPluginLike {
   private built!: Composition;
@@ -96,6 +96,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
 
   async initializeProject(folder: string, name: string, description: string): Promise<string> {
     return (await ProjectStore.initialize(this.built.vault, folder, name, description)).root;
+  }
+
+  projectExists(path: string): boolean {
+    return isProject(this.built.vault.files, path);
   }
 
   findProjects(): Promise<ProjectRef[]> {

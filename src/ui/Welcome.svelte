@@ -1,8 +1,6 @@
 <!-- src/ui/Welcome.svelte -->
 <script lang="ts">
-  import { normalizePath } from "obsidian";
   import { onMount } from "svelte";
-  import { PROJECT_FILES } from "../storage/paths";
   import type { ProjectRef } from "../domain/project-ref";
   import Icon from "./components/Icon.svelte";
   import type { WorkspaceHost } from "./host";
@@ -20,7 +18,7 @@
   });
 
   function exists(path: string): boolean {
-    return host.app.vault.getFileByPath(normalizePath(`${path}/${PROJECT_FILES.meta}`)) !== null;
+    return host.plugin.projectExists(path);
   }
 
   function newProject(): void {
