@@ -2,12 +2,13 @@
 // Builds the progress view from parts.json and git history.
 //   node docs/superpowers/progress/build.mjs <out-dir>
 // Writes view.json (the whole A2UI view: present it the first time) and update.json (only the data, for later
-// presents of the same view). The numbers come from git: the boundary baseline, the size of ProjectStore.ts and
+// presents of the same view), and progress.html (the same page for a browser, see serve.mjs). The numbers come from git: the boundary baseline, the size of ProjectStore.ts and
 // the count of ports, adapters and repositories at each merged PR. Only the words are written by hand.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderHtml } from "./render-html.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -66,7 +67,7 @@ const areaOf = (entry) => {
   return parts[0] === "ui" && parts.length > 2 ? `ui/${parts[1]}` : parts[0];
 };
 const remaining = {};
-for (const entry of JSON.parse(readFileSync(join(root, BASELINE), "utf8"))) remaining[areaOf(entry)] = (remaining[areaOf(entry)] ?? 0) + 1;
+for (const entry of JSON.parse(show("master", BASELINE) ?? readFileSync(join(root, BASELINE), "utf8"))) remaining[areaOf(entry)] = (remaining[areaOf(entry)] ?? 0) + 1;
 const remainingList = Object.entries(remaining).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 
 // Phases and Phase 5 service areas.
@@ -191,4 +192,5 @@ writeFileSync(join(out, "view.json"), JSON.stringify([{ version: "1.0", createSu
 // One message per key, and not the tab: a refresh must not move the tab the reader is on.
 const { tab, ...data_ } = model;
 writeFileSync(join(out, "update.json"), JSON.stringify(Object.entries(data_).map(([key, value]) => ({ version: "1.0", updateDataModel: { surfaceId, path: `/${key}`, value } })), null, 2));
+writeFileSync(join(out, "progress.html"), renderHtml(model));
 console.log(`${measured.length} parts, ${latest.m.violations} violations, ProjectStore ${latest.m.storeLines} lines -> ${out}`);
