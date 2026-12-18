@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { App, Component, markdownRenders, resetObsidianStandIn } from "obsidian";
-import { mermaidMarkdown, mermaidSvg, renderMermaidPreview } from "../../../src/infrastructure/obsidian/mermaid";
+import { mermaidMarkdown, mermaidSvg, obsidianMermaid, renderMermaidPreview } from "../../../src/infrastructure/obsidian/mermaid";
 
 describe("Fencing Mermaid source as Markdown", () => {
   describe("when the source has no backticks", () => {
@@ -43,5 +43,11 @@ describe("Rendering Mermaid as SVG", () => {
 
   it("gives each render unique ids", async () => {
     expect(await mermaidSvg("graph TD")).not.toBe(await mermaidSvg("graph TD"));
+  });
+});
+
+describe("The Obsidian Mermaid renderer", () => {
+  it("draws SVG", async () => {
+    expect(await obsidianMermaid.svg("graph TD")).toMatch(/^<svg/);
   });
 });

@@ -1,5 +1,6 @@
 import { MarkdownRenderer, loadMermaid, type App, type Component } from "obsidian";
 import { mermaidMarkdown } from "../../domain/markdown";
+import type { MermaidRenderer } from "../../report/ports/MermaidRenderer";
 
 export { mermaidMarkdown };
 
@@ -24,3 +25,6 @@ export async function mermaidSvg(source: string): Promise<string> {
   const { svg } = await mermaid.render(`ac-mermaid-${renderCount}`, source);
   return svg;
 }
+
+/** The `MermaidRenderer` port over Obsidian's Mermaid. */
+export const obsidianMermaid: MermaidRenderer = { svg: mermaidSvg };

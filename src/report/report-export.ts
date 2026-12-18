@@ -1,4 +1,3 @@
-import type { App, TFile } from "obsidian";
 import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { DiagramDoc } from "../domain/diagrams";
 import { titleInFolder } from "../domain/folders";
@@ -7,31 +6,28 @@ import { PDF_TOO_LARGE, SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportN
 import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
-import type { ProjectData } from "../project/ports/ProjectData";
 import type { Kroki } from "../kernel/ports/Kroki";
 import type { PdfRenderer } from "../kernel/ports/PdfRenderer";
-import { mermaidSvg } from "../infrastructure/obsidian/mermaid";
-import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
+import { renderNoteBlocks, type NoteRenderContext } from "./note-report";
+import type { LinkedFiles } from "./ports/LinkedFiles";
+import type { MermaidRenderer } from "./ports/MermaidRenderer";
+import type { ReportProject } from "./ports/ReportProject";
+import type { SketchRenderer } from "./ports/SketchRenderer";
 
 export const REPORT_NOTE = "Architecture report.md";
 export const REPORT_PDF = "Architecture report.pdf";
 
-/** Renders a tldraw snapshot to SVG text (the hidden export, `renderSketchSvg`), or null when it can't. */
-export type TldrawSvg = (snapshot: unknown) => Promise<string | null>;
-/**
- * Renders a tldraw snapshot to a light, opaque PNG (the hidden export, `renderSketchPng`), or null when it can't.
- * The PDF uses this rather than SVG: print-time layout can reflow the text in tldraw's foreignObject labels.
- */
-export type TldrawPng = (snapshot: unknown) => Promise<ArrayBuffer | null>;
-
 export interface ReportInput {
-  store: ProjectData;
+  store: ReportProject;
   kroki: Kroki;
+  mermaid: MermaidRenderer;
+  sketches: SketchRenderer;
+  files: LinkedFiles;
   snapshot: ProjectSnapshot;
   now?: Date;
 }
 
-async function diagrams(store: ProjectData): Promise<DiagramDoc[]> {
+async function diagrams(store: ReportProject): Promise<DiagramDoc[]> {
   const docs: DiagramDoc[] = [];
   for (const info of await store.reportDiagrams()) {
     try {
@@ -45,7 +41,7 @@ async function diagrams(store: ProjectData): Promise<DiagramDoc[]> {
 }
 
 /** The report's notes for the Markdown note: each one is embedded. */
-async function noteEmbeds(store: ProjectData): Promise<ReportNote[]> {
+async function noteEmbeds(store: ReportProject): Promise<ReportNote[]> {
   return (await store.reportNotes(REPORT_NOTE)).map((entry) => ({
     title: entry.title,
     missing: entry.missing,
@@ -55,7 +51,7 @@ async function noteEmbeds(store: ProjectData): Promise<ReportNote[]> {
 }
 
 /** The report's notes for the PDF: converted content, with diagrams, sketches and images rendered. */
-async function renderedNotes(store: ProjectData, ctx: NoteRenderContext): Promise<ReportNote[]> {
+async function renderedNotes(store: ReportProject, ctx: NoteRenderContext): Promise<ReportNote[]> {
   const notes: ReportNote[] = [];
   for (const entry of await store.reportNotes(REPORT_PDF)) {
     notes.push({
@@ -68,9 +64,8 @@ async function renderedNotes(store: ProjectData, ctx: NoteRenderContext): Promis
   return notes;
 }
 
-/** A tldraw sketch rendered by `render`, or null when there is no renderer, the file is gone or rendering fails. */
-async function renderTldrawSketch<T>(store: ProjectData, fileName: string, render: ((snapshot: unknown) => Promise<T | null>) | null): Promise<T | null> {
-  if (!render) return null;
+/** A sketch rendered by `render`, or null when the file is gone or rendering fails. */
+async function renderSketch<T>(store: ReportProject, fileName: string, render: (snapshot: unknown) => Promise<T | null>): Promise<T | null> {
   try {
     return await render(parseSketch((await store.readSketch(fileName)).text).snapshot);
   } catch {
@@ -79,11 +74,11 @@ async function renderTldrawSketch<T>(store: ProjectData, fileName: string, rende
 }
 
 /** The Sketches section for the Markdown note: each sketch is rendered to report-assets/<fileName>.svg and embedded (Obsidian can't render a .tldr embed). */
-async function sketchEmbeds(store: ProjectData, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+async function sketchEmbeds(store: ReportProject, renderer: SketchRenderer): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
     let embed: string | null = null;
-    const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
+    const svg = await renderSketch(store, info.fileName, (snapshot) => renderer.svg(snapshot));
     if (svg) {
       try {
         // The whole file name, like diagram assets, so a.tldr can't collide with another asset.
@@ -99,46 +94,22 @@ async function sketchEmbeds(store: ProjectData, tldrawSvg: TldrawSvg | null): Pr
   return sketches;
 }
 
-/** The Sketches section for the PDF: each sketch as a data-URL PNG (see TldrawPng), or a placeholder. */
-async function renderedSketches(store: ProjectData, tldrawPng: TldrawPng | null): Promise<ReportSketch[]> {
+/** The Sketches section for the PDF: each sketch as a data-URL PNG (see `SketchRenderer.png`), or a placeholder. */
+async function renderedSketches(store: ReportProject, renderer: SketchRenderer): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
-    const png = await renderTldrawSketch(store, info.fileName, tldrawPng);
+    const png = await renderSketch(store, info.fileName, (snapshot) => renderer.png(snapshot));
     const picture = png ? pngPicture(png, SKETCH_PNG_PIXEL_RATIO) : { url: null };
     sketches.push({ title: titleInFolder(info.fileName, info.title), ...picture, embed: null });
   }
   return sketches;
 }
 
-function noteFile(file: TFile): NoteFile {
-  const dot = file.name.indexOf(".");
-  return { path: file.path, name: file.name, extension: dot >= 0 ? file.name.slice(dot + 1) : "", size: file.stat.size };
-}
-
-/**
- * The vault and renderers behind a note's embeds. `readText`/`readBinary` only receive files `resolve` returned;
- * if one vanished in between, the error becomes a placeholder in `renderNoteBlocks`.
- */
-function renderContext(app: App, kroki: Kroki, tldrawPng: TldrawPng | null): NoteRenderContext {
-  const fileAt = (path: string) => app.vault.getFileByPath(path);
-  return {
-    resolve(target, sourcePath) {
-      const file = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
-      return file ? noteFile(file) : null;
-    },
-    readText: async (file) => app.vault.cachedRead(fileAt(file.path)!),
-    readBinary: async (file) => app.vault.readBinary(fileAt(file.path)!),
-    mermaidSvg,
-    kroki,
-    tldrawPng,
-  };
-}
-
 /**
  * The report as a vault note. Mermaid stays a fenced block (Obsidian renders it); Kroki SVGs and rendered tldraw
  * sketches become embeds of files in report-assets/.
  */
-export async function exportReportNote(input: ReportInput & { tldrawSvg?: TldrawSvg | null }): Promise<FileEntry> {
+export async function exportReportNote(input: ReportInput): Promise<FileEntry> {
   const now = input.now ?? new Date();
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
@@ -155,7 +126,7 @@ export async function exportReportNote(input: ReportInput & { tldrawSvg?: Tldraw
     }
     entries.push({ diagram, imageUrl: null, embed });
   }
-  const sketches = await sketchEmbeds(input.store, input.tldrawSvg ?? null);
+  const sketches = await sketchEmbeds(input.store, input.sketches);
   const notes = await noteEmbeds(input.store);
   const markdown = buildReport("md", summarize(input.store.root, input.snapshot), input.snapshot, entries, now, notes, sketches);
   return input.store.writeExport(REPORT_NOTE, reportNote(markdown, now));
@@ -186,13 +157,25 @@ export function budgetStages(notes: ReportNote[], diagrams: ReportDiagram[], ske
   ];
 }
 
+/** The files and renderers behind a note's embeds. A file that vanished after it was resolved becomes a placeholder. */
+function renderContext({ files, mermaid, kroki, sketches }: ReportInput): NoteRenderContext {
+  return {
+    resolve: (target, sourcePath) => files.resolve(target, sourcePath),
+    readText: (file) => files.readText(file),
+    readBinary: (file) => files.readBinary(file),
+    mermaidSvg: (source) => mermaid.svg(source),
+    kroki,
+    tldrawPng: (snapshot) => sketches.png(snapshot),
+  };
+}
+
 /** Each diagram with its rendered picture as a data URL: Mermaid locally, other types through Kroki when it is on. */
 async function renderedDiagrams(input: ReportInput): Promise<ReportDiagram[]> {
   const entries: ReportDiagram[] = [];
   for (const diagram of await diagrams(input.store)) {
     let imageUrl: string | null = null;
     try {
-      if (diagram.type === "mermaid") imageUrl = svgToDataUrl(await mermaidSvg(diagram.source));
+      if (diagram.type === "mermaid") imageUrl = svgToDataUrl(await input.mermaid.svg(diagram.source));
       else if (input.kroki.enabled) imageUrl = svgToDataUrl(await input.kroki.svg(diagram.type, diagram.source));
     } catch {
       imageUrl = null;
@@ -204,13 +187,13 @@ async function renderedDiagrams(input: ReportInput): Promise<ReportDiagram[]> {
 
 /**
  * The report as PDF bytes, printed from self-contained HTML in a sandboxed window (C-13). tldraw sketches are
- * rasterized (`tldrawPng`) rather than embedded as SVG, so print layout can't reflow their text.
+ * rasterized (`SketchRenderer.png`) rather than embedded as SVG, so print layout can't reflow their text.
  */
-export async function buildReportPdf(input: ReportInput & { pdf: PdfRenderer; app: App; tldrawPng?: TldrawPng | null }): Promise<ArrayBuffer> {
+export async function buildReportPdf(input: ReportInput & { pdf: PdfRenderer }): Promise<ArrayBuffer> {
   const now = input.now ?? new Date();
   const entries = await renderedDiagrams(input);
-  const sketches = await renderedSketches(input.store, input.tldrawPng ?? null);
-  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
+  const sketches = await renderedSketches(input.store, input.sketches);
+  const notes = await renderedNotes(input.store, renderContext(input));
   // Too big for the renderer: trim the report in stages until it fits.
   const summary = summarize(input.store.root, input.snapshot);
   for (const stage of budgetStages(notes, entries, sketches)) {
@@ -221,15 +204,15 @@ export async function buildReportPdf(input: ReportInput & { pdf: PdfRenderer; ap
 }
 
 /** The report as a PDF in the project folder. */
-export async function exportReportPdf(input: ReportInput & { pdf: PdfRenderer; app: App; tldrawPng?: TldrawPng | null }): Promise<FileEntry> {
+export async function exportReportPdf(input: ReportInput & { pdf: PdfRenderer }): Promise<FileEntry> {
   return input.store.writeExport(REPORT_PDF, await buildReportPdf(input));
 }
 
 /** The Sketches section for a portable Markdown file: each sketch as a data-URL SVG, or a placeholder. */
-async function inlineSketches(store: ProjectData, tldrawSvg: TldrawSvg | null): Promise<ReportSketch[]> {
+async function inlineSketches(store: ReportProject, renderer: SketchRenderer): Promise<ReportSketch[]> {
   const sketches: ReportSketch[] = [];
   for (const info of await store.reportSketches()) {
-    const svg = await renderTldrawSketch(store, info.fileName, tldrawSvg);
+    const svg = await renderSketch(store, info.fileName, (snapshot) => renderer.svg(snapshot));
     sketches.push({ title: titleInFolder(info.fileName, info.title), url: svg ? svgToDataUrl(svg) : null, embed: null });
   }
   return sketches;
@@ -240,10 +223,10 @@ async function inlineSketches(store: ProjectData, tldrawSvg: TldrawSvg | null): 
  * carried in the file as a data URL, and the report's notes are included as content, as in the PDF. There is no
  * front matter and no `![[…]]`, and nothing is written to the vault.
  */
-export async function buildPortableReport(input: ReportInput & { app: App; tldrawSvg?: TldrawSvg | null; tldrawPng?: TldrawPng | null }): Promise<string> {
+export async function buildPortableReport(input: ReportInput): Promise<string> {
   const now = input.now ?? new Date();
   const entries = await renderedDiagrams(input);
-  const sketches = await inlineSketches(input.store, input.tldrawSvg ?? null);
-  const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
+  const sketches = await inlineSketches(input.store, input.sketches);
+  const notes = await renderedNotes(input.store, renderContext(input));
   return buildReport("md", summarize(input.store.root, input.snapshot), input.snapshot, entries, now, notes, sketches);
 }
