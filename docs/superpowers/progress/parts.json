@@ -2,7 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": { "title": "Phase 5 part 26: the PDF renderer behind a port", "area": "report" },
+  "inProgress": { "title": "Phase 5 part 27: the report export as a use case over ports", "area": "report" },
   "phases": [
     {
       "id": 0,
@@ -515,6 +515,17 @@
       "areas": [
         "kroki"
       ]
+    },
+    {
+      "phase": 5,
+      "part": 26,
+      "pr": 108,
+      "version": "0.51.46",
+      "date": "2026-12-18",
+      "title": "PDF printing behind a port",
+      "what": "Printing the report to PDF is now a PdfRenderer port. The Electron window code moved into the Obsidian adapter layer, and the report export asks the port whether a page is small enough before printing it.",
+      "impact": "The report export no longer knows how a PDF is made or how large a page may be. The violation count stays at 2 until the export itself moves behind ports. A new end-to-end spec prints a real PDF.",
+      "tests": 7187
     }
   ],
   "areas": [

@@ -1,7 +1,7 @@
 import { Notice, type App } from "obsidian";
 import { get } from "svelte/store";
 import type { DiagramRenderer, SettingsStore } from "../plugin-contract";
-import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../services/report-export";
+import { REPORT_NOTE, REPORT_PDF, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../report/report-export";
 import type { SaveOutside } from "../kernel/ports/ExternalSaver";
 import type { PdfRenderer } from "../kernel/ports/PdfRenderer";
 import { resolvePdfRenderer } from "../infrastructure/obsidian/pdf";
@@ -9,7 +9,9 @@ import { resolveSaveOutside } from "../infrastructure/obsidian/external-saver";
 import { confirmAction } from "../infrastructure/obsidian/ConfirmModal";
 import { saveOutsideVault } from "../ui/save-outside-vault";
 import { openInNewTab } from "../infrastructure/obsidian/obsidian-actions";
-import { renderSketchPng, renderSketchSvg } from "../infrastructure/tldraw/render-sketch-svg";
+import { tldrawSketchRenderer } from "../infrastructure/tldraw/sketch-renderer";
+import { obsidianLinkedFiles } from "../infrastructure/obsidian/linked-files";
+import { obsidianMermaid } from "../infrastructure/obsidian/mermaid";
 import type { ProjectState } from "../ui/state";
 import { ExportReportModal } from "../infrastructure/obsidian/ExportReportModal";
 
@@ -34,23 +36,21 @@ export function openExportReport(
       }
       const view = get(project.current);
       if (!view) return false;
-      const input = { kroki: plugin.kroki, snapshot: view.snapshot };
-      const licenseKey = plugin.settings.tldrawLicenseKey;
+      const input = {
+        kroki: plugin.kroki,
+        mermaid: obsidianMermaid,
+        sketches: tldrawSketchRenderer(plugin.settings.tldrawLicenseKey),
+        files: obsidianLinkedFiles(app),
+        snapshot: view.snapshot,
+      };
       if (outside) {
         // Outside the vault: one file at the chosen place; nothing is written to the project and no note is opened.
         const built = await project.run(async (store) =>
-          format === "pdf" && pdf
-            ? buildReportPdf({ ...input, store, pdf, app, tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) })
-            : buildPortableReport({ ...input, store, app, tldrawSvg: (snapshot) => renderSketchSvg(snapshot, undefined, licenseKey), tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) }),
+          format === "pdf" && pdf ? buildReportPdf({ ...input, store, pdf }) : buildPortableReport({ ...input, store }),
         );
         return built.ok ? saveOutsideVault(saveOutside, { name: relative, data: built.value }, project.notifier) : false;
       }
-      // The PDF rasterizes tldraw sketches (print layout can reflow their text); the note embeds SVG assets.
-      const result = await project.run((store) =>
-        format === "pdf" && pdf
-          ? exportReportPdf({ ...input, store, pdf, app, tldrawPng: (snapshot) => renderSketchPng(snapshot, undefined, licenseKey) })
-          : exportReportNote({ ...input, store, tldrawSvg: (snapshot) => renderSketchSvg(snapshot, undefined, licenseKey) }),
-      );
+      const result = await project.run((store) => (format === "pdf" && pdf ? exportReportPdf({ ...input, store, pdf }) : exportReportNote({ ...input, store })));
       if (!result.ok) return false;
       if (format === "md") await openInNewTab(app, result.value);
       else new Notice(`Report saved to ${result.value.path}`);

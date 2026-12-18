@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { pngHeader } from "../support/png";
-import { IMAGE_MAX_BYTES, placeholderFor, renderNoteBlocks, type NoteFile, type NoteRenderContext } from "../../src/services/note-report";
+import { IMAGE_MAX_BYTES, placeholderFor, renderNoteBlocks, type NoteRenderContext } from "../../src/report/note-report";
+import type { NoteFile } from "../../src/report/ports/LinkedFiles";
 
 const file = (path: string, size = 10): NoteFile => {
   const name = path.split("/").pop()!;

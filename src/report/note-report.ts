@@ -3,6 +3,7 @@ import { base64Bytes } from "../domain/encoding";
 import type { NoteBlock } from "../domain/note-markdown";
 import { SKETCH_PNG_PIXEL_RATIO, pngPicture, svgToDataUrl, type ReportBlock } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
+import type { LinkedFiles, NoteFile } from "./ports/LinkedFiles";
 
 export function placeholderFor(name: string): string {
   return `Embedded: ${name} (not included)`;
@@ -14,18 +15,7 @@ const IMAGE_TYPES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
 };
 
-export interface NoteFile {
-  path: string;
-  name: string;
-  /** Everything after the first dot of the name, e.g. "png" or "excalidraw.md". */
-  extension: string;
-  size: number;
-}
-
-export interface NoteRenderContext {
-  resolve(target: string, sourcePath: string): NoteFile | null;
-  readText(file: NoteFile): Promise<string>;
-  readBinary(file: NoteFile): Promise<ArrayBuffer>;
+export interface NoteRenderContext extends LinkedFiles {
   mermaidSvg(source: string): Promise<string>;
   kroki: { enabled: boolean; svg(type: string, source: string): Promise<string> };
   /** tldraw sketches are rasterized for the PDF: print layout can reflow their foreignObject text (spec §5.4). */

@@ -1,33 +1,27 @@
-// @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetObsidianStandIn } from "obsidian";
-import { ProjectStore } from "../../src/storage/ProjectStore";
-import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
-import { REPORT_NOTE, REPORT_PDF, budgetStages, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../src/services/report-export";
+import { describe, expect, it, vi } from "vitest";
+import { REPORT_NOTE, REPORT_PDF, budgetStages, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../src/report/report-export";
+import type { SketchRenderer } from "../../src/report/ports/SketchRenderer";
+import { InMemoryLinkedFiles } from "../support/doubles/InMemoryLinkedFiles";
+import { InMemoryReportProject } from "../support/doubles/InMemoryReportProject";
+import { RecordingKroki } from "../support/doubles/RecordingKroki";
 import { RecordingPdfRenderer } from "../support/doubles/RecordingPdfRenderer";
-import { makeApp, seedProject } from "../support/vault";
+import { RecordingSketchRenderer } from "../support/doubles/RecordingSketchRenderer";
+import { emptySnapshot } from "../support/fixtures";
 import { pngHeader } from "../support/png";
 
-const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;
 const AT = new Date("2026-11-29T12:00:00.000Z");
 const PNG = new Uint8Array([137, 80, 78, 71]).buffer;
 const pngUrl = `data:image/png;base64,${Buffer.from(new Uint8Array(PNG)).toString("base64")}`;
 const SVG_IMG = '<img src="data:image/svg+xml;base64,';
-const REPORT_NOTES_INDEX = '---\nlinked: []\nreport:\n  - "[[Kickoff]]"\n---\n';
 // About 2.1M base64 characters: over the PDF's URL budget on its own.
 const hugePng = async () => new Uint8Array(1_600_000).buffer;
 const sectionOf = (text: string, start: string, end: string) => text.slice(text.indexOf(start), text.indexOf(end));
 
-async function setup(enabled: boolean, status = 200) {
-  const env = makeApp();
-  await seedProject(env.vault, "P");
-  await env.vault.seed("P/diagrams/flow.mmd", "graph TD\nA-->B\n");
-  await env.vault.seed("P/diagrams/context.puml", "@startuml\nA->B\n@enduml\n");
-  const store = await ProjectStore.open(env.ports, "P");
-  const snapshot = await store.loadAll();
-  const request = vi.fn(async () => ({ status, text: status === 200 ? "<svg k/>" : "bad", arrayBuffer: enc(status === 200 ? "<svg k/>" : "bad") }));
-  const kroki = new KrokiClient(() => ({ enabled, url: "https://kroki.io" }), request);
-  return { env, store, snapshot, kroki, request };
+async function setup(enabled: boolean, failing = false) {
+  const store = new InMemoryReportProject("P").addDiagram("flow.mmd", "graph TD\nA-->B\n").addDiagram("context.puml", "@startuml\nA->B\n@enduml\n");
+  const kroki = new RecordingKroki(enabled);
+  if (failing) kroki.draw = async () => { throw new Error("bad"); };
+  return { store, kroki, files: new InMemoryLinkedFiles(), snapshot: emptySnapshot() };
 }
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
@@ -37,25 +31,22 @@ function recordingPdf() {
   return { renderer, page: () => renderer.pages.at(-1) ?? "" };
 }
 
-const note = (c: Ctx, extra: Record<string, unknown> = {}) => exportReportNote({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, ...extra });
-const pdf = async (c: Ctx, extra: Record<string, unknown> = {}) => {
+const mermaid = { svg: async (source: string) => `<svg>${source}</svg>` };
+const input = (c: Ctx, draws: Partial<SketchRenderer> = {}) => ({ ...c, mermaid, sketches: new RecordingSketchRenderer(draws), now: AT });
+const note = (c: Ctx, draws?: Partial<SketchRenderer>) => exportReportNote(input(c, draws));
+const portable = (c: Ctx, draws?: Partial<SketchRenderer>) => buildPortableReport(input(c, draws));
+const pdf = async (c: Ctx, draws?: Partial<SketchRenderer>) => {
   const printer = recordingPdf();
-  const file = await exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: printer.renderer, app: c.env.app, ...extra });
+  const file = await exportReportPdf({ ...input(c, draws), pdf: printer.renderer });
   return { ...printer, file };
 };
-const noteText = (c: Ctx) => c.env.vault.text(`P/${REPORT_NOTE}`)!;
-const withNotes = async (c: Ctx, body: string) => {
-  await c.env.vault.seed("P/notes/Kickoff.md", body);
-  await c.env.vault.seed("P/notes/_index.md", REPORT_NOTES_INDEX);
-};
+const noteText = (c: Ctx) => c.store.text(REPORT_NOTE)!;
+const withNotes = async (c: Ctx, body: string) => void c.store.addNote("Kickoff", body);
 const withSketches = async () => {
   const c = await setup(false);
-  await c.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
-  await c.env.vault.seed("P/sketches/map.tldr", '{"document":{"map":true}}');
+  c.store.addSketch("a.tldr", '{"document":{}}').addSketch("map.tldr", '{"document":{"map":true}}');
   return c;
 };
-
-beforeEach(() => resetObsidianStandIn());
 
 describe("Exporting the report as a note", () => {
   describe("when Kroki is on", () => {
@@ -85,19 +76,15 @@ describe("Exporting the report as a note", () => {
     it("writes the Kroki SVG to report-assets", async () => {
       const c = await setup(true);
       await note(c);
-      expect(c.env.vault.text("P/report-assets/context.puml.svg")).toBe("<svg k/>");
+      expect(c.store.text("report-assets/context.puml.svg")).toBe("<svg k/>");
     });
   });
 
   describe("when two diagrams share a stem", () => {
     const exported = async () => {
       const c = await setup(true);
-      await c.env.vault.seed("P/diagrams/context.d2", "a -> b\n");
-      c.request.mockImplementation(async (params: unknown) => {
-        const svg = String((params as { url: string }).url).includes("/d2/") ? "<svg d2/>" : "<svg puml/>";
-        return { status: 200, text: svg, arrayBuffer: enc(svg) };
-      });
-      c.snapshot = await c.store.loadAll();
+      c.store.addDiagram("context.d2", "a -> b\n");
+      c.kroki.draw = async (type) => (type === "d2" ? "<svg d2/>" : "<svg puml/>");
       await note(c);
       return c;
     };
@@ -112,7 +99,7 @@ describe("Exporting the report as a note", () => {
 
     it("keeps each asset's own SVG", async () => {
       const c = await exported();
-      expect([c.env.vault.text("P/report-assets/context.puml.svg"), c.env.vault.text("P/report-assets/context.d2.svg")]).toEqual(["<svg puml/>", "<svg d2/>"]);
+      expect([c.store.text("report-assets/context.puml.svg"), c.store.text("report-assets/context.d2.svg")]).toEqual(["<svg puml/>", "<svg d2/>"]);
     });
   });
 
@@ -126,21 +113,21 @@ describe("Exporting the report as a note", () => {
     it("sends nothing to Kroki", async () => {
       const c = await setup(false);
       await note(c);
-      expect(c.request).not.toHaveBeenCalled();
+      expect(c.kroki.requests).toEqual([]);
     });
   });
 
   describe("when Kroki fails", () => {
     it("falls back to the fenced source", async () => {
-      const c = await setup(true, 500);
+      const c = await setup(true, true);
       await note(c);
       expect(noteText(c)).toContain("```plantuml");
     });
 
     it("writes no asset", async () => {
-      const c = await setup(true, 500);
+      const c = await setup(true, true);
       await note(c);
-      expect(c.env.vault.text("P/report-assets/context.puml.svg")).toBeUndefined();
+      expect(c.store.text("report-assets/context.puml.svg")).toBeUndefined();
     });
   });
 
@@ -164,9 +151,9 @@ describe("Exporting the report as a note", () => {
   describe("when the project has foldered diagrams and sketches", () => {
     const exported = async () => {
       const c = await setup(false);
-      await c.env.vault.seed("P/diagrams/Payments/flow.mmd", "graph TD\n");
-      await c.env.vault.seed("P/sketches/Payments/Refunds/board.tldr", '{"document":{}}');
-      await note(c, { tldrawSvg: async () => "<svg/>" });
+      c.store.addDiagram("Payments/flow.mmd", "graph TD\n");
+      c.store.addSketch("Payments/Refunds/board.tldr", '{"document":{}}');
+      await note(c, { svg: async () => "<svg/>" });
       return c;
     };
 
@@ -183,19 +170,19 @@ describe("Exporting the report as a note", () => {
     });
 
     it("writes the sketch's SVG there", async () => {
-      expect((await exported()).env.vault.text("P/report-assets/Payments/Refunds/board.tldr.svg")).toBe("<svg/>");
+      expect((await exported()).store.text("report-assets/Payments/Refunds/board.tldr.svg")).toBe("<svg/>");
     });
   });
 
   describe("when the project has tldraw sketches", () => {
     const exported = async () => {
       const c = await withSketches();
-      await note(c, { tldrawSvg: vi.fn(async () => "<svg>t</svg>") });
+      await note(c, { svg: vi.fn(async () => "<svg>t</svg>") });
       return c;
     };
 
     it("writes each sketch's SVG to report-assets", async () => {
-      expect((await exported()).env.vault.text("P/report-assets/a.tldr.svg")).toBe("<svg>t</svg>");
+      expect((await exported()).store.text("report-assets/a.tldr.svg")).toBe("<svg>t</svg>");
     });
 
     it("embeds the first under its title", async () => {
@@ -216,7 +203,7 @@ describe("Exporting the report as a note", () => {
     const exported = async () => {
       const c = await withSketches();
       await note(c);
-      await note(c, { tldrawSvg: async () => { throw new Error("timeout"); } });
+      await note(c, { svg: async () => { throw new Error("timeout"); } });
       return c;
     };
 
@@ -225,7 +212,7 @@ describe("Exporting the report as a note", () => {
     });
 
     it("writes no asset", async () => {
-      expect((await exported()).env.vault.text("P/report-assets/a.tldr.svg")).toBeUndefined();
+      expect((await exported()).store.text("report-assets/a.tldr.svg")).toBeUndefined();
     });
   });
 });
@@ -240,7 +227,7 @@ describe("Exporting the report as a PDF", () => {
     it("saves the printed bytes", async () => {
       const c = await setup(true);
       await pdf(c);
-      expect(new Uint8Array(c.env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array([37, 80, 68, 70]));
+      expect(new Uint8Array(c.store.written.get(REPORT_PDF) as ArrayBuffer)).toEqual(new Uint8Array([37, 80, 68, 70]));
     });
 
     it("prints self-contained HTML", async () => {
@@ -263,7 +250,7 @@ describe("Exporting the report as a PDF", () => {
     const printed = async () => {
       const c = await setup(true);
       const huge = `<svg>${"x".repeat(1_600_000)}</svg>`;
-      c.request.mockImplementation(async () => ({ status: 200, text: huge, arrayBuffer: enc(huge) }));
+      c.kroki.draw = async () => huge;
       return pdf(c);
     };
 
@@ -283,10 +270,9 @@ describe("Exporting the report as a PDF", () => {
   describe("when it is too large even without images", () => {
     const refused = async () => {
       const c = await setup(false);
-      await c.env.vault.seed("P/diagrams/big.d2", `${"a -> b\n".repeat(250_000)}`);
-      c.snapshot = await c.store.loadAll();
+      c.store.addDiagram("big.d2", "a -> b\n".repeat(250_000));
       const printer = recordingPdf();
-      const result = exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: printer.renderer, app: c.env.app });
+      const result = exportReportPdf({ ...input(c), pdf: printer.renderer });
       return { c, printer, result };
     };
 
@@ -303,7 +289,7 @@ describe("Exporting the report as a PDF", () => {
     it("writes no file", async () => {
       const { c, result } = await refused();
       await result.catch(() => undefined);
-      expect(c.env.vault.binary(`P/${REPORT_PDF}`)).toBeUndefined();
+      expect(c.store.written.get(REPORT_PDF)).toBeUndefined();
     });
   });
 
@@ -331,9 +317,10 @@ describe("Exporting the report as a PDF", () => {
     const printed = async () => {
       const c = await setup(false);
       await withNotes(c, "# Agenda\n\n```mermaid\nflowchart LR\n```\n\n![[s.tldr]]\n");
-      await c.env.vault.seed("P/sketches/s.tldr", "{}");
+      c.store.addSketch("s.tldr", "{}");
+      c.files.add("P/sketches/s.tldr", "{}");
       const tldrawPng = vi.fn(async () => PNG);
-      const result = await pdf(c, { tldrawPng });
+      const result = await pdf(c, { png: tldrawPng });
       const text = result.page();
       return { notes: text.slice(text.indexOf("<h2>Notes</h2>")), tldrawPng };
     };
@@ -355,8 +342,9 @@ describe("Exporting the report as a PDF", () => {
     const printed = async () => {
       const c = await setup(false);
       await withNotes(c, "# Agenda\n\n![[s.tldr]]\n");
-      await c.env.vault.seed("P/sketches/s.tldr", "{}");
-      return pdf(c, { tldrawPng: hugePng });
+      c.store.addSketch("s.tldr", "{}");
+      c.files.add("P/sketches/s.tldr", "{}");
+      return pdf(c, { png: hugePng });
     };
 
     it("still prints", async () => {
@@ -373,6 +361,26 @@ describe("Exporting the report as a PDF", () => {
   });
 });
 
+describe("Drawing the sketches", () => {
+  const drawn = async (exportWith: (ports: ReturnType<typeof input> & { pdf: RecordingPdfRenderer }) => Promise<unknown>) => {
+    const ports = { ...input(await withSketches()), pdf: new RecordingPdfRenderer() };
+    await exportWith(ports);
+    return ports.sketches;
+  };
+
+  describe("when the report is a note", () => {
+    it("asks for no PNG", async () => {
+      expect((await drawn(exportReportNote)).pngSnapshots).toEqual([]);
+    });
+  });
+
+  describe("when the report is a PDF", () => {
+    it("asks for no SVG", async () => {
+      expect((await drawn(exportReportPdf)).svgSnapshots).toEqual([]);
+    });
+  });
+});
+
 describe("Choosing what goes in the report", () => {
   const chosen = withSketches;
   const svg = async () => "<svg/>";
@@ -380,81 +388,81 @@ describe("Choosing what goes in the report", () => {
   describe("when no choice has been made", () => {
     it.each(["### Flow (Mermaid)", "### Context (PlantUML)", "### A", "### Map"])("includes %s", async (title) => {
       const c = await chosen();
-      await note(c, { tldrawSvg: svg });
-      expect(c.env.vault.text("P/Architecture report.md")).toContain(title);
+      await note(c, { svg: svg });
+      expect(c.store.text("Architecture report.md")).toContain(title);
     });
   });
 
   describe("when a diagram and a sketch are taken out", () => {
     const takenOut = async () => {
       const c = await chosen();
-      await c.store.setReportIncluded("diagram", "context.puml", false);
-      await c.store.setReportIncluded("sketch", "map.tldr", false);
+      c.store.takeOut("context.puml");
+      c.store.takeOut("map.tldr");
       return c;
     };
 
     it("keeps the others in the note", async () => {
       const c = await takenOut();
-      await note(c, { tldrawSvg: svg });
-      expect(c.env.vault.text("P/Architecture report.md")).toContain("### Flow (Mermaid)");
+      await note(c, { svg: svg });
+      expect(c.store.text("Architecture report.md")).toContain("### Flow (Mermaid)");
     });
 
     it("leaves the diagram out of the note", async () => {
       const c = await takenOut();
-      await note(c, { tldrawSvg: svg });
-      expect(c.env.vault.text("P/Architecture report.md")).not.toContain("Context (PlantUML)");
+      await note(c, { svg: svg });
+      expect(c.store.text("Architecture report.md")).not.toContain("Context (PlantUML)");
     });
 
     it("leaves the sketch out of the note", async () => {
       const c = await takenOut();
-      await note(c, { tldrawSvg: svg });
-      expect(c.env.vault.text("P/Architecture report.md")).not.toContain("### Map");
+      await note(c, { svg: svg });
+      expect(c.store.text("Architecture report.md")).not.toContain("### Map");
     });
 
     it("leaves the diagram out of the PDF", async () => {
       const c = await takenOut();
-      const { page } = await pdf(c, { tldrawPng: async () => PNG });
+      const { page } = await pdf(c, { png: async () => PNG });
       expect(page()).not.toContain("Context");
     });
 
     it("leaves the sketch out of the PDF", async () => {
       const c = await takenOut();
-      const { page } = await pdf(c, { tldrawPng: async () => PNG });
+      const { page } = await pdf(c, { png: async () => PNG });
       expect(page()).not.toContain(">Map<");
     });
 
     it("keeps the others in the PDF", async () => {
       const c = await takenOut();
-      const { page } = await pdf(c, { tldrawPng: async () => PNG });
+      const { page } = await pdf(c, { png: async () => PNG });
       expect(page()).toContain("Flow");
     });
 
     it("leaves the diagram out of the portable file", async () => {
       const c = await takenOut();
-      const portable = await buildPortableReport({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, app: c.env.app, tldrawSvg: svg });
-      expect(portable).not.toContain("Context (PlantUML)");
+      const text = await portable(c, { svg });
+      expect(text).not.toContain("Context (PlantUML)");
     });
 
     it("leaves the sketch out of the portable file", async () => {
       const c = await takenOut();
-      const portable = await buildPortableReport({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, app: c.env.app, tldrawSvg: svg });
-      expect(portable).not.toContain("### Map");
+      const text = await portable(c, { svg });
+      expect(text).not.toContain("### Map");
     });
 
     it("keeps the others in the portable file", async () => {
       const c = await takenOut();
-      const portable = await buildPortableReport({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, app: c.env.app, tldrawSvg: svg });
-      expect(portable).toContain("### Flow (Mermaid)");
+      const text = await portable(c, { svg });
+      expect(text).toContain("### Flow (Mermaid)");
     });
   });
 
   describe("when everything is taken out of a section", () => {
     const takenOut = async () => {
       const c = await chosen();
-      for (const name of ["flow.mmd", "context.puml"]) await c.store.setReportIncluded("diagram", name, false);
-      for (const name of ["a.tldr", "map.tldr"]) await c.store.setReportIncluded("sketch", name, false);
-      await note(c, { tldrawSvg: svg });
-      return c.env.vault.text("P/Architecture report.md")!;
+      for (const name of ["flow.mmd", "context.puml"]) c.store.takeOut(name);
+      for (const name of ["a.tldr", "map.tldr"]) c.store.takeOut(name);
+      await note(c, { svg: svg });
+      return c.store.text("Architecture report.md")!;
     };
 
     it("leaves the Diagrams section out", async () => {
@@ -472,7 +480,7 @@ describe("Rendering sketches in the PDF", () => {
     const printed = async (render: () => Promise<ArrayBuffer> = async () => PNG) => {
       const c = await withSketches();
       const tldrawPng = vi.fn(render);
-      const { page } = await pdf(c, { tldrawPng });
+      const { page } = await pdf(c, { png: tldrawPng });
       return { page: page(), section: sectionOf(page(), "<h2>Sketches</h2>", "</main>"), tldrawPng };
     };
 
@@ -501,7 +509,7 @@ describe("Rendering sketches in the PDF", () => {
   describe("when the PNG has a size", () => {
     it("sizes it at the sketch's 1x size", async () => {
       const c = await withSketches();
-      const { page } = await pdf(c, { tldrawPng: async () => pngHeader(1200, 800) });
+      const { page } = await pdf(c, { png: async () => pngHeader(1200, 800) });
       expect(sectionOf(page(), "<h2>Sketches</h2>", "</main>")).toMatch(/<img src="data:image\/png;base64,[^"]+" alt="A" width="600" height="400">/);
     });
   });
@@ -509,7 +517,7 @@ describe("Rendering sketches in the PDF", () => {
   describe("when the renderer gives nothing", () => {
     const printed = async () => {
       const c = await withSketches();
-      return (await pdf(c, { tldrawPng: async () => null })).page();
+      return (await pdf(c, { png: async () => null })).page();
     };
 
     it("shows a placeholder for the first", async () => {
@@ -521,17 +529,10 @@ describe("Rendering sketches in the PDF", () => {
     });
   });
 
-  describe("when there is no renderer", () => {
-    it("shows a placeholder", async () => {
-      const c = await withSketches();
-      expect((await pdf(c)).page()).toContain("Sketch could not be rendered: A");
-    });
-  });
-
   describe("when the renderer throws", () => {
     const printed = async () => {
       const c = await withSketches();
-      return (await pdf(c, { tldrawPng: async () => { throw new Error("timeout"); } })).page();
+      return (await pdf(c, { png: async () => { throw new Error("timeout"); } })).page();
     };
 
     it("shows a placeholder for each sketch", async () => {
@@ -547,8 +548,8 @@ describe("Rendering sketches in the PDF", () => {
   describe("when sketch pictures would make it too large", () => {
     const printed = async () => {
       const c = await setup(true);
-      await c.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
-      return pdf(c, { tldrawPng: hugePng });
+      c.store.addSketch("a.tldr", '{"document":{}}');
+      return pdf(c, { png: hugePng });
     };
 
     it("still prints", async () => {
@@ -587,7 +588,6 @@ describe("Staging the budget for a large PDF", () => {
 
 describe("Building the portable report", () => {
   const images = (markdown: string) => markdown.match(/!\[[^\]]*\]\(data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+\)/g) ?? [];
-  const portable = (c: Ctx, extra: Record<string, unknown> = {}) => buildPortableReport({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, app: c.env.app, ...extra });
 
   describe("when Kroki is on", () => {
     it("inlines every diagram as an image", async () => {
@@ -618,21 +618,21 @@ describe("Building the portable report", () => {
   describe("when it is built", () => {
     const built = async () => {
       const c = await setup(true);
-      await c.env.vault.seed("P/sketches/a.tldr", '{"document":{}}');
-      await portable(c, { tldrawSvg: async () => "<svg>t</svg>" });
+      c.store.addSketch("a.tldr", '{"document":{}}');
+      await portable(c, { svg: async () => "<svg>t</svg>" });
       return c;
     };
 
     it("writes no report note to the vault", async () => {
-      expect((await built()).env.vault.text(`P/${REPORT_NOTE}`)).toBeUndefined();
+      expect((await built()).store.text(REPORT_NOTE)).toBeUndefined();
     });
 
     it("writes no sketch asset", async () => {
-      expect((await built()).env.vault.text("P/report-assets/a.tldr.svg")).toBeUndefined();
+      expect((await built()).store.text("report-assets/a.tldr.svg")).toBeUndefined();
     });
 
     it("writes no diagram asset", async () => {
-      expect((await built()).env.vault.text("P/report-assets/context.puml.svg")).toBeUndefined();
+      expect((await built()).store.text("report-assets/context.puml.svg")).toBeUndefined();
     });
   });
 
@@ -649,7 +649,7 @@ describe("Building the portable report", () => {
   describe("when the project has sketches", () => {
     const built = async () => {
       const c = await withSketches();
-      return portable(c, { tldrawSvg: async (snapshotValue: unknown) => ((snapshotValue as { document: { map?: boolean } }).document.map ? null : "<svg>a</svg>") });
+      return portable(c, { svg: async (snapshotValue: unknown) => ((snapshotValue as { document: { map?: boolean } }).document.map ? null : "<svg>a</svg>") });
     };
 
     it("inlines a rendered sketch as an image under its title", async () => {
@@ -692,8 +692,8 @@ describe("Building the portable report", () => {
   describe("when a title has brackets", () => {
     it("keeps them out of the image text", async () => {
       const c = await setup(false);
-      await c.env.vault.seed("P/sketches/a[1].tldr", '{"document":{}}');
-      expect(await portable(c, { tldrawSvg: async () => "<svg/>" })).toMatch(/!\[A1\]\(data:image\/svg\+xml/);
+      c.store.addSketch("a[1].tldr", '{"document":{}}');
+      expect(await portable(c, { svg: async () => "<svg/>" })).toMatch(/!\[A1\]\(data:image\/svg\+xml/);
     });
   });
 });
@@ -701,7 +701,7 @@ describe("Building the portable report", () => {
 describe("Building the report PDF", () => {
   const built = async () => {
     const c = await setup(true);
-    const bytes = await buildReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: recordingPdf().renderer, app: c.env.app });
+    const bytes = await buildReportPdf({ ...input(c), pdf: recordingPdf().renderer });
     return { c, bytes };
   };
 
@@ -710,12 +710,12 @@ describe("Building the report PDF", () => {
   });
 
   it("writes no file", async () => {
-    expect((await built()).c.env.vault.binary(`P/${REPORT_PDF}`)).toBeUndefined();
+    expect((await built()).c.store.written.get(REPORT_PDF)).toBeUndefined();
   });
 
   it("gives exportReportPdf the same bytes to write", async () => {
     const { c, bytes } = await built();
     await pdf(c);
-    expect(new Uint8Array(c.env.vault.binary(`P/${REPORT_PDF}`)!)).toEqual(new Uint8Array(bytes));
+    expect(new Uint8Array(c.store.written.get(REPORT_PDF) as ArrayBuffer)).toEqual(new Uint8Array(bytes));
   });
 });

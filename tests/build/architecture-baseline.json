@@ -1,4 +1,3 @@
 [
-  "concrete: ui/sketches/StencilPanel.svelte -> services/stencil-import",
-  "platform: services/report-export.ts -> obsidian"
+  "concrete: ui/sketches/StencilPanel.svelte -> services/stencil-import"
 ]

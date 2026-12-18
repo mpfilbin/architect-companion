@@ -12,8 +12,8 @@ const exportPdf = vi.hoisted(() => vi.fn());
 const exportNote = vi.hoisted(() => vi.fn());
 const buildPdf = vi.hoisted(() => vi.fn());
 const buildPortable = vi.hoisted(() => vi.fn());
-vi.mock("../../src/services/report-export", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/services/report-export")>();
+vi.mock("../../src/report/report-export", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/report/report-export")>();
   exportPdf.mockImplementation(actual.exportReportPdf);
   exportNote.mockImplementation(actual.exportReportNote);
   return { ...actual, exportReportPdf: exportPdf, exportReportNote: exportNote, buildReportPdf: buildPdf, buildPortableReport: buildPortable };
@@ -151,13 +151,9 @@ describe("The Export report dialog", () => {
         return exportNote.mock.calls[0][0];
       };
 
-      it("renders sketches as SVG, not PNG", async () => {
-        expect(await exported()).not.toHaveProperty("tldrawPng");
-      });
-
       it("mounts the renderer with the user's tldraw license key", async () => {
         const input = await exported();
-        await input.tldrawSvg({ document: {} });
+        await input.sketches.svg({ document: {} });
         expect(renderSketchSvg).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
       });
     });
@@ -171,21 +167,16 @@ describe("The Export report dialog", () => {
       settingNamed("Format").dropdowns[0].change("pdf");
       await settingNamed("Export").buttons[0].click();
       await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
-      return { env, input: exportPdf.mock.calls[0][0] };
+      return { input: exportPdf.mock.calls[0][0] };
     };
 
-    it("exports with the app and the PDF renderer", async () => {
-      const { env, input } = await exported();
-      expect(input).toMatchObject({ app: env.app, pdf: PDF });
-    });
-
-    it("renders sketches as PNG, not SVG", async () => {
-      expect((await exported()).input).not.toHaveProperty("tldrawSvg");
+    it("exports with the PDF renderer", async () => {
+      expect((await exported()).input).toMatchObject({ pdf: PDF });
     });
 
     it("mounts the renderer with the user's tldraw license key", async () => {
       const { input } = await exported();
-      await input.tldrawPng({ document: {} });
+      await input.sketches.png({ document: {} });
       expect(renderSketchPng).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
     });
   });
@@ -249,7 +240,7 @@ describe("The Export report dialog", () => {
 
       it("mounts the hidden renderers with the user's tldraw license key", async () => {
         await exported();
-        await buildPortable.mock.calls[0][0].tldrawSvg({ document: {} });
+        await buildPortable.mock.calls[0][0].sketches.svg({ document: {} });
         expect(renderSketchSvg).toHaveBeenCalledWith({ document: {} }, undefined, "tldraw-key");
       });
     });
@@ -268,8 +259,8 @@ describe("The Export report dialog", () => {
       };
 
       it("builds it from the same pieces as the vault PDF", async () => {
-        const { env } = await exported();
-        expect(buildPdf.mock.calls[0][0]).toMatchObject({ app: env.app, pdf: PDF });
+        await exported();
+        expect(buildPdf.mock.calls[0][0]).toMatchObject({ pdf: PDF });
       });
 
       it("saves it at the chosen place", async () => {
