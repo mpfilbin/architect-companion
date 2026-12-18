@@ -18,3 +18,13 @@ air-ide ui present --title 'Architecture migration progress' --file <files-folde
 ```
 
 `update.json` replaces the data only, and leaves the tab the reader is on alone. `view.json` is the whole view.
+
+## In a browser
+
+`build.mjs` also writes `progress.html`, the same page as one self-contained file (no scripts, no network; light and dark follow the browser). To watch it without any rebuild step:
+
+```sh
+node docs/superpowers/progress/serve.mjs        # then open http://localhost:4173
+```
+
+The server listens on `127.0.0.1` only, rebuilds from `parts.json` and git on each visit (at most every 10 seconds) and refreshes the page every minute. Pass a port to change it: `serve.mjs 5000`.

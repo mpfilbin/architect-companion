@@ -501,6 +501,20 @@
         "diagram-tools",
         "save-outside"
       ]
+    },
+    {
+      "phase": 5,
+      "part": 25,
+      "pr": 106,
+      "version": "0.51.45",
+      "date": "2026-12-18",
+      "title": "Kroki client and host trust",
+      "what": "The Kroki client, the only code that makes a network request, and the check that you have confirmed a Kroki host on this device moved into the Obsidian adapter layer. The client implements the Kroki port added earlier, and its tests moved with it.",
+      "impact": "One more boundary violation gone (3 to 2). The one-file rule for network requests now points at the infrastructure folder, and the security notes and the sinks test follow it.",
+      "tests": 7183,
+      "areas": [
+        "kroki"
+      ]
     }
   ],
   "areas": [
