@@ -1,4 +1,6 @@
-import { base64Utf8 } from "../domain/encoding";
+import { base64Utf8 } from "../../domain/encoding";
+import { PDF_TOO_LARGE } from "../../domain/report";
+import type { PdfRenderer } from "../../kernel/ports/PdfRenderer";
 
 export interface PdfWebContents {
   printToPDF(options: Record<string, unknown>): Promise<Uint8Array | ArrayBuffer>;
@@ -34,7 +36,6 @@ const PRINT_TIMEOUT_MS = 60_000;
 
 /** Chromium refuses URLs over 2,097,152 characters; stay safely below that. */
 export const PDF_MAX_URL_CHARS = 2_000_000;
-export const PDF_TOO_LARGE = "This report is too large to export as PDF. Export the Markdown note instead.";
 const PDF_TIMED_OUT = "PDF export timed out.";
 
 /** The data URL the PDF window loads for `html`. */
@@ -49,7 +50,7 @@ function defaultLoad(id: string): unknown {
 
 /**
  * Electron's BrowserWindow as Obsidian desktop exposes it to plugins, or null (mobile, or a build without
- * remote). This file is the only place the plugin touches Electron.
+ * remote). This file and external-saver.ts are the only places the plugin touches Electron.
  */
 export function resolveBrowserWindow(load: (id: string) => unknown = defaultLoad): BrowserWindowCtor | null {
   const candidates: [string, (module: any) => unknown][] = [
@@ -65,6 +66,16 @@ export function resolveBrowserWindow(load: (id: string) => unknown = defaultLoad
     }
   }
   return null;
+}
+
+/** The `PdfRenderer` port over a hidden Electron window, or null where there is no BrowserWindow. */
+export function resolvePdfRenderer(load?: (id: string) => unknown): PdfRenderer | null {
+  const BrowserWindow = resolveBrowserWindow(load);
+  if (!BrowserWindow) return null;
+  return {
+    fits: (html) => pdfDataUrl(html).length <= PDF_MAX_URL_CHARS,
+    render: (html) => htmlToPdf(html, BrowserWindow),
+  };
 }
 
 /** Prints self-contained HTML (from report.toHtml) to PDF bytes. No temp files, no remote loads. */

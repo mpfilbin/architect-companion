@@ -3,15 +3,15 @@ import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { DiagramDoc } from "../domain/diagrams";
 import { titleInFolder } from "../domain/folders";
 import { noteToBlocks } from "../domain/note-markdown";
-import { SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
+import { PDF_TOO_LARGE, SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
 import { parseSketch } from "../domain/sketches";
 import { summarize } from "../domain/summary";
 import type { ProjectSnapshot } from "../domain/types";
 import type { ProjectData } from "../project/ports/ProjectData";
 import type { Kroki } from "../kernel/ports/Kroki";
+import type { PdfRenderer } from "../kernel/ports/PdfRenderer";
 import { mermaidSvg } from "../infrastructure/obsidian/mermaid";
 import { renderNoteBlocks, type NoteFile, type NoteRenderContext } from "./note-report";
-import { PDF_MAX_URL_CHARS, PDF_TOO_LARGE, htmlToPdf, pdfDataUrl, type BrowserWindowCtor } from "./pdf";
 
 export const REPORT_NOTE = "Architecture report.md";
 export const REPORT_PDF = "Architecture report.pdf";
@@ -206,22 +206,22 @@ async function renderedDiagrams(input: ReportInput): Promise<ReportDiagram[]> {
  * The report as PDF bytes, printed from self-contained HTML in a sandboxed window (C-13). tldraw sketches are
  * rasterized (`tldrawPng`) rather than embedded as SVG, so print layout can't reflow their text.
  */
-export async function buildReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<ArrayBuffer> {
+export async function buildReportPdf(input: ReportInput & { pdf: PdfRenderer; app: App; tldrawPng?: TldrawPng | null }): Promise<ArrayBuffer> {
   const now = input.now ?? new Date();
   const entries = await renderedDiagrams(input);
   const sketches = await renderedSketches(input.store, input.tldrawPng ?? null);
   const notes = await renderedNotes(input.store, renderContext(input.app, input.kroki, input.tldrawPng ?? null));
-  // Too big for Chromium's URL limit: trim the report in stages until it fits.
+  // Too big for the renderer: trim the report in stages until it fits.
   const summary = summarize(input.store.root, input.snapshot);
   for (const stage of budgetStages(notes, entries, sketches)) {
     const html = buildReport("html", summary, input.snapshot, stage.diagrams, now, stage.notes, stage.sketches);
-    if (pdfDataUrl(html).length <= PDF_MAX_URL_CHARS) return htmlToPdf(html, input.BrowserWindow);
+    if (input.pdf.fits(html)) return input.pdf.render(html);
   }
   throw new Error(PDF_TOO_LARGE);
 }
 
 /** The report as a PDF in the project folder. */
-export async function exportReportPdf(input: ReportInput & { BrowserWindow: BrowserWindowCtor; app: App; tldrawPng?: TldrawPng | null }): Promise<FileEntry> {
+export async function exportReportPdf(input: ReportInput & { pdf: PdfRenderer; app: App; tldrawPng?: TldrawPng | null }): Promise<FileEntry> {
   return input.store.writeExport(REPORT_PDF, await buildReportPdf(input));
 }
 

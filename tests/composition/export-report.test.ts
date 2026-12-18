@@ -6,6 +6,7 @@ import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
 import { openExportReport } from "../../src/composition/export-report";
 import { ProjectState } from "../../src/ui/state";
 import { makeApp, seedProject } from "../support/vault";
+import { RecordingPdfRenderer } from "../support/doubles/RecordingPdfRenderer";
 
 const exportPdf = vi.hoisted(() => vi.fn());
 const exportNote = vi.hoisted(() => vi.fn());
@@ -37,8 +38,8 @@ async function setup(krokiOn = false) {
   return { env, project, plugin };
 }
 
-const NO_ELECTRON = () => null;
-const BROWSER_WINDOW = (function () {}) as never;
+const NO_ELECTRON = null;
+const PDF = new RecordingPdfRenderer();
 const saved = (path: string) => vi.fn(async () => ({ status: "saved" as const, path }));
 const dialogText = () => modals.at(-1)!.contentEl.textContent;
 
@@ -68,7 +69,7 @@ describe("The Export report dialog", () => {
   describe("when Electron is available", () => {
     it("offers Markdown and PDF", async () => {
       const { env, project, plugin } = await setup();
-      openExportReport(env.app, plugin, project, () => BROWSER_WINDOW);
+      openExportReport(env.app, plugin, project, PDF);
       expect([...settingNamed("Format").dropdowns[0].options.entries()]).toEqual([["md", "Markdown note"], ["pdf", "PDF"]]);
     });
   });
@@ -166,16 +167,16 @@ describe("The Export report dialog", () => {
     const exported = async () => {
       const { env, project, plugin } = await setup();
       exportPdf.mockResolvedValueOnce({ path: "P/Architecture report.pdf" });
-      openExportReport(env.app, plugin, project, () => BROWSER_WINDOW);
+      openExportReport(env.app, plugin, project, PDF);
       settingNamed("Format").dropdowns[0].change("pdf");
       await settingNamed("Export").buttons[0].click();
       await vi.waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
       return { env, input: exportPdf.mock.calls[0][0] };
     };
 
-    it("exports with the app and the window", async () => {
+    it("exports with the app and the PDF renderer", async () => {
       const { env, input } = await exported();
-      expect(input).toMatchObject({ app: env.app, BrowserWindow: BROWSER_WINDOW });
+      expect(input).toMatchObject({ app: env.app, pdf: PDF });
     });
 
     it("renders sketches as PNG, not SVG", async () => {
@@ -259,7 +260,7 @@ describe("The Export report dialog", () => {
         const bytes = new Uint8Array([37, 80, 68, 70]).buffer;
         buildPdf.mockResolvedValueOnce(bytes);
         const save = saved("/Users/me/out/Architecture report.pdf");
-        openExportReport(env.app, plugin, project, () => BROWSER_WINDOW, save);
+        openExportReport(env.app, plugin, project, PDF, save);
         settingNamed("Format").dropdowns[0].change("pdf");
         settingNamed("Save to").dropdowns[0].change("outside");
         await settingNamed("Export").buttons[0].click();
@@ -268,7 +269,7 @@ describe("The Export report dialog", () => {
 
       it("builds it from the same pieces as the vault PDF", async () => {
         const { env } = await exported();
-        expect(buildPdf.mock.calls[0][0]).toMatchObject({ app: env.app, BrowserWindow: BROWSER_WINDOW });
+        expect(buildPdf.mock.calls[0][0]).toMatchObject({ app: env.app, pdf: PDF });
       });
 
       it("saves it at the chosen place", async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PDF_MAX_URL_CHARS, PDF_PRINT_OPTIONS, PDF_WINDOW_OPTIONS, htmlToPdf, resolveBrowserWindow, type PdfWindow } from "../../src/services/pdf";
+import { PDF_MAX_URL_CHARS, PDF_PRINT_OPTIONS, PDF_WINDOW_OPTIONS, htmlToPdf, resolveBrowserWindow, resolvePdfRenderer, type PdfWindow } from "../../../src/infrastructure/obsidian/pdf";
 
 function fakeWindow(fail = false) {
   const calls: { options?: Record<string, unknown>; url?: string } = {};
@@ -180,5 +180,32 @@ describe("Finding the BrowserWindow", () => {
 
   it("is null when neither module has it", () => {
     expect(resolveBrowserWindow(() => ({}))).toBeNull();
+  });
+});
+
+describe("The Electron PDF renderer", () => {
+  describe("when there is no BrowserWindow", () => {
+    it("is null", () => {
+      expect(resolvePdfRenderer(() => ({}))).toBeNull();
+    });
+  });
+
+  describe("when there is a BrowserWindow", () => {
+    const resolved = () => {
+      const fake = fakeWindow();
+      return { ...fake, renderer: resolvePdfRenderer(() => ({ remote: { BrowserWindow: fake.Ctor } }))! };
+    };
+
+    it("says a small page fits", () => {
+      expect(resolved().renderer.fits("<p>Hi</p>")).toBe(true);
+    });
+
+    it("says a page over the URL limit does not fit", () => {
+      expect(resolved().renderer.fits("x".repeat(1_500_000))).toBe(false);
+    });
+
+    it("prints through that window", async () => {
+      expect(new Uint8Array(await resolved().renderer.render("<p>Hi</p>"))).toEqual(new Uint8Array([37, 80, 68, 70]));
+    });
   });
 });

@@ -25,6 +25,9 @@ import type { Adr, ProjectData, ProjectSummary } from "./types";
 
 export type ReportFormat = "md" | "html";
 
+/** Shown when a report cannot be made small enough to print. */
+export const PDF_TOO_LARGE = "This report is too large to export as PDF. Export the Markdown note instead.";
+
 export interface ReportDiagram {
   diagram: DiagramDoc;
   /** Rendered SVG as a data URL, when Kroki rendering succeeded. */
