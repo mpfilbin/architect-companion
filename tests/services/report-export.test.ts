@@ -4,7 +4,7 @@ import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
 import { REPORT_NOTE, REPORT_PDF, budgetStages, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../src/services/report-export";
-import type { PdfWindow } from "../../src/services/pdf";
+import { RecordingPdfRenderer } from "../support/doubles/RecordingPdfRenderer";
 import { makeApp, seedProject } from "../support/vault";
 import { pngHeader } from "../support/png";
 
@@ -32,23 +32,16 @@ async function setup(enabled: boolean, status = 200) {
 
 type Ctx = Awaited<ReturnType<typeof setup>>;
 
-function pdfWindow() {
-  let html = "";
-  const win: PdfWindow = {
-    webContents: { printToPDF: vi.fn(async () => new Uint8Array([37, 80, 68, 70])), setWindowOpenHandler: vi.fn(), on: vi.fn() },
-    loadURL: vi.fn(async (url: string) => { html = Buffer.from(url.split(",")[1], "base64").toString("utf8"); }),
-    isDestroyed: () => false,
-    destroy: vi.fn(),
-  };
-  const BrowserWindow = vi.fn(function () { return win; }) as never;
-  return { win, BrowserWindow, page: () => html };
+function recordingPdf() {
+  const renderer = new RecordingPdfRenderer();
+  return { renderer, page: () => renderer.pages.at(-1) ?? "" };
 }
 
 const note = (c: Ctx, extra: Record<string, unknown> = {}) => exportReportNote({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, ...extra });
 const pdf = async (c: Ctx, extra: Record<string, unknown> = {}) => {
-  const window = pdfWindow();
-  const file = await exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, BrowserWindow: window.BrowserWindow, app: c.env.app, ...extra });
-  return { ...window, file };
+  const printer = recordingPdf();
+  const file = await exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: printer.renderer, app: c.env.app, ...extra });
+  return { ...printer, file };
 };
 const noteText = (c: Ctx) => c.env.vault.text(`P/${REPORT_NOTE}`)!;
 const withNotes = async (c: Ctx, body: string) => {
@@ -275,7 +268,7 @@ describe("Exporting the report as a PDF", () => {
     };
 
     it("still prints", async () => {
-      expect((await printed()).win.loadURL).toHaveBeenCalled();
+      expect((await printed()).renderer.pages).toHaveLength(1);
     });
 
     it("includes no image", async () => {
@@ -292,19 +285,19 @@ describe("Exporting the report as a PDF", () => {
       const c = await setup(false);
       await c.env.vault.seed("P/diagrams/big.d2", `${"a -> b\n".repeat(250_000)}`);
       c.snapshot = await c.store.loadAll();
-      const window = pdfWindow();
-      const result = exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, BrowserWindow: window.BrowserWindow, app: c.env.app });
-      return { c, window, result };
+      const printer = recordingPdf();
+      const result = exportReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: printer.renderer, app: c.env.app });
+      return { c, printer, result };
     };
 
     it("refuses, suggesting the Markdown note", async () => {
       await expect((await refused()).result).rejects.toThrow("This report is too large to export as PDF. Export the Markdown note instead.");
     });
 
-    it("opens no window", async () => {
-      const { window, result } = await refused();
+    it("prints nothing", async () => {
+      const { printer, result } = await refused();
       await result.catch(() => undefined);
-      expect(window.BrowserWindow).not.toHaveBeenCalled();
+      expect(printer.renderer.pages).toEqual([]);
     });
 
     it("writes no file", async () => {
@@ -367,7 +360,7 @@ describe("Exporting the report as a PDF", () => {
     };
 
     it("still prints", async () => {
-      expect((await printed()).win.loadURL).toHaveBeenCalled();
+      expect((await printed()).renderer.pages).toHaveLength(1);
     });
 
     it("drops the note picture first, leaving a placeholder", async () => {
@@ -559,7 +552,7 @@ describe("Rendering sketches in the PDF", () => {
     };
 
     it("still prints", async () => {
-      expect((await printed()).win.loadURL).toHaveBeenCalled();
+      expect((await printed()).renderer.pages).toHaveLength(1);
     });
 
     it("drops the sketch picture, leaving a placeholder", async () => {
@@ -708,7 +701,7 @@ describe("Building the portable report", () => {
 describe("Building the report PDF", () => {
   const built = async () => {
     const c = await setup(true);
-    const bytes = await buildReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, BrowserWindow: pdfWindow().BrowserWindow, app: c.env.app });
+    const bytes = await buildReportPdf({ store: c.store, kroki: c.kroki, snapshot: c.snapshot, now: AT, pdf: recordingPdf().renderer, app: c.env.app });
     return { c, bytes };
   };
 

@@ -2,7 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": null,
+  "inProgress": { "title": "Phase 5 part 26: the PDF renderer behind a port", "area": "report" },
   "phases": [
     {
       "id": 0,

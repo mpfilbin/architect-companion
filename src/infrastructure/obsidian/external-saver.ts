@@ -2,7 +2,7 @@ import type { SaveOutside } from "../../kernel/ports/ExternalSaver";
 
 /**
  * Saves one file anywhere on the computer, at a path the user picks in the system Save dialog (C-19). This file and
- * services/pdf.ts are the only places the plugin touches Electron, and this is the only place it touches Node's `fs`.
+ * pdf.ts are the only places the plugin touches Electron, and this is the only place it touches Node's `fs`.
  * Nothing here builds a path: the only one written is the one the operating system's dialog returned.
  */
 
