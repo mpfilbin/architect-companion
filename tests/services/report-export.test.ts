@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
 import { ProjectStore } from "../../src/storage/ProjectStore";
-import { KrokiClient } from "../../src/services/kroki";
+import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
 import { REPORT_NOTE, REPORT_PDF, budgetStages, buildPortableReport, buildReportPdf, exportReportNote, exportReportPdf } from "../../src/services/report-export";
 import type { PdfWindow } from "../../src/services/pdf";
 import { makeApp, seedProject } from "../support/vault";

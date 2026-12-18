@@ -5,7 +5,7 @@ import { menus, modals, notices, resetObsidianStandIn, settingNamed } from "obsi
 import { EditorView } from "@codemirror/view";
 import { BLANK_STARTER_ID, DIAGRAM_STARTERS } from "../../../src/domain/catalog";
 import { ProjectStore } from "../../../src/storage/ProjectStore";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 import DiagramsModule from "../../../src/ui/diagrams/DiagramsModule.svelte";
 import { NavigationGuard } from "../../../src/ui/navigation-guard";
 import { ProjectState } from "../../../src/ui/state";

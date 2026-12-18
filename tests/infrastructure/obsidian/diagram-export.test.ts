@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagramExportPath } from "../../../src/domain/diagrams";
 import { diagramExport } from "../../../src/infrastructure/obsidian/diagram-export";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 import { stubCanvas } from "../../support/canvas";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KROKI_TRUST_KEY, isKrokiHostTrusted, trustKrokiHost, type LocalStore } from "../../src/services/kroki-trust";
+import { KROKI_TRUST_KEY, isKrokiHostTrusted, trustKrokiHost, type LocalStore } from "../../../src/infrastructure/obsidian/kroki-trust";
 
 function store(): LocalStore & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();

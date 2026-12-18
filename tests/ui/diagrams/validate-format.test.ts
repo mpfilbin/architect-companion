@@ -2,7 +2,7 @@
 import { mermaidStub } from "obsidian";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ObsidianDiagramTools } from "../../../src/infrastructure/obsidian/ObsidianDiagramTools";
-import { KrokiClient } from "../../../src/services/kroki";
+import { KrokiClient } from "../../../src/infrastructure/obsidian/kroki";
 import { formatSource, validateDiagram } from "../../../src/ui/diagrams/validate-format";
 
 const enc = (t: string) => new TextEncoder().encode(t).buffer as ArrayBuffer;

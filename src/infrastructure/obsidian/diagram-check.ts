@@ -1,7 +1,7 @@
 import { errorText } from "../../domain/errors";
 import type { DiagramCheck } from "../../kernel/ports/DiagramTools";
 import type { Kroki } from "../../kernel/ports/Kroki";
-import { KrokiRejection } from "../../services/kroki";
+import { KrokiRejection } from "./kroki";
 import { checkMermaid } from "./mermaid";
 
 /** Structure checks that need no renderer; null when the type has none or it passes. */

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { modals, resetObsidianStandIn } from "obsidian";
 import { ObsidianReportExporter } from "../../src/composition/ObsidianReportExporter";
 import type { WorkspaceNavigator } from "../../src/composition/WorkspaceNavigator";
-import { KrokiClient } from "../../src/services/kroki";
+import { KrokiClient } from "../../src/infrastructure/obsidian/kroki";
 import { ProjectStore } from "../../src/storage/ProjectStore";
 import { ProjectState } from "../../src/ui/state";
 import { makeApp, seedProject } from "../support/vault";

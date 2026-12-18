@@ -1,7 +1,7 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting, type TextComponent } from "obsidian";
 import { DEFAULT_KROKI_URL, normalizeKrokiUrl } from "../../domain/kroki-url";
 import { normalizeStencilFolder } from "../../domain/stencils";
-import { isKrokiHostTrusted, trustKrokiHost } from "../../services/kroki-trust";
+import { isKrokiHostTrusted, trustKrokiHost } from "./kroki-trust";
 import { MAX_LICENSE_KEY_LENGTH } from "../../settings";
 import { accepts, markRequired } from "../../ui/components/required";
 import type { Dialogs } from "../../kernel/ports/Dialogs";

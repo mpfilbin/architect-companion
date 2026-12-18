@@ -1,7 +1,7 @@
 import { requestUrl } from "obsidian";
-import { isDiagramType } from "../domain/diagrams";
-import type { Kroki } from "../kernel/ports/Kroki";
-import type { KrokiSettings } from "../settings";
+import { isDiagramType } from "../../domain/diagrams";
+import type { Kroki } from "../../kernel/ports/Kroki";
+import type { KrokiSettings } from "../../settings";
 
 export interface KrokiResponse {
   status: number;
