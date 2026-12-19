@@ -21,7 +21,7 @@ import { RecordingFileOpener } from "../support/doubles/RecordingFileOpener";
 import { RecordingNotifier } from "../support/doubles/RecordingNotifier";
 import { StubDialogs } from "../support/doubles/StubDialogs";
 import { NewNoteModal } from "../../src/infrastructure/obsidian/NewNoteModal";
-import PrincipleEditor from "../../src/ui/principles/PrincipleEditor.svelte";
+import PrincipleEditor from "../../src/principles/screens/PrincipleEditor.svelte";
 import { AddCharacteristicModal } from "../../src/infrastructure/obsidian/AddCharacteristicModal";
 import RequirementEditor from "../../src/ui/requirements/RequirementEditor.svelte";
 import RiskEditor from "../../src/ui/risks/RiskEditor.svelte";

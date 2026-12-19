@@ -1,4 +1,5 @@
 import { normalizePath } from "../kernel/normalize-path";
+import { normalizePrinciples, type Principle, type PrinciplesDoc } from "../principles/model/principles";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";
 import { pathTaken } from "./path-taken";
@@ -32,7 +33,6 @@ import {
 } from "../domain/sketches";
 import {
   normalizeArchitecture,
-  normalizePrinciples,
   normalizeChangeRequests,
   normalizeReviews,
   normalizeRoadmap,
@@ -51,8 +51,6 @@ import {
   type ArchitectureDoc,
   type ArchitectureRisk,
   type BuildingBlock,
-  type Principle,
-  type PrinciplesDoc,
   type ComplianceReview,
   type ReviewsDoc,
   type ChangeRequest,

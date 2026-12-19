@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blankChangeRequest } from "../../src/domain/change-requests";
 import { projectHealth } from "../../src/domain/health";
-import { blankPrinciple } from "../../src/domain/principles";
+import { blankPrinciple, type Principle } from "../../src/principles/model/principles";
 import { blankReview } from "../../src/domain/reviews";
 import type { ArchitectureRisk, ProjectData, Requirement } from "../../src/domain/types";
 import { emptyData, sampleAdr } from "../support/fixtures";
@@ -189,6 +189,29 @@ describe("Checking references that lead nowhere", () => {
 
     it("does not report the review's references as broken", () => {
       expect(ids(data())).not.toContain("reviews-broken");
+    });
+  });
+});
+
+describe("Checking the health of principles", () => {
+  const aPrinciple = (overrides: Partial<Principle> = {}): Principle => ({ ...blankPrinciple([]), name: "Buy before build", statement: "Prefer products.", ...overrides });
+  const withPrinciples = (...items: Principle[]) => ({ ...emptyData(), adrs: [sampleAdr()], principles: { items } });
+
+  describe("when a principle is accepted but unexplained and links to a missing decision", () => {
+    const issues = () => projectHealth(withPrinciples(aPrinciple({ status: "accepted", links: [{ kind: "decision", id: "0009" }] })));
+
+    it("flags it as unexplained", () => {
+      expect(issues().find((i) => i.id === "principles-unexplained")).toMatchObject({ count: 1, to: "/principles", detail: "PRN-001 Buy before build" });
+    });
+
+    it("flags the missing decision", () => {
+      expect(issues().find((i) => i.id === "links-dangling")?.detail).toContain("0009");
+    });
+  });
+
+  describe("when a principle is only proposed", () => {
+    it("does not flag it as unexplained", () => {
+      expect(projectHealth(withPrinciples(aPrinciple())).map((i) => i.id)).not.toContain("principles-unexplained");
     });
   });
 });

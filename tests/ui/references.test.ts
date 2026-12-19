@@ -30,3 +30,17 @@ describe("Resolving a health link", () => {
     });
   });
 });
+
+describe("Opening a principle from elsewhere", () => {
+  describe("when a decision's reference names it", () => {
+    it("opens that principle", () => {
+      expect(referenceTarget({ key: "prn-PRN-001", kind: "Principle", title: "PRN-001 Buy before build", to: "/principles" })).toEqual({ module: "principles", item: "PRN-001", tab: null });
+    });
+  });
+
+  describe("when a health issue points at principles", () => {
+    it("opens the principles module", () => {
+      expect(healthTarget("/principles")).toBe("principles");
+    });
+  });
+});

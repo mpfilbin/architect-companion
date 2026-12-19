@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankPrinciple } from "../../src/domain/principles";
+import { blankPrinciple } from "../../src/principles/model/principles";
 import { NEWER_FORMAT, ProjectStore } from "../../src/storage/ProjectStore";
 import { makeApp, seedProject } from "../support/vault";
 

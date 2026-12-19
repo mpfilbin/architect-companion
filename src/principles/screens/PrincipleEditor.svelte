@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { useWorkspace } from "../workspace";
+  import { useWorkspace } from "../../ui/workspace";
   import { onDestroy, onMount } from "svelte";
   import { get } from "svelte/store";
-  import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES, blankPrinciple, isUnexplained } from "../../domain/principles";
-  import type { Principle } from "../../domain/types";
-  import ChoiceField from "../components/ChoiceField.svelte";
-  import FieldLabel from "../components/FieldLabel.svelte";
-  import LinksField from "../components/LinksField.svelte";
-  import { ItemEditor } from "../components/item-editor";
-  import { useDialogs, useNotifier } from "../ports";
-  import type { ProjectState } from "../state";
+  import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES, blankPrinciple, isUnexplained, type Principle } from "../model/principles";
+  import ChoiceField from "../../ui/components/ChoiceField.svelte";
+  import FieldLabel from "../../ui/components/FieldLabel.svelte";
+  import LinksField from "../../ui/components/LinksField.svelte";
+  import { ItemEditor } from "../../ui/components/item-editor";
+  import { useDialogs, useNotifier } from "../../ui/ports";
+  import type { ProjectState } from "../../ui/state";
 
   let {
     project,

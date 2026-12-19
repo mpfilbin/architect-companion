@@ -1,3 +1,6 @@
+import type { PrinciplesDoc } from "../principles/model/principles";
+import type { ItemLink } from "../kernel/item-link";
+
 export interface ProjectSummary {
   folderPath: string;
   name: string;
@@ -145,30 +148,7 @@ export interface RequirementsDoc {
 export type LinkKind = "decision" | "requirement" | "quality";
 
 /** A reference from one item to another in the same project. `kind` is a LinkKind, or one a newer version added. */
-export interface ItemLink {
-  kind: string;
-  id: string;
-}
-
-export type PrincipleCategory = "general" | "business" | "data" | "application" | "technology";
-export type PrincipleStatus = "proposed" | "accepted" | "retired";
-
-export interface Principle {
-  id: string;
-  name: string;
-  category: PrincipleCategory;
-  statement: string;
-  rationale: string;
-  implications: string;
-  status: PrincipleStatus;
-  owner: string;
-  links: ItemLink[];
-  notes: string;
-}
-
-export interface PrinciplesDoc {
-  items: Principle[];
-}
+export type { ItemLink };
 
 export type ReviewStatus = "planned" | "in-progress" | "done";
 /** What a compliance review found. "Not assessed" until it is done and judged. */

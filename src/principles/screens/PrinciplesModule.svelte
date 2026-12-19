@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "../../domain/principles";
-  import type { ProjectState } from "../state";
+  import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "../model/principles";
+  import type { ProjectState } from "../../ui/state";
   import PrincipleEditor from "./PrincipleEditor.svelte";
 
   let {

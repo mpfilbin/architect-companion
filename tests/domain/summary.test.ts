@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { summarize } from "../../src/domain/summary";
 import type { ProjectSummary } from "../../src/domain/types";
 import { emptySnapshot, sampleAdr } from "../support/fixtures";
+import { blankPrinciple } from "../../src/principles/model/principles";
 
 describe("Summarizing a project", () => {
   describe("when every module has content", () => {
@@ -43,6 +44,16 @@ describe("Summarizing a project", () => {
 
     it("counts every module", () => {
       expect(summary.counts).toMatchObject({ decisions: 1, characteristics: 1, requirements: 0, risks: 0, diagrams: 2, sketches: 3, notes: 4, blocks: 0 });
+    });
+  });
+});
+
+describe("Counting principles in the summary", () => {
+  describe("when the project has a principle", () => {
+    const snapshot = () => ({ ...emptySnapshot(), principles: { items: [blankPrinciple([])] } });
+
+    it("counts it", () => {
+      expect(summarize("P", snapshot()).counts.principles).toBe(1);
     });
   });
 });

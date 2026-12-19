@@ -50,9 +50,22 @@ const CONCRETE: Zone[] = ["infrastructure", "legacy-adapter"];
 const MAY_USE_CONCRETE: Zone[] = ["entry", ...CONCRETE];
 const MAY_USE_PLATFORM: Zone[] = ["entry", "infrastructure"];
 
+/**
+ * Whether an import gets into a published module past its index. Pure code and adapters may still read a module's
+ * `model/` and `ports/`; screens and the shell go through the index, and the composition root may reach anything.
+ */
+function reachesInside(target: string, file: string, zone: Zone, published: Set<string>): boolean {
+  const [owner, ...rest] = target.split("/");
+  if (!published.has(owner!) || file.startsWith(`${owner}/`) || zone === "entry") return false;
+  if (rest.length === 0 || rest.join("/") === "index") return false;
+  return zone === "app" || (rest[0] !== "model" && rest[0] !== "ports");
+}
+
 /** Every broken rule, one line each: `rule: file -> what it reached for`. Sorted and without duplicates. */
 export function violations(sources: SourceFile[]): string[] {
   const found = new Set<string>();
+  // A top-level folder with an index.ts is a published module.
+  const published = new Set(sources.flatMap(({ file }) => /^([^/]+)\/index\.ts$/.exec(file)?.[1] ?? []));
   for (const { file, text } of sources) {
     const zone = zoneOf(file);
     for (const { specifier, typeOnly } of importsOf(text)) {
@@ -63,6 +76,7 @@ export function violations(sources: SourceFile[]): string[] {
         continue;
       }
       const targetZone = zoneOf(target);
+      if (reachesInside(target, file, zone, published)) found.add(`module: ${file} -> ${target}`);
       if (CONCRETE.includes(targetZone) && !MAY_USE_CONCRETE.includes(zone)) found.add(`concrete: ${file} -> ${target}`);
       if (zone === "pure" && targetZone !== "pure") found.add(`pure: ${file} -> ${target}`);
       if (zone === "ports" && targetZone !== "pure" && targetZone !== "ports") found.add(`pure: ${file} -> ${target}`);

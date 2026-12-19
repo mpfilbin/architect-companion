@@ -6,8 +6,6 @@ import type {
   ChangeRequest,
   ChangeRequestsDoc,
   ComplianceReview,
-  Principle,
-  PrinciplesDoc,
   ReviewsDoc,
   RoadmapDoc,
   Stakeholder,
@@ -28,36 +26,13 @@ import { ADM_PHASES } from "./adm";
 import { REQUIREMENT_PRIORITIES, REQUIREMENT_STATUSES, REQUIREMENT_TYPES } from "./requirements";
 import { CATEGORIES, EFFECTS, FREQUENCIES, RISK_STATUSES as RISK_STATUS_OPTIONS } from "./risks";
 import { BASE_SCHEMA_VERSION } from "./types";
+import { normalizeLink } from "../kernel/item-link";
+import { asString, asStringList, isRecord, list, oneOf } from "../kernel/read-values";
+
+export { asString, asStringList, isRecord, oneOf };
 
 // Ported from $APP/main/services/project-store.ts and fs-utils.ts. Behavior must not change:
 // projects written by the app have to load identically.
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function asString(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
-}
-
-export function asStringList(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === "string");
-}
-
-export function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === "string" && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback;
-}
-
-function list<T>(value: unknown, normalize: (item: unknown) => T | null): T[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    const normalized = normalize(item);
-    return normalized ? [normalized] : [];
-  });
-}
 
 export function normalizeMeta(value: unknown, folderPath: string): ProjectMeta {
   if (!isRecord(value) || typeof value.name !== "string") {
@@ -211,35 +186,6 @@ function normalizeRisk(value: unknown): ArchitectureRisk | null {
 export function normalizeRisks(value: unknown): RisksDoc {
   const record = isRecord(value) ? value : {};
   return { items: list(record.items, normalizeRisk) };
-}
-
-const PRINCIPLE_CATEGORY_IDS = ["general", "business", "data", "application", "technology"] as const;
-const PRINCIPLE_STATUS_IDS = ["proposed", "accepted", "retired"] as const;
-
-/** Keeps a link of any kind, so one a newer version added is not lost. */
-function normalizeLink(value: unknown): ItemLink | null {
-  return isRecord(value) && typeof value.kind === "string" && typeof value.id === "string" ? { kind: value.kind, id: value.id } : null;
-}
-
-function normalizePrinciple(value: unknown): Principle | null {
-  if (!isRecord(value) || typeof value.id !== "string") return null;
-  return {
-    id: value.id,
-    name: asString(value.name),
-    category: oneOf(value.category, PRINCIPLE_CATEGORY_IDS, "general"),
-    statement: asString(value.statement),
-    rationale: asString(value.rationale),
-    implications: asString(value.implications),
-    status: oneOf(value.status, PRINCIPLE_STATUS_IDS, "proposed"),
-    owner: asString(value.owner),
-    links: list(value.links, normalizeLink),
-    notes: asString(value.notes),
-  };
-}
-
-export function normalizePrinciples(value: unknown): PrinciplesDoc {
-  const record = isRecord(value) ? value : {};
-  return { items: list(record.items, normalizePrinciple) };
 }
 
 const REVIEW_STATUS_IDS = ["planned", "in-progress", "done"] as const;

@@ -121,3 +121,43 @@ describe("Finding violations", () => {
     });
   });
 });
+
+describe("Reaching into a published module", () => {
+  const index = () => file("decisions/index.ts", "");
+
+  describe("when a screen imports the module's index", () => {
+    it.each(["../../decisions", "../../decisions/index"])("allows %s", (specifier) => {
+      expect(violations([index(), file("risks/screens/R.svelte", `import { X } from "${specifier}";`)])).toEqual([]);
+    });
+  });
+
+  describe("when a screen imports past the index", () => {
+    it.each(["model/adr", "screens/DecisionsModule.svelte", "ports/Repo"])("reports an import of %s", (path) => {
+      expect(violations([index(), file("risks/screens/R.svelte", `import type { X } from "../../decisions/${path}";`)])).toHaveLength(1);
+    });
+  });
+
+  describe("when pure code imports the module's model", () => {
+    it("allows it", () => {
+      expect(violations([index(), file("domain/report.ts", 'import { X } from "../decisions/model/adr";')])).toEqual([]);
+    });
+  });
+
+  describe("when pure code imports the module's screens", () => {
+    it("reports it as reaching into the module", () => {
+      expect(violations([index(), file("domain/report.ts", 'import { X } from "../decisions/screens/X";')])).toContain("module: domain/report.ts -> decisions/screens/X");
+    });
+  });
+
+  describe("when the composition root imports past the index", () => {
+    it("allows it", () => {
+      expect(violations([index(), file("composition/compose.ts", 'import X from "../decisions/screens/X.svelte";')])).toEqual([]);
+    });
+  });
+
+  describe("when the folder has no index", () => {
+    it("allows an import of its files", () => {
+      expect(violations([file("ui/state.ts", 'import { X } from "../report/note-report";')])).toEqual([]);
+    });
+  });
+});
