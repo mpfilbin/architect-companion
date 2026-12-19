@@ -6,6 +6,7 @@ import { ObsidianMarkdownPreview } from "../../src/infrastructure/obsidian/Obsid
 import { ObsidianSourceEditors } from "../../src/infrastructure/obsidian/ObsidianSourceEditors";
 import { TldrawSketchCanvases } from "../../src/infrastructure/tldraw/TldrawSketchCanvases";
 import { uiPortsContext, type UiPorts } from "../../src/ui/ports";
+import { StubStencilFiles } from "./doubles/StubStencilFiles";
 import type { ArchitectCompanionPluginLike } from "../../src/plugin-contract";
 import type { makeApp } from "./vault";
 
@@ -25,6 +26,7 @@ export function realUiPorts(env: ReturnType<typeof makeApp>, plugin?: Partial<Pi
     ...(projects ? { projects } : {}),
     ...(plugin?.kroki ? { diagramTools: new ObsidianDiagramTools(plugin.kroki) } : {}),
     externalSaver: null,
+    stencilFiles: new StubStencilFiles(),
     ...extras,
     ...(plugin ? { renderer: plugin as never, settings: plugin as never, settingsPage: { open: () => plugin.openSettings?.() }, ...(plugin.stencils ? { stencils: plugin.stencils } : {}) } : {}),
   });

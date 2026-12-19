@@ -6,6 +6,7 @@ import type { ContextMenus } from "./kernel/ports/ContextMenus";
 import type { MarkdownPreview } from "./kernel/ports/MarkdownPreview";
 import type { Icons } from "./kernel/ports/Icons";
 import type { SketchCanvases } from "./kernel/ports/SketchCanvas";
+import type { StencilFiles } from "./sketches/ports/StencilFiles";
 import type { SourceEditors } from "./kernel/ports/SourceEditors";
 import type { FileOpener } from "./kernel/ports/FileOpener";
 import type { ReportExporter } from "./kernel/ports/ReportExporter";
@@ -68,6 +69,7 @@ export interface ArchitectCompanionPluginLike extends SettingsStore, ProjectRegi
   sourceEditors: SourceEditors;
   /** Makes sketch canvases. */
   sketchCanvases: SketchCanvases;
+  stencilFiles: StencilFiles;
   /** Draws icons and tooltips. */
   icons: Icons;
   /** Starts the report export. */

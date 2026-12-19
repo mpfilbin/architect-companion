@@ -5,19 +5,14 @@ import { modals, notices, resetObsidianStandIn, settingNamed } from "obsidian";
 import { serializeGroup } from "../../../src/domain/stencils";
 import { StencilStore, type NewStencil } from "../../../src/storage/StencilStore";
 import StencilPanel from "../../../src/ui/sketches/StencilPanel.svelte";
-import { pickFiles } from "../../../src/services/stencil-import";
+import type { PickedFile } from "../../../src/sketches/ports/StencilFiles";
 import { click, render } from "../../support/svelte";
 import { InMemoryFileSystem } from "../../support/doubles/InMemoryFileSystem";
+import { pickedFile, StubStencilFiles } from "../../support/doubles/StubStencilFiles";
 import { realUiPorts } from "../../support/real-ui-ports";
 import { makeApp } from "../../support/vault";
 
-vi.mock("../../../src/services/stencil-import", async (importOriginal) => ({ ...(await importOriginal<object>()), pickFiles: vi.fn() }));
-const picked = vi.mocked(pickFiles);
-
-beforeEach(() => {
-  resetObsidianStandIn();
-  picked.mockReset();
-});
+beforeEach(() => resetObsidianStandIn());
 
 const picture = (name: string): NewStencil => ({ name, kind: "picture", svg: "<svg/>", width: 10, height: 10 });
 const shapesContent = { shapes: [{ id: "shape:a", props: { assetId: "asset:a" } }], bindings: [], rootShapeIds: ["shape:a"], assets: [{ id: "asset:a", props: { src: "data:image/png;base64,AA==" } }], schema: { schemaVersion: 2, sequences: {} } };
@@ -35,9 +30,10 @@ async function setup(options: { groups?: Record<string, NewStencil[]>; island?: 
   const store = new StencilStore(files, () => "Stencils");
   for (const [name, items] of Object.entries(options.groups ?? DEFAULT_GROUPS)) await store.addItems(name, items);
   const island = options.island === undefined ? { placePicture: vi.fn(() => true), placeShapes: vi.fn(() => true), captureSelection: vi.fn(async () => null), buildStencilContent: vi.fn(() => shapesContent), isReady: vi.fn(() => true) } : options.island;
-  const target = render(StencilPanel, { store, island, hasSelection: options.hasSelection ?? false }, realUiPorts(env));
+  const picker = new StubStencilFiles();
+  const target = render(StencilPanel, { store, island, hasSelection: options.hasSelection ?? false }, realUiPorts(env, undefined, undefined, { stencilFiles: picker }));
   await vi.waitFor(() => expect(target.querySelector(".ac-stencil-group, .ac-stencil-empty")).not.toBeNull());
-  return { env, files, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
+  return { env, files, picker, store, island: island as { placePicture: ReturnType<typeof vi.fn>; placeShapes: ReturnType<typeof vi.fn>; captureSelection: ReturnType<typeof vi.fn>; buildStencilContent: ReturnType<typeof vi.fn>; isReady: ReturnType<typeof vi.fn> }, target };
 }
 
 const titles = (target: HTMLElement) => [...target.querySelectorAll(".ac-stencil-group-name")].map((el) => el.textContent);
@@ -270,11 +266,11 @@ describe("A group in the panel", () => {
 
 const rectElement = { id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0, strokeColor: "#000000", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", opacity: 100, groupIds: [], boundElements: null, isDeleted: false };
 /** A library file with `count` drawable items, and `images` more that have nothing drawable. */
-function libraryFile(name: string, count: number, images = 0): File {
+function libraryFile(name: string, count: number, images = 0): PickedFile {
   const items = [...Array.from({ length: count }, (_, i) => ({ id: `i${i}`, name: `Icon ${i}`, elements: [rectElement] })), ...Array.from({ length: images }, (_, i) => ({ id: `m${i}`, name: `Image ${i}`, elements: [{ ...rectElement, type: "image" }] }))];
-  return new File([JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: items })], name);
+  return pickedFile(name, JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: items }));
 }
-const svgFile = (name: string, text = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') => new File([text], name);
+const svgFile = (name: string, text = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>') => pickedFile(name, text);
 const button = (target: HTMLElement, selector: string) => target.querySelector<HTMLButtonElement>(selector)!;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** Waits for the Import library dialog, picks a mode, and imports. */
@@ -284,7 +280,7 @@ async function importAs(mode: "pictures" | "shapes" | "both"): Promise<void> {
   await settingNamed("Import").buttons[0].click();
 }
 /** A library of one decision: a diamond, an ellipse, a label and an arrow attached at both ends. */
-function diagramLibraryFile(name: string): File {
+function diagramLibraryFile(name: string): PickedFile {
   const base = { ...rectElement, strokeColor: "#c92a2a", backgroundColor: "#fff", width: 80, height: 40 };
   const elements = [
     { ...base, id: "d", type: "diamond" },
@@ -292,14 +288,14 @@ function diagramLibraryFile(name: string): File {
     { ...base, id: "t", type: "text", text: "Condition", fontSize: 16, fontFamily: 1, textAlign: "left", containerId: null },
     { ...base, id: "a", type: "arrow", x: 80, y: 20, points: [[0, 0], [120, 0]], startBinding: { elementId: "d", focus: 0, gap: 1 }, endBinding: { elementId: "e", focus: 0, gap: 1 }, startArrowhead: null, endArrowhead: "arrow" },
   ];
-  return new File([JSON.stringify({ type: "excalidrawlib", version: 1, library: [elements] })], name);
+  return pickedFile(name, JSON.stringify({ type: "excalidrawlib", version: 1, library: [elements] }));
 }
 
 describe("Importing a library into the panel", () => {
   /** The panel with a library file queued in the picker, and Import library pressed. */
-  const importing = async (file: File, options: Parameters<typeof setup>[0] = { groups: {} }) => {
+  const importing = async (file: PickedFile, options: Parameters<typeof setup>[0] = { groups: {} }) => {
     const world = await setup(options);
-    picked.mockResolvedValue([file]);
+    world.picker.picks = [file];
     click(button(world.target, ".ac-stencil-import"));
     return world;
   };
@@ -383,7 +379,6 @@ describe("Importing a library into the panel", () => {
   describe("when the file picker is cancelled", () => {
     const cancelled = async (selector: string) => {
       const { target } = await setup({ groups: {} });
-      picked.mockResolvedValue([]);
       click(button(target, selector));
       await settle();
     };
@@ -461,9 +456,9 @@ describe("Importing a library into the panel", () => {
 
       describe("while the editor exists but is not ready yet", () => {
         const waiting = async () => {
-          const { island, target } = await setup({ groups: {} });
+          const { island, picker, target } = await setup({ groups: {} });
           island.isReady.mockReturnValue(false);
-          picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+          picker.picks = [diagramLibraryFile("Decision flow control.excalidrawlib")];
           click(button(target, ".ac-stencil-import"));
           await vi.waitFor(() => expect(modals).toHaveLength(1));
         };
@@ -484,7 +479,7 @@ describe("Importing a library into the panel", () => {
       const refused = async () => {
         const world = await setup({ groups: {} });
         world.island.buildStencilContent.mockReturnValue(null);
-        picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+        world.picker.picks = [diagramLibraryFile("Decision flow control.excalidrawlib")];
         click(button(world.target, ".ac-stencil-import"));
         await importAs("shapes");
         await vi.waitFor(() => expect(notices.some((n) => n.includes("nothing that can be drawn"))).toBe(true));
@@ -505,7 +500,7 @@ describe("Importing a library into the panel", () => {
       const lost = async () => {
         const world = await setup({ groups: {} });
         world.island.isReady.mockReturnValueOnce(true).mockReturnValue(false);
-        picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+        world.picker.picks = [diagramLibraryFile("Decision flow control.excalidrawlib")];
         click(button(world.target, ".ac-stencil-import"));
         await importAs(mode);
         await vi.waitFor(() => expect(notices.some((n) => n.includes("not ready"))).toBe(true));
@@ -526,7 +521,7 @@ describe("Importing a library into the panel", () => {
       const both = async (island?: (i: { buildStencilContent: ReturnType<typeof vi.fn> }) => void) => {
         const world = await setup({ groups: {} });
         island?.(world.island);
-        picked.mockResolvedValue([diagramLibraryFile("Decision flow control.excalidrawlib")]);
+        world.picker.picks = [diagramLibraryFile("Decision flow control.excalidrawlib")];
         click(button(world.target, ".ac-stencil-import"));
         await importAs("both");
         return world;
@@ -588,7 +583,7 @@ describe("Importing a library into the panel", () => {
   describe("of line art", () => {
     it("suggests pictures", async () => {
       const line = { ...rectElement, type: "line", points: [[0, 0], [10, 10]] };
-      await importing(new File([JSON.stringify({ type: "excalidrawlib", version: 1, library: [[line, line, line, rectElement]] })], "Logos.excalidrawlib"));
+      await importing(pickedFile("Logos.excalidrawlib", JSON.stringify({ type: "excalidrawlib", version: 1, library: [[line, line, line, rectElement]] })));
       await vi.waitFor(() => expect(modals).toHaveLength(1));
       expect(settingNamed("Import as").dropdowns[0].getValue()).toBe("pictures");
     });
@@ -598,7 +593,7 @@ describe("Importing a library into the panel", () => {
 describe("Adding SVG files in the panel", () => {
   const adding = async () => {
     const world = await setup({ groups: {} });
-    picked.mockResolvedValue([svgFile("Lambda.svg"), svgFile("bad.svg", "<svg")]);
+    world.picker.picks = [svgFile("Lambda.svg"), svgFile("bad.svg", "<svg")];
     click(button(world.target, ".ac-stencil-add-svg"));
     await vi.waitFor(() => expect(modals).toHaveLength(1));
     return world;

@@ -4,17 +4,18 @@
   import { readLibraryItems } from "../../domain/excalidraw-library";
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
   import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";
-  import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile } from "../../services/stencil-import";
+  import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, readLibraryFile } from "../../sketches/stencil-import";
   import type { NewStencil, Stencils } from "../../kernel/ports/Stencils";
   import Icon from "../components/Icon.svelte";
   import { placeStencil, STENCIL_DRAG_TYPE, thumbnailUrl } from "./place-stencil";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
-  import { useDialogs, useNotifier } from "../ports";
+  import { useDialogs, useNotifier, useStencilFiles } from "../ports";
 
   let { store, island, hasSelection }: { store: Stencils; island: SketchIsland | null; hasSelection: boolean } = $props();
 
   const dialogs = useDialogs();
   const notifier = useNotifier();
+  const stencilFiles = useStencilFiles();
 
   /** A group with more stencils than this starts collapsed. */
   const BIG_GROUP = 100;
@@ -105,7 +106,7 @@
 
   /** Imports a whole Excalidraw library as one group named after the file, asking before it replaces a group. */
   async function importLibrary(): Promise<void> {
-    const [file] = await pickFiles(".excalidrawlib,.json", false);
+    const [file] = await stencilFiles.pick(".excalidrawlib,.json", false);
     if (!file) return;
     try {
       // Read once: the suggestion and the import both use the same parsed library.
@@ -152,10 +153,10 @@
 
   /** Adds picked SVG files to a group the user names. */
   async function addSvg(): Promise<void> {
-    const files = await pickFiles(".svg", true);
-    if (files.length === 0) return;
+    const picked = await stencilFiles.pick(".svg", true);
+    if (picked.length === 0) return;
     try {
-      const { items, skipped } = await importSvgFiles(files);
+      const { items, skipped } = await importSvgFiles(picked, stencilFiles);
       if (items.length === 0) {
         notifier.notify(`None of those files could be added: ${skipped.map((entry) => `${entry.name} is ${entry.reason}`).join("; ")}`);
         return;

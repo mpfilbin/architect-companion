@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { LIBRARY_LIMITS, NothingDrawableError, readLibraryItems } from "../../src/domain/excalidraw-library";
 import { MAX_SVG_BYTES } from "../../src/domain/stencils";
-import { importLibraryBoth, importLibraryFile, importLibraryShapes, importLibraryText, importSvgFiles, pickFiles, readLibraryFile, readSvgStencil } from "../../src/services/stencil-import";
+import { importLibraryBoth, importLibraryShapes, importLibraryText, importSvgFiles, readLibraryFile, readSvgStencil } from "../../src/sketches/stencil-import";
+import { pickedFile, StubStencilFiles } from "../support/doubles/StubStencilFiles";
 
 const SVG = (attributes: string) => `<svg xmlns="http://www.w3.org/2000/svg"${attributes}/>`;
 const el = (over = {}) => ({ id: "r", type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0, strokeColor: "#000000", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", opacity: 100, groupIds: [], boundElements: null, isDeleted: false, ...over });
@@ -11,36 +11,18 @@ const threeItems = () => libText([el()], [el({ type: "diamond" })], [el({ type: 
 const onlyImage = () => libText([el({ type: "image" })]);
 const validContent = { shapes: [], bindings: [], rootShapeIds: [], assets: [], schema: {} };
 const building = () => ({ buildStencilContent: vi.fn((): unknown => validContent) });
-const oversized = (name: string, limit: number) => Object.defineProperty(new File(["x"], name), "size", { value: limit + 1 });
+const oversized = (name: string, limit: number) => ({ ...pickedFile(name, "x"), size: limit + 1 });
 
 describe("Reading an SVG stencil", () => {
-  describe("when the SVG has a width and height", () => {
-    it("reads the size from the attributes", () => {
-      expect(readSvgStencil("a", SVG(' width="24" height="12"'))).toMatchObject({ name: "a", width: 24, height: 12 });
-    });
-  });
-
-  describe("when the SVG has only a viewBox", () => {
-    it("reads the size from the viewBox", () => {
-      expect(readSvgStencil("b", SVG(' viewBox="0 0 300 150"'))).toMatchObject({ width: 300, height: 150 });
-    });
-  });
-
-  describe("when the SVG has no size", () => {
-    it("is 800 by 600", () => {
-      expect(readSvgStencil("c", SVG(""))).toMatchObject({ width: 800, height: 600 });
-    });
-  });
-
-  describe("when the viewBox is absurd", () => {
-    it("falls back to the default size, so the stencil can be stored and read back", () => {
-      expect(readSvgStencil("big", SVG(' viewBox="0 0 1e999 10"'))).toMatchObject({ width: 800, height: 600 });
+  describe("when the text is an SVG", () => {
+    it("takes the text and the size it measures", () => {
+      expect(readSvgStencil("a", SVG(""), new StubStencilFiles())).toEqual({ name: "a", kind: "picture", svg: SVG(""), width: 10, height: 10 });
     });
   });
 
   describe("when the text is not an SVG", () => {
-    it.each(["<svg", "<html/>"])("rejects %s", (text) => {
-      expect(readSvgStencil("x", text)).toBeNull();
+    it("returns null", () => {
+      expect(readSvgStencil("x", "<svg", new StubStencilFiles())).toBeNull();
     });
   });
 });
@@ -48,11 +30,11 @@ describe("Reading an SVG stencil", () => {
 describe("Importing SVG files", () => {
   describe("when some files are not usable", () => {
     const imported = () => importSvgFiles([
-      new File([SVG(' width="1" height="1"')], "Lambda.svg"),
-      new File(["<svg"], "bad.svg"),
-      new File(["x"], "notes.txt"),
-      Object.defineProperty(new File(["<svg/>"], "big.svg"), "size", { value: MAX_SVG_BYTES + 1 }),
-    ]);
+      pickedFile("Lambda.svg", SVG("")),
+      pickedFile("bad.svg", "<svg"),
+      pickedFile("notes.txt", "x"),
+      oversized("big.svg", MAX_SVG_BYTES),
+    ], new StubStencilFiles());
 
     it("imports the good file, naming it after the file", async () => {
       expect((await imported()).items.map((i) => i.name)).toEqual(["Lambda"]);
@@ -65,63 +47,19 @@ describe("Importing SVG files", () => {
 
   describe("when a file name is long", () => {
     it("cuts the name to 80 characters", async () => {
-      const file = new File([SVG(' width="1" height="1"')], `${"x".repeat(100)}.svg`);
-      expect((await importSvgFiles([file])).items[0].name).toHaveLength(80);
+      const file = pickedFile(`${"x".repeat(100)}.svg`, SVG(""));
+      expect((await importSvgFiles([file], new StubStencilFiles())).items[0].name).toHaveLength(80);
     });
-  });
-});
-
-describe("Importing a library file", () => {
-  const library = JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: [{ id: "a", name: "Lambda", elements: [el({ strokeWidth: 1 })] }] });
-
-  it("imports its items by name", async () => {
-    expect((await importLibraryFile(new File([library], "aws.excalidrawlib"))).items.map((i) => i.name)).toEqual(["Lambda"]);
-  });
-
-  it("refuses an oversized file", async () => {
-    await expect(importLibraryFile(oversized("big.excalidrawlib", LIBRARY_LIMITS.fileBytes))).rejects.toThrow("too large");
   });
 });
 
 describe("Reading a library file's text", () => {
   it("returns the text", async () => {
-    expect(await readLibraryFile(new File([threeItems()], "a.excalidrawlib"))).toBe(threeItems());
+    expect(await readLibraryFile(pickedFile("a.excalidrawlib", threeItems()))).toBe(threeItems());
   });
 
   it("refuses an oversized file", async () => {
     await expect(readLibraryFile(oversized("big.excalidrawlib", LIBRARY_LIMITS.fileBytes))).rejects.toThrow("too large");
-  });
-});
-
-describe("Picking files", () => {
-  afterEach(() => document.body.replaceChildren());
-
-  describe("when the user chooses files", () => {
-    const pick = () => {
-      const picking = pickFiles(".svg", true);
-      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-      const file = new File(["x"], "a.svg");
-      Object.defineProperty(input, "files", { value: [file] });
-      input.dispatchEvent(new Event("change"));
-      return { input, file, picking };
-    };
-
-    it("allows several files when asked", () => {
-      expect(pick().input.multiple).toBe(true);
-    });
-
-    it("gives back the files", async () => {
-      const { file, picking } = pick();
-      expect(await picking).toEqual([file]);
-    });
-  });
-
-  describe("when the user cancels", () => {
-    it("gives back no files", async () => {
-      const cancelled = pickFiles(".svg", false);
-      document.querySelector<HTMLInputElement>('input[type="file"]')!.dispatchEvent(new Event("cancel"));
-      expect(await cancelled).toEqual([]);
-    });
   });
 });
 
