@@ -1,7 +1,7 @@
 import type { CopyFormat, DiagramClipboard } from "../../kernel/ports/DiagramTools";
 import type { Kroki } from "../../kernel/ports/Kroki";
 import { mermaidSvg } from "./mermaid";
-import { svgToPng } from "../../services/rasterize";
+import { svgToPng } from "./rasterize";
 
 /**
  * Puts a diagram on the clipboard: as a PNG image, to paste into chat, mail or slides, or as SVG markup (text), to
