@@ -1,3 +1,4 @@
+import type { Principle } from "../../principles/model/principles";
 import type { FileEntry } from "../../kernel/ports/FileSystem";
 import type { DiagramDoc, DiagramInfo } from "../../domain/diagrams";
 import type { MissingNote, NoteInfo } from "../../domain/notes";
@@ -10,7 +11,6 @@ import type {
   BuildingBlock,
   ChangeRequest,
   ComplianceReview,
-  Principle,
   ProjectMeta,
   ProjectSnapshot,
   QualityItem,

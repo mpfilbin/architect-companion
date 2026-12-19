@@ -3,7 +3,7 @@ import { qualifyRequirement } from "./checks";
 import { dependingOnRetired, unexplainedGaps } from "./gaps";
 import { brokenLinks, linkedIds } from "./links";
 import { brokenReferences, plannedTooEarly, uncoveredGaps } from "./roadmap";
-import { isUnexplained } from "./principles";
+import { isUnexplained } from "../principles/model/principles";
 import { brokenChangeReferences, needingNewCycle } from "./change-requests";
 import { brokenReviewReferences, unrecordedFindings } from "./reviews";
 import { isUnheard } from "./stakeholders";

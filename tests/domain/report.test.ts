@@ -3,6 +3,7 @@ import { buildReport, escapeHtml, pngDimensions, pngPicture, reportNote, svgToDa
 import { pngHeader } from "../support/png";
 import { summarize } from "../../src/domain/summary";
 import { emptySnapshot, sampleAdr } from "../support/fixtures";
+import { blankPrinciple, type Principle } from "../../src/principles/model/principles";
 
 // Local noon, so the report's "generated" date (the user's local date) is 2026-11-29 in any time zone.
 const AT = new Date(2026, 10, 29, 12, 0, 0);
@@ -419,6 +420,56 @@ describe("Reading a PNG picture", () => {
 
     it("is a data URL with no size when the bytes are not a PNG", () => {
       expect(pngPicture(new Uint8Array([1, 2, 3]).buffer, 2)).toEqual({ url: "data:image/png;base64,AQID" });
+    });
+  });
+});
+
+describe("Writing the principles section", () => {
+  const aPrinciple = (overrides: Partial<Principle> = {}): Principle => ({ ...blankPrinciple([]), name: "Buy before build", statement: "Prefer products.", ...overrides });
+
+  describe("when the report has no principles", () => {
+    it("has no Principles section", () => {
+      const snapshot = emptySnapshot();
+      expect(buildReport("md", summarize("P", snapshot), snapshot, [])).not.toContain("## Principles");
+    });
+  });
+
+  describe("when the report has a principle", () => {
+    const snapshot = () => {
+      const data = emptySnapshot();
+      data.adrs = [sampleAdr()];
+      data.principles.items = [aPrinciple({ category: "data", owner: "Platform", rationale: "Cheaper.", links: [{ kind: "decision", id: "0001" }] })];
+      return data;
+    };
+    const markdown = () => buildReport("md", summarize("P", snapshot()), snapshot(), []);
+
+    it("counts it in the summary", () => {
+      expect(summarize("P", snapshot()).counts.principles).toBe(1);
+    });
+
+    it("has a Principles section", () => {
+      expect(markdown()).toContain("## Principles");
+    });
+
+    it("has a heading for the principle", () => {
+      expect(markdown()).toContain("### PRN-001 Buy before build");
+    });
+
+    it("gives its category, status, owner and decisions", () => {
+      expect(markdown()).toContain("Category: Data · Status: Proposed · Owner: Platform · Decisions: ");
+    });
+
+    it("gives its statement", () => {
+      expect(markdown()).toContain("Prefer products.");
+    });
+
+    it("gives its rationale", () => {
+      expect(markdown()).toContain("Cheaper.");
+    });
+
+    it("comes before the architecture", () => {
+      const text = markdown();
+      expect(text.indexOf("## Principles")).toBeLessThan(text.indexOf("## Architecture"));
     });
   });
 });

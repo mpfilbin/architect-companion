@@ -2,47 +2,14 @@
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetObsidianStandIn } from "obsidian";
-import { blankPrinciple } from "../../../src/domain/principles";
-import { ProjectStore } from "../../../src/storage/ProjectStore";
+import PrincipleEditor from "../../../src/principles/screens/PrincipleEditor.svelte";
 import { navigationContext } from "../../../src/ui/navigation";
-import { uiPortsContext } from "../../../src/ui/ports";
-import PrincipleEditor from "../../../src/ui/principles/PrincipleEditor.svelte";
-import PrinciplesModule from "../../../src/ui/principles/PrinciplesModule.svelte";
-import { ProjectState } from "../../../src/ui/state";
 import { expectFieldsHelped } from "../../support/field-help";
-import { RecordingNotifier } from "../../support/doubles/RecordingNotifier";
-import { StubDialogs } from "../../support/doubles/StubDialogs";
+import { principlesProject, existing } from "../../support/principles";
 import { click, render } from "../../support/svelte";
-import { makeApp, seedProject } from "../../support/vault";
-
-beforeEach(() => resetObsidianStandIn());
-
-const FILE = "P/principles/principles.json";
-const existing = () => ({ ...blankPrinciple([]), name: "Buy before build", statement: "Prefer products.", category: "technology" as const });
-
-async function project(items: unknown[]) {
-  const env = makeApp();
-  await seedProject(env.vault, "P");
-  if (items.length) await env.vault.seed(FILE, JSON.stringify({ items }));
-  await env.vault.seed("P/decisions/0001-a.md", '---\nid: "0001"\ntitle: "Use Kafka"\n---\n');
-  const notifier = new RecordingNotifier();
-  const dialogs = new StubDialogs();
-  const state = new ProjectState(await ProjectStore.open(env.ports, "P"), notifier);
-  await state.reload();
-  const host = { app: env.app, plugin: {}, setProject: vi.fn(), persist: vi.fn() };
-  const saved = () => JSON.parse(env.vault.text(FILE)!).items;
-  const context = (extra?: Map<unknown, unknown>) => uiPortsContext({ notifier, dialogs }, extra);
-  return { env, state, host, saved, notifier, dialogs, context };
-}
-
-async function module(items: unknown[]) {
-  const { state, host, context } = await project(items);
-  const onroute = vi.fn();
-  return { onroute, target: render(PrinciplesModule, { host, project: state, item: null, onroute }, context()) };
-}
 
 async function editor(id: string, items: unknown[] = [existing()], navigate = vi.fn()) {
-  const env = await project(items);
+  const env = await principlesProject(items);
   const props = { host: env.host, project: env.state, id, onclose: vi.fn(), onsaved: vi.fn() };
   const target = render(PrincipleEditor, props, env.context(navigationContext(navigate)));
   const type = (selector: string, value: string) => {
@@ -61,48 +28,9 @@ async function editor(id: string, items: unknown[] = [existing()], navigate = vi
   return { ...env, props, target, type, choose, save, navigate };
 }
 
-describe("The Principles module", () => {
-  describe("when there are no principles", () => {
-    it("explains itself", async () => {
-      expect((await module([])).target.textContent).toContain("No principles yet");
-    });
-
-    it("starts a new one from Add", async () => {
-      const { target, onroute } = await module([]);
-      click(target.querySelector<HTMLButtonElement>(".ac-add")!);
-      expect(onroute).toHaveBeenCalledWith("");
-    });
-  });
-
-  describe("when there are principles", () => {
-    const loaded = () => module([existing(), { ...existing(), id: "PRN-002", name: "Data has one owner", status: "accepted" }]);
-    const rows = (target: HTMLElement) => [...target.querySelectorAll("tbody tr")];
-
-    it("counts those accepted", async () => {
-      expect((await loaded()).target.textContent).toContain("1 of 2 accepted");
-    });
-
-    it("lists a principle's name", async () => {
-      expect(rows((await loaded()).target)[0].textContent).toContain("Buy before build");
-    });
-
-    it("lists its category", async () => {
-      expect(rows((await loaded()).target)[0].textContent).toContain("Technology");
-    });
-
-    it("lists its status", async () => {
-      expect(rows((await loaded()).target)[1].textContent).toContain("Accepted");
-    });
-
-    it("opens a principle when its row is clicked", async () => {
-      const { target, onroute } = await loaded();
-      click(rows(target)[1] as HTMLElement);
-      expect(onroute).toHaveBeenCalledWith("PRN-002");
-    });
-  });
-});
-
 describe("The principle editor", () => {
+  beforeEach(() => resetObsidianStandIn());
+
   describe("when creating a principle", () => {
     it("is titled New principle", async () => {
       expect((await editor("")).target.querySelector("h2")?.textContent).toBe("New principle");
@@ -193,9 +121,9 @@ describe("The principle editor", () => {
       it("saves no links", async () => {
         const { target, save, saved } = await linked();
         click(save());
-        await vi.waitFor(() => expect(saved()[0].links).toHaveLength(1));
+        await vi.waitUntil(() => saved()[0].links?.length === 1);
         click(target.querySelector<HTMLButtonElement>('button[aria-label="Unlink decision 0001"]')!);
-        await vi.waitFor(() => expect(save().disabled).toBe(false));
+        await vi.waitUntil(() => !save().disabled);
         click(save());
         await vi.waitFor(() => expect(saved()[0].links).toEqual([]));
       });
@@ -218,7 +146,7 @@ describe("The principle editor", () => {
       const { type, save, saved } = await opened();
       type("textarea[name=notes]", "edited");
       click(save());
-      await vi.waitFor(() => expect(saved()[0].notes).toBe("edited"));
+      await vi.waitUntil(() => saved()[0].notes === "edited");
       expect(saved()[0].links).toEqual(links);
     });
   });

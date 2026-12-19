@@ -134,6 +134,15 @@ ${metric("Tests", m.tests, m.version)}
 ${model.phases.map((phase) => `<li class="${esc(phase.status)}"><span class="dot"></span><div><h3>${esc(phase.title)}</h3><p class="muted">${words(phase.description)}</p></div></li>`).join("\n")}
 </ol>
 
+<h3>${esc(model.pendingTitle)}</h3>
+<p class="muted">Parts not yet merged, in the planned order.</p>
+<table>
+<thead><tr><th>Part</th><th>Work</th><th>What moves</th><th>State</th></tr></thead>
+<tbody>
+${model.pending.map((item) => `<tr><td>${esc(item.part)}</td><td>${words(item.title)}</td><td>${words(item.what)}</td><td><span class="badge ${esc(item.status.replace(" ", "-"))}">${esc(item.status)}</span></td></tr>`).join("\n")}
+</tbody>
+</table>
+
 <h3>Phase 5: services</h3>
 <p class="muted">Each area moves behind a port, with its adapter in infrastructure.</p>
 <table>

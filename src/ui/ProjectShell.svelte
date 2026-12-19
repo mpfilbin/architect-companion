@@ -12,7 +12,7 @@
   import AdmModule from "./adm/AdmModule.svelte";
   import Overview from "./overview/Overview.svelte";
   import GovernanceModule from "./governance/GovernanceModule.svelte";
-  import PrinciplesModule from "./principles/PrinciplesModule.svelte";
+  import { PrinciplesModule } from "../principles";
   import VisionModule from "./vision/VisionModule.svelte";
   import RoadmapModule from "./roadmap/RoadmapModule.svelte";
   import RisksModule from "./risks/RisksModule.svelte";

@@ -7,7 +7,7 @@ import { projectHealth } from "./health";
 import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel } from "./gaps";
 import { linkTitles, linkedIds } from "./links";
 import { ratingLabel, roadmapColumns, statusLabel } from "./roadmap";
-import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "./principles";
+import { PRINCIPLE_CATEGORIES, PRINCIPLE_STATUSES } from "../principles/model/principles";
 import { CHANGE_STATUSES, changeAssessmentLabel } from "./change-requests";
 import { reviewOutcomeLabel, reviewStatusLabel } from "./reviews";
 import { LEVELS, sortedStakeholders } from "./stakeholders";

@@ -2,7 +2,6 @@ import { removeById } from "../domain/collections";
 import { blankChangeRequest } from "../domain/change-requests";
 import {
   normalizeChangeRequests,
-  normalizePrinciples,
   normalizeQuality,
   normalizeRequirements,
   normalizeReviews,
@@ -10,7 +9,7 @@ import {
   normalizeRoadmap,
   normalizeStakeholders,
 } from "../domain/normalize";
-import { blankPrinciple } from "../domain/principles";
+import { blankPrinciple, normalizePrinciples, type Principle, type PrinciplesDoc } from "../principles/model/principles";
 import { blankRequirement } from "../domain/requirements";
 import { blankReview } from "../domain/reviews";
 import { blankRisk } from "../domain/risks";
@@ -21,8 +20,6 @@ import type {
   ChangeRequest,
   ChangeRequestsDoc,
   ComplianceReview,
-  PrinciplesDoc,
-  Principle,
   QualityDoc,
   QualityItem,
   Requirement,
