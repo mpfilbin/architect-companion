@@ -2,7 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": { "title": "Phase 5 part 29: rasterize into the adapter layer", "area": "rasterize" },
+  "inProgress": { "title": "Phase 5 part 30: tldraw styles into the adapter layer", "area": "tldraw-css" },
   "phases": [
     {
       "id": 0,
@@ -553,6 +553,20 @@
       "tests": 7200,
       "areas": [
         "stencils"
+      ]
+    },
+    {
+      "phase": 5,
+      "part": 29,
+      "pr": 111,
+      "version": "0.51.49",
+      "date": "2026-12-19",
+      "title": "Rasterize into the adapter layer",
+      "what": "Turning an SVG into a PNG and measuring its size moved from services into the Obsidian adapter layer. No new port was needed, since only other adapters call it.",
+      "impact": "Only the tldraw styles are left in services. Boundary violations stay at 0.",
+      "tests": 7200,
+      "areas": [
+        "rasterize"
       ]
     }
   ],

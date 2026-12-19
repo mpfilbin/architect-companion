@@ -17,8 +17,8 @@ export type Zone = "entry" | "infrastructure" | "legacy-adapter" | "pure" | "por
 export function zoneOf(file: string): Zone {
   if (file === "main.ts" || file.startsWith("composition/")) return "entry";
   if (file.startsWith("infrastructure/")) return "infrastructure";
-  // Concrete code that predates the migration; Phases 1 to 5 empty these folders.
-  if (file.startsWith("storage/") || file.startsWith("services/")) return "legacy-adapter";
+  // Concrete code that predates the migration; Phase 6 moves what is left.
+  if (file.startsWith("storage/")) return "legacy-adapter";
   if (/(^|\/)ports\//.test(file)) return "ports";
   if (file.startsWith("domain/") || file.startsWith("kernel/") || /(^|\/)model\//.test(file)) return "pure";
   return "app";

@@ -4,7 +4,7 @@ import { base64Bytes, base64Utf8 } from "../../domain/encoding";
 import type { ShapesSpec } from "../../domain/excalidraw-shapes";
 import { fitPicture } from "../../domain/stencils";
 import { buildStencilContent } from "./build-stencil-content";
-import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "../../services/tldraw-css";
+import { acquireTldrawCss, releaseTldrawCss, removeTldrawCss } from "./tldraw-css";
 import { SketchCanvas, applySnapshot, type ColorScheme } from "./SketchCanvas";
 import type { MountStencilPanel, SketchCanvasProps, SketchIsland, SketchMenuActions, SketchPicture, SketchSelection } from "../../kernel/ports/SketchCanvas";
 import { TLDRAW_CSS } from "./tldraw-css-text";
