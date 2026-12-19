@@ -95,9 +95,15 @@ const current = data.phases.find((phase) => phase.status === "current");
 const phasesDone = data.phases.filter((phase) => phase.status === "done").length;
 const dropped = before.violations - latest.m.violations;
 
+// What the current phase still has to do: the listed parts that have not merged.
+const mergedHere = new Set(measured.filter((part) => part.phase === current.id).map((part) => part.part));
+const pending = (data.pending ?? [])
+  .filter((item) => !mergedHere.has(item.part))
+  .map((item) => ({ part: String(item.part), title: item.title, what: item.what, status: data.inProgress?.part === item.part ? "in progress" : "waiting" }));
+
 const model = {
   tab: 0,
-  headline: `Phase ${current.id} of ${data.phases.length - 1} in progress: ${migrated} of ${data.areas.length} service areas moved behind ports. Boundary violations are down from ${before.violations} to ${latest.m.violations}.`,
+  headline: `Phase ${current.id} of ${data.phases.length - 1} in progress: ${mergedHere.size} of ${current.planned} parts merged. Boundary violations are down from ${before.violations} to ${latest.m.violations}.`,
   headlineDetail: data.inProgress ? `Now: ${data.inProgress.title}.` : `Latest: ${latest.title} (${latest.version}, PR #${latest.pr}).`,
   metrics: {
     phases: `${phasesDone} of ${data.phases.length}`,
@@ -114,6 +120,8 @@ const model = {
   },
   progress: Math.round((measured.length / planned) * 100),
   phases,
+  pendingTitle: `Pending in Phase ${current.id}: ${current.name}`,
+  pending,
   areas,
   charts: {
     versions: [`start`, ...measured.filter((p) => p.m.violations !== null).map((p) => p.version)],
@@ -150,10 +158,22 @@ const components = [
   component("m_tests", "Metric", { label: "Tests", value: path("/metrics/tests"), caption: path("/metrics/version") }),
   component("tabs", "Tabs", { value: path("/tab"), tabs: [{ title: "Progress", child: "tab_progress" }, { title: "Architecture", child: "tab_arch" }, { title: "Changes", child: "tab_changes" }] }),
 
-  component("tab_progress", "Column", { gap: "md", children: ["overall", "phase_card", "area_card"] }),
+  component("tab_progress", "Column", { gap: "md", children: ["overall", "phase_card", "pending_card", "area_card"] }),
   component("overall", "ProgressCircle", { value: path("/progress"), max: 100, tone: "info", size: "md", title: "Overall", caption: "Merged parts of the planned total (later phases are estimates)" }),
   component("phase_card", "Card", { title: "Phases", child: "phase_steps" }),
   component("phase_steps", "Steps", { items: path("/phases"), orientation: "vertical" }),
+  component("pending_card", "Card", { title: path("/pendingTitle"), description: "Parts not yet merged, in the planned order.", child: "pending_table" }),
+  component("pending_table", "Table", {
+    pageSize: 25,
+    columns: [
+      { field: "part", label: "Part" },
+      { field: "title", label: "Work" },
+      { field: "what", label: "What moves" },
+      { field: "status", label: "State", badges: { "in progress": "info", waiting: "neutral" } },
+    ],
+    rows: path("/pending"),
+    rowKey: "part",
+  }),
   component("area_card", "Card", { title: "Phase 5: services", description: "Each area moves behind a port, with its adapter in infrastructure.", child: "area_table" }),
   component("area_table", "Table", {
     pageSize: 15,

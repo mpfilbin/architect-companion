@@ -2,7 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": { "title": "Phase 5 part 30: tldraw styles into the adapter layer", "area": "tldraw-css" },
+  "inProgress": { "part": 31, "title": "Phase 6 part 31: the principles module" },
   "phases": [
     {
       "id": 0,
@@ -42,16 +42,15 @@
     {
       "id": 5,
       "name": "Services behind interfaces",
-      "status": "current",
-      "planned": 6,
-      "estimate": true,
+      "status": "done",
+      "planned": 7,
       "goal": "Kroki, PDF, save-outside and the tldraw sketch services become interfaces with adapters."
     },
     {
       "id": 6,
       "name": "Domain-first layout",
-      "status": "pending",
-      "planned": 14,
+      "status": "current",
+      "planned": 20,
       "estimate": true,
       "goal": "Reorganise the folders by module so each owns its model, repository and screens."
     },
@@ -62,6 +61,28 @@
       "planned": 1,
       "goal": "Empty the baseline, so the architecture test has no exceptions left."
     }
+  ],
+  "pending": [
+    {"part": 31, "title": "Principles module", "what": "Model, screens and an index for principles, plus the rule that keeps a module's screens private. The pattern for the rest."},
+    {"part": 32, "title": "Shared kernel helpers", "what": "collections, encoding, errors, folders, json-text, markdown, preserve and slug move from domain/ to kernel/."},
+    {"part": 33, "title": "Requirements module", "what": "Requirements rules, completeness checks and screens."},
+    {"part": 34, "title": "Risks module", "what": "Risks, risk rules and screens."},
+    {"part": 35, "title": "Quality module", "what": "Quality attributes, the characteristics catalog and screens."},
+    {"part": 36, "title": "Vision module", "what": "Vision, stakeholders and screens."},
+    {"part": 37, "title": "Roadmap module", "what": "Work packages, transitions and screens."},
+    {"part": 38, "title": "Governance module", "what": "Compliance reviews, change requests and screens."},
+    {"part": 39, "title": "ADM module", "what": "ADM phases, the ADM view's rows and screen."},
+    {"part": 40, "title": "Architecture module", "what": "Styles, blocks, gaps, transformation, scoring, the style catalog and screens."},
+    {"part": 41, "title": "Decisions module", "what": "The ADR format and screens."},
+    {"part": 42, "title": "Diagrams module", "what": "Diagram types, layout, formatting, Kroki URLs, starter templates and screens."},
+    {"part": 43, "title": "Sketches module", "what": "Sketch rules, layers, stencils, Excalidraw conversion, stencil import and screens."},
+    {"part": 44, "title": "Notes module", "what": "Notes, note Markdown and screens."},
+    {"part": 45, "title": "Report module", "what": "Report building, report inclusion and the export use case."},
+    {"part": 46, "title": "Overview module", "what": "Health, traceability, links and the overview screen."},
+    {"part": 47, "title": "Project module", "what": "Project snapshot and summary, the rest of types.ts and normalize.ts, project state and its ports."},
+    {"part": 48, "title": "Shell", "what": "Project shell, welcome screen, navigation, shared components, settings screen and workspace view."},
+    {"part": 49, "title": "Storage", "what": "Repositories leave src/storage/. The plan doesn't say where they go, so that needs a decision first."},
+    {"part": 50, "title": "Adapter folders", "what": "Kroki and Electron adapters move into their own folders under infrastructure/."}
   ],
   "parts": [
     {
@@ -568,6 +589,20 @@
       "areas": [
         "rasterize"
       ]
+    },
+    {
+      "phase": 5,
+      "part": 30,
+      "pr": 112,
+      "version": "0.51.50",
+      "date": "2026-12-19",
+      "title": "Sketch styles into the adapter layer",
+      "what": "The code that adds and removes tldraw's stylesheet moved next to the sketch canvas that uses it. The services folder is now gone.",
+      "impact": "Phase 5 is complete: every service area sits behind a port or in the adapter layer. Boundary violations stay at 0.",
+      "tests": 7199,
+      "areas": [
+        "tldraw-css"
+      ]
     }
   ],
   "areas": [
@@ -604,7 +639,7 @@
     {
       "id": "tldraw-css",
       "name": "Sketch styles",
-      "what": "The tldraw CSS the report embeds"
+      "what": "The tldraw CSS added while a sketch is open"
     }
   ]
 }
