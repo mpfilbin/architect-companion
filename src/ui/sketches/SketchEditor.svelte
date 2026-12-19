@@ -1,7 +1,7 @@
 <script lang="ts">
   import { useWorkspace } from "../workspace";
   import { getAllContexts, mount, onDestroy, onMount, unmount } from "svelte";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import type { SketchDoc } from "../../domain/sketches";
   import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
   import type { DiagramExportFormat, ExportDestination } from "../../kernel/ports/Dialogs";

@@ -1,4 +1,4 @@
-import { slugify } from "./slug";
+import { slugify } from "../kernel/slug";
 import type { Adr, AdrStatus } from "./types";
 
 export type ParseYaml = (text: string) => unknown;

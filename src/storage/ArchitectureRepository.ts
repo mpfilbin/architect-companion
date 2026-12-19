@@ -1,5 +1,5 @@
 import { styleById } from "../domain/catalog";
-import { removeById, replaceById } from "../domain/collections";
+import { removeById, replaceById } from "../kernel/collections";
 import { normalizeArchitecture } from "../domain/normalize";
 import { BUSINESS_FORMAT, type ArchitectureDoc, type BuildingBlock } from "../domain/types";
 import { DocumentRepository } from "./DocumentRepository";

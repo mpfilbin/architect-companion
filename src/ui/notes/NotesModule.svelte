@@ -3,7 +3,7 @@
   import { useDialogs } from "../ports";
   import { onMount } from "svelte";
   import { accepts } from "../components/required";
-  import { isUnder } from "../../domain/folders";
+  import { isUnder } from "../../kernel/folders";
   import { noteFileName, type MissingNote, type NoteInfo } from "../../domain/notes";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
   import type { ProjectState } from "../state";

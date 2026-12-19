@@ -1,5 +1,5 @@
 import type { ProjectRef } from "../domain/project-ref";
-import { parseJsonText } from "../domain/json-text";
+import { parseJsonText } from "../kernel/json-text";
 import { normalizePath } from "../kernel/normalize-path";
 import type { FileSystem } from "../kernel/ports/FileSystem";
 import { PROJECT_FILES } from "./paths";

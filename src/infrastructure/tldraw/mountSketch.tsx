@@ -1,6 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { AssetRecordType, createShapeId, type Editor, type TLContent } from "tldraw";
-import { base64Bytes, base64Utf8 } from "../../domain/encoding";
+import { base64Bytes, base64Utf8 } from "../../kernel/encoding";
 import type { ShapesSpec } from "../../domain/excalidraw-shapes";
 import { fitPicture } from "../../domain/stencils";
 import { buildStencilContent } from "./build-stencil-content";

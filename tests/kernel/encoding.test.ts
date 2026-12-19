@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { base64Bytes, base64Utf8, overBytes } from "../../src/domain/encoding";
+import { base64Bytes, base64Utf8, overBytes } from "../../src/kernel/encoding";
 
 describe("Encoding text as base64", () => {
   describe("when the text is short", () => {

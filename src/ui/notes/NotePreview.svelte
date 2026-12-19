@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { NoteInfo } from "../../domain/notes";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import { useDialogs, useFileOpener, useMarkdownPreview, useNotifier } from "../ports";
   import type { ProjectState } from "../state";
 

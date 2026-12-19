@@ -1,5 +1,5 @@
 import { Setting } from "obsidian";
-import { folderLabel } from "../../domain/folders";
+import { folderLabel } from "../../kernel/folders";
 import type { FieldHelpKey } from "../../ui/field-help";
 import { fieldHelp } from "./field-help";
 

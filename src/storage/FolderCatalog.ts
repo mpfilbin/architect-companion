@@ -1,5 +1,5 @@
-import { baseName, folderOf, isUnder, isValidFolderPath, joinPath, newFolderName, renamedPath } from "../domain/folders";
-import { renamedFileName } from "../domain/slug";
+import { baseName, folderOf, isUnder, isValidFolderPath, joinPath, newFolderName, renamedPath } from "../kernel/folders";
+import { renamedFileName } from "../kernel/slug";
 import { withReportFolderRenamed, withReportMoves, withReportRemoved, type ReportKind } from "../domain/report-inclusion";
 import type { ReportSelection } from "../domain/types";
 import type { FileEntry } from "../kernel/ports/FileSystem";

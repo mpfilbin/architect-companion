@@ -21,7 +21,7 @@ import {
 import { normalizePath } from "../kernel/normalize-path";
 import type { FileEntry, FileSystem } from "../kernel/ports/FileSystem";
 import { pathTaken } from "./path-taken";
-import { overBytes } from "../domain/encoding";
+import { overBytes } from "../kernel/encoding";
 import type { NewStencil, Stencils } from "../kernel/ports/Stencils";
 
 export type { NewStencil };

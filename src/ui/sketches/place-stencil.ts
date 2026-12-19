@@ -1,4 +1,4 @@
-import { base64Utf8 } from "../../domain/encoding";
+import { base64Utf8 } from "../../kernel/encoding";
 import type { StencilItem } from "../../domain/stencils";
 import type { SketchIsland } from "../../kernel/ports/SketchCanvas";
 

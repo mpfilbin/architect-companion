@@ -1,5 +1,5 @@
-import { isValidItemPath } from "./folders";
-import { slugify } from "./slug";
+import { isValidItemPath } from "../kernel/folders";
+import { slugify } from "../kernel/slug";
 
 /** The app's diagram types and their source-file extensions (project-store.ts). */
 export const DIAGRAM_TYPE_EXTENSIONS: Record<string, string> = {

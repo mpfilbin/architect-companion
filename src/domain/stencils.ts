@@ -1,6 +1,6 @@
-import { overBytes } from "./encoding";
+import { overBytes } from "../kernel/encoding";
 import { withoutTrailingSlashes } from "./kroki-url";
-import { slugify } from "./slug";
+import { slugify } from "../kernel/slug";
 
 /** The stencil library: groups of pictures and saved shapes, one JSON file per group. Pure; no obsidian, no DOM. */
 

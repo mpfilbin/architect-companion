@@ -10,7 +10,7 @@ import {
   type DiagramDoc,
   type DiagramInfo,
 } from "../domain/diagrams";
-import { joinPath } from "../domain/folders";
+import { joinPath } from "../kernel/folders";
 import { withReportRemoved } from "../domain/report-inclusion";
 import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { FolderCatalog } from "./FolderCatalog";

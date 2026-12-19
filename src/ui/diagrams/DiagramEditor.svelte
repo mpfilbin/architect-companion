@@ -4,7 +4,7 @@
   import { get } from "svelte/store";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorLine } from "../../domain/diagram-errors";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import type { DiagramDoc } from "../../domain/diagrams";
   import type { CopyFormat, DiagramFormat } from "../../kernel/ports/DiagramTools";
   import { diagramExportPath } from "../../domain/diagrams";

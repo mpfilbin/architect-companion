@@ -1,7 +1,7 @@
 import { ItemView, Notice, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { mount, unmount } from "svelte";
 import { get } from "svelte/store";
-import { errorText } from "../../domain/errors";
+import { errorText } from "../../kernel/errors";
 import type { ArchitectCompanionPluginLike } from "../../plugin-contract";
 import { NOT_A_PROJECT } from "../../domain/project-errors";
 import type { ProjectData } from "../../project/ports/ProjectData";

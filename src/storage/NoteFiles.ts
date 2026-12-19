@@ -1,5 +1,5 @@
 import { NOTES_FOLDER, NOTES_INDEX } from "../domain/notes";
-import { isUnder } from "../domain/folders";
+import { isUnder } from "../kernel/folders";
 import type { FileEntry } from "../kernel/ports/FileSystem";
 import { isNoteFile } from "./NotesIndexFile";
 import { projectPath } from "./paths";

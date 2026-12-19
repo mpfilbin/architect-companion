@@ -1,7 +1,7 @@
-import { parseJsonText } from "../domain/json-text";
-import { errorText } from "../domain/errors";
-import { isValidFolderPath, folderOf } from "../domain/folders";
-import { keepUnknownFields } from "../domain/preserve";
+import { parseJsonText } from "../kernel/json-text";
+import { errorText } from "../kernel/errors";
+import { isValidFolderPath, folderOf } from "../kernel/folders";
+import { keepUnknownFields } from "../kernel/preserve";
 import { normalizeMeta } from "../domain/normalize";
 import type { ProjectMeta, ReportSelection } from "../domain/types";
 import type { FolderModule } from "../project/ports/ProjectData";

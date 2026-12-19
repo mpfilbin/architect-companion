@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keepUnknownFields } from "../../src/domain/preserve";
+import { keepUnknownFields } from "../../src/kernel/preserve";
 
 describe("Keeping the fields a file has that this version does not know", () => {
   describe("when the file has keys the new document lacks", () => {

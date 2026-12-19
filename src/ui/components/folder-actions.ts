@@ -1,5 +1,5 @@
 import { tick } from "svelte";
-import { baseName, folderLabel, folderOf, isUnder, renamedPath, revealFolder } from "../../domain/folders";
+import { baseName, folderLabel, folderOf, isUnder, renamedPath, revealFolder } from "../../kernel/folders";
 import type { FolderModule, ProjectData } from "../../project/ports/ProjectData";
 import type { Dialogs } from "../../kernel/ports/Dialogs";
 import type { ProjectState } from "../state";

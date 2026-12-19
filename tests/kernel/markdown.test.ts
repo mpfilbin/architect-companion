@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fence } from "../../src/domain/markdown";
+import { fence } from "../../src/kernel/markdown";
 
 describe("Choosing a code fence for some source", () => {
   describe("when the source has no backticks", () => {

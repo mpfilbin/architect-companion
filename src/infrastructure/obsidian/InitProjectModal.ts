@@ -2,7 +2,7 @@ import { Notice, Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
 import { markRequired } from "../../ui/components/required";
 import { fieldHelp } from "./field-help";
-import { errorText } from "../../domain/errors";
+import { errorText } from "../../kernel/errors";
 
 export class InitProjectModal extends FormModal {
   private name: string;

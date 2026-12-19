@@ -1,7 +1,7 @@
 import { Setting, type App } from "obsidian";
 import { FormModal } from "./FormModal";
 import { accepts, markRequired } from "../../ui/components/required";
-import { newFolderName } from "../../domain/folders";
+import { newFolderName } from "../../kernel/folders";
 import { addFolderField } from "./folder-field";
 import { fieldHelp } from "./field-help";
 

@@ -1,4 +1,4 @@
-import { errorText } from "../../domain/errors";
+import { errorText } from "../../kernel/errors";
 import type { DiagramCheck } from "../../kernel/ports/DiagramTools";
 import type { Kroki } from "../../kernel/ports/Kroki";
 import { KrokiRejection } from "./kroki";
