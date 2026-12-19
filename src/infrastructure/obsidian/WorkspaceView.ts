@@ -242,7 +242,7 @@ export class WorkspaceView extends ItemView {
     };
     this.component = mount(Workspace, {
       target: this.contentEl,
-      context: workspaceContext(controls, uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, sketchCanvases: this.plugin.sketchCanvases, icons: this.plugin.icons, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() }, projects: this.plugin, stencils: this.plugin.stencils, diagramTools: new ObsidianDiagramTools(this.plugin.kroki), externalSaver: resolveSaveOutside() })),
+      context: workspaceContext(controls, uiPortsContext({ notifier: this.plugin.notifier, dialogs: this.plugin.dialogs, settings: this.plugin, files: this.plugin.files, menus: this.plugin.menus, markdown: this.plugin.markdown, reports: this.plugin.reports, sourceEditors: this.plugin.sourceEditors, sketchCanvases: this.plugin.sketchCanvases, icons: this.plugin.icons, renderer: this.plugin, settingsPage: { open: () => this.plugin.openSettings() }, projects: this.plugin, stencils: this.plugin.stencils, stencilFiles: this.plugin.stencilFiles, diagramTools: new ObsidianDiagramTools(this.plugin.kroki), externalSaver: resolveSaveOutside() })),
       props: {
         project: this.project,
         initialRoute: { module: this.viewState.module, item: this.viewState.item, tab: this.viewState.tab },

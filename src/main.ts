@@ -54,6 +54,10 @@ export default class ArchitectCompanionPlugin extends Plugin implements Architec
   get sketchCanvases() {
     return this.built.sketchCanvases;
   }
+
+  get stencilFiles() {
+    return this.built.stencilFiles;
+  }
   get icons() {
     return this.built.icons;
   }

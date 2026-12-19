@@ -2,7 +2,7 @@
   "title": "Ports-and-adapters migration",
   "plan": "docs/superpowers/plans/2026-12-09-ports-and-adapters-migration.md",
   "startingViolations": 123,
-  "inProgress": { "title": "Phase 5 part 27: the report export as a use case over ports", "area": "report" },
+  "inProgress": { "title": "Phase 5 part 28: stencil import behind a port", "area": "stencils" },
   "phases": [
     {
       "id": 0,
@@ -526,6 +526,20 @@
       "what": "Printing the report to PDF is now a PdfRenderer port. The Electron window code moved into the Obsidian adapter layer, and the report export asks the port whether a page is small enough before printing it.",
       "impact": "The report export no longer knows how a PDF is made or how large a page may be. The violation count stays at 2 until the export itself moves behind ports. A new end-to-end spec prints a real PDF.",
       "tests": 7187
+    },
+    {
+      "phase": 5,
+      "part": 27,
+      "pr": 109,
+      "version": "0.51.47",
+      "date": "2026-12-18",
+      "title": "The report export as a use case",
+      "what": "The report export and note rendering moved into their own report folder. They reach the project, linked files, Mermaid and the sketch renderer through four new ports, and their tests run on in-memory doubles.",
+      "impact": "One more boundary violation gone (2 to 1). What goes into a report can now be tested without Obsidian, and only stencil import is left in the baseline.",
+      "tests": 7194,
+      "areas": [
+        "report"
+      ]
     }
   ],
   "areas": [

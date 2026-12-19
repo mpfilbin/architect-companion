@@ -3,7 +3,7 @@ import { LIBRARY_LIMITS, NothingDrawableError, convertExcalidrawLibrary, readLib
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";
 import type { NewStencil } from "../kernel/ports/Stencils";
-import { svgSize } from "./rasterize";
+import type { PickedFile, StencilFiles } from "./ports/StencilFiles";
 
 export type NewPicture = NewStencil & { kind: "picture" };
 export type NewShapes = NewStencil & { kind: "shapes" };
@@ -15,43 +15,10 @@ export interface ContentBuilder {
   buildStencilContent(spec: ShapesSpec): unknown | null;
 }
 
-/**
- * Asks for files with the system file picker. Gives back none when the picker is cancelled. The input sits in
- * the document while the picker is open and is removed afterwards.
- */
-export function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.multiple = multiple;
-    input.hidden = true;
-    const finish = (files: File[]) => {
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener("change", () => finish(Array.from(input.files ?? [])));
-    input.addEventListener("cancel", () => finish([]));
-    document.body.appendChild(input);
-    input.click();
-  });
-}
-
-function readFileText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the file"));
-    reader.readAsText(file);
-  });
-}
-
-/** An SVG as a stencil picture, sized from its width and height or viewBox; null if it is not well-formed SVG. */
-export function readSvgStencil(name: string, text: string): NewPicture | null {
-  const root = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
-  if (root.localName !== "svg" || root.getElementsByTagName("parsererror").length > 0) return null;
-  const { width, height } = svgSize(text);
-  return { name, kind: "picture", svg: text, width, height };
+/** An SVG as a stencil picture, sized as `files` measures it; null if it is not well-formed SVG. */
+export function readSvgStencil(name: string, text: string, files: Pick<StencilFiles, "svgSize">): NewPicture | null {
+  const size = files.svgSize(text);
+  return size ? { name, kind: "picture", svg: text, width: size.width, height: size.height } : null;
 }
 
 function stencilName(fileName: string): string {
@@ -60,14 +27,14 @@ function stencilName(fileName: string): string {
 }
 
 /** Reads SVG files as stencil pictures, named after the file; each one it cannot use is reported with a reason. */
-export async function importSvgFiles(files: File[]): Promise<{ items: NewPicture[]; skipped: { name: string; reason: string }[] }> {
+export async function importSvgFiles(picked: PickedFile[], files: Pick<StencilFiles, "svgSize">): Promise<{ items: NewPicture[]; skipped: { name: string; reason: string }[] }> {
   const items: NewPicture[] = [];
   const skipped: { name: string; reason: string }[] = [];
-  for (const file of files) {
+  for (const file of picked) {
     if (!/\.svg$/i.test(file.name)) skipped.push({ name: file.name, reason: "not an SVG file" });
     else if (file.size > MAX_SVG_BYTES) skipped.push({ name: file.name, reason: "larger than 2 MB" });
     else {
-      const picture = readSvgStencil(stencilName(file.name), await readFileText(file));
+      const picture = readSvgStencil(stencilName(file.name), await file.text(), files);
       if (picture) items.push(picture);
       else skipped.push({ name: file.name, reason: "not valid SVG" });
     }
@@ -76,9 +43,9 @@ export async function importSvgFiles(files: File[]): Promise<{ items: NewPicture
 }
 
 /** The text of a library file. Throws an Error fit to show the user when the file is too large. */
-export async function readLibraryFile(file: File): Promise<string> {
+export async function readLibraryFile(file: PickedFile): Promise<string> {
   if (file.size > LIBRARY_LIMITS.fileBytes) throw new Error("This library file is too large");
-  return readFileText(file);
+  return file.text();
 }
 
 /** A library (its text, or already read) as stencil pictures. Throws an Error fit to show the user. */
@@ -155,9 +122,4 @@ export function importLibraryBoth(source: LibrarySource, builder: ContentBuilder
   }
   const total = read.items.length + read.skipped;
   return { items, stencils: byIndex.size, pairs, total, skipped: total - byIndex.size };
-}
-
-/** Reads an Excalidraw library file as stencil pictures. Throws an Error fit to show the user. */
-export async function importLibraryFile(file: File): Promise<{ items: NewPicture[]; skipped: number }> {
-  return importLibraryText(await readLibraryFile(file));
 }

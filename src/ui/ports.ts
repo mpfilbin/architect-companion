@@ -11,6 +11,7 @@ import type { ReportExporter } from "../kernel/ports/ReportExporter";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { DiagramTools } from "../kernel/ports/DiagramTools";
 import type { SaveOutside } from "../kernel/ports/ExternalSaver";
+import type { StencilFiles } from "../sketches/ports/StencilFiles";
 import type { DiagramRenderer, ProjectRegistry, SettingsStore, StencilLibrary } from "../plugin-contract";
 
 /** What the screens may ask of the platform. Each screen reads only what it needs, through the accessors below. */
@@ -41,6 +42,8 @@ export interface UiPorts {
   projects?: Pick<ProjectRegistry, "createProject" | "initializeProject" | "findProjects" | "projectExists">;
   /** The vault-wide stencil library. Optional for the same reason. */
   stencils?: StencilLibrary["stencils"];
+  /** Picks and measures the files stencils are imported from. Optional for the same reason. */
+  stencilFiles?: StencilFiles;
   /** Checks, exports and copies diagrams. Optional for the same reason. */
   diagramTools?: DiagramTools;
   /** Saves a file where the user picks outside the vault; null where the device cannot (mobile). Absent in tests that never save. */
@@ -64,6 +67,7 @@ const PROJECTS = Symbol("ac-projects");
 const DIAGRAM_TOOLS = Symbol("ac-diagram-tools");
 const SAVER = Symbol("ac-external-saver");
 const STENCILS = Symbol("ac-stencils");
+const STENCIL_FILES = Symbol("ac-stencil-files");
 
 /** A mount context providing the ports: for `mount(..., { context })`, and for rendering a screen on its own (tests). */
 export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = new Map()): Map<unknown, unknown> {
@@ -80,6 +84,7 @@ export function uiPortsContext(ports: UiPorts, extra: Map<unknown, unknown> = ne
   if (ports.icons) context.set(ICONS, ports.icons);
   if (ports.projects) context.set(PROJECTS, ports.projects);
   if (ports.stencils) context.set(STENCILS, ports.stencils);
+  if (ports.stencilFiles) context.set(STENCIL_FILES, ports.stencilFiles);
   if (ports.diagramTools) context.set(DIAGRAM_TOOLS, ports.diagramTools);
   if (ports.externalSaver !== undefined) context.set(SAVER, { save: ports.externalSaver });
   return context;
@@ -162,6 +167,11 @@ export function useProjects(): NonNullable<UiPorts["projects"]> {
 /** The vault-wide stencil library. Call during component setup. */
 export function useStencils(): StencilLibrary["stencils"] {
   return provided<StencilLibrary["stencils"]>(STENCILS, "stencil library");
+}
+
+/** Picks and measures the files stencils are imported from. Call during component setup. */
+export function useStencilFiles(): StencilFiles {
+  return provided<StencilFiles>(STENCIL_FILES, "stencil file picker");
 }
 
 /** Checks, exports and copies diagrams. Call during component setup. */
