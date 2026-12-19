@@ -1,4 +1,4 @@
-import { base64Utf8 } from "../domain/encoding";
+import { base64Utf8 } from "../../domain/encoding";
 
 function dimension(value: string | null): number | null {
   if (!value) return null;

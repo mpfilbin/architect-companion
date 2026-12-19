@@ -1,4 +1,4 @@
-import { svgSize } from "../../services/rasterize";
+import { svgSize } from "./rasterize";
 import type { PickedFile, StencilFiles } from "../../sketches/ports/StencilFiles";
 
 function readFileText(file: File): Promise<string> {
