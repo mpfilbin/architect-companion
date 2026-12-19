@@ -32,7 +32,7 @@ const context = await esbuild.context({
   // React + tldraw are large; shake out unused code.
   treeShaking: true,
   define: { "process.env.NODE_ENV": JSON.stringify(production ? "production" : "development") },
-  // tldraw/tldraw.css is imported as text and injected only while a sketch is open (src/services/tldraw-css.ts).
+  // tldraw/tldraw.css is imported as text and injected only while a sketch is open (src/infrastructure/tldraw/tldraw-css.ts).
   loader: { ".css": "text" },
   outfile: "main.js",
   plugins: [

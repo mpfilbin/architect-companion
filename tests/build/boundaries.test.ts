@@ -9,7 +9,6 @@ describe("Placing a file in a zone", () => {
     ["composition/compose.ts", "entry"],
     ["infrastructure/obsidian/VaultFileSystem.ts", "infrastructure"],
     ["storage/ProjectStore.ts", "legacy-adapter"],
-    ["services/kroki.ts", "legacy-adapter"],
     ["kernel/ports/FileSystem.ts", "ports"],
     ["decisions/ports/DecisionRepository.ts", "ports"],
     ["domain/adr.ts", "pure"],
@@ -53,7 +52,7 @@ describe("Reading a file's imports", () => {
 
 describe("Resolving a relative import", () => {
   it("returns the target's path under src without its extension", () => {
-    expect(resolve("ui/diagrams/DiagramEditor.svelte", "../../services/kroki.ts")).toBe("services/kroki");
+    expect(resolve("ui/diagrams/DiagramEditor.svelte", "../../domain/diagram.ts")).toBe("domain/diagram");
   });
 
   it("returns nothing for a package", () => {
