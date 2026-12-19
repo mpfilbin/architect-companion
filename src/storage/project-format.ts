@@ -1,6 +1,6 @@
 import { NOT_A_PROJECT } from "../domain/project-errors";
 import { isRecord } from "../domain/normalize";
-import { parseJsonText } from "../domain/json-text";
+import { parseJsonText } from "../kernel/json-text";
 import type { FileSystem } from "../kernel/ports/FileSystem";
 import { SCHEMA_VERSION } from "../domain/types";
 import { PROJECT_FILES } from "./paths";

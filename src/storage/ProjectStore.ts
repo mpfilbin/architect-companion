@@ -42,7 +42,7 @@ import {
   normalizeRequirements,
   normalizeRisks,
 } from "../domain/normalize";
-import { slugify } from "../domain/slug";
+import { slugify } from "../kernel/slug";
 import type { ReportKind } from "../domain/report-inclusion";
 import {
   BASE_SCHEMA_VERSION,

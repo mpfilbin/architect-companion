@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../domain/folders";
+  import { folderLabel, folderOf, folderTree, itemCount, revealFolder, type FolderNode } from "../../kernel/folders";
   import { useContextMenus, useDialogs } from "../ports";
   import Icon from "./Icon.svelte";
 

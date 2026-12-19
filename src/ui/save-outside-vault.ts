@@ -1,4 +1,4 @@
-import { errorText } from "../domain/errors";
+import { errorText } from "../kernel/errors";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { SaveFilter, SaveOutside } from "../kernel/ports/ExternalSaver";
 

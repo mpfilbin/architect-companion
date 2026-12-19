@@ -2,7 +2,7 @@
   import { tick } from "svelte";
   import { tradeoffKey, withTradeoffCollapsed } from "../../settings";
   import { availableCharacteristics, drivingCount, indexAfterDrop, newQualityItem, relevantTensions } from "../../domain/quality";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import { useDialogs, useNotifier, useSettings } from "../ports";
   import type { ProjectState } from "../state";
   import Tabs from "../components/Tabs.svelte";

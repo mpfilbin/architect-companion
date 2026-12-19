@@ -1,6 +1,6 @@
 import { SvelteSet } from "svelte/reactivity";
 import { writable, type Writable } from "svelte/store";
-import { errorText } from "../domain/errors";
+import { errorText } from "../kernel/errors";
 import { summarize } from "../domain/summary";
 import type { Notifier } from "../kernel/ports/Notifier";
 import type { ProjectSnapshot, ProjectSummary } from "../domain/types";

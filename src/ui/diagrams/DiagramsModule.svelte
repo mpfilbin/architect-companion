@@ -4,7 +4,7 @@
   import { onDestroy, onMount } from "svelte";
   import { startersFor } from "../../domain/catalog";
   import { deleteFolder, deleteItem, moveToFolder, openNewFolder, openRenameFolder, openRenameItem } from "../components/folder-actions";
-  import { isUnder } from "../../domain/folders";
+  import { isUnder } from "../../kernel/folders";
   import { isInReport } from "../../domain/report-inclusion";
   import type { ProjectState } from "../state";
   import DiagramEditor from "./DiagramEditor.svelte";

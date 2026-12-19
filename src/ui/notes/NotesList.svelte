@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SvelteSet } from "svelte/reactivity";
-  import { folderOf } from "../../domain/folders";
+  import { folderOf } from "../../kernel/folders";
   import { filterNotes, type MissingNote, type NoteInfo } from "../../domain/notes";
   import FileList from "../components/FileList.svelte";
   import Icon from "../components/Icon.svelte";

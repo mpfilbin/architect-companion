@@ -1,5 +1,5 @@
 import { diagramTypeForFile } from "../domain/diagrams";
-import { base64Bytes } from "../domain/encoding";
+import { base64Bytes } from "../kernel/encoding";
 import type { NoteBlock } from "../domain/note-markdown";
 import { SKETCH_PNG_PIXEL_RATIO, pngPicture, svgToDataUrl, type ReportBlock } from "../domain/report";
 import { parseSketch } from "../domain/sketches";

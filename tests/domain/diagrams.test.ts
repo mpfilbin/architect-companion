@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DIAGRAM_TYPE_EXTENSIONS, diagramExtension, diagramFileName, diagramTitle, diagramTypeForFile, isDiagramType,
-  isValidDiagramFileName, withTrailingNewline,
-} from "../../src/domain/diagrams";
+import { DIAGRAM_TYPE_EXTENSIONS, diagramExtension, diagramFileName, diagramTitle, diagramTypeForFile, isDiagramType, isValidDiagramFileName, withTrailingNewline, isValidDiagramPath } from "../../src/domain/diagrams";
 import { BLANK_STARTER_ID, DIAGRAM_STARTERS, DIAGRAM_SYNTAXES, DIAGRAM_TYPES, startersFor } from "../../src/domain/catalog";
 
 describe("Mapping diagram types to extensions", () => {
@@ -234,5 +231,19 @@ describe("Giving Blank the smallest skeleton that still renders", () => {
 
   it("shows that system in a system context view", () => {
     expect(blank("structurizr")).toContain("systemContext system");
+  });
+});
+
+describe("Validating a diagram path", () => {
+  it("accepts a file in a folder", () => {
+    expect(isValidDiagramPath("Payments/context.puml")).toBe(true);
+  });
+
+  it("rejects a file in the top-level exports folder", () => {
+    expect(isValidDiagramPath("exports/context.puml")).toBe(false);
+  });
+
+  it("rejects a path that leaves the project", () => {
+    expect(isValidDiagramPath("../context.puml")).toBe(false);
   });
 });

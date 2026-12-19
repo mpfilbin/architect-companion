@@ -1,5 +1,5 @@
 import { today } from "../domain/adr";
-import { folderOf, joinPath } from "../domain/folders";
+import { folderOf, joinPath } from "../kernel/folders";
 import {
   NOTES_FOLDER,
   NOTES_INDEX,

@@ -1,4 +1,4 @@
-import { overBytes } from "./encoding";
+import { overBytes } from "../kernel/encoding";
 import { TLDRAW_COLOR_HEX, TLDRAW_PAGE_HEX, nearestTldrawColor, tldrawStyle } from "./tldraw-colors";
 
 /**

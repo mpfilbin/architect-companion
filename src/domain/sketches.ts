@@ -1,7 +1,7 @@
 import { diagramTitle } from "./diagrams";
-import { baseName, isValidItemPath } from "./folders";
-import { parseJsonText } from "./json-text";
-import { slugify } from "./slug";
+import { baseName, isValidItemPath } from "../kernel/folders";
+import { parseJsonText } from "../kernel/json-text";
+import { slugify } from "../kernel/slug";
 
 export const SKETCH_EXTENSION = ".tldr";
 

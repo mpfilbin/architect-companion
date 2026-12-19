@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renamedFileName, slugify } from "../../src/domain/slug";
+import { renamedFileName, slugify } from "../../src/kernel/slug";
 
 describe("Turning a title into a slug", () => {
   describe("when the title has capitals, spaces and punctuation", () => {

@@ -1,4 +1,4 @@
-import { base64Utf8 } from "../../domain/encoding";
+import { base64Utf8 } from "../../kernel/encoding";
 import { PDF_TOO_LARGE } from "../../domain/report";
 import type { PdfRenderer } from "../../kernel/ports/PdfRenderer";
 

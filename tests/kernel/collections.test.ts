@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveById, removeById, replaceById } from "../../src/domain/collections";
+import { moveById, removeById, replaceById } from "../../src/kernel/collections";
 
 const items = () => [{ id: "a", v: 1 }, { id: "b", v: 2 }];
 

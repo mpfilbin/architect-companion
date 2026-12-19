@@ -1,4 +1,4 @@
-import { isUnder, renamedPath } from "./folders";
+import { isUnder, renamedPath } from "../kernel/folders";
 import type { ReportSelection } from "./types";
 
 /**

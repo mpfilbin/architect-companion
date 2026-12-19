@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import { readLibraryItems } from "../../domain/excalidraw-library";
   import { suggestImportMode } from "../../domain/excalidraw-shapes";
   import { DEFAULT_SVG_GROUP, MAX_NAME_LENGTH, MY_STENCILS, cleanName, listGroups, type StencilGroup, type StencilItem } from "../../domain/stencils";

@@ -2,7 +2,7 @@ import type { App } from "obsidian";
 import { FormModal } from "./FormModal";
 import { addFolderField } from "./folder-field";
 import { Setting } from "obsidian";
-import { folderOf } from "../../domain/folders";
+import { folderOf } from "../../kernel/folders";
 
 /**
  * Asks which folder to move an item to: the way to move one without dragging it. The folders offered are the others

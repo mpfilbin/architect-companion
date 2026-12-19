@@ -1,6 +1,6 @@
 import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { DiagramDoc } from "../domain/diagrams";
-import { titleInFolder } from "../domain/folders";
+import { titleInFolder } from "../kernel/folders";
 import { noteToBlocks } from "../domain/note-markdown";
 import { PDF_TOO_LARGE, SKETCH_PNG_PIXEL_RATIO, buildReport, pngPicture, reportNote, svgToDataUrl, type ReportDiagram, type ReportNote, type ReportSketch } from "../domain/report";
 import { parseSketch } from "../domain/sketches";

@@ -2,7 +2,7 @@ import {
   TOPOLOGIES, characteristicById, costLabel, diagramTypeLabel, effectiveRatings, integrationPatternByValue, styleById,
 } from "./catalog";
 import type { DiagramDoc } from "./diagrams";
-import { base64Bytes, base64Utf8 } from "./encoding";
+import { base64Bytes, base64Utf8 } from "../kernel/encoding";
 import { projectHealth } from "./health";
 import { domainLabel, gapCounts, gapsByDomain, inBaseline, inTarget, stateLabel } from "./gaps";
 import { linkTitles, linkedIds } from "./links";
@@ -12,7 +12,7 @@ import { CHANGE_STATUSES, changeAssessmentLabel } from "./change-requests";
 import { reviewOutcomeLabel, reviewStatusLabel } from "./reviews";
 import { LEVELS, sortedStakeholders } from "./stakeholders";
 import { VISION_STATUSES, hasVisionContent } from "./vision";
-import { escapeHeadings, fence } from "./markdown";
+import { escapeHeadings, fence } from "../kernel/markdown";
 import { ADM_PHASES } from "./adm";
 import { today } from "./adr";
 import {

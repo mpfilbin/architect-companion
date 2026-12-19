@@ -1,4 +1,4 @@
-// src/domain/slug.ts
+// src/kernel/slug.ts
 /**
  * Ported from the app's fs-utils.ts; file names depend on it, so its output for ASCII text stays identical. Accents are
  * removed first (`Café` is `cafe`, not `caf`). Titles with no Latin letters at all (`支付系统`) still become `untitled`.

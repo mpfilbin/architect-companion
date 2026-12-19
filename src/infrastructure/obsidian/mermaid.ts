@@ -1,5 +1,5 @@
 import { MarkdownRenderer, loadMermaid, type App, type Component } from "obsidian";
-import { mermaidMarkdown } from "../../domain/markdown";
+import { mermaidMarkdown } from "../../kernel/markdown";
 import type { MermaidRenderer } from "../../report/ports/MermaidRenderer";
 
 export { mermaidMarkdown };

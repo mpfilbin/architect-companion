@@ -1,4 +1,4 @@
-import { removeById } from "../domain/collections";
+import { removeById } from "../kernel/collections";
 import { blankChangeRequest } from "../domain/change-requests";
 import {
   normalizeChangeRequests,

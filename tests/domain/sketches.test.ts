@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  SKETCH_EXTENSION, isValidSketchFileName, parseSketch, sanitizeSketchRecord,
-  sanitizeSketchSnapshot, serializeSketch, sketchFileName, sketchTitle,
-} from "../../src/domain/sketches";
+import { SKETCH_EXTENSION, isValidSketchFileName, parseSketch, sanitizeSketchRecord, sanitizeSketchSnapshot, serializeSketch, sketchFileName, sketchTitle } from "../../src/domain/sketches";
 
 describe("Naming sketch files", () => {
   it("uses the .tldr extension", () => {
@@ -170,6 +167,14 @@ describe("Sanitizing a sketch snapshot (C-15: no network)", () => {
   describe("when the value is not a snapshot", () => {
     it.each([null, 1, "x", [], {}, { document: {} }, { store: null }])("passes %j through", (value) => {
       expect(sanitizeSketchSnapshot(value)).toEqual(value);
+    });
+  });
+});
+
+describe("Titling a sketch in a folder", () => {
+  describe("when the sketch is in a folder", () => {
+    it("takes the title from its file name alone", () => {
+      expect(sketchTitle("a/context-map.tldr")).toBe("Context Map");
     });
   });
 });

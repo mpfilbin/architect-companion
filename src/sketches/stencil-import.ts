@@ -1,4 +1,4 @@
-import { overBytes } from "../domain/encoding";
+import { overBytes } from "../kernel/encoding";
 import { LIBRARY_LIMITS, NothingDrawableError, convertExcalidrawLibrary, readLibraryItems, type LibrarySource } from "../domain/excalidraw-library";
 import { convertLibraryToShapes, type ShapesSpec } from "../domain/excalidraw-shapes";
 import { MAX_NAME_LENGTH, MAX_SHAPES_STENCIL_BYTES, MAX_SVG_BYTES, isValidStencilContent } from "../domain/stencils";

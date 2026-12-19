@@ -1,4 +1,4 @@
-import { errorText } from "../domain/errors";
+import { errorText } from "../kernel/errors";
 import { NOTES_INDEX, NOTES_INDEX_BODY, linkpathOf, parseNotesIndex, splitFrontmatter, wikilink, type NotesIndex } from "../domain/notes";
 import type { FileEntry } from "../kernel/ports/FileSystem";
 import type { Vault } from "../kernel/ports/Vault";

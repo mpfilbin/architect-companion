@@ -5,7 +5,7 @@
  * A library file is untrusted, so only fixed values come out: finite, clamped numbers, tldraw's own enum names
  * (the 13 colors, fill, dash, size, font, alignment, arrowheads) and plain label text.
  */
-import { base64Utf8 } from "./encoding";
+import { base64Utf8 } from "../kernel/encoding";
 import { LIBRARY_LIMITS, NothingDrawableError, drawLibraryItem, readLibraryItems, type LibraryLimits, type LibrarySource } from "./excalidraw-library";
 import { nearestTldrawColor, tldrawStyle, type TldrawColorName } from "./tldraw-colors";
 

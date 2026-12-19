@@ -2,9 +2,9 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { diagramTypeLabel } from "../../domain/catalog";
   import { errorLine } from "../../domain/diagram-errors";
-  import { errorText } from "../../domain/errors";
+  import { errorText } from "../../kernel/errors";
   import { svgToDataUrl } from "../../domain/report";
-  import { mermaidMarkdown } from "../../domain/markdown";
+  import { mermaidMarkdown } from "../../kernel/markdown";
   import { useContextMenus, useDiagramRenderer, useDiagramTools, useMarkdownPreview, useSettingsPage } from "../ports";
   import ZoomableImage from "./ZoomableImage.svelte";
   import ZoomableMermaid from "./ZoomableMermaid.svelte";

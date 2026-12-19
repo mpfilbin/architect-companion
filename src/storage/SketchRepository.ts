@@ -1,4 +1,4 @@
-import { joinPath } from "../domain/folders";
+import { joinPath } from "../kernel/folders";
 import { withReportRemoved } from "../domain/report-inclusion";
 import { isValidSketchFileName, isValidSketchPath, parseSketch, sketchFileName, sketchTitle, type SketchDoc, type SketchInfo } from "../domain/sketches";
 import type { FileEntry } from "../kernel/ports/FileSystem";

@@ -1,4 +1,4 @@
-import { moveById, removeById, replaceById } from "../domain/collections";
+import { moveById, removeById, replaceById } from "../kernel/collections";
 import type { ProjectCore } from "./ProjectCore";
 
 /** What differs between the lists a project keeps in JSON files: where one is, what saving it checks, how it is numbered. */

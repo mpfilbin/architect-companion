@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isValidDiagramPath } from "../../src/domain/diagrams";
-import { folderTree, isValidFolderPath, isUnder, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/domain/folders";
-import { sketchTitle } from "../../src/domain/sketches";
+import { folderTree, isValidFolderPath, isUnder, itemCount, newFolderName, renamedPath, titleInFolder } from "../../src/kernel/folders";
 
 describe("Validating a folder path", () => {
   it.each(["", "Payments", "Payments/Refunds", "Payments/exports", "my folder"])("accepts %j", (path) => {
@@ -10,20 +8,6 @@ describe("Validating a folder path", () => {
 
   it.each(["exports", "Exports/a", ".git", "a/.x", "a//b", "a/", "/a", "a\\b", "..", "a/.."])("rejects %j", (path) => {
     expect(isValidFolderPath(path)).toBe(false);
-  });
-});
-
-describe("Validating a diagram path", () => {
-  it("accepts a file in a folder", () => {
-    expect(isValidDiagramPath("Payments/context.puml")).toBe(true);
-  });
-
-  it("rejects a file in the top-level exports folder", () => {
-    expect(isValidDiagramPath("exports/context.puml")).toBe(false);
-  });
-
-  it("rejects a path that leaves the project", () => {
-    expect(isValidDiagramPath("../context.puml")).toBe(false);
   });
 });
 
@@ -83,10 +67,6 @@ describe("Titling an item by its file name", () => {
   describe("when the item is in folders", () => {
     it("puts the folders before its title", () => {
       expect(titleInFolder("a/b/context.puml", "Context")).toBe("a / b / Context");
-    });
-
-    it("titles a sketch from its file name, whatever folder it is in", () => {
-      expect(sketchTitle("a/context-map.tldr")).toBe("Context Map");
     });
   });
 });
